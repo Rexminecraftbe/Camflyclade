@@ -9,11 +9,19 @@ import de.elia.cameraplugin.mob.MobTargeting;
  */
 public final class BodyAlarmSettings {
 
+    /**
+     * The switch of the alarm about players, until {@code player-radius: 0}
+     * said the same. The update of the file takes it out; only a file it could
+     * not change still has it, and is read as it was written.
+     */
+    public static final String OLD_PLAYER_SWITCH = "body-alarm.players";
+
     /** Whether a mob after the body sets off the alarm, {@code body-alarm.mobs}. */
     private boolean bodyAlarmMobs;
-    /** Whether a player close to the body sets it off, {@code body-alarm.players}. */
-    private boolean bodyAlarmPlayers;
-    /** How close a player has to come for that, in blocks, {@code body-alarm.player-radius}. */
+    /**
+     * How close a player has to come to the body to set it off, in blocks,
+     * {@code body-alarm.player-radius}; 0 for no alarm about players.
+     */
     private double bodyAlarmPlayerRadius;
     /** Seconds before the next alarm, {@code body-alarm.cooldown}. */
     private int bodyAlarmCooldown;
@@ -28,9 +36,11 @@ public final class BodyAlarmSettings {
     public BodyAlarmSettings(ConfigReader config, MobTargetMode mobTargetMode) {
         this.mobTargetMode = mobTargetMode;
         bodyAlarmMobs = config.getBoolean("body-alarm.mobs", true);
-        bodyAlarmPlayers = config.getBoolean("body-alarm.players", false);
-        bodyAlarmPlayerRadius = config.getDouble("body-alarm.player-radius", 10.0, 0.0,
+        bodyAlarmPlayerRadius = config.getDouble("body-alarm.player-radius", 0.0, 0.0,
                 MobTargeting.MAX_MOB_TARGET_RANGE);
+        if (!config.getBoolean(OLD_PLAYER_SWITCH, true)) {
+            bodyAlarmPlayerRadius = 0.0;
+        }
         bodyAlarmCooldown = config.getInt("body-alarm.cooldown", 5, 0);
     }
 
@@ -43,8 +53,9 @@ public final class BodyAlarmSettings {
         return bodyAlarmMobs && mobTargetMode.attractsMobs();
     }
 
+    /** Whether a player close to the body sets off the alarm: not with {@code player-radius: 0}. */
     public boolean forPlayers() {
-        return bodyAlarmPlayers && bodyAlarmPlayerRadius > 0.0;
+        return bodyAlarmPlayerRadius > 0.0;
     }
 
     public double playerRadius() {

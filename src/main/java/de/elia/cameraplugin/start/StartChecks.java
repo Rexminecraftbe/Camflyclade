@@ -36,7 +36,7 @@ import java.util.UUID;
 /**
  * Whether a player may start camera mode right now: not straight after a hit -
  * taken, or with {@code cam-safety.after-attack} handed out -, not with another
- * player close by while {@code cam-safety.nearby-players} is on, not as a
+ * player closer than {@code cam-safety.nearby-radius}, not as a
  * spectator, not with the wrong effects on him, not in a forbidden area, not
  * on a mount or in a bed, not in lava, water or powder snow that camera mode
  * is kept out of and not in the middle of a fall.
@@ -150,7 +150,7 @@ public final class StartChecks implements Listener {
     }
 
     public boolean checkCamSafety(Player player) {
-        if (!settings.camSafety().enabled()) return true;
+        if (settings.camSafety().delay() <= 0) return true;
         Long last = lastDamageTimes.get(player.getUniqueId());
         if (last == null) return true;
         long elapsed = System.currentTimeMillis() - last;
@@ -174,7 +174,7 @@ public final class StartChecks implements Listener {
 
     /**
      * Checks whether another player stands close by, as
-     * {@code cam-safety.nearby-players} and {@code nearby-radius} have it.
+     * {@code cam-safety.nearby-radius} has it.
      * With somebody right next to him, camera mode would be the way out of a
      * fight before its first blow - the wait after a hit only comes once a
      * blow has fallen.

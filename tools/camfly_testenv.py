@@ -3970,22 +3970,35 @@ def replace_option(text, key, value, section=None):
     return text[:head.end()] + block + rest[cut:], n
 
 
-def set_section_storage(text, section, value):
-    """storage eines einzelnen Abschnitts setzen, abweichend von dem ganz oben.
+def set_in_section(text, section, key, value):
+    """Einen Schluessel eines Abschnitts setzen, den die mitgelieferte
+    config.yml nicht hat.
 
-    Die mitgelieferte config.yml hat storage nur einmal, ganz oben fuer alles;
-    ein Abschnitt darf eine eigene Zeile storage haben. Steht sie schon da,
-    wird sie ersetzt, sonst direkt unter dem Kopf des Abschnitts eingefuegt.
-    Gibt den neuen Text und die Zahl der Treffer zurueck (1, wenn es geklappt
-    hat).
+    storage steht dort nur einmal, ganz oben fuer alles; ein Abschnitt darf
+    eine eigene Zeile storage haben. bedrock.apply-to steht gar nicht darin -
+    ein Schluessel zum Ausprobieren, den das Plugin trotzdem liest. Steht die
+    Zeile schon da, wird sie ersetzt, sonst direkt unter dem Kopf des
+    Abschnitts eingefuegt. Gibt den neuen Text und die Zahl der Treffer
+    zurueck (1, wenn es geklappt hat).
     """
-    text, n = replace_option(text, "storage", value, section)
+    text, n = replace_option(text, key, value, section)
     if n:
         return text, n
     head = re.search(rf"(?m)^{re.escape(section)}:.*$", text)
     if head is None:
         return text, 0
-    return text[:head.end()] + f"\n  storage: {value}" + text[head.end():], 1
+    return text[:head.end()] + f"\n  {key}: {value}" + text[head.end():], 1
+
+
+def set_section_storage(text, section, value):
+    """storage eines einzelnen Abschnitts setzen, abweichend von dem ganz
+    oben, siehe set_in_section."""
+    return set_in_section(text, section, "storage", value)
+
+
+# Schluessel, die nicht in der mitgelieferten config.yml stehen und die
+# set_options einfuegt, wo sie fehlen: (Abschnitt, Schluessel).
+UNGELISTET = {("bedrock", "apply-to")}
 
 
 # Die Sprachdatei, die das Plugin mitbringt und der Testserver benutzt, unter
@@ -4004,7 +4017,8 @@ def set_options(env, changes):
     message-settings steht, kommt in die Sprachdatei, alles andere in die
     config.yml - fuer einen Text braucht es deshalb immer den Abschnitt.
     storage mit einem Abschnitt ist das eigene storage dieses Abschnitts, das
-    eingefuegt wird, wo es fehlt; ohne Abschnitt das fuer alles ganz oben."""
+    eingefuegt wird, wo es fehlt; ohne Abschnitt das fuer alles ganz oben.
+    Ebenso eingefuegt wird, was in UNGELISTET steht."""
     data_dir = env.server / "plugins" / "CamFly"
     texte = {}
     for change in changes:
@@ -4015,6 +4029,8 @@ def set_options(env, changes):
             texte[datei] = (data_dir / datei).read_text(encoding="utf-8")
         if key == "storage" and section is not None:
             texte[datei], n = set_section_storage(texte[datei], section, value)
+        elif (section, key) in UNGELISTET:
+            texte[datei], n = set_in_section(texte[datei], section, key, value)
         else:
             texte[datei], n = replace_option(texte[datei], key, value, section)
         if n != 1:
@@ -4315,7 +4331,7 @@ def grund_checks(env, bot):
 
     bot.chat(f"/effect give {BOT_NAME} minecraft:resistance infinite 255 true")
     time.sleep(0.5)
-    set_option(env, "enabled", "false", "cam-safety")
+    set_option(env, "delay", "0", "cam-safety")
     try:
         probe("den fallenden Amboss", amboss, "hurt by a falling anvil")
         probe("den Kaktus", schaden("minecraft:cactus"), "hurt by a cactus")
@@ -4354,7 +4370,7 @@ def grund_checks(env, bot):
         try:
             console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
             sprachdatei.unlink(missing_ok=True)
-            set_options(env, [("language", "en"), ("enabled", "true", "cam-safety")])
+            set_options(env, [("language", "en"), ("delay", "5", "cam-safety")])
             bot.chat(f"/effect clear {BOT_NAME}")
             hinstellen(bot, heim[0], heim[1], heim[2])
             # Der letzte Treffer hat die cam-safety-Sperre angeworfen, auch
@@ -4914,7 +4930,7 @@ def toene_checks(env, bot):
                   da and not anders, f"{len(toene)} Toene")
 
         bot.chat(f"/effect give {BOT_NAME} minecraft:resistance infinite 255 true")
-        set_option(env, "enabled", "false", "cam-safety")
+        set_option(env, "delay", "0", "cam-safety")
         if cam_on(bot):
             koerper = bot.server_pos()
             if koerper is not None:
@@ -4945,7 +4961,7 @@ def toene_checks(env, bot):
     finally:
         cam_off(bot)
         bot.chat(f"/effect clear {BOT_NAME}")
-        set_options(env, [("max-distance", "100.0"), ("enabled", "true", "cam-safety")])
+        set_options(env, [("max-distance", "100.0"), ("delay", "5", "cam-safety")])
 
 
 
@@ -5998,20 +6014,18 @@ def statistik_checks(env, bot):
 
 
 def statistik_folgen_checks(env, bot):
-    """statistics.count-follow-distance: der Weg, den der Leader von
-    /cam follow die Kamera eines Followers mitnimmt.
+    """Die Statistik beim Folgen: der Weg, den der Leader von /cam follow die
+    Kamera eines Followers mitnimmt.
 
-    Voreingestellt zaehlt er beim Follower als geflogen - nachgesehen in der
-    Datei, die das Plugin mitbringt. Der Bot fuehrt, der Zuschauer folgt ihm,
+    Er zaehlt beim Follower als geflogen - fest, ohne Schalter in der
+    config.yml (bis statistics.count-follow-distance). Der Bot fuehrt, der Zuschauer folgt ihm,
     sein Koerper steht zwei Bloecke hinter ihm; der Bot fliegt zwanzig Bloecke
     weg. Mit dem Blick des Leaders (follow.guide-view) stehen beim Follower
     danach um die zwanzig Bloecke Strecke und weitester Abstand zum Koerper -
     beim freien Umsehen ebenso, einmal und nicht doppelt: seine eigenen
     Schritte zaehlen auf der Fuehrung nicht, die Tour zaehlt den Weg. Das
-    Nachholen beim Annehmen, ein Sprung, zaehlt nicht. Mit
-    count-follow-distance: false zaehlt nur, was er selbst fliegt - auf der
-    Fuehrung nichts -, der Flug selbst und seine Zeit aber schon. Fuer den
-    weitesten Abstand steht max-distance-mode auf false.
+    Nachholen beim Annehmen, ein Sprung, zaehlt nicht. Fuer den weitesten
+    Abstand steht max-distance-mode auf false.
     """
     def zahl(zeilen, muster):
         for z in zeilen:
@@ -6056,11 +6070,10 @@ def statistik_folgen_checks(env, bot):
         return befehl(zuschauer, "/cam stats")
 
     try:
-        FIND.test("Voreingestellt steht statistics.count-follow-distance: true da",
-                  re.search(r"(?m)^statistics:\s*\n(?:\s+.*\n)*?\s*count-follow-distance:\s*true\s*$",
-                            quelle_config(env)) is not None, "")
+        FIND.test("statistics.count-follow-distance steht nicht mehr in der config.yml, der Weg zaehlt fest",
+                  re.search(r"(?m)^\s*count-follow-distance:", quelle_config(env)) is None, "")
         # Vor der ersten Frage, siehe mobtreffer_checks.
-        set_options(env, [("enabled", "false", "cam-safety"), ("max-distance-mode", "false")])
+        set_options(env, [("delay", "0", "cam-safety"), ("max-distance-mode", "false")])
         if not FIND.test("Cam-Modus ist vor dem Test der Statistik beim Folgen aus", cam_off(bot), ""):
             return
         console(env, f"fill {_floor(x) - 4} {y} {_floor(z) - 3} {_floor(x) + 26} {y + 4} {_floor(z) + 3} "
@@ -6075,28 +6088,21 @@ def statistik_folgen_checks(env, bot):
 
         z1 = runde(frei=False)
         weg, weitest = zahl(z1, r"Distance flown: (\d+) blocks"), zahl(z1, r"Farthest from the body: (\d+) blocks")
-        FIND.test("count-follow-distance: true - mit dem Blick des Leaders zaehlt der Weg, den er den Follower "
+        FIND.test("Statistik beim Folgen - mit dem Blick des Leaders zaehlt der Weg, den er den Follower "
                   "mitnimmt: um die zwanzig Bloecke Strecke und weitester Abstand, das Nachholen beim Annehmen nicht",
                   zahl(z1, r"Flights: (\d+)") == 1 and 16 <= weg <= 25 and 16 <= weitest <= 23, zeige(z1))
 
         z2 = runde(frei=True)
         weg, weitest = zahl(z2, r"Distance flown: (\d+) blocks"), zahl(z2, r"Farthest from the body: (\d+) blocks")
-        FIND.test("count-follow-distance: true - beim freien Umsehen ebenso, einmal und nicht doppelt",
+        FIND.test("Statistik beim Folgen - beim freien Umsehen ebenso, einmal und nicht doppelt",
                   zahl(z2, r"Flights: (\d+)") == 1 and 16 <= weg <= 25 and 16 <= weitest <= 23, zeige(z2))
-
-        set_option(env, "count-follow-distance", "false", "statistics")
-        z3 = runde(frei=False)
-        weg, weitest = zahl(z3, r"Distance flown: (\d+) blocks"), zahl(z3, r"Farthest from the body: (\d+) blocks")
-        FIND.test("count-follow-distance: false - der Weg auf der Fuehrung zaehlt nicht, der Flug selbst schon",
-                  zahl(z3, r"Flights: (\d+)") == 1 and 0 <= weg <= 2 and 0 <= weitest <= 2, zeige(z3))
     finally:
         befehl(bot, "/cam follow end")
         cam_off(bot)
         cam_off(zuschauer)
         zuschauer.call("velocity", on=False)
         zuschauer.stop()
-        set_options(env, [("enabled", "true", "cam-safety"), ("max-distance-mode", "fixed"),
-                          ("count-follow-distance", "true", "statistics")])
+        set_options(env, [("delay", "5", "cam-safety"), ("max-distance-mode", "fixed")])
         hinstellen(bot, heim[0], heim[1], heim[2])
 
 
@@ -6324,7 +6330,7 @@ def endwarnung_checks(env, bot):
     Das Zeitlimit steht auf 13 Sekunden und die Warnung auf 10 und 5: Drei
     Sekunden nach dem Start kommt "Cam mode ends in 10 seconds" mit dem Ton
     von sounds.end-warning, fuenf Sekunden spaeter "... 5 seconds", und dann
-    endet der Cam-Modus. Mit enabled: false endet er ohne Warnung. Der Akku
+    endet der Cam-Modus. Mit seconds: [] endet er ohne Warnung. Der Akku
     haelt 12 Sekunden und warnt bei 10 mit "Battery almost empty". Damit er
     beim Start voll ist, laedt er dafuer 100 Sekunden in der Sekunde: Was er
     haelt, rechnet das Plugin beim Start aus der Zeit seit dem letzten Flug
@@ -6347,16 +6353,16 @@ def endwarnung_checks(env, bot):
         ende = bot.expect(r"time is up", since, 10000)
         FIND.test("end-warning: danach endet der Cam-Modus mit dem Zeitlimit", bool(ende), "")
 
-        set_option(env, "enabled", "false", "end-warning")
+        set_option(env, "seconds", "[]", "end-warning")
         since = bot.mark()
         cam_on(bot)
         ende = bot.expect(r"time is up", since, 20000)
         z = zeilen_seit(bot, since)
-        FIND.test("end-warning.enabled: false - das Zeitlimit endet ohne Warnung",
+        FIND.test("end-warning.seconds: [] - das Zeitlimit endet ohne Warnung",
                   bool(ende) and not gesagt(z, r"Cam mode ends in \d"), zeige(z[-3:]))
-        set_option(env, "enabled", "true", "end-warning")
 
-        set_options(env, [("flight-limit", "battery"), ("capacity", "12", "battery"),
+        set_options(env, [("seconds", "[10, 5]", "end-warning"),
+                          ("flight-limit", "battery"), ("capacity", "12", "battery"),
                           ("recharge-per-second", "100", "battery"), ("min-start", "2", "battery")])
         since = bot.mark()
         if not FIND.test("Cam-Modus mit vollem Akku fuer die Warnung gestartet", cam_on(bot), ""):
@@ -6369,7 +6375,7 @@ def endwarnung_checks(env, bot):
     finally:
         cam_off(bot)
         set_options(env, [("flight-limit", "false"), ("duration-seconds", "300", "time-limit"),
-                          ("seconds", "[30, 10]", "end-warning"), ("enabled", "true", "end-warning"),
+                          ("seconds", "[30, 10]", "end-warning"),
                           ("capacity", "300", "battery"), ("recharge-per-second", "0.5", "battery"),
                           ("min-start", "10", "battery")])
 
@@ -6383,7 +6389,7 @@ def alarm_checks(env, bot):
     body!" mit dem Ton von sounds.body-alarm, bevor er zuschlaegt. Mit der
     Voreinstellung false laesst er den Koerper in Ruhe, und es kommt kein
     Alarm. Ein zweiter Spieler drei Bloecke neben dem Koerper loest
-    voreingestellt keinen aus, mit body-alarm.players: true schon. Fuer den
+    voreingestellt keinen aus (player-radius: 0), mit player-radius: 10 schon. Fuer den
     Zombie steht der Server auf easy, in peaceful verschwaende er sofort; der
     Bot hat Resistenz und cam-safety ist aus, falls der Zombie ihn doch
     erwischt. Zwischen Zombie und Koerper wird die Luft geraeumt: Die
@@ -6424,7 +6430,7 @@ def alarm_checks(env, bot):
 
     try:
         bot.chat(f"/effect give {BOT_NAME} minecraft:resistance infinite 255 true")
-        set_option(env, "enabled", "false", "cam-safety")
+        set_option(env, "delay", "0", "cam-safety")
         console(env, "difficulty easy", pause=0.5)
 
         ergebnis = alarm("vanilla", r"Watch out: a zombie is after your body!")
@@ -6450,20 +6456,20 @@ def alarm_checks(env, bot):
             return
         time.sleep(1.5)
         for an in (False, True):
-            set_option(env, "players", "true" if an else "false", "body-alarm")
+            set_option(env, "player-radius", "10.0" if an else "0.0", "body-alarm")
             console(env, f"tp {ZUSCHAUER_NAME} {x + 20} {y} {z}", pause=1.0)
             hinstellen(bot, x, y, z)
             since = bot.mark()
             if not cam_on(bot):
-                FIND.test(f"Cam-Modus fuer den Alarm mit players: {str(an).lower()} gestartet", False, "")
+                FIND.test(f"Cam-Modus fuer den Alarm mit player-radius: {10 if an else 0} gestartet", False, "")
                 continue
             console(env, f"tp {ZUSCHAUER_NAME} {x + 3} {y} {z}", pause=0.3)
             gewarnt = bot.expect(rf"Watch out: {ZUSCHAUER_NAME} is close to your body!", since, 4000)
             if an:
-                FIND.test("body-alarm.players: true - ein Spieler nahe am Koerper loest den Alarm aus",
+                FIND.test("body-alarm.player-radius: 10 - ein Spieler nahe am Koerper loest den Alarm aus",
                           bool(gewarnt), "")
             else:
-                FIND.test("body-alarm.players: voreingestellt false - ein Spieler nahe am Koerper loest nichts aus",
+                FIND.test("body-alarm.player-radius: voreingestellt 0 - ein Spieler nahe am Koerper loest nichts aus",
                           not gewarnt, "")
             cam_off(bot)
     finally:
@@ -6473,8 +6479,8 @@ def alarm_checks(env, bot):
             console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
             console(env, "difficulty peaceful", pause=0.3)
             cam_off(bot)
-            set_options(env, [("enabled", "true", "cam-safety"), ("mob-target", "false", "body"),
-                              ("players", "false", "body-alarm")])
+            set_options(env, [("delay", "5", "cam-safety"), ("mob-target", "false", "body"),
+                              ("player-radius", "0.0", "body-alarm")])
             bot.chat(f"/effect clear {BOT_NAME}")
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
@@ -6969,23 +6975,23 @@ def bann_checks(env, bot):
 def welten_checks(env, bot):
     """cam-area.forbidden-worlds: Welten nach ihrem Namen.
 
-    Voreingestellt ist die Liste aus - nachgesehen in der ausgelieferten
-    Datei. Steht die Welt des Testservers, "world", darin, startet der
-    Cam-Modus trotzdem, solange worlds-enabled false ist. Mit true startet
-    er nicht, und die Meldung nennt die Welt; gross geschrieben steht sie
+    Voreingestellt ist die Liste leer - nachgesehen in der ausgelieferten
+    Datei; einen eigenen Schalter hat sie nicht mehr (bis worlds-enabled).
+    Steht die Welt des Testservers, "world", darin, startet der Cam-Modus
+    nicht, und die Meldung nennt die Welt; gross geschrieben steht sie
     genauso in der Liste. Mit cam-area.level: false zaehlt auch diese Liste
     nicht.
     """
     try:
         cam_off(bot)
-        FIND.test("Voreingestellt steht cam-area.worlds-enabled: false da",
-                  re.search(r"(?m)^\s*worlds-enabled:\s*false\s*$", ausgeliefert(env)) is not None, "")
-        set_option(env, "forbidden-worlds", "[world]")
+        FIND.test("Voreingestellt steht cam-area.forbidden-worlds: [] da, ohne worlds-enabled",
+                  re.search(r"(?m)^\s*forbidden-worlds:\s*\[\]\s*$", ausgeliefert(env)) is not None
+                  and re.search(r"(?m)^\s*worlds-enabled:", ausgeliefert(env)) is None, "")
         an = cam_on(bot)
         cam_off(bot)
-        FIND.test("worlds-enabled: false - die Welten-Liste zaehlt nicht", an, "")
+        FIND.test("forbidden-worlds: [] - keine Welt ist verboten", an, "")
 
-        set_option(env, "worlds-enabled", "true")
+        set_option(env, "forbidden-worlds", "[world]")
         z = befehl(bot, "/cam")
         FIND.test("forbidden-worlds: in einer verbotenen Welt startet der Cam-Modus nicht, die Meldung nennt sie",
                   gesagt(z, r"can't start cam mode in the world world") and not gesagt(z, r"[Cc]am mode activated"),
@@ -7001,7 +7007,7 @@ def welten_checks(env, bot):
         FIND.test("cam-area.level: false - auch die Welten-Liste zaehlt nicht", an, "")
     finally:
         cam_off(bot)
-        set_options(env, [("worlds-enabled", "false"), ("forbidden-worlds", "[lobby]"), ("level", "always", "cam-area")])
+        set_options(env, [("forbidden-worlds", "[]"), ("level", "always", "cam-area")])
 
 
 def angriff_checks(env, bot):
@@ -11865,11 +11871,11 @@ def menue_checks(env, bot):
 
 
 def menue_live_checks(env, bot):
-    """menu.live-update: Offene Seiten des Menues zeigen von selbst, was sich
+    """Lebende Seiten: Offene Seiten des Menues zeigen von selbst, was sich
     aendert - im selben Fenster, ohne dass der Bot etwas tut.
 
-    Voreingestellt steht live-update: true da - nachgesehen in der Datei, die
-    das Plugin mitbringt. Der Bot ist im Cam-Modus und hat die Seite des
+    Das ist fest so, ohne Schalter in der config.yml (bis menu.live-update) -
+    nachgesehen in der Datei, die das Plugin mitbringt. Der Bot ist im Cam-Modus und hat die Seite des
     Folgens offen, niemand ist in der Naehe: "Nobody to invite". Kommt der
     zweite Spieler auf vier Bloecke heran, steht er gleich darauf vorn (0),
     mit seiner Entfernung; geht er auf neun, steht dort neun. Geht er weit
@@ -11896,9 +11902,6 @@ def menue_live_checks(env, bot):
     "In cam mode now", und was dort steht, waechst von selbst. Unter
     dem Knopf der eigenen Statistik (21) genauso, solange der Bot fliegt;
     endet sein Flug, sagt /cam stats so viele Fluege, wie eben dort standen.
-
-    Mit live-update: false bleibt die offene Liste, wie sie war, als sie
-    aufging; neu geoeffnet zeigt sie, was jetzt gilt.
     """
     def fenster(client):
         return client.call("window_slots", wait=10)
@@ -11951,8 +11954,8 @@ def menue_live_checks(env, bot):
     weit = f"{x + 60} {y} {z}"
     zuschauer = BotClient(env, name=ZUSCHAUER_NAME)
     try:
-        FIND.test("Voreingestellt steht menu.live-update: true da",
-                  re.search(r"(?m)^  live-update:\s*true\s*$", quelle_config(env)) is not None, "")
+        FIND.test("menu.live-update steht nicht mehr in der config.yml, die Seiten leben fest",
+                  re.search(r"(?m)^\s*live-update:", quelle_config(env)) is None, "")
         zuschauer.start()
         if not FIND.test("Zweiter Spieler fuer die lebenden Seiten kommt herein",
                          zuschauer.call("wait_spawn", wait=90, timeout=75000).get("spawned"), ""):
@@ -12090,19 +12093,6 @@ def menue_live_checks(env, bot):
             z = befehl(bot, "/cam stats")
             FIND.test("Endet der Flug, springt nichts: /cam stats sagt so viele Fluege, wie eben im Menue standen",
                       mal is not None and gesagt(z, rf"Flights: {mal.group(1)}$"), zeige(z))
-
-        # --- Ohne live-update
-        set_option(env, "live-update", "false", "menu")
-        admin_liste()
-        cam_on(zuschauer)
-        time.sleep(3.0)
-        text = platz(bot, 0)
-        FIND.test("live-update: false - die offene Liste bleibt, wie sie war", ZUSCHAUER_NAME not in text, text)
-        bot.call("close_window", wait=10)
-        f = admin_liste()
-        FIND.test("... neu geoeffnet zeigt sie ihn", ZUSCHAUER_NAME in item_text(f.get("slots", {}).get("0")),
-                  str(f)[:300])
-        bot.call("close_window", wait=10)
     finally:
         try:
             if zuschauer.proc is not None:
@@ -12110,7 +12100,6 @@ def menue_live_checks(env, bot):
                 zuschauer.stop()
             bot.call("close_window", wait=10)
             cam_off(bot)
-            set_option(env, "live-update", "true", "menu")
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Test der lebenden Seiten: {exc}")
@@ -13498,17 +13487,18 @@ def einschraenkungen_weg(env, datei):
 
 
 def naehe_checks(env, bot):
-    """cam-safety.nearby-players: kein Start des Cam-Modus, solange ein anderer
-    Spieler naeher ist als nearby-radius.
+    """cam-safety.nearby-radius: kein Start des Cam-Modus, solange ein anderer
+    Spieler naeher ist.
 
-    Voreingestellt ist die Sperre aus, mit 16 Bloecken - nachgesehen in der
-    ausgelieferten Datei; ein zweiter Spieler drei Bloecke daneben haelt dann
-    niemanden auf. Eingeschaltet wird /cam abgelehnt, und die Meldung sagt,
-    von wem man wie weit weg muss: 16 Bloecke, 13 mehr. Zwanzig Bloecke weg
-    haelt er nicht mehr auf, mit nearby-radius: 25 schon - 5 mehr. Fuer den
-    zweiten Spieler gilt dasselbe neben dem Bot. Ein Spieler im Cam-Modus
-    zaehlt nicht, und ohne cam-safety.enabled gibt es auch diese Sperre
-    nicht.
+    Voreingestellt ist die Sperre aus, mit nearby-radius: 0 und ohne den
+    Schalter nearby-players von frueher - nachgesehen in der ausgelieferten
+    Datei; ein zweiter Spieler drei Bloecke daneben haelt dann niemanden auf.
+    Mit 16 Bloecken wird /cam abgelehnt, und die Meldung sagt, von wem man
+    wie weit weg muss: 13 mehr. Zwanzig Bloecke weg haelt er nicht mehr auf,
+    mit nearby-radius: 25 schon - 5 mehr. Fuer den zweiten Spieler gilt
+    dasselbe neben dem Bot. Ein Spieler im Cam-Modus zaehlt nicht. Die
+    Sperre gilt fuer sich: Ohne Wartezeit nach Schaden (delay: 0) bleibt sie,
+    erst nearby-radius: 0 nimmt sie weg.
     """
     if not FIND.test("Cam-Modus ist vor dem Test der Kampfsperre aus", cam_off(bot), ""):
         return
@@ -13532,9 +13522,9 @@ def naehe_checks(env, bot):
         return an, zeilen
 
     try:
-        FIND.test("Voreingestellt steht cam-safety.nearby-players: false mit nearby-radius: 16.0 da",
-                  re.search(r"(?m)^\s*nearby-players:\s*false\s*\n(?:\s*#.*\n)*\s*nearby-radius:\s*16\.0\s*$",
-                            ausgeliefert(env)) is not None, "")
+        FIND.test("Voreingestellt steht cam-safety.nearby-radius: 0.0 da, ohne nearby-players",
+                  re.search(r"(?m)^\s*nearby-radius:\s*0\.0\s*$", ausgeliefert(env)) is not None
+                  and re.search(r"(?m)^\s*nearby-players:", ausgeliefert(env)) is None, "")
         zuschauer.start()
         if not FIND.test("Zweiter Spieler fuer die Kampfsperre kommt herein",
                          zuschauer.call("wait_spawn", wait=90, timeout=75000).get("spawned"), ""):
@@ -13544,15 +13534,15 @@ def naehe_checks(env, bot):
         an, zeilen = startet()
         FIND.test("Voreingestellt haelt ein Spieler drei Bloecke daneben niemanden auf", an, zeige(zeilen))
 
-        set_option(env, "nearby-players", "true")
+        set_option(env, "nearby-radius", "16.0")
         an, zeilen = startet()
-        FIND.test("nearby-players: true - mit einem Spieler drei Bloecke daneben startet /cam nicht, "
+        FIND.test("nearby-radius: 16 - mit einem Spieler drei Bloecke daneben startet /cam nicht, "
                   "die Meldung sagt, wie weit man weg muss",
                   not an and gesagt(zeilen, rf"Too close to {ZUSCHAUER_NAME}: "
                                             r"move 13 more blocks away"), zeige(zeilen))
         zuschauer_bei(20)
         an, zeilen = startet()
-        FIND.test("nearby-players: true - zwanzig Bloecke weg haelt er nicht mehr auf", an, zeige(zeilen))
+        FIND.test("nearby-radius: 16 - zwanzig Bloecke weg haelt er nicht mehr auf", an, zeige(zeilen))
         set_option(env, "nearby-radius", "25.0")
         an, zeilen = startet()
         FIND.test("nearby-radius: 25 - zwanzig Bloecke weg haelt er auf",
@@ -13564,7 +13554,7 @@ def naehe_checks(env, bot):
         zuschauer_bei(3)
         hinstellen(bot, x, y, z)
         zeilen = befehl(zuschauer, "/cam")
-        FIND.test("nearby-players: true - auch der zweite Spieler startet nicht neben dem Bot",
+        FIND.test("nearby-radius: 16 - auch der zweite Spieler startet nicht neben dem Bot",
                   gesagt(zeilen, rf"Too close to {BOT_NAME}"), zeige(zeilen))
         zuschauer_bei(20)
         cam_on(bot)
@@ -13572,21 +13562,24 @@ def naehe_checks(env, bot):
                      zuschauer_cam_an(env, zuschauer, x + 3, y, z), ""):
             cam_off(bot)
             an, zeilen = startet()
-            FIND.test("nearby-players: true - ein Spieler im Cam-Modus zaehlt nicht", an, zeige(zeilen))
+            FIND.test("nearby-radius: 16 - ein Spieler im Cam-Modus zaehlt nicht", an, zeige(zeilen))
             cam_off(zuschauer)
         cam_off(bot)
         zuschauer_bei(3)
-        set_option(env, "enabled", "false", "cam-safety")
+        set_option(env, "delay", "0", "cam-safety")
         an, zeilen = startet()
-        FIND.test("cam-safety.enabled: false - auch die Kampfsperre ist aus", an, zeige(zeilen))
+        FIND.test("cam-safety.delay: 0 - die Sperre durch Naehe gilt fuer sich weiter",
+                  not an and gesagt(zeilen, rf"Too close to {ZUSCHAUER_NAME}"), zeige(zeilen))
+        set_option(env, "nearby-radius", "0.0")
+        an, zeilen = startet()
+        FIND.test("nearby-radius: 0 - keine Sperre durch Naehe", an, zeige(zeilen))
     finally:
         try:
             if zuschauer.proc is not None:
                 cam_off(zuschauer)
                 zuschauer.stop()
             cam_off(bot)
-            set_options(env, [("nearby-players", "false"), ("nearby-radius", "16.0"),
-                              ("enabled", "true", "cam-safety")])
+            set_options(env, [("nearby-radius", "0.0"), ("delay", "5", "cam-safety")])
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Test der Kampfsperre: {exc}")
@@ -14003,7 +13996,7 @@ def herzen_am_namen_checks(env, bot):
                       for k, v in (("health-visible", "false"), ("health-position", "above"),
                                    ("health-show-missing", "false"), ("health-show-absorption", "true"),
                                    ("health-rows-upward", "true"))), "")
-        set_options(env, [("enabled", "false", "cam-safety"), ("name-visible", "false", "camera-mode")])
+        set_options(env, [("delay", "0", "cam-safety"), ("name-visible", "false", "camera-mode")])
         console(env, "gamerule natural_health_regeneration false", pause=0.3)
         spielmodus_setzen(bot, "survival")
         bot.chat("/damage @s 9")
@@ -14093,7 +14086,7 @@ def herzen_am_namen_checks(env, bot):
         set_options(env, [("health-visible", "false"), ("health-position", "above"), ("name-visible", "true", "body"),
                           ("health-show-missing", "false"), ("health-show-absorption", "true"),
                           ("health-rows-upward", "true"),
-                          ("enabled", "true", "cam-safety"), ("name-visible", "true", "camera-mode")])
+                          ("delay", "5", "cam-safety"), ("name-visible", "true", "camera-mode")])
         console(env, "gamerule natural_health_regeneration true", pause=0.3)
         bot.chat(f"/effect clear {BOT_NAME}")
         spielmodus_setzen(bot, modus)
@@ -15454,7 +15447,7 @@ def rueckstoss_checks(env, bot):
     bot.chat(f"/effect give {BOT_NAME} minecraft:resistance infinite 255 true")
     bot.chat(f"/attribute {BOT_NAME} minecraft:fall_damage_multiplier base set 0")
     time.sleep(0.5)
-    set_option(env, "enabled", "false", "cam-safety")
+    set_option(env, "delay", "0", "cam-safety")
     damage_mode_umgestellt = False
 
     def geschoss(kommando):
@@ -15530,7 +15523,7 @@ def rueckstoss_checks(env, bot):
         try:
             if damage_mode_umgestellt:
                 set_option(env, "damage-mode", "mirror")
-            set_option(env, "enabled", "true", "cam-safety")
+            set_option(env, "delay", "5", "cam-safety")
             console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.5)
             bot.chat(f"/effect clear {BOT_NAME}")
             bot.chat(f"/attribute {BOT_NAME} minecraft:fall_damage_multiplier base reset")
@@ -15639,7 +15632,7 @@ def rueckstoss_mob_checks(env, bot):
     bot.chat("/gamemode survival")
     bot.chat(f"/effect give {BOT_NAME} minecraft:resistance infinite 255 true")
     time.sleep(0.5)
-    set_options(env, [("enabled", "false", "cam-safety"), ("mob-target", "vanilla", "body")])
+    set_options(env, [("delay", "0", "cam-safety"), ("mob-target", "vanilla", "body")])
     console(env, "difficulty easy", pause=0.5)
 
     def mob_hin(befehl):
@@ -15700,7 +15693,7 @@ def rueckstoss_mob_checks(env, bot):
             console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.5)
             console(env, f"fill {kaefig} minecraft:air", pause=0.3)
             console(env, "difficulty peaceful", pause=0.3)
-            set_options(env, [("enabled", "true", "cam-safety"), ("mob-target", "false", "body")])
+            set_options(env, [("delay", "5", "cam-safety"), ("mob-target", "false", "body")])
             bot.chat(f"/effect clear {BOT_NAME}")
             boden_ebnen(bot)
             hinstellen(bot, heim[0], heim[1], heim[2])
@@ -15845,7 +15838,7 @@ def waerter_ziel_checks(env, bot):
     bot.chat("/gamemode survival")
     bot.chat(f"/effect give {BOT_NAME} minecraft:resistance infinite 255 true")
     time.sleep(0.5)
-    set_option(env, "enabled", "false", "cam-safety")
+    set_option(env, "delay", "0", "cam-safety")
     console(env, "difficulty easy", pause=0.5)
 
     def lauf(modus, reizen):
@@ -15886,7 +15879,7 @@ def waerter_ziel_checks(env, bot):
         try:
             console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.5)
             console(env, "difficulty peaceful", pause=0.3)
-            set_options(env, [("enabled", "true", "cam-safety"), ("mob-target", "false", "body")])
+            set_options(env, [("delay", "5", "cam-safety"), ("mob-target", "false", "body")])
             bot.chat(f"/effect clear {BOT_NAME}")
             boden_ebnen(bot)
             hinstellen(bot, heim[0], heim[1], heim[2])
@@ -15951,7 +15944,7 @@ def uebergabe_checks(env, bot):
     bot.chat("/gamemode survival")
     bot.chat(f"/effect give {BOT_NAME} minecraft:resistance infinite 255 true")
     time.sleep(0.5)
-    set_option(env, "enabled", "false", "cam-safety")
+    set_option(env, "delay", "0", "cam-safety")
     console(env, "difficulty easy", pause=0.5)
 
     def lauf(name, modus):
@@ -16022,7 +16015,7 @@ def uebergabe_checks(env, bot):
         try:
             console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.5)
             console(env, "difficulty peaceful", pause=0.3)
-            set_options(env, [("enabled", "true", "cam-safety"), ("mob-target", "false", "body")])
+            set_options(env, [("delay", "5", "cam-safety"), ("mob-target", "false", "body")])
             bot.chat(f"/effect clear {BOT_NAME}")
             boden_ebnen(bot)
             hinstellen(bot, heim[0], heim[1], heim[2])
@@ -17906,7 +17899,7 @@ def herzen_checks(env, bot):
     """
     if not FIND.test("Cam-Modus ist vor dem Test der Herzen aus", cam_off(bot), ""):
         return
-    set_option(env, "enabled", "false", "cam-safety")
+    set_option(env, "delay", "0", "cam-safety")
     try:
         # --- Absorption ---
         bot.chat("/effect give @s minecraft:absorption 120 1")
@@ -17949,7 +17942,7 @@ def herzen_checks(env, bot):
         bot.chat("/effect clear @s")
         time.sleep(0.5)
         console(env, "gamerule natural_health_regeneration true", pause=0.3)
-        set_option(env, "enabled", "true", "cam-safety")
+        set_option(env, "delay", "5", "cam-safety")
 
 
 def reiten_checks(env, bot):
@@ -18125,7 +18118,7 @@ def brand_checks(env, bot):
     if heim is None:
         return
     x, y, z = _floor(heim[0]), BODEN_Y + 1, _floor(heim[2])
-    set_option(env, "enabled", "false", "cam-safety")
+    set_option(env, "delay", "0", "cam-safety")
     try:
         # Das Wetter der Welt wechselt im langen Lauf von selbst, und Regen
         # loescht den Bot, bevor er brennt.
@@ -18159,7 +18152,7 @@ def brand_checks(env, bot):
         console(env, f"setblock {x} {y} {z} minecraft:air", pause=0.5)
         bot.chat("/effect clear @s")
         time.sleep(0.5)
-        set_option(env, "enabled", "true", "cam-safety")
+        set_option(env, "delay", "5", "cam-safety")
         hinstellen(bot, heim[0], heim[1], heim[2])
 
 
@@ -18535,18 +18528,33 @@ def border_checks(env, bot):
         cam_off(bot)
 
         # --- keine Grenze ---
-        for aenderungen, name in (
-                ([("border-mode", "barrier"), ("max-distance-mode", "false")], "max-distance-mode: false"),
-                ([("max-distance-mode", "fixed"), ("border-block", "air")],
-                 "border-block: air")):
-            set_options(env, aenderungen)
-            ergebnis = grenz_lauf(bot, heim)
-            FIND.test(f"{name} - keine Grenze, die Kamera laeuft ueber max-distance "
-                      f"hinaus, ohne Meldung",
-                      frei(ergebnis) and ergebnis[1] == 0
-                      and not gewarnt(ergebnis, "can't go further"),
-                      grenz_zeige(ergebnis, heim))
-            cam_off(bot)
+        set_options(env, [("border-mode", "barrier"), ("max-distance-mode", "false")])
+        ergebnis = grenz_lauf(bot, heim)
+        FIND.test("max-distance-mode: false - keine Grenze, die Kamera laeuft ueber max-distance "
+                  "hinaus, ohne Meldung",
+                  frei(ergebnis) and ergebnis[1] == 0
+                  and not gewarnt(ergebnis, "can't go further"),
+                  grenz_zeige(ergebnis, heim))
+        cam_off(bot)
+
+        # --- eine Wand aus Luft ist keine: /cam reload schreibt sie als keine Grenze um ---
+        set_options(env, [("max-distance-mode", "fixed"), ("border-block", "air")])
+        text = (env.server / "plugins" / "CamFly" / "config.yml").read_text(encoding="utf-8")
+        FIND.test("border-block: air - /cam reload schreibt push-back, max-distance-mode: false, "
+                  "cam-area.level: start und border-block: barrier in die Datei",
+                  re.search(r"(?m)^  border-mode: push-back\s*$", text) is not None
+                  and re.search(r"(?m)^  max-distance-mode: false\s*$", text) is not None
+                  and re.search(r"(?m)^  level: start\s*$", text) is not None
+                  and re.search(r"(?m)^  border-block: barrier\s*$", text) is not None, "")
+        ergebnis = grenz_lauf(bot, heim)
+        FIND.test("border-block: air - wie vorher keine Grenze, die Kamera laeuft ueber max-distance "
+                  "hinaus, ohne Meldung",
+                  frei(ergebnis) and ergebnis[1] == 0
+                  and not gewarnt(ergebnis, "can't go further"),
+                  grenz_zeige(ergebnis, heim))
+        cam_off(bot)
+        set_options(env, [("border-mode", "barrier"), ("max-distance-mode", "fixed"),
+                          ("level", "always", "cam-area")])
 
         # --- border-mode: false schreibt /cam reload um ---
         set_options(env, [("border-block", "barrier"), ("border-mode", "false")])
@@ -20153,6 +20161,8 @@ def befehle_im_cam_checks(env, bot):
     x, y, z = _floor(heim[0]) + 0.5, BODEN_Y + 1, _floor(heim[2]) + 0.5
     gesetzt = r"[Ss]et spawn point"
     gesperrt = r"can't use /\S+ in cam mode"
+    # Die Liste von vorher, die das Umschreiben von mode: all leert.
+    vorher = ausgeliefert(env)
     try:
         hinstellen(bot, x, y, z)
         if not FIND.test("/cam startet fuer den Test der Befehle", cam_on(bot), ""):
@@ -20180,15 +20190,22 @@ def befehle_im_cam_checks(env, bot):
         zeilen = befehl(bot, "/me winkt")
         FIND.test("Ausserhalb des Cam-Modus geht /me wieder", gesagt(zeilen, r"winkt"), zeige(zeilen))
 
+        # mode: all von frueher schreibt /cam reload als blacklist mit leerer Liste um.
         set_option(env, "mode", "all", "cam-commands")
+        block = re.search(r"(?ms)^cam-commands:.*?(?=^\S|\Z)", ausgeliefert(env))
+        block = block.group(0) if block else ""
+        FIND.test("cam-commands.mode: all - /cam reload schreibt mode: blacklist und list: [] in die Datei",
+                  re.search(r"(?m)^  mode: blacklist\s*$", block) is not None
+                  and re.search(r"(?m)^  list: \[\]\s*$", block) is not None, block[-300:])
         cam_on(bot)
         hinstellen(bot, x + 8, y + 4, z)
         zeilen = befehl(bot, "/spawnpoint")
-        FIND.test("Mit mode: all geht jeder Befehl, auch /spawnpoint (Gegenprobe)",
+        FIND.test("Mit list: [] unter blacklist geht jeder Befehl, auch /spawnpoint (Gegenprobe)",
                   gesagt(zeilen, gesetzt), zeige(zeilen))
     finally:
-        set_option(env, "mode", "blacklist", "cam-commands")
         cam_off(bot)
+        (env.server / "plugins" / "CamFly" / "config.yml").write_text(vorher, encoding="utf-8")
+        neu_laden(env)
         console(env, f"spawnpoint {BOT_NAME} {_floor(heim[0])} {BODEN_Y + 1} {_floor(heim[2])}", pause=0.3)
         hinstellen(bot, heim[0], heim[1], heim[2])
 
@@ -20327,7 +20344,7 @@ def feuerhieb_checks(env, bot):
     try:
         # Der erste Schlag trifft ihn: Ohne das haelt cam-safety den zweiten
         # Start fuenf Sekunden lang auf.
-        set_option(env, "enabled", "false", "cam-safety")
+        set_option(env, "delay", "0", "cam-safety")
         # Auf peaceful macht der Angriff eines Mobs einem Spieler keinen
         # Schaden, und ohne Treffer brennt auch niemand.
         console(env, "difficulty easy", pause=0.3)
@@ -20342,7 +20359,7 @@ def feuerhieb_checks(env, bot):
     finally:
         console(env, "testgottmodus aus", pause=0.3)
         console(env, "difficulty peaceful", pause=0.3)
-        set_option(env, "enabled", "true", "cam-safety")
+        set_option(env, "delay", "5", "cam-safety")
         console(env, "kill @e[tag=camflyfeuerhieb]", pause=0.3)
         cam_off(bot)
         loeschen()
@@ -21537,7 +21554,7 @@ def schutzgebiet_checks(env, bot):
         return True
 
     try:
-        set_option(env, "enabled", "false", "cam-safety")
+        set_option(env, "delay", "0", "cam-safety")
         bot.chat(f"/effect give {BOT_NAME} minecraft:resistance infinite 255 true")
         time.sleep(0.5)
         console(env, "testkoerperschutz an", pause=0.3)
@@ -21567,7 +21584,7 @@ def schutzgebiet_checks(env, bot):
         cam_off(bot)
         bot.chat("/effect clear @s")
         time.sleep(0.5)
-        set_option(env, "enabled", "true", "cam-safety")
+        set_option(env, "delay", "5", "cam-safety")
         hinstellen(bot, heim[0], heim[1], heim[2])
 
 
@@ -21641,7 +21658,7 @@ def mobtreffer_checks(env, bot):
         # Vor der ersten Frage: Ein Abschnitt davor mag den Bot verletzt
         # haben, und cam-safety lehnte dann das /cam ab, mit dem cam_off
         # nachsieht.
-        set_option(env, "enabled", "false", "cam-safety")
+        set_option(env, "delay", "0", "cam-safety")
         if not FIND.test("Cam-Modus ist vor dem Test der Mob-Treffer aus", cam_off(bot), ""):
             return
         console(env, "difficulty normal", pause=0.3)
@@ -21683,7 +21700,7 @@ def mobtreffer_checks(env, bot):
         console(env, "gamerule mob_griefing true", pause=0.3)
         bot.chat("/effect clear @s")
         time.sleep(0.5)
-        set_option(env, "enabled", "true", "cam-safety")
+        set_option(env, "delay", "5", "cam-safety")
         hinstellen(bot, heim[0], heim[1], heim[2])
 
 
@@ -21728,7 +21745,7 @@ def schlaeger_checks(env, bot):
 
     try:
         # Vor der ersten Frage, siehe mobtreffer_checks.
-        set_option(env, "enabled", "false", "cam-safety")
+        set_option(env, "delay", "0", "cam-safety")
         if not FIND.test("Cam-Modus ist vor dem Test des Schlaegers aus", cam_off(bot), ""):
             return
         bot.chat(f"/effect give {BOT_NAME} minecraft:resistance infinite 255 true")
@@ -21780,7 +21797,7 @@ def schlaeger_checks(env, bot):
         console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
         bot.chat("/effect clear @s")
         time.sleep(0.5)
-        set_option(env, "enabled", "true", "cam-safety")
+        set_option(env, "delay", "5", "cam-safety")
         hinstellen(bot, heim[0], heim[1], heim[2])
 
 
@@ -21803,7 +21820,7 @@ def fuehrung_kette_checks(env, bot):
     try:
         # Vor der ersten Frage, siehe mobtreffer_checks. invite-cooldown-seconds
         # steht auf dem Testserver ohnehin auf 0.
-        set_option(env, "enabled", "false", "cam-safety")
+        set_option(env, "delay", "0", "cam-safety")
         if not FIND.test("Cam-Modus ist vor dem Test der Fuehrungskette aus", cam_off(bot), ""):
             return
         zuschauer.start()
@@ -21845,7 +21862,7 @@ def fuehrung_kette_checks(env, bot):
         cam_off(dritter)
         zuschauer.stop()
         dritter.stop()
-        set_option(env, "enabled", "true", "cam-safety")
+        set_option(env, "delay", "5", "cam-safety")
         hinstellen(bot, heim[0], heim[1], heim[2])
 
 
@@ -21871,7 +21888,7 @@ def umgebung_checks(env, bot):
     rx, rz = _floor(x) + 6, _floor(z)
     try:
         # Vor der ersten Frage, siehe mobtreffer_checks.
-        set_option(env, "enabled", "false", "cam-safety")
+        set_option(env, "delay", "0", "cam-safety")
         if not FIND.test("Cam-Modus ist vor dem Test der Umgebung aus", cam_off(bot), ""):
             return
         console(env, "difficulty normal", pause=0.3)
@@ -21897,7 +21914,7 @@ def umgebung_checks(env, bot):
         console(env, "difficulty peaceful", pause=0.3)
         bot.chat("/effect clear @s")
         time.sleep(0.5)
-        set_option(env, "enabled", "true", "cam-safety")
+        set_option(env, "delay", "5", "cam-safety")
         hinstellen(bot, heim[0], heim[1], heim[2])
 
 
@@ -21910,14 +21927,16 @@ BEDROCK_NAME = ".CamFlyBedrock"
 def bedrock_checks(env, bot):
     """bedrock: Was Bedrock-Spieler bekommen, wo Bedrock etwas nicht kann.
 
-    Voreingestellt steht apply-to: bedrock, name-prefix ".", menu: mixed,
-    invitation-forms, chat-commands, glow-particle: end_rod und follow-view:
-    camera da -
-    nachgesehen in der Datei, die das Plugin mitbringt. Fenster von Bedrock
-    gibt es nur mit Geyser oder Floodgate; die hat der Testserver nicht, und
-    der Bot spielt auf Java. Geprueft wird deshalb mit apply-to: all, unter
-    dem die Anpassungen auch fuer ihn gelten - das Menue ist dann die Truhe
-    mit der Auswahl, wie auf Bedrock ohne Fenster.
+    Voreingestellt steht name-prefix ".", menu: mixed, invitation-forms,
+    glow-particle: end_rod und follow-view: camera da - nachgesehen in der
+    Datei, die das Plugin mitbringt. apply-to steht nicht darin: zum
+    Ausprobieren, ohne Eintrag bedrock, wie mirror-damage.debug; die Befehle
+    hinter den Knoepfen im Chat (bis chat-commands) sind fest an. Fenster von
+    Bedrock gibt es nur mit Geyser oder Floodgate; die hat der Testserver
+    nicht, und der Bot spielt auf Java. Geprueft wird deshalb mit apply-to:
+    all, das der Test unter bedrock einfuegt und unter dem die Anpassungen
+    auch fuer ihn gelten - das Menue ist dann die Truhe mit der Auswahl, wie
+    auf Bedrock ohne Fenster.
 
     Mit apply-to: bedrock merkt der Java-Bot nichts: Die Action-Bar nennt
     die Taste ("or /cam"), hinter den Knoepfen von /cam spot list steht
@@ -22013,19 +22032,19 @@ def bedrock_checks(env, bot):
     zuschauer = BotClient(env, name=ZUSCHAUER_NAME)
     punkt = BotClient(env, name=BEDROCK_NAME)
     try:
-        FIND.test("Voreingestellt steht bedrock mit apply-to: bedrock, name-prefix \".\", menu: mixed, "
-                  "invitation-forms, chat-commands, glow-particle: end_rod und follow-view: camera da",
-                  re.search(r"(?m)^bedrock:\s*\n(?:\s*#.*\n)*\s*apply-to:\s*bedrock\s*\n"
-                            r"(?:\s*#.*\n)*\s*name-prefix:\s*\"\.\"\s*\n"
+        FIND.test("Voreingestellt steht bedrock mit name-prefix \".\", menu: mixed, "
+                  "invitation-forms, glow-particle: end_rod und follow-view: camera da, ohne apply-to "
+                  "und chat-commands",
+                  re.search(r"(?m)^bedrock:\s*\n(?:\s*#.*\n)*\s*name-prefix:\s*\"\.\"\s*\n"
                             r"(?:\s*#.*\n)*\s*menu:\s*mixed\s*\n"
                             r"(?:\s*#.*\n)*\s*invitation-forms:\s*true\s*\n"
-                            r"(?:\s*#.*\n)*\s*chat-commands:\s*true\s*\n"
                             r"(?:\s*#.*\n)*\s*glow-particle:\s*end_rod\s*\n"
-                            r"(?:\s*#.*\n)*\s*follow-view:\s*camera\s*$", quelle_config(env)) is not None, "")
+                            r"(?:\s*#.*\n)*\s*follow-view:\s*camera\s*$", quelle_config(env)) is not None
+                  and re.search(r"(?m)^\s*(apply-to|chat-commands):", quelle_config(env)) is None, "")
         spots_loeschen(bot, "Grundstein")
         hinstellen(bot, x, y, z)
 
-        # --- apply-to: bedrock - der Java-Bot merkt nichts ---
+        # --- ohne apply-to, also bedrock - der Java-Bot merkt nichts ---
         an, zeilen = start_zeilen(bot)
         FIND.test("apply-to: bedrock - die Action-Bar des Java-Bots nennt die Taste",
                   an and gesagt(zeilen, r"or /cam to leave"), zeige(zeilen[-3:]))

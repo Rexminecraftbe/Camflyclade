@@ -65,7 +65,7 @@ public final class ArmorWear {
      *         this hit does not wear armour at all
      */
     public static int wearMirrored(Player owner, ItemStack[] armor, double damage,
-                                   DamageSource source, boolean respectUnbreaking) {
+                                   DamageSource source) {
         if (armor == null || damage <= 0 || owner.getGameMode() == GameMode.CREATIVE) {
             return 0;
         }
@@ -74,14 +74,14 @@ public final class ArmorWear {
         if (type != null && DamageTypeTags.DAMAGES_HELMET.isTagged(type)) {
             // A falling anvil first lands on the helmet alone, and only what is
             // left of it, a quarter less, reaches the rest of the armour.
-            hurtPieces(owner, armor, HELMET_ONLY, pointsFor(damage), type, respectUnbreaking);
+            hurtPieces(owner, armor, HELMET_ONLY, pointsFor(damage), type);
             forArmor = damage * 0.75;
         }
         if (type != null && DamageTypeTags.BYPASSES_ARMOR.isTagged(type)) {
             return 0;
         }
         int points = pointsFor(forArmor);
-        hurtPieces(owner, armor, EVERY_PIECE, points, type, respectUnbreaking);
+        hurtPieces(owner, armor, EVERY_PIECE, points, type);
         return points;
     }
 
@@ -94,26 +94,26 @@ public final class ArmorWear {
      * @return the durability points every piece was asked to give up
      */
     public static int wearFixed(Player owner, ItemStack[] armor, int points,
-                                DamageSource source, boolean respectUnbreaking) {
+                                DamageSource source) {
         if (armor == null || points <= 0 || owner.getGameMode() == GameMode.CREATIVE) {
             return 0;
         }
         DamageType type = source == null ? null : source.getDamageType();
-        hurtPieces(owner, armor, EVERY_PIECE, points, type, respectUnbreaking);
+        hurtPieces(owner, armor, EVERY_PIECE, points, type);
         return points;
     }
 
     private static void hurtPieces(Player owner, ItemStack[] armor, int[] slots, int points,
-                                   DamageType type, boolean respectUnbreaking) {
+                                   DamageType type) {
         for (int slot : slots) {
             if (slot < armor.length) {
-                hurtPiece(owner, armor, slot, points, type, respectUnbreaking);
+                hurtPiece(owner, armor, slot, points, type);
             }
         }
     }
 
     private static void hurtPiece(Player owner, ItemStack[] armor, int slot, int points,
-                                  DamageType type, boolean respectUnbreaking) {
+                                  DamageType type) {
         ItemStack piece = armor[slot];
         if (piece == null || piece.getType().isAir()) {
             return;
@@ -143,9 +143,7 @@ public final class ArmorWear {
             return;
         }
 
-        int loss = respectUnbreaking
-                ? afterUnbreaking(points, piece.getEnchantmentLevel(Enchantment.UNBREAKING))
-                : points;
+        int loss = afterUnbreaking(points, piece.getEnchantmentLevel(Enchantment.UNBREAKING));
         if (loss <= 0) {
             return;
         }

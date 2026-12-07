@@ -66,7 +66,7 @@ import static de.elia.cameraplugin.menu.MenuSorts.*;
  * gets in or out - in camera mode as well, where every other window stays
  * shut.</p>
  *
- * <p>With {@code menu.live-update} a page that is open shows what changes
+ * <p>A page that is open shows what changes
  * while it is - an invitation that comes, a player who comes close, how long
  * somebody is in camera mode - without being opened anew: it is drawn anew in
  * the same window by itself, see {@link #refresh}, the lists in the order they
@@ -250,7 +250,7 @@ public final class CamMenu implements Listener, PluginPart {
      * One window of the menu, and what each of its slots does when clicked.
      *
      * <p>While it is open, it is drawn anew in place - by itself every
-     * {@link #every} with {@code menu.live-update}, and after a click that
+     * {@link #every}, and after a click that
      * changes what it shows -: the same window, emptied and filled again, so
      * that only what changed reaches the client and nothing flickers.</p>
      */
@@ -400,11 +400,9 @@ public final class CamMenu implements Listener, PluginPart {
     // ------------------------------------------------------------------ live
 
     /**
-     * Starts drawing the open pages anew by themselves, with
-     * {@code menu.live-update}: each where it waited long enough - see
-     * {@link #EVERY_SECOND} and {@link #EVERY_FIVE_SECONDS} -, as it stands
-     * then, in the window that is open. The setting is read each time, so a
-     * reload switches it on and off.
+     * Starts drawing the open pages anew by themselves: each where it waited
+     * long enough - see {@link #EVERY_SECOND} and {@link #EVERY_FIVE_SECONDS} -,
+     * as it stands then, in the window that is open.
      */
     @Override
     public void start() {
@@ -427,9 +425,6 @@ public final class CamMenu implements Listener, PluginPart {
      * failing every second.
      */
     void refresh() {
-        if (!settings.menu().liveUpdate()) {
-            return;
-        }
         long now = System.currentTimeMillis();
         for (Player player : Bukkit.getOnlinePlayers()) {
             Page page = openPage(player);

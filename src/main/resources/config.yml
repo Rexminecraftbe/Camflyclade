@@ -75,7 +75,8 @@ camera-mode:
   # Gebiete nur beim Start, nicht im Flug und nicht hinter Portalen).
   border-mode: barrier
 
-  # Block der Wand: barrier ist unsichtbar, glass zeigt sie (Luft oder ein Block, durch den man durchkommt, z. B. Wasser oder Gras = keine Grenze)
+  # Block der Wand: barrier ist unsichtbar, glass zeigt sie. Nur ein Block, durch den man nicht durchkommt - Luft,
+  # Wasser oder Gras wären keine Wand, dafür nimmt das Plugin barrier und sagt es in der Konsole.
   # Ganze Blöcke bleiben stehen, Luft und halbe Blöcke (Stufen, Zäune, Tropfstein ...) werden ersetzt.
   # Die Wand steht nur, wo die Kamera hinkommt: bei einem See z. B. an der Oberfläche, nicht am Grund und nicht im Fels.
   border-block: barrier
@@ -286,7 +287,7 @@ body:
   # Der Wärter hält sich nur auf Paper daran, auf Spigot greift er den Körper an, wenn er ihn riecht.
   mob-target: false
 
-  # Reichweite in Blöcken für mob-target: custom (0 = kein Mob, höchstens 64 wie der weiteste Mob in Vanilla)
+  # Reichweite in Blöcken für mob-target: custom (1 bis 64, so weit wie der weiteste Mob in Vanilla)
   mob-target-radius: 16.0
 
 # Fluggeschwindigkeit im Cam-Modus (1 = normal, wie im Kreativmodus)
@@ -443,9 +444,9 @@ cam-list:
 # Statistik: wie oft jemand im Cam-Modus war, wie lange und wie weit die Kamera insgesamt geflogen ist, beides im
 # Schnitt pro Flug (eine Zeile), der längste Flug und die längste Strecke in einem Flug, wie weit die Kamera höchstens
 # vom Körper weg war und seit wann gezählt wird. Der weiteste Abstand steht nur da, wenn max-distance die Kamera nicht
-# hält: bei camera-mode.max-distance-mode: false, oder bei fixed mit einer Wand, die niemanden aufhält (z. B.
-# border-block: air). Mit fester Grenze oder Funksignal kommt fast jeder einmal bis max-distance - beim Signal in
-# freier Luft, und weiter nur in den paar Sekunden von signal.lost-seconds -, und bei allen stünde etwa dieselbe Zahl.
+# hält: bei camera-mode.max-distance-mode: false. Mit fester Grenze oder Funksignal kommt fast jeder einmal bis
+# max-distance - beim Signal in freier Luft, und weiter nur in den paar Sekunden von signal.lost-seconds -, und bei
+# allen stünde etwa dieselbe Zahl.
 # "Gezählt seit" ist der Beginn des ersten Flugs, der zählt - nach /cam stats reset der des nächsten. Wer schon vor
 # dieser Version Flüge in der Statistik hatte, bekommt die Zeile erst nach einem Reset: Wann sein erster war, steht
 # nirgends.
@@ -458,6 +459,9 @@ cam-list:
 #                                ihn vorher mit /cam stop. Im Menü: Umschalt-Klick auf einen Kopf in der Statistik
 #                                der anderen.
 #   /cam stats player <Name>   = die eines anderen (wer das darf, sagt view-others)
+# Bei einem Follower von /cam follow zählt der Weg, den der Leader seine Kamera mitnimmt, wie geflogen - mit und ohne
+# follow.guide-view. Das Nachholen, wenn der Leader springt (zu einem Spot, mit /cam resume), zählt nie: Ein Sprung ist
+# kein Flug.
 # Gezählt wird ein Cam-Modus, wenn er endet und mindestens min-seconds lief. Gespeichert wird in
 # plugins/CamFly/playerdata/stats/<UUID>.yml, zusammen mit dem Ladestand des Akkus, der Wartezeit (cooldown), den
 # Aussichtspunkten, den eigenen Einstellungen und dem Ende des letzten Flugs für /cam resume (diese bei
@@ -475,12 +479,6 @@ statistics:
   # Versehen gestartet, oder der Körper wurde gleich getroffen - zählte sonst als Flug und drückte den Schnitt.
   # Im Flug zählt /cam stats ihn erst mit, wenn er so lange läuft (Text: stats-flying-uncounted).
   min-seconds: 5
-  # Ob bei einem Follower von /cam follow der Weg zählt, den der Leader seine Kamera mitnimmt: in der geflogenen
-  # Strecke, im Schnitt, in der längsten Strecke und im weitesten Abstand zum Körper - mit und ohne follow.guide-view.
-  # Das Nachholen, wenn der Leader springt (zu einem Spot, mit /cam resume), zählt nie - ein Sprung ist kein Flug.
-  # Die Zeit zählt immer: Er ist ja im Cam-Modus. Der Leader selbst fliegt und zählt wie sonst auch.
-  # false = nur, was er selbst fliegt
-  count-follow-distance: true
   # AFK-Zeit nicht mitzählen: Tut jemand im Cam-Modus afk-seconds lang nichts - fliegt nicht, sieht sich nicht um,
   # dreht nicht am Mausrad, wie bei afk-end -, zählt die Zeit danach nicht mehr mit, bis er wieder etwas tut: nicht
   # in der Zeit im Cam-Modus, im Schnitt und im längsten Flug. So zählt eine Kamera, die stundenlang irgendwo
@@ -581,14 +579,12 @@ start-cost:
 
 # Partikel um den Spieler im Cam-Modus (er selbst sieht sie nicht, nur andere)
 camera-particles:
-  # Partikel an (true) oder aus (false)
-  enabled: true
   # Welche Partikel, z. B. soul_fire_flame, flame, end_rod oder heart
   # (nur Partikel ohne Zusatzangaben, also keine dust- oder Block-Partikel)
   particle: soul_fire_flame
   # Höhe über den Füßen in Blöcken
   height: 0.2
-  # Partikel pro Tick, Kommazahl mit Punkt: 0.5 = jeden zweiten Tick eins (0 = aus, höchstens 100)
+  # Partikel pro Tick, Kommazahl mit Punkt: 0.5 = jeden zweiten Tick eins (0 = keine Partikel, höchstens 100)
   particles-per-tick: 1
   # Wie weit die Partikel um den Punkt streuen, in Blöcken (0 = alle auf einem Punkt)
   spread: 0.0
@@ -615,6 +611,9 @@ camera-head:
 # geteilt ist, dann die, denen er angeboten ist, oder nach Name oder Nähe. Den Namen eines neuen Aussichtspunkts schreibt
 # man nach dem Klick in den Chat (abbrechen mit cancel), lesen tut ihn niemand sonst. Im Menü landet nichts im Inventar
 # und nichts kommt heraus, auch nicht im Cam-Modus, wo sonst jedes Fenster zu bleibt. Texte: menu-... in der Sprachdatei.
+# Offene Seiten aktualisieren sich von selbst - jede Sekunde, die Listen der Admin-Seite mit Spielern, die offline sein
+# können, alle fünf Sekunden. Solange eine Liste offen ist, bleibt ihre Reihenfolge: Neues kommt hinten dazu, und was
+# wegfällt, bleibt grau an seinem Platz (Text: menu-gone), bis man etwas anklickt oder die Liste neu öffnet.
 menu:
   # Wie die Spieler an back, resume, spot, follow, photo, time, weather, nightvision und stats kommen:
   #   menu    = nur über das Menü - die Befehle sagen, dass es dafür /cam menu gibt (Text: menu-only; ist die Sache
@@ -771,18 +770,6 @@ menu:
     back:
       item: arrow
       slot: 22
-  # Offene Seiten des Menüs aktualisieren sich von selbst, ohne dass man es neu öffnen muss: Einladungen und Follower
-  # beim Folgen, wer in der Nähe ist und wie weit weg, neue Angebote und Likes bei den Aussichtspunkten, wer im Cam-Modus
-  # ist und seit wann, Sperren, die ablaufen ... - jede Sekunde, die Listen der Admin-Seite mit Spielern, die offline
-  # sein können (Spieler, Punkte aller, Folgen), alle fünf Sekunden. Was man selbst gerade einstellt (Sperren und
-  # Einschränkungen), bleibt, wie man es lässt.
-  # Damit nichts unter der Maus wegrutscht: Solange eine Liste offen ist, bleibt ihre Reihenfolge, auch beim Blättern -
-  # Neues kommt hinten dazu, und was wegfällt, bleibt grau an seinem Platz (Text: menu-gone), bis man etwas anklickt
-  # oder die Liste neu öffnet. Neu sortiert wird beim Wechsel des Reiters oder der Sortierung. Ein Klick auf einen
-  # Platz, auf dem sich eben erst von selbst etwas geändert hat, zählt eine Dreiviertelsekunde lang nicht - er war für
-  # das gedacht, was vorher dort stand.
-  # false = die Seiten bleiben, wie sie beim Öffnen waren (nach einem eigenen Klick zeigen sie trotzdem den neuen Stand).
-  live-update: true
 
 # Den Cam-Modus mit der Taste zum Tauschen der Hände beenden (voreingestellt F), wie mit /cam.
 # Geht mit leeren Händen. Hat ein Spieler die Taste anders belegt, gilt seine - und der Hinweis
@@ -804,14 +791,13 @@ exit-click-guard:
 
 # Bedrock-Spieler (über Geyser, mit oder ohne Floodgate): Was Bedrock nicht kann - klickbare Knöpfe im Chat, Rechts-
 # und Shift-Klick in einem Fenster, den Leuchtumriss, die Taste F -, bekommen sie auf einem anderen Weg. Rechte gibt
-# und nimmt das keine, es ändert nur, wie etwas aussieht und wie man hinkommt.
+# und nimmt das keine, es ändert nur, wie etwas aussieht und wie man hinkommt. Java-Spieler merken nichts davon.
+# Hinter jedem Knopf im Chat (Spots, Einladungen, /cam list, /cam trail) steht für sie der Befehl, den er ausführt - im
+# Chat von Bedrock kann man nicht klicken (Text: bedrock-chat-command). Bei menu.access: menu stehen hinter einer
+# Einladung und einem angebotenen Spot statt der Knöpfe, dass man im Menü antwortet (Text: bedrock-chat-menu).
+# Zum Ausprobieren ohne Bedrock-Gerät gilt das alles mit einer Zeile apply-to: all hier im Abschnitt auch für
+# Java-Spieler (Fenster von Bedrock gibt es trotzdem nur auf Bedrock, Java-Spieler bekommen die Auswahl in der Truhe).
 bedrock:
-  # Für wen das gilt:
-  #   bedrock = nur für Bedrock-Spieler - Java-Spieler merken nichts davon
-  #   all     = für alle, auch für Java-Spieler - zum Ausprobieren ohne Bedrock-Gerät (Fenster von Bedrock gibt es
-  #             trotzdem nur auf Bedrock; Java-Spieler bekommen die Auswahl in der Truhe)
-  #   false   = für niemanden
-  apply-to: bedrock
   # Woran ein Bedrock-Spieler erkannt wird, das Sicherste zuerst: Geyser oder Floodgate auf diesem Server sagen es
   # (auch bei einem Konto, das mit einem Java-Konto verknüpft ist), sonst die UUID, die Floodgate vergibt (sie beginnt
   # mit 00000000-0000-0000-, auch wenn Floodgate nur auf dem Proxy liegt), und zuletzt dieser Anfang des Namens - wie
@@ -836,10 +822,6 @@ bedrock:
   # Ein angebotener Spot und eine Einladung zum Folgen kommen zusätzlich als Fenster mit Annehmen und Ablehnen
   # (Texte: bedrock-form-...). Nur mit Geyser oder Floodgate auf diesem Server; die Nachricht im Chat kommt so oder so.
   invitation-forms: true
-  # Hinter jedem Knopf im Chat (Spots, Einladungen, /cam list, /cam trail) steht der Befehl, den er ausführt - im Chat
-  # von Bedrock kann man nicht klicken (Text: bedrock-chat-command). Bei menu.access: menu stehen hinter einer Einladung
-  # und einem angebotenen Spot statt der Knöpfe, dass man im Menü antwortet (Text: bedrock-chat-menu).
-  chat-commands: true
   # Bedrock zeigt den Leuchtumriss (camera-mode.glowing-outline) nicht. Bedrock-Spieler sehen statt dessen einen Umriss
   # aus diesen Partikeln an den Kanten des Spielers, solange er leuchtet - Namen wie bei camera-particles.particle.
   # false = kein Umriss
@@ -1455,8 +1437,7 @@ afk-end:
 # und eine Zeile in der Action-Bar (Texte: end-warning-time-limit, end-warning-battery).
 # Wann afk-end warnt, steht dort unter warning-percent.
 end-warning:
-  enabled: true
-  # Bei wie vielen Sekunden Rest gewarnt wird, z. B. [60, 30, 10] ([] = nie)
+  # Bei wie vielen Sekunden Rest gewarnt wird, z. B. [60, 30, 10] ([] = keine Warnung)
   # Nur, wenn die Zeit dort hinunter läuft: Wer mit 20 Sekunden Akku startet, bekommt die 30 nicht mehr.
   seconds: [30, 10]
 
@@ -1466,11 +1447,9 @@ body-alarm:
   # Mobs, die hinter dem Körper her sind. Das gibt es nur bei body.mob-target: vanilla oder custom,
   # bei false greift kein Mob den Körper an, und es kommt kein Alarm.
   mobs: true
-  # Andere Spieler, die dem Körper näher kommen als player-radius
-  # (nicht die im Cam-Modus, keine Zuschauer und keine, die der Spieler nicht sehen kann, z. B. durch Vanish)
-  players: false
-  # Wie nah ein Spieler kommen muss, in Blöcken (höchstens 64)
-  player-radius: 10.0
+  # Andere Spieler, die dem Körper näher kommen als so viele Blöcke, z. B. 10 (0 = kein Alarm, höchstens 64).
+  # Nicht die im Cam-Modus, keine Zuschauer und keine, die der Spieler nicht sehen kann, z. B. durch Vanish.
+  player-radius: 0.0
   # Sekunden zwischen zwei Alarmen
   cooldown: 5
 
@@ -1496,12 +1475,11 @@ start-delay:
   # Wie lange, in Sekunden (1 bis 60)
   seconds: 3
 
-# Kein Cam-Modus direkt nach erlittenem Schaden (und mit nearby-players nicht neben einem anderen Spieler)
+# Kein Cam-Modus direkt nach erlittenem Schaden (und mit nearby-radius nicht neben einem anderen Spieler)
 cam-safety:
-  enabled: true
-  # Wartezeit nach dem letzten Schaden in Sekunden
+  # Wartezeit nach dem letzten Schaden in Sekunden (0 = keine)
   delay: 5
-  # Auch nach ausgeteiltem Schaden warten, damit niemand mitten im Kampf in den Cam-Modus flüchtet.
+  # Auch nach ausgeteiltem Schaden warten (so lange wie delay), damit niemand mitten im Kampf in den Cam-Modus flüchtet.
   # Pfeile, Dreizacke und andere Geschosse des Spielers zählen mit; Rüstungsständer und Mannequins zählen nie.
   after-attack:
     # Nach einem Treffer auf einen anderen Spieler (auch auf seinen Körper im Cam-Modus)
@@ -1510,15 +1488,12 @@ cam-safety:
     mobs: false
     # Nach einem Treffer auf etwas Friedliches: Tiere, Dorfbewohner, Golems und NPCs anderer Plugins (z. B. Citizens)
     friendly: false
-  # Kampfsperre nach Nähe: kein Start, solange ein anderer Spieler näher ist als nearby-radius - so flüchtet niemand
-  # in den Cam-Modus, wenn ein Gegner neben ihm steht, auch bevor der erste Schlag gefallen ist.
-  # Die Meldung sagt, von wem man wie weit weg muss: nearby-radius und wie viele Blöcke noch fehlen
-  # (Text: cam-nearby-player). Es zählen keine Spieler im Cam-Modus, keine
-  # Zuschauer, keine NPCs anderer Plugins (z. B. Citizens) und keine, die der Spieler nicht sehen kann (z. B. durch Vanish).
-  # Gilt nur mit enabled: true oben; wer nur diese Sperre will, stellt delay auf 0.
-  nearby-players: false
-  # Wie weit ein anderer Spieler mindestens weg sein muss, in Blöcken (höchstens 64, 0 = keine Sperre)
-  nearby-radius: 16.0
+  # Kampfsperre nach Nähe: kein Start, solange ein anderer Spieler näher ist als so viele Blöcke, z. B. 16
+  # (0 = keine Sperre, höchstens 64) - so flüchtet niemand in den Cam-Modus, wenn ein Gegner neben ihm steht, auch
+  # bevor der erste Schlag gefallen ist. Die Meldung sagt, von wem man wie weit weg muss und wie viele Blöcke noch
+  # fehlen (Text: cam-nearby-player). Es zählen keine Spieler im Cam-Modus, keine Zuschauer, keine NPCs anderer
+  # Plugins (z. B. Citizens) und keine, die der Spieler nicht sehen kann (z. B. durch Vanish).
+  nearby-radius: 0.0
 
 # Wo der Cam-Modus erlaubt ist
 cam-area:
@@ -1528,9 +1503,6 @@ cam-area:
   #   always = beim Start und im Flug - an der Grenze geht es nicht weiter (wie, sagt camera-mode.border-mode)
   level: always
 
-  # Biom-Liste beachten
-  biomes-enabled: true
-
   # Verbotene Biome ([] = keine)
   forbidden-biomes:
     - lush_caves
@@ -1538,25 +1510,16 @@ cam-area:
     - deep_dark
     - sulfur_caves
 
-  # Struktur-Listen beachten
-  structures-enabled: false
-
-  # Verbotene Strukturen, in zwei Listen (jede Struktur nur in eine Liste, sonst wird sie ignoriert):
+  # Verbotene Strukturen, in zwei Listen (jede Struktur nur in eine Liste, sonst wird sie ignoriert; [] = keine):
   #   -box        = der ganze Bereich der Struktur, lückenlos   (für kompakte Bauten)
   #   -components = nur die einzelnen Bauteile, dazwischen frei  (für weitläufige Bauten wie die Netherfestung)
+  # Zum Beispiel:
+  #   forbidden-structures-box: [monument, swamp_hut, pillager_outpost]
+  #   forbidden-structures-components: [mansion, fortress, ancient_city, trial_chambers, bastion_remnant, end_city]
   # Eine Struktur, die erst nach dem Erzeugen der Welt gesetzt wird (von Hand oder von einem Plugin), zählt erst nach
   # /cam reload.
-  forbidden-structures-box:
-    - monument
-    - swamp_hut
-    - pillager_outpost
-  forbidden-structures-components:
-    - mansion
-    - fortress
-    - ancient_city
-    - trial_chambers
-    - bastion_remnant
-    - end_city
+  forbidden-structures-box: []
+  forbidden-structures-components: []
 
   # Dimensionen, in denen der Cam-Modus erlaubt ist (Eigene Dimensionen von Plugins oder Datenpacks sperrt diese Liste nie.)
   dimensions:
@@ -1564,12 +1527,9 @@ cam-area:
     nether: false
     end: false
 
-  # Welten-Liste beachten
-  worlds-enabled: false
-
   # Verbotene Welten nach ihrem Namen - für eigene Welten wie eine Lobby oder eine Eventwelt, die dimensions
   # nicht auseinanderhält. Der Name wie der Ordner der Welt, z. B. [lobby, event, world_nether] ([] = keine)
-  forbidden-worlds: [lobby]
+  forbidden-worlds: []
 
 # Portale im Cam-Modus. In der anderen Welt zählt max-distance ab dem Portal. Bei cam-area.level: always wird man
 # zurückgeschickt, wenn man drüben in einem verbotenen Gebiet landet. Ein Portal, das in ein verbotenes Biom oder eine
@@ -1612,9 +1572,8 @@ teleports:
 # Text: cam-command-blocked. /cam geht immer.
 cam-commands:
   # Welche Befehle im Cam-Modus gehen:
-  #   blacklist = alle außer denen in list
+  #   blacklist = alle außer denen in list - mit list: [] alle, ohne Ausnahme
   #   whitelist = nur /cam und die in list
-  #   all       = alle, ohne Ausnahme (wie früher)
   mode: blacklist
 
   # Befehle ohne /, auch mit Unterbefehl wie "plot claim". Ihre Aliase zählen mit, und ebenso die Form mit
@@ -1646,7 +1605,7 @@ mirror-damage:
   #   false = nein, voller Schaden wie ohne Rüstung
   damage-counts-armor: true
 
-  # Abnutzung der Rüstung des Spielers:
+  # Abnutzung der Rüstung des Spielers (Haltbarkeit/Unbreaking senkt sie wie in Vanilla):
   #   mirror = wie beim echten Treffer
   #   custom = feste Punkte (custom-armor-damage)
   #   false  = keine Abnutzung
@@ -1654,9 +1613,6 @@ mirror-damage:
 
   # Haltbarkeitspunkte pro Treffer für custom (0 = keine)
   custom-armor-damage: 1
-
-  # Unbreaking (Haltbarkeit) senkt die Abnutzung wie in Vanilla
-  respect-unbreaking: true
 
   # Rückstoß für den Spieler, unabhängig vom Schaden
   knockback: true

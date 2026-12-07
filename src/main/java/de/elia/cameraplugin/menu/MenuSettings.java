@@ -24,8 +24,6 @@ public final class MenuSettings {
     private final Map<MenuButton, Integer> menuSlots = new EnumMap<>(MenuButton.class);
     /** The same for the admin page, {@code menu.admin-buttons}. */
     private final Map<AdminButton, MenuIcon> adminIcons = new EnumMap<>(AdminButton.class);
-    /** Whether the pages of the menu that are open are drawn anew by themselves, {@code menu.live-update}. */
-    private boolean menuLiveUpdate;
     private final Map<AdminButton, Integer> adminSlots = new EnumMap<>(AdminButton.class);
 
     /**
@@ -37,7 +35,6 @@ public final class MenuSettings {
         adminAccess = readMenuAccess(config, "menu.admin-access");
         readButtons(config, messages, "menu.buttons", MenuButton.values(), menuIcons, menuSlots);
         readButtons(config, messages, "menu.admin-buttons", AdminButton.values(), adminIcons, adminSlots);
-        menuLiveUpdate = config.getBoolean("menu.live-update", true);
     }
 
     /** Reads how something is got at, the values menu, both, command and false. */
@@ -103,11 +100,6 @@ public final class MenuSettings {
 
     public MenuAccess adminAccess() {
         return adminAccess;
-    }
-
-    /** Whether the pages of the menu that are open are drawn anew by themselves, as things change. */
-    public boolean liveUpdate() {
-        return menuLiveUpdate;
     }
 
     /** What a button of the main page of the menu shows. */

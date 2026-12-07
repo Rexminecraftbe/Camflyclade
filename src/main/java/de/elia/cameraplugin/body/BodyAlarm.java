@@ -28,9 +28,9 @@ import java.util.UUID;
  *
  * <p>Two things set it off. A mob that is after the body - which only happens
  * while {@code body.mob-target} sends mobs after it; in its mode
- * {@code false} no mob is, and the alarm has nothing to say about them. And,
- * with {@code body-alarm.players}, another player coming closer than
- * {@code player-radius}: not one in camera mode, who cannot touch a body, nor
+ * {@code false} no mob is, and the alarm has nothing to say about them. And
+ * another player coming closer than {@code body-alarm.player-radius}, unless
+ * that is 0: not one in camera mode, who cannot touch a body, nor
  * a spectator, nor one the camera player cannot see - a player hidden by a
  * vanish plugin is not given away.</p>
  *

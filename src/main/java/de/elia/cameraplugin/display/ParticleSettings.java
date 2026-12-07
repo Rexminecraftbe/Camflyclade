@@ -19,8 +19,13 @@ public final class ParticleSettings {
      */
     private static final double MAX_PARTICLES_PER_TICK = 100.0;
 
-    /** Whether the particles are switched on, {@code camera-particles.enabled}. */
-    private boolean particlesEnabled;
+    /**
+     * The switch of the particles, until {@code particles-per-tick: 0} said
+     * the same. The update of the file takes it out; only a file it could not
+     * change still has it, and is read as it was written.
+     */
+    public static final String OLD_SWITCH = "camera-particles.enabled";
+
     /** Which particle it is, {@code camera-particles.particle}. */
     private Particle particleType;
     private double particleHeight;
@@ -34,21 +39,19 @@ public final class ParticleSettings {
      * and noted in the reader, see {@link ConfigReader#getWarnings()}.
      */
     public ParticleSettings(ConfigReader config, Messages messages) {
-        particlesEnabled = config.getBoolean("camera-particles.enabled", true);
         particleType = SettingValues.particle(config, messages, "camera-particles.particle", Particle.SOUL_FIRE_FLAME);
         particleHeight = config.getDouble("camera-particles.height", 0.2);
         particlesPerTick = config.getDouble("camera-particles.particles-per-tick", 1.0, 0.0,
                 MAX_PARTICLES_PER_TICK);
         particleSpread = config.getDouble("camera-particles.spread", 0.0, 0.0);
+        if (!config.getBoolean(OLD_SWITCH, true)) {
+            particlesPerTick = 0.0;
+        }
     }
 
-    /**
-     * Whether a camera player gets particles at all: switched off by
-     * {@code camera-particles.enabled: false}, and just as well by
-     * {@code particles-per-tick: 0}.
-     */
+    /** Whether a camera player gets particles at all: not with {@code particles-per-tick: 0}. */
     public boolean enabled() {
-        return particlesEnabled && particlesPerTick > 0;
+        return particlesPerTick > 0;
     }
 
     public Particle type() {

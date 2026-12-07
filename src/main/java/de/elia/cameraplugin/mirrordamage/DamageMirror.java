@@ -398,11 +398,11 @@ public final class DamageMirror implements Listener {
         // The server wears the armour down out of the very damage it deals, and
         // that number is the only one it can use. It is therefore left to do the
         // wear in the one case where its number is the right one anyway: the
-        // real hit, mirrored, with the Unbreaking enchantment counting. In every
+        // real hit, mirrored. In every
         // other case the armour is swapped for copies, the server wears those
         // out, and the real pieces get the wear their own mode asks for.
         boolean serverWearsArmor = settings.mirrorDamage().armorDamageMode() == ArmorDamageMode.MIRROR
-                && settings.mirrorDamage().respectsUnbreaking() && amount == rawDamage;
+                && amount == rawDamage;
         ItemStack[] saved = null;
         if (!serverWearsArmor) {
             // Copies protect exactly like the originals, so the player takes
@@ -608,10 +608,8 @@ public final class DamageMirror implements Listener {
     private int wearArmor(Player owner, ItemStack[] armor, double rawDamage,
                           org.bukkit.damage.DamageSource source) {
         return switch (settings.mirrorDamage().armorDamageMode()) {
-            case MIRROR -> ArmorWear.wearMirrored(owner, armor, rawDamage, source,
-                    settings.mirrorDamage().respectsUnbreaking());
-            case CUSTOM -> ArmorWear.wearFixed(owner, armor, settings.mirrorDamage().customArmorDamage(), source,
-                    settings.mirrorDamage().respectsUnbreaking());
+            case MIRROR -> ArmorWear.wearMirrored(owner, armor, rawDamage, source);
+            case CUSTOM -> ArmorWear.wearFixed(owner, armor, settings.mirrorDamage().customArmorDamage(), source);
             case OFF -> 0;
         };
     }

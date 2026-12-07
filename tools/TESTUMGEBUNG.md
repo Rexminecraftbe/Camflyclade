@@ -1445,7 +1445,7 @@ einzutragen.
   für etwas anderes, ohne Namen. Gezählt wird deshalb, was der Client an der
   Stelle sieht, die `/data get entity <Name> Pos` meldet, und für einen
   Körper, was um seine Stelle steht: Rüstungsständer, Mannequin und Name.
-* **Die Kampfsperre gilt in beide Richtungen.** Mit `nearby-players: true`
+* **Die Kampfsperre gilt in beide Richtungen.** Mit `nearby-radius: 16`
   kommt auch der zweite Spieler neben dem Bot nicht in den Cam-Modus. Für die
   Probe, dass ein Spieler im Cam-Modus nicht zählt, ist der Bot deshalb erst
   selbst Kamera, während der andere startet, und der andere steht dabei
@@ -1478,7 +1478,8 @@ einzutragen.
   des Menüs stellt sie für sich um.
 * **Bedrock prüft der Abschnitt `bedrock` an einem Java-Bot.** Der Testserver
   hat weder Geyser noch Floodgate, und mineflayer spielt auf Java. Mit
-  `bedrock.apply-to: all` gelten die Anpassungen auch für ihn - das Menü ist
+  `bedrock.apply-to: all`, das nicht in der mitgelieferten Datei steht und
+  das der Test unter `bedrock` einfügt, gelten die Anpassungen auch für ihn - das Menü ist
   dann die Truhe mit der Auswahl, wie auf Bedrock ohne Fenster. Die Fenster
   von Bedrock selbst (Auswahl und Eingabe unter `bedrock.menu: mixed`, das
   ganze Menü unter `forms`, `invitation-forms`) bekommt nur, wen Geyser oder
@@ -1753,8 +1754,10 @@ bleibt alles, wie es war, und nach dem Cam-Modus sieht der Spieler es auch
 wieder · `border-block-water` nimmt einen anderen Block, und mit `water` steht
 dort `border-block` · auf
 `push-back` kommt die Kamera auch nicht weiter, wird dabei aber zurückgesetzt ·
-mit `max-distance-mode: false` und mit `border-block: air` gibt es keine
-Grenze · `border-mode: false` gibt es nicht mehr: `/cam reload` schreibt dafür
+mit `max-distance-mode: false` gibt es keine Grenze · `border-block: air`
+schreibt `/cam reload` als keine Grenze um (`push-back`, `max-distance-mode:
+false`, `cam-area.level: start`, `border-block: barrier`), und die Kamera läuft
+weiter frei · `border-mode: false` gibt es nicht mehr: `/cam reload` schreibt dafür
 `push-back`, `max-distance-mode: false` und `cam-area.level: start` in die
 Datei, und die Kamera läuft weiter frei · `border-radius: 0` ebenso, dazu
 `border-radius: 5` ·
@@ -1848,10 +1851,11 @@ Action-Bar, und sie fliegt danach weiter · mit `back-command.enabled: false`
 sagt `/cam back`, dass es aus ist, und die Kamera bleibt, wo sie ist, ohne
 Cam-Modus, dass er keinen hat · `end-warning` warnt beim Zeitlimit bei 10 und
 5 Sekunden Rest mit Ton und Zeile, danach endet der Cam-Modus, mit
-`enabled: false` ohne Warnung · der Akku warnt bei 10 Sekunden · `body-alarm`
+`seconds: []` ohne Warnung · der Akku warnt bei 10 Sekunden · `body-alarm`
 warnt mit `mob-target: vanilla` vor dem Zombie, der auf den Körper losgeht,
 bevor er trifft, mit Ton · mit `mob-target: false` kein Alarm · ein Spieler
-nahe am Körper löst voreingestellt keinen aus, mit `players: true` schon ·
+nahe am Körper löst voreingestellt keinen aus (`player-radius: 0`), mit
+`player-radius: 10` schon ·
 hinter der Zeile von `/cam list` stehen die Klicks auf `/cam tp <Name>
 camera` und `body`, ohne `camplugin.teleport` und mit `teleport: false` nicht
 · `/cam tp ... body` stellt neben den Körper, nicht hinein · zur Kamera geht
@@ -1927,12 +1931,12 @@ Nachtsicht, `off` nimmt sie auch um Mitternacht, allein schaltet es wieder an,
 `reset` gibt `dark` zurück · vor dem Cam-Modus gewählt, gilt es für den
 nächsten Flug und den danach, nach dem Ab- und Anmelden ist es vergessen · mit
 `player-choice: false` ist der Befehl aus, und eine Wahl von vorher gilt nicht ·
-voreingestellt ist `cam-safety.nearby-players` aus, mit `nearby-radius: 16.0` ·
-eingeschaltet startet `/cam` mit einem Spieler drei Blöcke daneben nicht, die
-Meldung sagt, von wem man wie weit weg muss (16 Blöcke, 13 mehr), zwanzig
-Blöcke weg geht es, mit `nearby-radius: 25` nicht (25 Blöcke, 5 mehr) · für den anderen gilt dasselbe, ein Spieler im
-Cam-Modus zählt nicht, und mit `cam-safety.enabled: false` ist auch die
-Kampfsperre aus · die eigene Nachtsicht gilt voreingestellt
+voreingestellt ist die Sperre durch Nähe aus, mit `cam-safety.nearby-radius: 0.0` und
+ohne `nearby-players` · mit `nearby-radius: 16` startet `/cam` mit einem Spieler drei Blöcke daneben nicht, die
+Meldung sagt, von wem man wie weit weg muss (13 mehr), zwanzig
+Blöcke weg geht es, mit `nearby-radius: 25` nicht (5 mehr) · für den anderen gilt dasselbe, ein Spieler im
+Cam-Modus zählt nicht, mit `cam-safety.delay: 0` bleibt die Sperre durch Nähe, erst
+`nearby-radius: 0` nimmt sie weg · die eigene Nachtsicht gilt voreingestellt
 (`storage: file`) auch nach dem Ab- und Anmelden und steht in
 der Datei des Bots unter `settings`, mit `storage: memory` unter `player-settings` sagt die Meldung,
 dass sie bis zum Verlassen gilt, und danach ist sie vergessen ·
@@ -2002,7 +2006,7 @@ Knopf unten rechts löscht alle Flüge des Bots erst nach einer Rückfrage,
 here“ fragt im Chat nach dem Namen, ein Linksklick springt zum Punkt, ein
 Klick mit Umschalt löscht ihn · `access: menu` lässt nur das Menü, `command`
 nur die Befehle, `false` keins von beiden, `/cam` selbst aber schon ·
-voreingestellt steht `bedrock` mit `apply-to: bedrock` da, und der Java-Bot
+voreingestellt steht `bedrock` ohne `apply-to` und ohne `chat-commands` da, und der Java-Bot
 merkt davon nichts - die Action-Bar nennt die Taste, hinter den Knöpfen im Chat
 steht kein Befehl, unter einem Punkt im Menü stehen die Klicks · mit
 `apply-to: all` sagt die Action-Bar nur „type /cam to leave“, hinter den

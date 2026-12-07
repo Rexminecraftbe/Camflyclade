@@ -1,5 +1,6 @@
 package de.elia.cameraplugin.config;
 
+import de.elia.cameraplugin.bedrock.BedrockSettings;
 import de.elia.cameraplugin.menu.AdminButton;
 import de.elia.cameraplugin.menu.MenuButton;
 import de.elia.cameraplugin.session.CameraModeSettings;
@@ -267,7 +268,7 @@ class BundledFilesTest {
                 "signal.levels", "camera-mode.max-distance-enabled", "camera-mode.name.color", "body.name.color",
                 "sounds.start.enabled", "sounds.follow-reach.enabled", "follow.mirror-count", "follow.mirror-name")),
                 result.removed().toString());
-        assertEquals(Map.of(), result.values());
+        assertEquals(FOURTH_TIDY_UP_VALUES, result.values());
         // Renamed in the third tidying up, which runs on it as well.
         assertEquals(Map.of(CameraModeSettings.OLD_INVISIBLE, "camera-mode.invisible"), result.renamed());
         // Every default of before is the default of now.
@@ -366,10 +367,13 @@ class BundledFilesTest {
 
         assertNull(result.failure());
         assertEquals(List.of(), result.added());
-        assertEquals(List.of("cam-list.stop", "viewpoints.options.delete"), result.removed());
+        List<String> removed = new ArrayList<>(List.of("cam-list.stop", "viewpoints.options.delete"));
+        removed.addAll(FOURTH_TIDY_UP_REMOVED);
+        assertEquals(removed, result.removed());
         assertEquals(Map.of(CameraModeSettings.OLD_INVISIBLE, "camera-mode.invisible"), result.renamed());
-        // The border of the file out of the box is one that holds: nothing about it changes.
-        assertEquals(Map.of(), result.values());
+        // The border of the file out of the box is one that holds: nothing about it changes. What does are
+        // the switches that were off, in the fourth tidying up that runs on it as well.
+        assertEquals(FOURTH_TIDY_UP_VALUES, result.values());
         // Every default of before is the default of now.
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -457,7 +461,10 @@ class BundledFilesTest {
         assertEquals("fixed", actual.getString("camera-mode.max-distance-mode"));
         assertEquals("always", actual.getString("cam-area.level"));
         assertEquals(5, actual.getInt("camera-mode.border-radius"));
-        assertEquals(List.of("camera-mode.border-radius"), List.copyOf(result.values().keySet()));
+        assertEquals(List.of("0.0", "5"), result.values().get("camera-mode.border-radius"));
+        for (String path : List.of("camera-mode.border-mode", "camera-mode.max-distance-mode", "cam-area.level")) {
+            assertFalse(result.values().containsKey(path), path);
+        }
     }
 
     @Test
@@ -520,6 +527,227 @@ class BundledFilesTest {
 
     private static YamlConfiguration afterThirdTidyUp(String... replacements) {
         return BuiltIn.yaml(thirdTidyUp(replacements).text());
+    }
+
+    /**
+     * The config file as the jar had it before the fourth tidying up, which
+     * took out the switches that a value of 0 or an empty list says as well,
+     * fixed the ones nobody switches, and lets the wall be of solid blocks
+     * only.
+     */
+    private static final String BEFORE_FOURTH_TIDY_UP = "config-before-fourth-tidy-up.yml";
+
+    /** What the fourth tidying up takes out of a file as the jar had it, in this order. */
+    private static final List<String> FOURTH_TIDY_UP_REMOVED = List.of("menu.live-update",
+            "bedrock.chat-commands", "statistics.count-follow-distance", "mirror-damage.respect-unbreaking",
+            "bedrock.apply-to", "cam-safety.enabled", "cam-safety.nearby-players", "body-alarm.players",
+            "camera-particles.enabled", "end-warning.enabled", "cam-area.biomes-enabled",
+            "cam-area.structures-enabled", "cam-area.worlds-enabled");
+
+    /**
+     * What it writes in such a file: the radius and the lists that their
+     * switch had off out of the box, off now by their value.
+     */
+    private static final Map<String, List<String>> FOURTH_TIDY_UP_VALUES = Map.of(
+            "cam-safety.nearby-radius", List.of("16.0", "0.0"),
+            "body-alarm.player-radius", List.of("10.0", "0.0"),
+            "cam-area.forbidden-structures-box", List.of("[monument, swamp_hut, pillager_outpost]", "[]"),
+            "cam-area.forbidden-structures-components",
+            List.of("[mansion, fortress, ancient_city, trial_chambers, bastion_remnant, end_city]", "[]"),
+            "cam-area.forbidden-worlds", List.of("[lobby]", "[]"));
+
+    @Test
+    void fileFromBeforeTheFourthTidyUpSaysWhatTheNewOneSays() {
+        String text = BuiltIn.text(BuiltIn.CONFIG);
+
+        ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_FOURTH_TIDY_UP), text,
+                CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
+
+        assertNull(result.failure());
+        assertEquals(List.of(), result.added());
+        assertEquals(FOURTH_TIDY_UP_REMOVED, result.removed());
+        assertEquals(Map.of(), result.renamed());
+        assertEquals(FOURTH_TIDY_UP_VALUES, result.values());
+        // Every default of before is the default of now.
+        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+        assertEquals(expected.getKeys(true), actual.getKeys(true));
+        for (String path : expected.getKeys(true)) {
+            if (!expected.isConfigurationSection(path)) {
+                assertEquals(expected.get(path), actual.get(path), path);
+            }
+        }
+        // Done once: the next start finds nothing to do.
+        assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
+                .changed());
+    }
+
+    @Test
+    void wallOfABlockToWalkThroughIsNoBorder() {
+        ConfigUpdater.Result result = fourthTidyUp("  border-block: barrier", "  border-block: air");
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+
+        // A wall of air held nobody back: as border-mode: false, which it is now said as.
+        assertEquals("push-back", actual.getString("camera-mode.border-mode"));
+        assertEquals("false", actual.getString("camera-mode.max-distance-mode"));
+        assertEquals("start", actual.getString("cam-area.level"));
+        assertEquals("barrier", actual.getString("camera-mode.border-block"));
+        assertEquals(List.of("air", "barrier"), result.values().get("camera-mode.border-block"));
+    }
+
+    @Test
+    void wallOfABlockToWalkThroughUnderPushBackOnlyGetsTheBarrier() {
+        YamlConfiguration actual = afterFourthTidyUp("  border-block: barrier", "  border-block: air",
+                "  border-mode: barrier", "  border-mode: push-back");
+
+        // push-back held without a wall: it still does, and the distance and the areas hold with it.
+        assertEquals("push-back", actual.getString("camera-mode.border-mode"));
+        assertEquals("fixed", actual.getString("camera-mode.max-distance-mode"));
+        assertEquals("always", actual.getString("cam-area.level"));
+        assertEquals("barrier", actual.getString("camera-mode.border-block"));
+    }
+
+    @Test
+    void wallOfASolidBlockStays() {
+        YamlConfiguration actual = afterFourthTidyUp("  border-block: barrier", "  border-block: glass");
+
+        assertEquals("glass", actual.getString("camera-mode.border-block"));
+        assertEquals("barrier", actual.getString("camera-mode.border-mode"));
+        assertEquals("fixed", actual.getString("camera-mode.max-distance-mode"));
+    }
+
+    @Test
+    void camSafetySwitchedOffIsNoWaitAndNoLock() {
+        YamlConfiguration actual = afterFourthTidyUp(
+                "cam-safety:\n  enabled: true", "cam-safety:\n  enabled: false",
+                "  nearby-players: false", "  nearby-players: true");
+
+        assertEquals(0, actual.getInt("cam-safety.delay", -1));
+        assertEquals(0.0, actual.getDouble("cam-safety.nearby-radius", -1.0));
+        assertFalse(actual.contains("cam-safety.enabled"));
+        assertFalse(actual.contains("cam-safety.nearby-players"));
+    }
+
+    @Test
+    void lockByNearnessSwitchedOnKeepsItsRadius() {
+        YamlConfiguration actual = afterFourthTidyUp("  nearby-players: false", "  nearby-players: true",
+                "  nearby-radius: 16.0", "  nearby-radius: 24.0");
+
+        assertEquals(5, actual.getInt("cam-safety.delay"));
+        assertEquals(24.0, actual.getDouble("cam-safety.nearby-radius"));
+    }
+
+    @Test
+    void lockByNearnessSwitchedOnWithoutARadiusGetsTheOldDefault() {
+        YamlConfiguration actual = afterFourthTidyUp("  nearby-players: false", "  nearby-players: true",
+                "  nearby-radius: 16.0\n", "");
+
+        assertEquals(16.0, actual.getDouble("cam-safety.nearby-radius"));
+    }
+
+    @Test
+    void alarmAboutPlayersSwitchedOnKeepsItsRadius() {
+        YamlConfiguration actual = afterFourthTidyUp("Vanish)\n  players: false", "Vanish)\n  players: true");
+
+        assertEquals(10.0, actual.getDouble("body-alarm.player-radius"));
+        assertFalse(actual.contains("body-alarm.players"));
+    }
+
+    @Test
+    void particlesAndTheWarningSwitchedOffAreNoneOfThem() {
+        ConfigUpdater.Result result = fourthTidyUp(
+                "camera-particles:\n  # Partikel an (true) oder aus (false)\n  enabled: true",
+                "camera-particles:\n  # Partikel an (true) oder aus (false)\n  enabled: false",
+                "end-warning:\n  enabled: true", "end-warning:\n  enabled: false");
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+
+        assertEquals(0.0, actual.getDouble("camera-particles.particles-per-tick", -1.0));
+        assertEquals(List.of(), actual.getList("end-warning.seconds"));
+        assertEquals(List.of("[30, 10]", "[]"), result.values().get("end-warning.seconds"));
+        assertFalse(actual.contains("camera-particles.enabled"));
+        assertFalse(actual.contains("end-warning.enabled"));
+    }
+
+    @Test
+    void listsOfTheAreasSwitchedOnStayAndSwitchedOffAreEmpty() {
+        YamlConfiguration actual = afterFourthTidyUp("  biomes-enabled: true", "  biomes-enabled: false",
+                "  structures-enabled: false", "  structures-enabled: true",
+                "  worlds-enabled: false", "  worlds-enabled: true");
+
+        assertEquals(List.of(), actual.getStringList("cam-area.forbidden-biomes"));
+        assertEquals(List.of("monument", "swamp_hut", "pillager_outpost"),
+                actual.getStringList("cam-area.forbidden-structures-box"));
+        assertEquals(List.of("mansion", "fortress", "ancient_city", "trial_chambers", "bastion_remnant", "end_city"),
+                actual.getStringList("cam-area.forbidden-structures-components"));
+        assertEquals(List.of("lobby"), actual.getStringList("cam-area.forbidden-worlds"));
+    }
+
+    @Test
+    void listOfStructuresSwitchedOnThatTheFileLacksGetsTheOldExample() {
+        ConfigUpdater.Result result = fourthTidyUp("  structures-enabled: false", "  structures-enabled: true",
+                "  forbidden-structures-box:\n    - monument\n    - swamp_hut\n    - pillager_outpost\n", "",
+                "  forbidden-worlds: [lobby]\n", "");
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+
+        assertEquals(List.of("monument", "swamp_hut", "pillager_outpost"),
+                actual.getStringList("cam-area.forbidden-structures-box"));
+        // Switched off, a list the file lacks is the empty one of the jar.
+        assertEquals(List.of(), actual.getStringList("cam-area.forbidden-worlds"));
+    }
+
+    @Test
+    void mobsAfterTheBodyFromNoDistanceAreNoneOfThem() {
+        ConfigUpdater.Result result = fourthTidyUp("  mob-target: false", "  mob-target: custom",
+                "  mob-target-radius: 16.0", "  mob-target-radius: 0");
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+
+        assertEquals("false", actual.getString("body.mob-target"));
+        assertEquals(16.0, actual.getDouble("body.mob-target-radius"));
+        assertEquals(List.of("custom", "false"), result.values().get("body.mob-target"));
+    }
+
+    @Test
+    void everyCommandIsTheBlacklistWithNothingOnIt() {
+        YamlConfiguration actual = afterFourthTidyUp("  mode: blacklist\n\n  # Befehle ohne /",
+                "  mode: all\n\n  # Befehle ohne /");
+
+        assertEquals("blacklist", actual.getString("cam-commands.mode"));
+        assertEquals(List.of(), actual.getStringList("cam-commands.list"));
+    }
+
+    @Test
+    void bedrockForEveryoneStaysAndIsRead() {
+        YamlConfiguration actual = afterFourthTidyUp("  apply-to: bedrock", "  apply-to: all",
+                "  chat-commands: true", "  chat-commands: false");
+
+        assertEquals("all", actual.getString(BedrockSettings.SCOPE));
+        // The commands behind the buttons in the chat are fixed now, whatever the file said.
+        assertFalse(actual.contains("bedrock.chat-commands"));
+    }
+
+    /**
+     * The config file from before the fourth tidying up with these lines
+     * changed, each pair the line and what it becomes, after the update - by a
+     * server on which air is the block that can be walked through.
+     */
+    private static ConfigUpdater.Result fourthTidyUp(String... replacements) {
+        String before = BuiltIn.text(BEFORE_FOURTH_TIDY_UP);
+        for (int i = 0; i < replacements.length; i += 2) {
+            assertEquals(1, before.split(java.util.regex.Pattern.quote(replacements[i]), -1).length - 1,
+                    "the test does not find its line once: " + replacements[i]);
+            before = before.replace(replacements[i], replacements[i + 1]);
+        }
+        List<ConfigUpdater.Migration> migrations = ConfigMigrations.config("air"::equalsIgnoreCase);
+        String text = BuiltIn.text(BuiltIn.CONFIG);
+        ConfigUpdater.Result result = ConfigUpdater.update(before, text, CamSettings.UNLISTED_KEYS, migrations);
+        assertNull(result.failure());
+        // Done once: the next start finds nothing to do.
+        assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, migrations).changed());
+        return result;
+    }
+
+    private static YamlConfiguration afterFourthTidyUp(String... replacements) {
+        return BuiltIn.yaml(fourthTidyUp(replacements).text());
     }
 
     @Test

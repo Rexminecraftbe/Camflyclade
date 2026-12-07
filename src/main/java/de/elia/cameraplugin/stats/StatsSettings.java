@@ -18,11 +18,6 @@ public final class StatsSettings {
     private ListAccess statsViewOthers;
     /** How long a camera mode has to run to be counted, in seconds, {@code statistics.min-seconds}. */
     private int statsMinSeconds;
-    /**
-     * Whether the way a tour takes the camera of a guest along counts for his
-     * statistics, {@code statistics.count-follow-distance}.
-     */
-    private boolean statsCountFollowDistance;
     /** Whether time without doing anything is left out of the statistics, {@code statistics.skip-afk-time}. */
     private boolean statsSkipAfkTime;
     /** After how many seconds without doing anything it is, {@code statistics.afk-seconds}. */
@@ -36,7 +31,6 @@ public final class StatsSettings {
         statsEnabled = config.getBoolean("statistics.enabled", true);
         statsViewOthers = SettingValues.access(config, "statistics.view-others");
         statsMinSeconds = config.getInt("statistics.min-seconds", 5, 0);
-        statsCountFollowDistance = config.getBoolean("statistics.count-follow-distance", true);
         statsSkipAfkTime = config.getBoolean("statistics.skip-afk-time", false);
         statsAfkSeconds = config.getInt("statistics.afk-seconds", 60, CamSettings.MIN_AFK_SECONDS);
     }
@@ -52,15 +46,6 @@ public final class StatsSettings {
     /** How long a camera mode has to run to be counted, in seconds; 0 counts every one. */
     public int minSeconds() {
         return statsMinSeconds;
-    }
-
-    /**
-     * Whether the way the tour of {@code /cam follow} takes the camera of a
-     * guest along counts for his statistics: for the way flown and how far
-     * from the body. Otherwise only what he flies himself.
-     */
-    public boolean countFollowDistance() {
-        return statsCountFollowDistance;
     }
 
     /**

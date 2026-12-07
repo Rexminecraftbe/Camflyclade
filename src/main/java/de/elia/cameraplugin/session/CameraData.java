@@ -57,7 +57,7 @@ public class CameraData {
     /**
      * How far the camera has flown for the statistics, in blocks: its own
      * steps, and on a tour of {@code /cam follow} the way the guide takes it
-     * along - with {@code statistics.count-follow-distance} -, see
+     * along, see
      * {@link de.elia.cameraplugin.tour.CamTour}. Its own steps on the tour
      * are not counted: they would be that way twice, and through the eyes of
      * the guide its client sends none.
@@ -181,8 +181,7 @@ public class CameraData {
      * gone.</p>
      *
      * <p>On a tour of {@code /cam follow} the steps of a guest are those of
-     * the way the guide takes him along, noted by the tour - or none, without
-     * {@code statistics.count-follow-distance}.</p>
+     * the way the guide takes him along, noted by the tour.</p>
      */
     public void noteStep(double before, double after) {
         flownFromBody = Math.min(after, flownFromBody + after - before);

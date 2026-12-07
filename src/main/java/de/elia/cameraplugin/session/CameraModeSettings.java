@@ -55,6 +55,20 @@ public final class CameraModeSettings {
      */
     public static final String OLD_INVISIBLE = "camera-mode.allow-invisibility-potion";
 
+    /**
+     * The block of the wall when {@code camera-mode.border-block} names one
+     * that can be walked through. Air, water or grass built nobody a wall:
+     * every border was gone with it - the distance, the areas, shut lava,
+     * water and powder snow -, a third way of saying {@link #OLD_BORDER_OFF}
+     * and one that hardly looked like it. Such a block is reported and the
+     * barrier taken instead; the update of the file writes what it meant, see
+     * {@link de.elia.cameraplugin.config.ConfigMigrations}.
+     */
+    public static final String SOLID_DEFAULT = "barrier";
+
+    /** The block of the wall, see {@link #SOLID_DEFAULT}. */
+    public static final String BORDER_BLOCK = "camera-mode.border-block";
+
     // Configurable values
     private double maxDistance;
     /** How max-distance holds the camera, {@code camera-mode.max-distance-mode}. */
@@ -77,10 +91,10 @@ public final class CameraModeSettings {
      * Whether the border of {@code max-distance} and {@code cam-area} holds
      * the camera back at all.
      *
-     * <p>{@code push-back} does, and {@code barrier} does with a wall that
-     * stops somebody: made of a block that cannot be walked through. Air,
-     * water or grass leave the camera free - in flight and behind portals
-     * alike -, and so does the old value {@link #OLD_BORDER_OFF}.</p>
+     * <p>{@code push-back} and {@code barrier} do - the wall is always of a
+     * block that cannot be walked through, see {@link #SOLID_DEFAULT}. Only
+     * the old value {@link #OLD_BORDER_OFF} leaves the camera free, in flight
+     * and behind portals alike.</p>
      */
     private boolean bordersHold;
     private VisibilityMode playerVisibilityMode;
@@ -142,7 +156,12 @@ public final class CameraModeSettings {
             case OLD_BORDER_OFF -> BorderMode.OFF;
             default -> BorderMode.BARRIER;
         };
-        borderBlock = SettingValues.block(config, messages, "camera-mode.border-block", "barrier");
+        borderBlock = SettingValues.block(config, messages, BORDER_BLOCK, SOLID_DEFAULT);
+        if (!borderBlock.getMaterial().isSolid()) {
+            config.warnUnknownValue(BORDER_BLOCK, config.getString(BORDER_BLOCK, SOLID_DEFAULT),
+                    messages.configMessage("config-allowed-solid-blocks"), SOLID_DEFAULT);
+            borderBlock = SettingValues.parseBlock(SOLID_DEFAULT);
+        }
         mediumBorderBlocks.clear();
         readMediumBorderBlock(config, messages, FlightMedium.WATER, "camera-mode.border-block-water", "blue_stained_glass");
         readMediumBorderBlock(config, messages, FlightMedium.LAVA, "camera-mode.border-block-lava", "magma_block");
@@ -154,12 +173,7 @@ public final class CameraModeSettings {
         // its own cuts it back further, see CamBorderWall.
         borderRadius = config.getDouble("camera-mode.border-radius", 5.0, MIN_BORDER_RADIUS,
                 plugin.getServer().getViewDistance() * 16.0);
-        // A wall that nobody runs into holds nobody back: made of something
-        // that can be walked through. Stopping the camera some other way would
-        // say the opposite of what the file says, so there is simply no border
-        // then.
-        bordersHold = borderMode == BorderMode.PUSH_BACK
-                || (borderMode == BorderMode.BARRIER && borderBlock.getMaterial().isSolid());
+        bordersHold = borderMode != BorderMode.OFF;
         // The keys with underscores got hyphens like all others; an older file is read as it was written.
         String visibility = config.getChoice(
                 config.renamed("camera-mode.player-visibility", "camera-mode.player_visibility_mode"),
@@ -213,8 +227,7 @@ public final class CameraModeSettings {
      * Reads what the wall shows in place of water, lava or powder snow.
      *
      * <p>A block that can be walked through would leave a hole in the wall
-     * right there - and would say nothing about how the border holds, which
-     * {@code border-block} alone decides. The wall takes its own block in
+     * right there. The wall takes its own block, {@code border-block}, in
      * such a place instead. A barrier stands under water, so with the barrier
      * as {@code border-block} an entry of {@code water} keeps the water as it
      * looks.</p>
@@ -252,8 +265,8 @@ public final class CameraModeSettings {
     }
 
     /**
-     * Whether the wall of {@code border-mode: barrier} is built. Not when it
-     * would stop nobody, see {@link #bordersHold}.
+     * Whether the wall of {@code border-mode: barrier} is built. Not under the
+     * old value {@link #OLD_BORDER_OFF}, see {@link #bordersHold}.
      */
     public boolean buildsBorderWall() {
         return borderMode == BorderMode.BARRIER && bordersHold;
