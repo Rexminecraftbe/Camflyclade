@@ -476,4 +476,24 @@ class ConfigUpdaterTest {
         assertEquals("2", read[1]);
         assertNull(read[2]);
     }
+
+    @Test
+    void assignWritesAListBelowItsKeyOnTheLineOfTheKey() {
+        ConfigUpdater.Result result = migrate(BUILT_IN, BUILT_IN, updater -> updater.assign("worlds", "[]"));
+
+        assertEquals(BUILT_IN.replace("worlds:\n  - lobby\n", "worlds: []\n"), result.text());
+        assertEquals(List.of("[lobby]", "[]"), result.values().get("worlds"));
+        assertNull(result.failure());
+    }
+
+    @Test
+    void assignLeavesAValueAloneThatSaysTheSameAndAddsAMissingKey() {
+        assertFalse(migrate(BUILT_IN, BUILT_IN, updater -> updater.assign("first.distance", "100.0")).changed());
+
+        ConfigUpdater.Result result = migrate(WITHOUT_DISTANCE, BUILT_IN,
+                updater -> updater.assign("first.distance", "7"));
+
+        assertEquals(BUILT_IN.replace("distance: 100", "distance: 7"), result.text());
+        assertEquals(List.of("first.distance"), result.added());
+    }
 }

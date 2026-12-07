@@ -41,7 +41,9 @@ public final class CamCommandFilter implements Listener {
     public void onCommand(PlayerCommandPreprocessEvent event) {
         Player player = event.getPlayer();
         CamSettings settings = plugin.getSettings();
-        if (settings.getCamCommandMode() == CommandMode.ALL || !plugin.isInCameraMode(player)) {
+        boolean nothingBlocked = settings.getCamCommandMode() == CommandMode.BLACKLIST
+                && settings.getCamCommands().isEmpty();
+        if (nothingBlocked || !plugin.isInCameraMode(player)) {
             return;
         }
         String typed = withoutSlash(event.getMessage());

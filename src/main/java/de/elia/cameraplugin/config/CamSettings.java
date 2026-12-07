@@ -41,6 +41,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -145,7 +146,14 @@ public final class CamSettings {
             CameraModeSettings.OLD_DISTANCE_SWITCH, "camera-mode.name." + NameStyle.OLD_COLOR,
             "body.name." + NameStyle.OLD_COLOR,
             // And the one renamed in the third, read under its old name as long as the new one is missing.
-            CameraModeSettings.OLD_INVISIBLE));
+            CameraModeSettings.OLD_INVISIBLE,
+            // The switches that went in the fourth, for which a value of 0 or an empty list says the
+            // same, still read in a file the update could not change.
+            CamSafetySettings.OLD_SWITCH, CamSafetySettings.OLD_NEARBY_SWITCH, ParticleSettings.OLD_SWITCH,
+            OLD_END_WARNING_SWITCH, BodyAlarmSettings.OLD_PLAYER_SWITCH,
+            // For trying out what Bedrock players get, left out of the file like mirror-damage.debug.
+            BedrockSettings.SCOPE));
+        keys.addAll(CamAreaRules.OLD_SWITCHES);
         for (String sound : SoundSettings.SOUNDS) {
             keys.add(SoundSettings.SECTION + "." + sound + "." + CamSound.OLD_SWITCH);
         }
@@ -239,9 +247,17 @@ public final class CamSettings {
     private int startDelaySeconds;
 
 
-    /** Whether the end of a time limit or a battery is announced, {@code end-warning.enabled}. */
-    private boolean endWarningEnabled;
-    /** At how many seconds left it is announced, the most first, {@code end-warning.seconds}. */
+    /**
+     * The switch of {@code end-warning}, until {@code seconds: []} said the
+     * same. The update of the file takes it out; only a file it could not
+     * change still has it, and is read as it was written.
+     */
+    public static final String OLD_END_WARNING_SWITCH = "end-warning.enabled";
+
+    /**
+     * At how many seconds left the end of a time limit or a battery is
+     * announced, the most first, {@code end-warning.seconds}; none for no warning.
+     */
     private List<Integer> endWarningSeconds = List.of();
 
 
@@ -383,8 +399,10 @@ public final class CamSettings {
         startDelayEnabled = config.getBoolean("start-delay.enabled", false);
         startDelaySeconds = config.getInt("start-delay.seconds", 3, 1, MAX_START_DELAY_SECONDS);
         trail = new TrailSettings(config);
-        endWarningEnabled = config.getBoolean("end-warning.enabled", true);
         endWarningSeconds = readSeconds(config, "end-warning.seconds", List.of(30, 10));
+        if (!config.getBoolean(OLD_END_WARNING_SWITCH, true)) {
+            endWarningSeconds = List.of();
+        }
         bodyAlarm = new BodyAlarmSettings(config, body.mobTargetMode());
         nudgeEnabled = config.getBoolean("nudge.enabled", true);
         nudgeCooldown = config.getInt("nudge.cooldown", 5, MIN_NUDGE_COOLDOWN);
@@ -473,15 +491,19 @@ public final class CamSettings {
     private static final List<String> DEFAULT_CAM_COMMANDS = List.of("sethome", "setwarp", "setspawn", "setjail",
             "spawnpoint", "setworldspawn", "claim", "plot claim", "plot auto");
 
+    /**
+     * The old value of {@code cam-commands.mode} for every command, which
+     * {@code blacklist} with an empty list says now. The update of the file
+     * writes that in its place; only a file it could not change still has it,
+     * and is read as it was written.
+     */
+    public static final String OLD_ALL_COMMANDS = "all";
+
     /** The section {@code cam-commands}. */
     private void readCamCommands(ConfigReader config) {
-        String mode = config.getChoice("cam-commands.mode", "blacklist", "blacklist", "whitelist", "all")
-                .toLowerCase(Locale.ROOT);
-        camCommandMode = switch (mode) {
-            case "whitelist" -> CommandMode.WHITELIST;
-            case "all" -> CommandMode.ALL;
-            default -> CommandMode.BLACKLIST;
-        };
+        String mode = config.getChoice("cam-commands.mode", "blacklist",
+                Map.of(OLD_ALL_COMMANDS, OLD_ALL_COMMANDS), "blacklist", "whitelist");
+        camCommandMode = mode.equals("whitelist") ? CommandMode.WHITELIST : CommandMode.BLACKLIST;
         List<List<String>> commands = new ArrayList<>();
         for (String entry : config.getStringList("cam-commands.list", DEFAULT_CAM_COMMANDS)) {
             List<String> words = CamCommandFilter.words(entry);
@@ -489,7 +511,7 @@ public final class CamSettings {
                 commands.add(List.copyOf(words));
             }
         }
-        camCommands = List.copyOf(commands);
+        camCommands = mode.equals(OLD_ALL_COMMANDS) ? List.of() : List.copyOf(commands);
     }
 
 
@@ -673,11 +695,7 @@ public final class CamSettings {
 
     // -------------------------------------------------------------- end-warning
 
-    public boolean isEndWarningEnabled() {
-        return endWarningEnabled;
-    }
-
-    /** At how many seconds left the end is announced, the most first. */
+    /** At how many seconds left the end is announced, the most first; none for no warning. */
     public List<Integer> getEndWarningSeconds() {
         return endWarningSeconds;
     }

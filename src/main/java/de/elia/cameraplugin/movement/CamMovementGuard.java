@@ -38,8 +38,9 @@ import java.util.concurrent.TimeUnit;
  * border is cancelled here. Under {@code barrier} the same checks stay, but
  * {@link CamBorderWall} stops the camera in front of them: they are left for a
  * client that ignores the wall and for the few gaps it cannot close. Under
- * {@code false} - or with a wall that stops nobody - neither of the two holds
- * the camera back, not even behind a portal.</p>
+ * the old value {@code false}, which only a file the update could not change
+ * still has, neither of the two holds the camera back, not even behind a
+ * portal.</p>
  */
 public final class CamMovementGuard implements Listener, PluginPart {
 

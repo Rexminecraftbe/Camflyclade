@@ -1,17 +1,25 @@
 package de.elia.cameraplugin.config;
 
 import de.elia.cameraplugin.area.AreaRuleLevel;
+import de.elia.cameraplugin.area.CamAreaRules;
+import de.elia.cameraplugin.bedrock.BedrockSettings;
+import de.elia.cameraplugin.body.BodyAlarmSettings;
 import de.elia.cameraplugin.body.MovementSensitivity;
 import de.elia.cameraplugin.display.ActionBarSettings;
 import de.elia.cameraplugin.display.NameMode;
+import de.elia.cameraplugin.display.ParticleSettings;
 import de.elia.cameraplugin.menu.AdminButton;
 import de.elia.cameraplugin.menu.MenuButton;
 import de.elia.cameraplugin.session.CameraModeSettings;
 import de.elia.cameraplugin.sound.CamSound;
 import de.elia.cameraplugin.sound.SoundSettings;
+import de.elia.cameraplugin.start.CamSafetySettings;
+import org.bukkit.Bukkit;
+import org.bukkit.block.data.BlockData;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Predicate;
 
 /**
  * What changed in the layout of {@code config.yml} since a file of an older
@@ -39,7 +47,15 @@ final class ConfigMigrations {
     }
 
     /** The changes, in the order of their versions. */
-    static final List<ConfigUpdater.Migration> CONFIG = List.of(
+    static final List<ConfigUpdater.Migration> CONFIG = config(ConfigMigrations::passableOnServer);
+
+    /**
+     * The changes, with what tells a block that can be walked through, see
+     * {@link #oneWayEach}: the server knows its blocks, a test without one
+     * says it itself.
+     */
+    static List<ConfigUpdater.Migration> config(Predicate<String> passable) {
+        return List.of(
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, file -> {
                 // /cam tour became /cam follow, and its section, its sounds
                 // and its buttons in the menu were renamed with it.
@@ -65,7 +81,22 @@ final class ConfigMigrations {
             }),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::tidyUp),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::fewerSwitches),
-            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::noTraps));
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::noTraps),
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, file -> oneWayEach(file, passable)));
+    }
+
+    /**
+     * Whether the server knows a block of that name that can be walked
+     * through. Without a server - in the tests - none counts as one: what a
+     * block is, only the server can say.
+     */
+    private static boolean passableOnServer(String block) {
+        if (Bukkit.getServer() == null) {
+            return false;
+        }
+        BlockData data = SettingValues.parseBlock(block);
+        return data != null && !data.getMaterial().isSolid();
+    }
 
     /**
      * Settings that are no settings any more, and the ones that have another
@@ -185,20 +216,145 @@ final class ConfigMigrations {
         boolean off = CameraModeSettings.OLD_BORDER_OFF.equalsIgnoreCase(mode);
         boolean noRadius = atMostZero(file.value(BORDER_RADIUS));
         if (off || (noRadius && (mode == null || "barrier".equalsIgnoreCase(mode)))) {
-            setOrAdd(file, BORDER_MODE, "push-back");
-            String distance = file.value(DISTANCE_MODE);
-            if (distance == null || "fixed".equalsIgnoreCase(distance)) {
-                setOrAdd(file, DISTANCE_MODE, "false");
-            }
-            String level = file.value(AREA_LEVEL);
-            if (level == null || AreaRuleLevel.START_AND_FLIGHT.getConfigName().equalsIgnoreCase(level)) {
-                setOrAdd(file, AREA_LEVEL, AreaRuleLevel.START.getConfigName());
-            }
+            noBorder(file);
         }
         // A radius of 0 is none any more; under push-back it builds nothing anyway.
         if (noRadius) {
             setOrAdd(file, BORDER_RADIUS, "5");
         }
+    }
+
+    /**
+     * Writes what a border that held nobody back meant: nothing holds the
+     * camera at the distance - {@code max-distance-mode: false} - nor at the
+     * areas in flight or behind a portal - {@code cam-area.level: start}. What
+     * stays is shut lava, water and powder snow, which stopped the step as
+     * push-back does. A signal and a level that does not hold in flight stay
+     * as they are.
+     */
+    private static void noBorder(ConfigUpdater file) {
+        setOrAdd(file, BORDER_MODE, "push-back");
+        String distance = file.value(DISTANCE_MODE);
+        if (distance == null || "fixed".equalsIgnoreCase(distance)) {
+            setOrAdd(file, DISTANCE_MODE, "false");
+        }
+        String level = file.value(AREA_LEVEL);
+        if (level == null || AreaRuleLevel.START_AND_FLIGHT.getConfigName().equalsIgnoreCase(level)) {
+            setOrAdd(file, AREA_LEVEL, AreaRuleLevel.START.getConfigName());
+        }
+    }
+
+    /**
+     * The fourth tidying up: one way to say each thing. A switch went where
+     * a value of 0 or an empty list says the same, a wall of a block that can
+     * be walked through - no border at all - is said as such, and what nobody
+     * switches is fixed in the code.
+     */
+    private static void oneWayEach(ConfigUpdater file, Predicate<String> passable) {
+        for (String gone : FIXED_IN_FOURTH) {
+            file.remove(gone);
+        }
+        // For trying out what Bedrock players get, out of the file like
+        // mirror-damage.debug: the default goes, another value stays and is read.
+        if ("bedrock".equalsIgnoreCase(file.value(BedrockSettings.SCOPE))) {
+            file.remove(BedrockSettings.SCOPE);
+        }
+        // A wall of air, water or grass held nobody back: no border, said as
+        // border-mode: false said it. The wall itself is of the barrier now.
+        String block = file.value(CameraModeSettings.BORDER_BLOCK);
+        if (block != null && passable.test(block)) {
+            String mode = file.value(BORDER_MODE);
+            if (mode == null || "barrier".equalsIgnoreCase(mode)) {
+                noBorder(file);
+            }
+            setOrAdd(file, CameraModeSettings.BORDER_BLOCK, CameraModeSettings.SOLID_DEFAULT);
+        }
+        // cam-safety: the wait off is delay 0, the lock by nearness off is nearby-radius 0.
+        if (file.has(CamSafetySettings.OLD_SWITCH) || file.has(CamSafetySettings.OLD_NEARBY_SWITCH)) {
+            boolean on = !isFalse(file.value(CamSafetySettings.OLD_SWITCH));
+            boolean nearby = isTrue(file.value(CamSafetySettings.OLD_NEARBY_SWITCH));
+            if (!on) {
+                setOrAdd(file, "cam-safety.delay", "0");
+            }
+            if (!on || !nearby) {
+                setOrAdd(file, NEARBY_RADIUS, "0.0");
+            } else if (!file.has(NEARBY_RADIUS)) {
+                file.add(NEARBY_RADIUS, "16.0");
+            }
+        }
+        file.remove(CamSafetySettings.OLD_SWITCH);
+        file.remove(CamSafetySettings.OLD_NEARBY_SWITCH);
+        // The alarm about players off is player-radius 0.
+        if (file.has(BodyAlarmSettings.OLD_PLAYER_SWITCH)) {
+            if (!isTrue(file.value(BodyAlarmSettings.OLD_PLAYER_SWITCH))) {
+                setOrAdd(file, PLAYER_RADIUS, "0.0");
+            } else if (!file.has(PLAYER_RADIUS)) {
+                file.add(PLAYER_RADIUS, "10.0");
+            }
+        }
+        file.remove(BodyAlarmSettings.OLD_PLAYER_SWITCH);
+        // No particles are 0 of them each tick, no warning before the end no second of it.
+        if (isFalse(file.value(ParticleSettings.OLD_SWITCH))) {
+            setOrAdd(file, "camera-particles.particles-per-tick", "0");
+        }
+        file.remove(ParticleSettings.OLD_SWITCH);
+        if (isFalse(file.value(CamSettings.OLD_END_WARNING_SWITCH))) {
+            setOrAdd(file, "end-warning.seconds", "[]");
+        }
+        file.remove(CamSettings.OLD_END_WARNING_SWITCH);
+        // A list of cam-area that is switched off is an empty one. The lists of
+        // structures and worlds were off out of the box, with an example in
+        // them; switched on in a file that lacks them, they had the example.
+        areaList(file, CamAreaRules.OLD_SWITCHES.get(0), true, List.of("cam-area.forbidden-biomes"),
+                List.of("[lush_caves, dripstone_caves, deep_dark, sulfur_caves]"));
+        areaList(file, CamAreaRules.OLD_SWITCHES.get(1), false,
+                List.of("cam-area.forbidden-structures-box", "cam-area.forbidden-structures-components"),
+                List.of("[monument, swamp_hut, pillager_outpost]",
+                        "[mansion, fortress, ancient_city, trial_chambers, bastion_remnant, end_city]"));
+        areaList(file, CamAreaRules.OLD_SWITCHES.get(2), false, List.of("cam-area.forbidden-worlds"),
+                List.of("[lobby]"));
+        // A range of 0 sent no mob to the body: that is mob-target: false.
+        if (atMostZero(file.value(MOB_TARGET_RADIUS))) {
+            if ("custom".equalsIgnoreCase(file.value(MOB_TARGET))) {
+                setOrAdd(file, MOB_TARGET, "false");
+            }
+            setOrAdd(file, MOB_TARGET_RADIUS, "16.0");
+        }
+        // Every command in camera mode is the blacklist with nothing on it.
+        if (CamSettings.OLD_ALL_COMMANDS.equalsIgnoreCase(file.value(CAM_COMMANDS_MODE))) {
+            setOrAdd(file, CAM_COMMANDS_MODE, "blacklist");
+            setOrAdd(file, "cam-commands.list", "[]");
+        }
+    }
+
+    /**
+     * Takes the switch of lists of {@code cam-area} out: off, the lists are
+     * empty now; on, they stay - and get the example they had out of the box
+     * where the file lacks them.
+     */
+    private static void areaList(ConfigUpdater file, String oldSwitch, boolean onByDefault, List<String> lists,
+                                 List<String> example) {
+        if (file.has(oldSwitch)) {
+            boolean on = onByDefault ? !isFalse(file.value(oldSwitch)) : isTrue(file.value(oldSwitch));
+            for (int i = 0; i < lists.size(); i++) {
+                if (!on) {
+                    setOrAdd(file, lists.get(i), "[]");
+                } else if (!file.has(lists.get(i))) {
+                    file.add(lists.get(i), example.get(i));
+                }
+            }
+        }
+        file.remove(oldSwitch);
+    }
+
+    /** Whether a value is the truth value false, the way YAML reads it. */
+    private static boolean isFalse(String value) {
+        return "false".equalsIgnoreCase(value);
+    }
+
+    /** Whether a value is the truth value true, the way YAML reads it. */
+    private static boolean isTrue(String value) {
+        return "true".equalsIgnoreCase(value);
     }
 
     /** Whether a value is a number of 0 or less. */
@@ -219,11 +375,7 @@ final class ConfigMigrations {
      * added where it lacks it.
      */
     private static void setOrAdd(ConfigUpdater file, String path, String value) {
-        if (file.has(path)) {
-            file.renameValue(path, old -> value);
-        } else {
-            file.add(path, value);
-        }
+        file.assign(path, value);
     }
 
     /**
@@ -282,6 +434,20 @@ final class ConfigMigrations {
      */
     private static final List<String> NO_TRAPS = List.of("cam-list.stop", "viewpoints.options.delete");
 
+    /**
+     * What is no setting any more since the fourth tidying up, fixed in the
+     * code: the menu that keeps itself up to date, the commands behind the
+     * buttons in the chat of Bedrock, the way of a follower in the statistics
+     * and the Unbreaking enchantment against the wear of the armour.
+     */
+    private static final List<String> FIXED_IN_FOURTH = List.of("menu.live-update", "bedrock.chat-commands",
+            "statistics.count-follow-distance", "mirror-damage.respect-unbreaking");
+
+    private static final String NEARBY_RADIUS = "cam-safety.nearby-radius";
+    private static final String PLAYER_RADIUS = "body-alarm.player-radius";
+    private static final String MOB_TARGET = "body.mob-target";
+    private static final String MOB_TARGET_RADIUS = "body.mob-target-radius";
+    private static final String CAM_COMMANDS_MODE = "cam-commands.mode";
     private static final String BORDER_MODE = "camera-mode.border-mode";
     private static final String BORDER_RADIUS = "camera-mode.border-radius";
     private static final String DISTANCE_MODE = "camera-mode.max-distance-mode";

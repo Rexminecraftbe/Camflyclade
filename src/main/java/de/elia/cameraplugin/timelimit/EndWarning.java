@@ -39,7 +39,7 @@ public final class EndWarning {
      *               {@code end-warning-battery}
      */
     public void check(Player player, double before, double left, String key) {
-        if (!settings.isEndWarningEnabled() || left <= 0.0) {
+        if (left <= 0.0) {
             return;
         }
         for (int mark : settings.getEndWarningSeconds()) {

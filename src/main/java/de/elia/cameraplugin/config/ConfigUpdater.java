@@ -208,7 +208,7 @@ public final class ConfigUpdater {
      */
     public void add(String path, String value) {
         YamlOutline.Node model = builtIn.node(path);
-        if (model == null || !model.hasInlineValue() || has(path)) {
+        if (model == null || (!model.hasInlineValue() && !model.holdsList) || has(path)) {
             return;
         }
         String missing = topmostMissing(path);
@@ -349,6 +349,58 @@ public final class ConfigUpdater {
         cut(path);
         place(path, now);
         newValues.put(path, List.of(old, now));
+    }
+
+    /**
+     * Gives a key a value of its own, for a setting that says with this value
+     * what a switch said that went: in place of the value the file has - on
+     * the line of the key or as a list below it -, or added where the file
+     * lacks the key. Written anew as the built-in file has it, with its
+     * comment, the way {@link #renameValue} does.
+     *
+     * @param value the value as it is to stand on the line of the key, e.g. {@code []} or {@code 0}
+     */
+    public void assign(String path, String value) {
+        YamlOutline.Node node = outline.node(path);
+        if (builtIn.node(path) == null) {
+            return;
+        }
+        if (node == null) {
+            add(path, value);
+            return;
+        }
+        String old = node.hasInlineValue() ? value(path) : valueBelow(node);
+        YamlConfiguration parsed = parse("v: " + value);
+        Object now = parsed == null ? null : parsed.get("v");
+        if (old != null && now != null && sameValue(old, now)) {
+            return;
+        }
+        cut(path);
+        place(path, value);
+        newValues.put(path, List.of(String.valueOf(old), value));
+    }
+
+    /** Whether a value the file has says what another says: 5 and 5.0 are the same number. */
+    private static boolean sameValue(String old, Object now) {
+        if (now instanceof Number number) {
+            try {
+                return Double.parseDouble(old) == number.doubleValue();
+            } catch (NumberFormatException notANumber) {
+                return false;
+            }
+        }
+        return old.equals(now.toString());
+    }
+
+    /** The value that stands below a key, a list or a section, as YAML reads it. */
+    private String valueBelow(YamlOutline.Node node) {
+        StringBuilder text = new StringBuilder("v:");
+        for (int i = node.line + 1; i <= node.end; i++) {
+            text.append('\n').append(lines.get(i));
+        }
+        YamlConfiguration below = parse(text.toString());
+        Object value = below == null ? null : below.get("v");
+        return value == null ? null : value.toString();
     }
 
     /** Whether a key was written into the file by this update, itself or with a section it stands in. */
@@ -499,7 +551,14 @@ public final class ConfigUpdater {
         List<String> block = new ArrayList<>(source.subList(from, model.end + 1));
         if (value != null) {
             int keyLine = model.line - from;
-            block.set(keyLine, block.get(keyLine).substring(0, model.valueStart) + value);
+            String line = block.get(keyLine);
+            if (model.hasInlineValue()) {
+                block.set(keyLine, line.substring(0, model.valueStart) + value);
+            } else {
+                // A list below the key in the built-in file gives way to the value on its line.
+                block.set(keyLine, line.substring(0, line.indexOf(':', model.keyEnd) + 1) + " " + value);
+                block = new ArrayList<>(block.subList(0, keyLine + 1));
+            }
         }
         YamlOutline.Node modelParent = model.parent;
         YamlOutline.Node parent = modelParent == builtIn.root() ? outline.root() : outline.node(modelParent.path);

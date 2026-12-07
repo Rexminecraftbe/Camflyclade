@@ -32,8 +32,7 @@ import java.util.UUID;
  * the places camera mode is not allowed in, {@code dimensions} names the
  * dimensions it is allowed in. That keeps every one of them short: there are
  * hundreds of biomes and dozens of structures but only three dimensions.
- * Biomes, structures and worlds have a switch of their own each, so a list can
- * be laid aside without being emptied.</p>
+ * An empty list forbids nothing; there is no switch besides it.</p>
  *
  * <p>Worlds are named in {@code forbidden-worlds} by the name of their folder,
  * for the worlds a server sets up itself - a lobby, a world for an event -,
@@ -64,24 +63,18 @@ public final class CamAreaRules {
     /** The dimensions camera mode is allowed in out of the box. */
     private static final Set<String> ALLOWED_BY_DEFAULT = Set.of("overworld");
 
-    /** The example in the config file; the list is switched off out of the box. */
-    private static final List<String> DEFAULT_FORBIDDEN_WORLDS = List.of("lobby");
+    /**
+     * The switches of the three lists, until an empty list said the same. The
+     * update of the file takes them out; only a file it could not change still
+     * has them, and is read as it was written.
+     */
+    public static final List<String> OLD_SWITCHES = List.of("cam-area.biomes-enabled",
+            "cam-area.structures-enabled", "cam-area.worlds-enabled");
 
     /** The biomes forbidden out of the box: the caves nobody is meant to peek into. */
     private static final List<String> DEFAULT_FORBIDDEN_BIOMES =
             List.of("lush_caves", "dripstone_caves", "deep_dark", "sulfur_caves");
 
-    /** Forbidden out of the box and compact enough to be taken as a whole. */
-    private static final List<String> DEFAULT_BOX_STRUCTURES =
-            List.of("monument", "swamp_hut", "pillager_outpost");
-
-    /**
-     * Forbidden out of the box and so sprawling that their box would take in
-     * far more than the structure itself.
-     */
-    private static final List<String> DEFAULT_COMPONENT_STRUCTURES =
-            List.of("mansion", "fortress", "ancient_city", "trial_chambers",
-                    "bastion_remnant", "end_city");
 
     /**
      * How many chunks the structure lookup keeps at once, some 50 KB: enough
@@ -91,9 +84,12 @@ public final class CamAreaRules {
     private static final int REMEMBERED_CHUNKS = 256;
 
     private AreaRuleLevel level = AreaRuleLevel.START_AND_FLIGHT;
+    /** Whether the list of biomes counts: off only by its old switch, see {@link #OLD_SWITCHES}. */
     private boolean biomesEnabled = true;
-    private boolean structuresEnabled = false;
-    private boolean worldsEnabled = false;
+    /** The same for the two lists of structures. */
+    private boolean structuresEnabled = true;
+    /** The same for the list of worlds. */
+    private boolean worldsEnabled = true;
     /** The names of the forbidden worlds, in small letters: the server does not tell them apart by case. */
     private final Set<String> forbiddenWorlds = new HashSet<>();
     private final Set<NamespacedKey> forbiddenBiomes = new HashSet<>();
@@ -141,15 +137,16 @@ public final class CamAreaRules {
     public void load(ConfigReader config) {
         level = AreaRuleLevel.byName(config.getChoice("cam-area.level", AreaRuleLevel.START_AND_FLIGHT.getConfigName(),
                 AreaRuleLevel.oldValues(), AreaRuleLevel.configNames()));
-        // The lists are read even when their switch is off, so that a mistyped
-        // name is reported now and not only once somebody turns the switch on.
-        biomesEnabled = config.getBoolean("cam-area.biomes-enabled", true);
+        // An empty list forbids nothing. The lists of a file that still has
+        // the old switch off are read all the same, so that a mistyped name
+        // is reported now.
+        biomesEnabled = config.getBoolean(OLD_SWITCHES.get(0), true);
         readKeys(config, "cam-area.forbidden-biomes", DEFAULT_FORBIDDEN_BIOMES,
                 Registry.BIOME, forbiddenBiomes);
-        structuresEnabled = config.getBoolean("cam-area.structures-enabled", false);
-        readKeys(config, "cam-area.forbidden-structures-box", DEFAULT_BOX_STRUCTURES,
+        structuresEnabled = config.getBoolean(OLD_SWITCHES.get(1), true);
+        readKeys(config, "cam-area.forbidden-structures-box", List.of(),
                 Registry.STRUCTURE, boxStructures);
-        readKeys(config, "cam-area.forbidden-structures-components", DEFAULT_COMPONENT_STRUCTURES,
+        readKeys(config, "cam-area.forbidden-structures-components", List.of(),
                 Registry.STRUCTURE, componentStructures);
         dropStructuresInBothLists(config);
         knownChunks.clear();
@@ -161,7 +158,7 @@ public final class CamAreaRules {
                 allowedDimensions.add(dimension.getKey());
             }
         }
-        worldsEnabled = config.getBoolean("cam-area.worlds-enabled", false);
+        worldsEnabled = config.getBoolean(OLD_SWITCHES.get(2), true);
         readWorlds(config);
     }
 
@@ -172,7 +169,7 @@ public final class CamAreaRules {
      */
     private void readWorlds(ConfigReader config) {
         forbiddenWorlds.clear();
-        for (String entry : config.getStringList("cam-area.forbidden-worlds", DEFAULT_FORBIDDEN_WORLDS)) {
+        for (String entry : config.getStringList("cam-area.forbidden-worlds", List.of())) {
             String name = entry.trim();
             if (name.isEmpty()) {
                 config.warnUnknownEntry("cam-area.forbidden-worlds", entry);

@@ -19,6 +19,13 @@ public final class BodySettings {
      */
     public static final double MIN_MOVE_THRESHOLD = 0.01;
 
+    /**
+     * Smallest {@code body.mob-target-radius}, in blocks. A range of 0 sent no
+     * mob to the body, which {@code mob-target: false} says already; the
+     * update of the file writes that in its place.
+     */
+    public static final double MIN_MOB_TARGET_RADIUS = 1.0;
+
     private boolean bodyNameVisible;
     /** Whether the name over the body shows the hearts of the player, {@code body.health-visible}. */
     private boolean bodyHealthVisible;
@@ -80,7 +87,7 @@ public final class BodySettings {
             case "custom" -> MobTargetMode.CUSTOM;
             default -> MobTargetMode.OFF;
         };
-        mobTargetRadius = config.getDouble("body.mob-target-radius", 16.0, 0.0,
+        mobTargetRadius = config.getDouble("body.mob-target-radius", 16.0, MIN_MOB_TARGET_RADIUS,
                 MobTargeting.MAX_MOB_TARGET_RANGE);
     }
 

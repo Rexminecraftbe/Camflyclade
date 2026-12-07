@@ -11,7 +11,17 @@ import org.bukkit.Particle;
  */
 public final class BedrockSettings {
 
-    /** For whom the adjustments for Bedrock hold, {@code bedrock.apply-to}. */
+    /**
+     * For whom the adjustments for Bedrock hold, {@code bedrock.apply-to}.
+     * Left out of config.yml on purpose, like {@code mirror-damage.debug}:
+     * Java players notice nothing of them anyway, and {@code all} is for
+     * trying them out without a Bedrock device. Whoever needs it adds the
+     * line under {@code bedrock} by hand; it is one of the
+     * {@link de.elia.cameraplugin.config.CamSettings#UNLISTED_KEYS}.
+     */
+    public static final String SCOPE = "bedrock.apply-to";
+
+    /** For whom the adjustments for Bedrock hold, {@link #SCOPE}. */
     private BedrockScope bedrockScope;
     /** The start of a name that marks a player on Bedrock, {@code bedrock.name-prefix}; empty for none. */
     private String bedrockNamePrefix;
@@ -19,8 +29,6 @@ public final class BedrockSettings {
     private BedrockMenu bedrockMenu;
     /** Whether an invitation comes to them as a window as well, {@code bedrock.invitation-forms}. */
     private boolean bedrockInvitationForms;
-    /** Whether the buttons in the chat say the command they run, {@code bedrock.chat-commands}. */
-    private boolean bedrockChatCommands;
     /**
      * Whether a guest on Bedrock who sees through the eyes of his guide is
      * turned along with him rather than shown Geyser's camera,
@@ -49,7 +57,7 @@ public final class BedrockSettings {
      * other value a particle as {@code camera-particles.particle} takes it.
      */
     private void readBedrock(ConfigReader config, Messages messages) {
-        String scope = config.getChoice("bedrock.apply-to", "bedrock", "bedrock", "all", "false");
+        String scope = config.getChoice(SCOPE, "bedrock", "bedrock", "all", "false");
         bedrockScope = scope.equalsIgnoreCase("all") ? BedrockScope.ALL
                 : scope.equalsIgnoreCase("false") ? BedrockScope.OFF : BedrockScope.BEDROCK;
         bedrockNamePrefix = config.getString("bedrock.name-prefix", ".").trim();
@@ -57,7 +65,6 @@ public final class BedrockSettings {
         bedrockMenu = menu.equalsIgnoreCase("forms") ? BedrockMenu.FORMS
                 : menu.equalsIgnoreCase("chest") ? BedrockMenu.CHEST : BedrockMenu.MIXED;
         bedrockInvitationForms = config.getBoolean("bedrock.invitation-forms", true);
-        bedrockChatCommands = config.getBoolean("bedrock.chat-commands", true);
         bedrockFollowTurn = config.getChoice("bedrock.follow-view", "camera", "camera", "turn")
                 .equalsIgnoreCase("turn");
         String glow = config.getString("bedrock.glow-particle", "end_rod");
@@ -79,10 +86,6 @@ public final class BedrockSettings {
 
     public boolean invitationForms() {
         return bedrockInvitationForms;
-    }
-
-    public boolean chatCommands() {
-        return bedrockChatCommands;
     }
 
     public boolean followTurn() {

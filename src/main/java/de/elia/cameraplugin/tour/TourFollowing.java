@@ -312,7 +312,7 @@ final class TourFollowing {
 
     /**
      * Counts the way the camera of a guest is taken along this tick for his
-     * statistics, with {@code statistics.count-follow-distance}: the step of
+     * statistics: the step of
      * the guide it flies after him, from where it should be, see
      * {@link TourTrail}. A jump after the guide is no flight and is not counted,
      * see {@link #CATCH_UP} - nor is a jump of the guide himself, which
@@ -328,9 +328,6 @@ final class TourFollowing {
      * @param pace   how far it goes on from there this tick
      */
     private void countWay(CameraData data, Location at, Vector behind, Vector pace) {
-        if (!settings.statistics().countFollowDistance()) {
-            return;
-        }
         data.addDistanceCounted(pace.length());
         Location body = data.getBody().getLocation();
         if (body.getWorld() != null && body.getWorld().equals(at.getWorld())) {

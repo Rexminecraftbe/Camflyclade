@@ -142,9 +142,12 @@ public final class BedrockPlayers implements Listener, PluginPart {
         return settings.bedrock().invitationForms() && formsReach(player);
     }
 
-    /** Whether the buttons in the chat say the command they run, {@code bedrock.chat-commands}. */
+    /**
+     * Whether the buttons in the chat say the command they run: for whom the
+     * adjustments for Bedrock hold, who cannot click them.
+     */
     public boolean writesCommands(CommandSender sender) {
-        return settings.bedrock().chatCommands() && adapts(sender);
+        return adapts(sender);
     }
 
     /**

@@ -103,8 +103,8 @@ import java.util.UUID;
  * at once, {@code /cam follow invite all}, see {@link #inviteAll}.</p>
  *
  * <p>For his statistics, the way the guide takes the camera of a guest along
- * counts as flown, as long as {@code statistics.count-follow-distance} says
- * so - with the guide's view and without it alike, see {@link TourFollowing#countWay}.</p>
+ * counts as flown - with the guide's view and without it alike, see
+ * {@link TourFollowing#countWay}.</p>
  *
  * <p>A jump of his own - {@code /cam back}, a spot, {@code resume} -
  * takes a guest off the tour, as does the end of his camera mode. The end of

@@ -33,8 +33,7 @@ import java.util.concurrent.TimeUnit;
  * max-distance once, and all would have about the same number - and since
  * when all this is counted.
  * On a tour of {@code /cam follow}, the way the guide takes a guest along
- * counts as flown, while {@code statistics.count-follow-distance} says so,
- * see {@link de.elia.cameraplugin.tour.CamTour}. With
+ * counts as flown, see {@link de.elia.cameraplugin.tour.CamTour}. With
  * {@code statistics.skip-afk-time}, time in which he does nothing does not
  * count after {@code statistics.afk-seconds}, see {@link #countedSeconds}.
  *

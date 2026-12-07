@@ -16,8 +16,6 @@ public final class MirrorDamageSettings {
     private ArmorDamageMode armorDamageMode;
     /** Durability points per hit in the armour mode "custom". */
     private int customArmorDamage;
-    /** Whether the Unbreaking enchantment counts against that wear. */
-    private boolean respectUnbreaking;
     /** Whether the player's armour still takes its share off the damage. */
     private boolean damageCountsArmor;
     /** Whether the transferred hit pushes the player back. */
@@ -53,7 +51,6 @@ public final class MirrorDamageSettings {
             default -> ArmorDamageMode.MIRROR;
         };
         customArmorDamage = config.getInt("mirror-damage.custom-armor-damage", 1, 0);
-        respectUnbreaking = config.getBoolean("mirror-damage.respect-unbreaking", true);
     }
 
     public DamageMode damageMode() {
@@ -66,10 +63,6 @@ public final class MirrorDamageSettings {
 
     public int customArmorDamage() {
         return customArmorDamage;
-    }
-
-    public boolean respectsUnbreaking() {
-        return respectUnbreaking;
     }
 
     public boolean damageCountsArmor() {

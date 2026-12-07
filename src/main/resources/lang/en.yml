@@ -86,7 +86,7 @@ messages:
   battery-empty: "&cCam mode ended: battery empty."
   battery-low: "&cBattery too low: {charge}, a start needs {needed}. Ready in {time}."
   # What players on Bedrock get in place of what Bedrock cannot do, see bedrock in config.yml. bedrock-chat-command
-  # stands behind every button in the chat (bedrock.chat-commands): the chat of Bedrock cannot be clicked, so it
+  # stands behind every button in the chat: the chat of Bedrock cannot be clicked, so it
   # says the command to type, {command}; one that needs more after it, such as a name, ends in ... The
   # bedrock-form-... texts are the windows that ask about a spot offered to them and about an invitation to follow
   # (bedrock.invitation-forms): their title and their two buttons; the text in them is spot-offered-to-you or
@@ -132,7 +132,7 @@ messages:
   cam-list-stop: "&c[Stop]"
   cam-list-stop-hover: "&7End {player}'s cam mode"
   cam-lava-start: "&cYou can't start cam mode in lava."
-  # cam-safety.nearby-players: {player} is the nearest other player, {radius} cam-safety.nearby-radius - how far
+  # cam-safety.nearby-radius: {player} is the nearest other player, {radius} cam-safety.nearby-radius - how far
   # away from him cam mode starts -, {more} how many blocks further that is, {distance} how far away he is now.
   cam-nearby-player: "&cToo close to {player}: move {more} more blocks away."
   cam-powder-snow-start: "&cYou can't start cam mode in powder snow."
@@ -161,6 +161,7 @@ messages:
   config-allowed-menu-items: "any item, e.g. clock or ender_pearl, or camera_head or night_vision_potion"
   config-allowed-particles: "a particle without extra data, e.g. soul_fire_flame, flame or end_rod"
   config-allowed-signal-costs: "a number of blocks of at least 0, or stop"
+  config-allowed-solid-blocks: "a block the camera cannot fly through, e.g. barrier or glass"
   config-allowed-sounds: "a sound as /playsound names it, e.g. block.beacon.activate"
   config-broken: "&cThe configuration has an error in {file} and was not applied, the previous settings stay in effect: {error}"
   config-broken-startup: "&cThe configuration has an error in {file}: {error}"
@@ -510,7 +511,7 @@ messages:
   menu-end: "&cEnd cam mode"
   menu-end-lore: "&7Back to your body."
   menu-features-off: "&cThat is switched off."
-  # What keeps the place of an entry that is no longer on a list while the page is open (menu.live-update) - a player
+  # What keeps the place of an entry that is no longer on a list while the page is open - a player
   # who left, a spot that was deleted -, so that nothing moves under the mouse: {name} is what the entry was called.
   # It goes once a click of his changes the page, or when the list is opened again. menu-gone-lore alone names one
   # that was never shown.
@@ -1081,8 +1082,8 @@ messages:
   stats-average: "&7Average flight: &f{time} &7· &f{distance} blocks"
   stats-battery: "&7Battery: &f{charge} &7of &f{capacity}"
   stats-cooldown: "&7Cam mode again in: &f{time}"
-  # How far the camera flew. On a tour of /cam follow, the way the leader takes a follower along counts as well - unless
-  # statistics.count-follow-distance is false -, here, in stats-average, stats-longest-distance and stats-farthest.
+  # How far the camera flew. On a tour of /cam follow, the way the leader takes a follower along counts as well, here,
+  # in stats-average, stats-longest-distance and stats-farthest.
   stats-distance: "&7Distance flown: &f{distance} blocks"
   # How far the camera flew away from the body: only flying counts, a jump does not - to a spot, with /cam resume, after
   # the guide of /cam follow. Only while max-distance does not hold the camera: with camera-mode.max-distance-mode:
