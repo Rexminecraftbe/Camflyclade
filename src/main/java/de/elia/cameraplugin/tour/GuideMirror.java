@@ -647,7 +647,7 @@ final class GuideMirror {
      * counted some up by itself, see {@link ClientFrost}.
      */
     private void frost(Player guide, Player guest, Shown state) {
-        if (!settings.follow().mirrorFrost() || !frost.isAvailable()) {
+        if (!settings.follow().mirrorEffects() || !frost.isAvailable()) {
             if (state.frost >= 0) {
                 ClientFrost.resend(guest);
                 state.frost = -1;
@@ -764,7 +764,7 @@ final class GuideMirror {
     boolean isOn() {
         FollowSettings follow = settings.follow();
         return follow.mirrorHealth() || follow.mirrorHands()
-                || follow.mirrorHead() || follow.mirrorEffects() || follow.mirrorFrost()
+                || follow.mirrorHead() || follow.mirrorEffects()
                 || follow.mirrorExperience() || hides();
     }
 

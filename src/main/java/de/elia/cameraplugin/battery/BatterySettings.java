@@ -26,8 +26,6 @@ public final class BatterySettings {
     /** Whether the bossbar stays after camera mode until the battery is full, {@code show-bossbar-charging}. */
     private boolean batteryBossbarCharging;
     private BarColor batteryBossbarColor;
-    /** The notches of both bossbars of the battery, {@code battery.bossbar-notches}. */
-    private BarStyle batteryBossbarStyle;
     /** Where the charge is kept, {@code storage}. */
     private StorageMode batteryStorage;
 
@@ -56,8 +54,7 @@ public final class BatterySettings {
         batteryBossbar = config.getBoolean("battery.show-bossbar", true);
         batteryBossbarCharging = config.getBoolean("battery.show-bossbar-charging", true);
         batteryBossbarColor = config.getEnum("battery.bossbar-color", BarColor.class, BarColor.GREEN);
-        batteryBossbarStyle = SettingValues.notches(config, "battery.bossbar-notches", 10);
-        batteryStorage = SettingValues.storage(config, "battery.storage");
+        batteryStorage = SettingValues.storage(config);
     }
 
     /** Whether {@code flight-limit} is {@code battery}. */
@@ -93,8 +90,13 @@ public final class BatterySettings {
         return batteryBossbarColor;
     }
 
+    /**
+     * How both bossbars of the battery are divided: in ten, like the bar of a
+     * battery, each notch a tenth of its charge. Fixed since the sixth
+     * tidying up, {@code battery.bossbar-notches} until then.
+     */
     public BarStyle bossbarStyle() {
-        return batteryBossbarStyle;
+        return BarStyle.SEGMENTED_10;
     }
 
     public StorageMode storage() {

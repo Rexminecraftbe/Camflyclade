@@ -5,6 +5,7 @@ import de.elia.cameraplugin.area.CamAreaRules;
 import de.elia.cameraplugin.bedrock.BedrockSettings;
 import de.elia.cameraplugin.body.BodyAlarmSettings;
 import de.elia.cameraplugin.body.MovementSensitivity;
+import de.elia.cameraplugin.cost.StartCostSettings;
 import de.elia.cameraplugin.display.ActionBarSettings;
 import de.elia.cameraplugin.display.NameMode;
 import de.elia.cameraplugin.display.ParticleSettings;
@@ -16,6 +17,7 @@ import de.elia.cameraplugin.session.CameraModeSettings;
 import de.elia.cameraplugin.sound.CamSound;
 import de.elia.cameraplugin.sound.SoundSettings;
 import de.elia.cameraplugin.start.CamSafetySettings;
+import de.elia.cameraplugin.timelimit.TimeLimitSettings;
 import de.elia.cameraplugin.tour.FollowSettings;
 import org.bukkit.Bukkit;
 import org.bukkit.block.data.BlockData;
@@ -87,7 +89,9 @@ final class ConfigMigrations {
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::fewerSwitches),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::noTraps),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, file -> oneWayEach(file, passable)),
-            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::plainer));
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::plainer),
+            new ConfigUpdater.Migration(CamSettings.LEANER, ConfigMigrations::leanerValues),
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::leaner));
     }
 
     /**
@@ -128,31 +132,22 @@ final class ConfigMigrations {
         file.renameValue("camera-mode.name-mode", value -> NameMode.oldValues().get(value));
         file.renameValue("body.movement-sensitivity", value -> MovementSensitivity.oldValues().get(value));
         file.renameValue("cam-area.level", value -> AreaRuleLevel.oldValues().get(value));
-        file.renameValue("action-bar.display",
-                value -> ActionBarSettings.OLD_DISPLAY_VALUES.get(value.toLowerCase(Locale.ROOT)));
+        // action-bar.display: false of before is start-only, see leanerValues:
+        // since the sixth tidying up false means something else.
         // The cooldown counts for every flight-limit, so it left time-limit
-        // for a section of its own. The colour and the notches of the
-        // bossbar were the same for both bars until then.
-        file.move("time-limit.cooldowns-enabled", "cooldown.enabled");
-        file.move("time-limit.cooldown-seconds", "cooldown.seconds");
+        // for a section of its own. The colour of the bossbar was the same
+        // for both bars until then. Its switch went later, in the sixth
+        // tidying up: off - as it was out of the box -, the seconds go with
+        // it, and the section gets 0 of them, see leaner.
+        if (isTrue(file.value(TimeLimitSettings.OLDER_COOLDOWN_SWITCH))) {
+            file.move("time-limit.cooldown-seconds", "cooldown.seconds");
+        } else {
+            file.remove("time-limit.cooldown-seconds");
+        }
         file.move("time-limit.show-bossbar-cooldown", "cooldown.show-bossbar");
         file.copy("time-limit.bossbar-color", "cooldown.bossbar-color");
-        file.copy("time-limit.bossbar-notches", "cooldown.bossbar-notches");
-        // One storage at the top for everything. A file from before has none
-        // there, but one in each section, mostly file: those go, and one that
-        // says otherwise stays, read there, see SettingValues#storage.
-        if (!file.has(SettingValues.STORAGE)) {
-            for (String own : OWN_STORAGE) {
-                if ("file".equalsIgnoreCase(file.value(own))) {
-                    file.remove(own);
-                }
-            }
-            if ("file".equalsIgnoreCase(file.value("time-limit.storage"))) {
-                file.remove("time-limit.storage");
-            } else {
-                file.moveOutside("time-limit.storage", "cooldown.storage");
-            }
-        }
+        // One storage at the top for everything, where a file from before had
+        // one in each section: see leaner, which takes out every one of them.
     }
 
     /**
@@ -349,7 +344,7 @@ final class ConfigMigrations {
         }
         file.move(CamFireGuard.OLD_SWITCH, CamFireGuard.HIDE_BURNING);
         // The only switch of player-settings went to the speed it is about.
-        // A storage of its own stays there, see SettingValues#storage.
+        // A storage of its own went in the sixth tidying up, see oneStorage.
         file.move(CamSettings.OLD_REMEMBER_FLIGHT_SPEED, CamSettings.REMEMBER_FLIGHT_SPEED);
         // One switch for both hands of the leader, and one each for the time
         // of day, the weather and the night vision that /cam resume brings
@@ -378,6 +373,130 @@ final class ConfigMigrations {
                     String.valueOf(CamSettings.afkWarningBefore(seconds, Math.max(0, percent))));
         }
         file.remove(CamSettings.OLD_AFK_WARNING);
+    }
+
+    /**
+     * What means something else since the sixth tidying up, for a file from
+     * before it, {@link CamSettings#LEANER}. {@code action-bar.display: false}
+     * was the line at the start alone, {@code start-only} now: false shows
+     * nothing at all since. And a section whose switch {@code enabled} the
+     * file lacks was off, as the switch was out of the box - since the switch
+     * is gone its value alone says it, and says off with 0.
+     */
+    private static void leanerValues(ConfigUpdater file) {
+        file.renameValue("action-bar.display",
+                value -> ActionBarSettings.OLD_DISPLAY_VALUES.get(value.toLowerCase(Locale.ROOT)));
+        if (!file.has(TimeLimitSettings.OLD_COOLDOWN_SWITCH) && !file.has(TimeLimitSettings.OLDER_COOLDOWN_SWITCH)) {
+            setOrAdd(file, COOLDOWN_SECONDS, "0");
+        }
+        if (!file.has(CamSettings.OLD_START_DELAY_SWITCH)) {
+            setOrAdd(file, START_DELAY_SECONDS, "0");
+        }
+        if (!file.has(StartCostSettings.OLD_SWITCH)) {
+            nothingToPay(file);
+        }
+    }
+
+    /**
+     * The sixth tidying up: a value of 0 or {@code false} where a switch
+     * {@code enabled} said the same, the swing of the leader's arm with his
+     * hands and his frost with his effects, one storage for everything, and
+     * what only changed how something looks fixed in the code - and the
+     * switch of {@code /cam stop}, which its right says.
+     */
+    private static void leaner(ConfigUpdater file) {
+        for (String gone : FIXED_IN_SIXTH) {
+            file.remove(gone);
+        }
+        // The whole action bar off is the value false of what it shows.
+        if (isFalse(file.value(ActionBarSettings.OLD_SWITCH))) {
+            setOrAdd(file, "action-bar.display", ActionBarSettings.OFF);
+        }
+        file.remove(ActionBarSettings.OLD_SWITCH);
+        // The cooldown off is 0 seconds of it - under time-limit it had its
+        // switch at first, see tidyUp. On, it keeps its seconds, or gets the
+        // ones it had without them.
+        String cooldown = file.has(TimeLimitSettings.OLD_COOLDOWN_SWITCH)
+                ? file.value(TimeLimitSettings.OLD_COOLDOWN_SWITCH)
+                : file.value(TimeLimitSettings.OLDER_COOLDOWN_SWITCH);
+        if (isFalse(cooldown)) {
+            setOrAdd(file, COOLDOWN_SECONDS, "0");
+        } else if (isTrue(cooldown) && !file.has(COOLDOWN_SECONDS)) {
+            file.add(COOLDOWN_SECONDS, "120");
+        }
+        file.remove(TimeLimitSettings.OLD_COOLDOWN_SWITCH);
+        file.remove(TimeLimitSettings.OLDER_COOLDOWN_SWITCH);
+        // The wait before the start off is 0 seconds of it. On, it waited at
+        // least a second, and 3 without a number of its own.
+        String delay = file.value(CamSettings.OLD_START_DELAY_SWITCH);
+        if (isFalse(delay)) {
+            setOrAdd(file, START_DELAY_SECONDS, "0");
+        } else if (isTrue(delay) && !file.has(START_DELAY_SECONDS)) {
+            file.add(START_DELAY_SECONDS, "3");
+        } else if (isTrue(delay) && atMostZero(file.value(START_DELAY_SECONDS))) {
+            setOrAdd(file, START_DELAY_SECONDS, "1");
+        }
+        file.remove(CamSettings.OLD_START_DELAY_SWITCH);
+        // A start that costs nothing is one with nothing to pay.
+        if (isFalse(file.value(StartCostSettings.OLD_SWITCH))) {
+            nothingToPay(file);
+        }
+        file.remove(StartCostSettings.OLD_SWITCH);
+        // The swing of the leader's arm goes with his hands, his frost with
+        // his effects: on only where both were, as nothing is shown that was off.
+        fold(file, CamSettings.FOLLOW_SECTION + "." + FollowSettings.OLD_SWING_SWITCH, MIRROR_HANDS);
+        fold(file, CamSettings.FOLLOW_SECTION + "." + FollowSettings.OLD_FROST_SWITCH, MIRROR_EFFECTS);
+        oneStorage(file);
+    }
+
+    /** Writes a start that costs nothing: no experience, no money, no items. */
+    private static void nothingToPay(ConfigUpdater file) {
+        setOrAdd(file, "start-cost.xp", "0");
+        setOrAdd(file, "start-cost.money", "0.0");
+        if (!file.holdsNothing(START_COST_ITEMS)) {
+            setOrAdd(file, START_COST_ITEMS, "{}");
+        }
+    }
+
+    /**
+     * Takes a switch out that shows a part of what another one shows now:
+     * off, the other one is off as well, as no part is shown that was off.
+     */
+    private static void fold(ConfigUpdater file, String part, String whole) {
+        if (isFalse(file.value(part)) && !isFalse(file.value(whole))) {
+            setOrAdd(file, whole, "false");
+        }
+        file.remove(part);
+    }
+
+    /**
+     * One storage for everything: a storage of a section's own goes, see
+     * {@link SettingValues#OWN_STORAGE}. What one of them kept on the disk
+     * stays there - the one at the top says file then, where it said memory.
+     * A file from before there was one at the top, whose sections kept
+     * everything in memory, gets memory there. Otherwise what was in memory
+     * alone is kept on the disk from now on, as the top says; nothing is lost
+     * by that. The same as {@link SettingValues#storage} reads a file the
+     * update could not change.
+     */
+    private static void oneStorage(ConfigUpdater file) {
+        boolean kept = false;
+        boolean inMemory = false;
+        for (String own : SettingValues.OWN_STORAGE) {
+            if (file.has(own)) {
+                boolean memory = SettingValues.isMemory(file.value(own));
+                kept |= !memory;
+                inMemory |= memory;
+            }
+        }
+        if (kept && SettingValues.isMemory(file.value(SettingValues.STORAGE))) {
+            setOrAdd(file, SettingValues.STORAGE, "file");
+        } else if (inMemory && !kept && !file.has(SettingValues.STORAGE)) {
+            file.add(SettingValues.STORAGE, "memory");
+        }
+        for (String own : SettingValues.OWN_STORAGE) {
+            file.remove(own);
+        }
     }
 
     /**
@@ -493,7 +612,9 @@ final class ConfigMigrations {
      * menu that went with {@code viewpoints.create-page} and
      * {@code viewpoints.options.enabled}, and their switch - the note of
      * {@code signal.levels}, and the page of options with nothing on it,
-     * which there is no more since deleting a spot has no switch.
+     * which there is no more since deleting a spot has no switch - and the
+     * note that {@code /cam stop} is switched off, which it cannot be since
+     * the sixth tidying up.
      */
     static final List<ConfigUpdater.Migration> LANGUAGE = List.of(
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, file -> {
@@ -513,6 +634,9 @@ final class ConfigMigrations {
                 file.remove("messages.config-not-descending");
                 file.remove("messages.menu-spot-options-none");
                 file.remove("messages.menu-spot-options-none-lore");
+                // /cam stop has no switch any more, only its right.
+                file.remove("messages.stop-off");
+                file.remove("message-settings.stop-off");
             }));
 
     /** What is no setting any more. */
@@ -563,7 +687,23 @@ final class ConfigMigrations {
     private static final List<String> FIXED_IN_FIFTH = List.of("viewpoints.options.rename",
             "viewpoints.options.icon", "viewpoints.options.share", "body.move-threshold");
 
+    /**
+     * What is no setting any more since the sixth tidying up, fixed in the
+     * code: the switch of {@code /cam stop}, which its right
+     * {@code camplugin.stop} says alone; the notches of the bossbars; the
+     * shadow and the size of the names; and the blocks of the wall in water,
+     * lava and powder snow.
+     */
+    private static final List<String> FIXED_IN_SIXTH = List.of("stop-command.enabled",
+            "time-limit.bossbar-notches", "battery.bossbar-notches", "cooldown.bossbar-notches",
+            "camera-mode.name.shadow", "camera-mode.name.scale", "body.name.shadow", "body.name.scale",
+            "camera-mode.border-block-water", "camera-mode.border-block-lava", "camera-mode.border-block-powder-snow");
+
     private static final String AFK_SECONDS = "afk-end.seconds";
+    private static final String COOLDOWN_SECONDS = "cooldown.seconds";
+    private static final String START_DELAY_SECONDS = "start-delay.seconds";
+    private static final String START_COST_ITEMS = "start-cost.items";
+    private static final String MIRROR_EFFECTS = "follow.mirror-effects";
     private static final String MIRROR_HANDS = "follow.mirror-hands";
     private static final String GUIDE_LOOK = "follow.guide-look";
     private static final String NEARBY_RADIUS = "cam-safety.nearby-radius";
@@ -575,13 +715,4 @@ final class ConfigMigrations {
     private static final String BORDER_RADIUS = "camera-mode.border-radius";
     private static final String DISTANCE_MODE = "camera-mode.max-distance-mode";
     private static final String AREA_LEVEL = "cam-area.level";
-
-    /**
-     * Where a section had a {@code storage} of its own, before there was one
-     * for everything at the top of the file. One that says otherwise is still
-     * read there, see {@link SettingValues#storage}; the cooldowns had theirs
-     * under {@code time-limit}.
-     */
-    static final List<String> OWN_STORAGE = List.of("player-settings.storage", "battery.storage",
-            "resume-command.storage", "viewpoints.storage", "cam-trail.storage");
 }

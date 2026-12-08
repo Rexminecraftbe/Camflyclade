@@ -115,13 +115,13 @@ class TrailSettingsTest {
 
     @Test
     void whatCannotBeIsReplacedWithANote() throws InvalidConfigurationException {
-        ConfigReader reader = reader("cam-trail:\n  storage: disk\n  flights: -1\n  keep-days: -7\n");
+        ConfigReader reader = reader("storage: disk\ncam-trail:\n  flights: -1\n  keep-days: -7\n");
         TrailSettings trail = new TrailSettings(reader);
 
         assertEquals(StorageMode.FILE, trail.storage());
         assertEquals(0, trail.flights());
         assertEquals(0, trail.keepDays());
-        assertEquals(List.of("cam-trail.storage=disk", "cam-trail.flights=-1", "cam-trail.keep-days=-7"),
+        assertEquals(List.of("storage=disk", "cam-trail.flights=-1", "cam-trail.keep-days=-7"),
                 notes(reader));
     }
 }

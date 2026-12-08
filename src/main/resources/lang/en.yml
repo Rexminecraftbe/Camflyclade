@@ -120,7 +120,7 @@ messages:
   cam-command-blocked: "&cYou can't use /{command} in cam mode."
   cam-effect-start: "&cYou can't start cam mode with {effect}."
   cam-falling-start: "&cYou can't start cam mode while falling."
-  # The buttons behind each line of /cam list, see cam-list.teleport and stop-command, and what hovering over them says.
+  # The buttons behind each line of /cam list, see cam-list.teleport and /cam stop, and what hovering over them says.
   cam-list-body: "&a[Body]"
   cam-list-body-hover: "&7Teleport to {player}'s body"
   cam-list-camera: "&b[Camera]"
@@ -217,7 +217,7 @@ messages:
   # The bossbar of cooldown.show-bossbar, {time} is the time left.
   cooldown-bossbar: "Cam mode again in {time}"
   crash-restored: "&eServer crash during cam mode: back at your body, nothing lost."
-  # cooldown.enabled: {time} is how long he still has to wait.
+  # cooldown.seconds: {time} is how long he still has to wait.
   cooldown-text: "&cCam mode again in {time}."
   # The parts of start-cost that cost-missing and cost-paid list, one after the other.
   cost-item: "{amount}x {item}"
@@ -1133,7 +1133,6 @@ messages:
   stop-done: "&aEnded {player}'s cam mode."
   stop-none: "&eNobody is in cam mode."
   stop-not-in-cam: "&c{player} is not in cam mode."
-  stop-off: "&c/cam stop is switched off."
   stop-usage: "&eUse /cam stop <player> or /cam stop all."
   stopped-by: "&c{player} ended your cam mode."
   teleport-arrival-ended: "&cCam mode ended: {player} was teleported to you."
@@ -1913,7 +1912,6 @@ message-settings:
   stop-done: true
   stop-none: true
   stop-not-in-cam: true
-  stop-off: true
   stop-usage: true
   stopped-by: true
   teleport-arrival-ended: true

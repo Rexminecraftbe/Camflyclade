@@ -78,7 +78,7 @@ public final class SpotSettings {
     public SpotSettings(ConfigReader config) {
         viewpointsEnabled = config.getBoolean("viewpoints.enabled", true);
         viewpointsMax = config.getInt("viewpoints.max-per-player", 10, 0, MAX_VIEWPOINTS);
-        viewpointsStorage = SettingValues.storage(config, "viewpoints.storage");
+        viewpointsStorage = SettingValues.storage(config);
         viewpointsSharing = config.getBoolean("viewpoints.sharing", true);
         viewpointsGuestbook = config.getBoolean("viewpoints.guestbook", true);
         guestbookIntervalMinutes = config.getInt("viewpoints.guestbook-interval-minutes", 10, 1,

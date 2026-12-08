@@ -116,7 +116,7 @@ public final class CamActionBar implements PluginPart {
     }
 
     public void startActionBar(Player player) {
-        if (!settings.actionBar().enabled()) return;
+        if (settings.actionBar().display() == ActionBarDisplay.OFF) return;
         stopActionBar(player);
         BukkitRunnable off = offMessageTasks.remove(player.getUniqueId());
         if (off != null) off.cancel();
@@ -255,7 +255,7 @@ public final class CamActionBar implements PluginPart {
     /**
      * Shows a line for a moment in place of the regular one, such as the new
      * speed after a turn of the mouse wheel. Shown even with
-     * {@code action-bar.enabled: false}: it answers something the player has
+     * {@code action-bar.display: false}: it answers something the player has
      * just done, and its own switch in {@code message-settings} turns it off.
      */
     public void flash(Player player, String text) {
@@ -267,7 +267,7 @@ public final class CamActionBar implements PluginPart {
      * close or something after the body. It stands as long as the client
      * shows a line at all, longer than {@link #flash}: it comes unasked, and
      * the player may be looking elsewhere. Shown even with
-     * {@code action-bar.enabled: false}, as its own switches turn it off.
+     * {@code action-bar.display: false}, as its own switches turn it off.
      */
     public void warn(Player player, String text) {
         show(player, text, WARN_MILLIS);
@@ -368,7 +368,7 @@ public final class CamActionBar implements PluginPart {
     public void showActionBarOffMessage(Player player) {
         boolean onLineShown = actionBarTasks.containsKey(player.getUniqueId());
         stopActionBar(player);
-        if (!settings.actionBar().enabled() || plugin.isShuttingDown()) return;
+        if (settings.actionBar().display() == ActionBarDisplay.OFF || plugin.isShuttingDown()) return;
         BukkitRunnable existing = offMessageTasks.remove(player.getUniqueId());
         if (existing != null) existing.cancel();
         if (!messages.isMessageEnabled("actionbar-off")) {

@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class NameDisplayTest {
 
     private static NameStyle style(ChatColor color, ChatColor defaultColor) {
-        return new NameStyle(color, defaultColor, false, 64.0, true, false, 1.0);
+        return new NameStyle(color, defaultColor, false, 64.0, true);
     }
 
     private static NameStyle read(String yaml) throws InvalidConfigurationException {

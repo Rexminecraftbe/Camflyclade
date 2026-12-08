@@ -653,8 +653,7 @@ public final class CamMovementGuard implements Listener, PluginPart {
      * stays at the edge, and camera mode goes on. Only a block the body is not
      * in already counts, so a camera the water has run over can still get out
      * of it, but no further in. Under {@code border-mode: barrier} the edge is
-     * a wall of {@code border-block-lava}, {@code -water} or
-     * {@code -powder-snow} as well, see {@link CamBorderWall}, and this check
+     * a wall of magma, blue glass or snow as well, see {@link CamBorderWall}, and this check
      * only stays behind it - under {@code push-back} and {@code false} it is
      * all there is, as the switch of the medium asks for a border whatever
      * the mode.</p>

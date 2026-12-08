@@ -208,10 +208,10 @@ public final class CamTour implements Listener, PluginPart {
     public void load() {
         view.load(settings.follow().enabled() && settings.follow().guideView() ? log : null);
         visibility.load(settings.follow().enabled() ? log : null);
-        swing.load(settings.follow().enabled() && settings.follow().mirrorSwing() ? log : null);
+        swing.load(settings.follow().enabled() && settings.follow().mirrorHands() ? log : null);
         fineHold.load(settings.follow().enabled() && settings.follow().guideView() && settings.follow().fineHold()
                 ? log : null);
-        frost.load(settings.follow().enabled() && settings.follow().mirrorFrost() ? log : null);
+        frost.load(settings.follow().enabled() && settings.follow().mirrorEffects() ? log : null);
         quietHearts.load(settings.follow().enabled() && settings.follow().mirrorHealth() ? log : null);
         slots.load(settings.follow().enabled()
                 && settings.follow().mirrorHands() ? log : null);

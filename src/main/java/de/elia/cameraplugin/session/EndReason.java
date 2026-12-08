@@ -21,7 +21,7 @@ public enum EndReason {
     TELEPORT(Kind.FORCED),
     /** {@code /cam reload}. */
     RELOAD(Kind.FORCED),
-    /** Somebody ended it for him with {@code /cam stop}, {@code stop-command}. */
+    /** Somebody ended it for him with {@code /cam stop}. */
     STOP(Kind.FORCED),
     /** He, or everybody, was banned from camera mode with {@code /cam ban}, {@code cam-ban}. */
     BAN(Kind.FORCED),

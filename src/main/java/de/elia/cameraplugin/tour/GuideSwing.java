@@ -9,7 +9,7 @@ import java.util.logging.Level;
 
 /**
  * The swing of a guide out of camera mode, on the screens of his guests,
- * {@code follow.mirror-swing}: when he swings his arm - hits, digs, places a
+ * with {@code follow.mirror-hands}: when he swings his arm - hits, digs, places a
  * block -, each guest sees the arm that holds the guide's item swing, see
  * {@link GuideMirror}.
  *

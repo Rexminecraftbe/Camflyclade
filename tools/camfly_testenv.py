@@ -2311,22 +2311,15 @@ def prepare_server_files(env):
     text, n = replace_option(text, "admin-access", "both", "menu")
     if n != 1:
         Log.warn("menu.admin-access nicht in der Konfiguration gefunden")
-    # /cam stop, /cam ban und /cam trail sind voreingestellt an. Die
-    # Abschnitte schalten sie fuer sich ein und pruefen dabei auch, was sie
-    # ausgeschaltet sagen; der Testserver startet sie deshalb aus, und
-    # cam-trail zeichnet nicht die Fluege aller anderen Abschnitte auf.
-    for abschnitt in ("stop-command", "cam-ban", "cam-trail"):
+    # /cam ban und /cam trail sind voreingestellt an. Die Abschnitte schalten
+    # sie fuer sich ein und pruefen dabei auch, was sie ausgeschaltet sagen;
+    # der Testserver startet sie deshalb aus, und cam-trail zeichnet nicht die
+    # Fluege aller anderen Abschnitte auf. Fluege eines frueheren Laufs -
+    # playerdata bleibt stehen - raeumt flugspur_checks selbst weg.
+    for abschnitt in ("cam-ban", "cam-trail"):
         text, n = replace_option(text, "enabled", "false", abschnitt)
         if n != 1:
             Log.warn(f"{abschnitt}.enabled nicht in der Konfiguration gefunden")
-    # Flugspuren liegen voreingestellt in Dateien. Der Testserver merkt sie
-    # sich nur im Arbeitsspeicher: sonst kaemen die Fluege eines Abschnitts -
-    # und eines frueheren Laufs, playerdata bleibt stehen - bei jedem wieder,
-    # der cam-trail einschaltet. Nur flugspur_checks schaltet storage: file
-    # fuer sich ein und raeumt seine Dateien wieder weg.
-    text, n = set_section_storage(text, "cam-trail", "memory")
-    if n != 1:
-        Log.warn("cam-trail nicht in der Konfiguration gefunden")
     # Ein Leader laedt denselben Spieler voreingestellt erst nach einer Minute
     # wieder ein. Die Abschnitte laden ihn immer wieder ein; nur
     # fuehrung_checks stellt die Wartezeit fuer sich ein und prueft sie.
@@ -3974,14 +3967,11 @@ def set_in_section(text, section, key, value):
     """Einen Schluessel eines Abschnitts setzen, den die mitgelieferte
     config.yml nicht hat.
 
-    storage steht dort nur einmal, ganz oben fuer alles; ein Abschnitt darf
-    eine eigene Zeile storage haben. bedrock.apply-to steht gar nicht darin -
-    ein Schluessel zum Ausprobieren, den das Plugin trotzdem liest. Steht die
-    Zeile schon da, wird sie ersetzt, sonst direkt unter dem Kopf des
-    Abschnitts eingefuegt. Fehlt auch der Abschnitt - player-settings hat
-    nur noch storage und steht deshalb nicht mehr darin -, kommt er mit der
-    Zeile ans Ende der Datei. Gibt den neuen Text und die Zahl der Treffer
-    zurueck (1, wenn es geklappt hat).
+    bedrock.apply-to steht gar nicht darin - ein Schluessel zum Ausprobieren,
+    den das Plugin trotzdem liest. Steht die Zeile schon da, wird sie
+    ersetzt, sonst direkt unter dem Kopf des Abschnitts eingefuegt. Fehlt auch
+    der Abschnitt, kommt er mit der Zeile ans Ende der Datei. Gibt den neuen
+    Text und die Zahl der Treffer zurueck (1, wenn es geklappt hat).
     """
     text, n = replace_option(text, key, value, section)
     if n:
@@ -3990,12 +3980,6 @@ def set_in_section(text, section, key, value):
     if head is None:
         return text.rstrip("\n") + f"\n\n{section}:\n  {key}: {value}\n", 1
     return text[:head.end()] + f"\n  {key}: {value}" + text[head.end():], 1
-
-
-def set_section_storage(text, section, value):
-    """storage eines einzelnen Abschnitts setzen, abweichend von dem ganz
-    oben, siehe set_in_section."""
-    return set_in_section(text, section, "storage", value)
 
 
 # Schluessel, die nicht in der mitgelieferten config.yml stehen und die
@@ -4018,9 +4002,8 @@ def set_options(env, changes):
     mehrdeutig ist, (Schluessel, Wert, Abschnitt). Was unter messages oder
     message-settings steht, kommt in die Sprachdatei, alles andere in die
     config.yml - fuer einen Text braucht es deshalb immer den Abschnitt.
-    storage mit einem Abschnitt ist das eigene storage dieses Abschnitts, das
-    eingefuegt wird, wo es fehlt; ohne Abschnitt das fuer alles ganz oben.
-    Ebenso eingefuegt wird, was in UNGELISTET steht."""
+    storage gibt es nur einmal, ganz oben fuer alles. Eingefuegt wird, was in
+    UNGELISTET steht."""
     data_dir = env.server / "plugins" / "CamFly"
     texte = {}
     for change in changes:
@@ -4029,9 +4012,7 @@ def set_options(env, changes):
         datei = SPRACHDATEI if section in SPRACH_ABSCHNITTE else "config.yml"
         if datei not in texte:
             texte[datei] = (data_dir / datei).read_text(encoding="utf-8")
-        if key == "storage" and section is not None:
-            texte[datei], n = set_section_storage(texte[datei], section, value)
-        elif (section, key) in UNGELISTET:
+        if (section, key) in UNGELISTET:
             texte[datei], n = set_in_section(texte[datei], section, key, value)
         else:
             texte[datei], n = replace_option(texte[datei], key, value, section)
@@ -4674,7 +4655,7 @@ def abstaende(zeilen):
 
 
 def aktionsleiste_checks(env, bot):
-    """action-bar.display: distance und text.
+    """action-bar.display: distance, text, start-only und false.
 
     distance ist voreingestellt - nachgesehen und nicht gesetzt. Zu Beginn
     kommt auch dort "Cam mode activated", danach "Body: N blocks" mit einem
@@ -4683,9 +4664,11 @@ def aktionsleiste_checks(env, bot):
     60 Grad zeigt er nach unten. Acht Bloecke daneben ist es flacher, und er
     zeigt zur Seite. Hinauf geht es mit 'fly' und nicht mit /tp: Der Bot
     fiele danach mit der Physik des Clients wieder hinunter, bevor die Zeile
-    kommt. text ist die alte feste Zeile, ohne Abstand. false zeigt die
+    kommt. text ist die alte feste Zeile, ohne Abstand. start-only zeigt die
     Startzeile nur zu Beginn - mit on-seconds 3 ein einziges Mal -, danach
-    kommt nichts mehr.
+    kommt nichts mehr. false zeigt gar nichts davon, auch den Hinweis zu
+    Beginn nicht: Das ist die ganze Action-Bar aus, ohne einen eigenen
+    Schalter.
     """
     text = (env.server / "plugins" / "CamFly" / "config.yml").read_text(encoding="utf-8")
     FIND.test("Voreingestellt steht action-bar.display: distance da",
@@ -4749,6 +4732,15 @@ def aktionsleiste_checks(env, bot):
         z = zeilen_seit(bot, since)
         FIND.test("display: start-only - danach kommt nichts mehr, weder die Startzeile noch der Abstand",
                   not gesagt(z, r"[Cc]am mode activated") and not abstaende(z), zeige(z))
+        cam_off(bot)
+
+        set_option(env, "display", "false", "action-bar")
+        since = bot.mark()
+        cam_on(bot)
+        time.sleep(4.0)
+        z = zeilen_seit(bot, since)
+        FIND.test("display: false - nichts davon, weder der Hinweis zu Beginn noch der Abstand",
+                  not gesagt(z, r"to leave") and not abstaende(z), zeige(z))
     finally:
         cam_off(bot)
         set_option(env, "display", "distance", "action-bar")
@@ -5680,8 +5672,11 @@ def kosten_checks(env, bot):
         bot.chat("/clear @s")
         bot.chat("/xp set @s 0 levels")
         time.sleep(0.5)
-        set_options(env, [("enabled", "true", "start-cost"), ("xp", "2", "start-cost"),
-                          ("items", "{diamond: 3}", "start-cost")])
+        FIND.test("Voreingestellt kostet der Start nichts: xp: 0, money: 0.0 und items: {}, ohne einen Schalter",
+                  re.search(r"(?m)^start-cost:\s*\n(?:\s*#.*\n)*\s*xp:\s*0\s*$", quelle_config(env)) is not None
+                  and re.search(r"(?m)^  money:\s*0\.0\s*$", quelle_config(env)) is not None
+                  and re.search(r"(?m)^  items:\s*\{\}\s*$", quelle_config(env)) is not None, "")
+        set_options(env, [("xp", "2", "start-cost"), ("items", "{diamond: 3}", "start-cost")])
         z = befehl(bot, "/cam")
         FIND.test("start-cost: ohne Level und Diamanten kein Start, und er erfaehrt, was fehlt",
                   gesagt(z, r"costs 2 XP levels, 3x diamond, you are missing 2 XP levels, 3x diamond")
@@ -5730,9 +5725,8 @@ def kosten_checks(env, bot):
         bot.chat("/clear @s")
         bot.chat("/xp set @s 0 levels")
         bot.chat("/xp set @s 0 points")
-        set_options(env, [("enabled", "false", "start-cost"), ("xp", "0", "start-cost"),
-                          ("xp-type", "levels", "start-cost"), ("items", "{}", "start-cost"),
-                          ("money", "0.0", "start-cost")])
+        set_options(env, [("xp", "0", "start-cost"), ("xp-type", "levels", "start-cost"),
+                          ("items", "{}", "start-cost"), ("money", "0.0", "start-cost")])
 
 
 def statistik_checks(env, bot):
@@ -6628,18 +6622,18 @@ def zuschauer_cam_an(env, zuschauer, x, y, z):
 
 
 def stopp_checks(env, bot):
-    """stop-command: /cam stop <Name> und /cam stop all beenden den Cam-Modus
-    anderer, und der Knopf [Stop] hinter jeder Zeile von /cam list.
+    """/cam stop <Name> und /cam stop all beenden den Cam-Modus anderer, und
+    der Knopf [Stop] hinter jeder Zeile von /cam list.
 
-    Voreingestellt ist es aus - nachgesehen in der ausgelieferten Datei -, und
-    /cam stop sagt das. Eingeschaltet beendet der Bot (op) den Cam-Modus des
-    zweiten Spielers: Der erfaehrt, wer es war, und hoert sounds.end-forced,
-    der Bot bekommt die Bestaetigung. Wer nicht im Cam-Modus ist, wird
-    gemeldet. /cam stop all von der Konsole beendet beide, und der zweite
-    Spieler liest "the server". Ohne op fehlt das Recht camplugin.stop, und
-    der Cam-Modus des anderen laeuft weiter. In der Liste steht hinter seiner
-    Zeile ein Klick auf "/cam stop <Name>", mit stop-command.enabled: false
-    nicht - einen eigenen Schalter fuer den Knopf gibt es nicht mehr.
+    Einen Schalter dafuer gibt es nicht - nachgesehen in der ausgelieferten
+    Datei -, nur das Recht camplugin.stop. Der Bot (op) beendet den Cam-Modus
+    des zweiten Spielers: Der erfaehrt, wer es war, und hoert
+    sounds.end-forced, der Bot bekommt die Bestaetigung. Wer nicht im
+    Cam-Modus ist, wird gemeldet. /cam stop all von der Konsole beendet beide,
+    und der zweite Spieler liest "the server". Ohne op fehlt das Recht
+    camplugin.stop, und der Cam-Modus des anderen laeuft weiter. In der Liste
+    steht hinter seiner Zeile ein Klick auf "/cam stop <Name>" - ohne das
+    Recht nicht, auch wenn er die Liste mit cam-list.access: all sehen darf.
     """
     if not FIND.test("Cam-Modus ist vor dem Test von /cam stop aus", cam_off(bot), ""):
         return
@@ -6665,18 +6659,14 @@ def stopp_checks(env, bot):
         return " ".join(p["text"] for p in bot.call("chat_packets", since=seit).get("packets", []))
 
     try:
-        FIND.test("Voreingestellt steht stop-command.enabled: true da (der Testserver startet es aus)",
-                  re.search(r"(?m)^stop-command:\s*\n\s*enabled:\s*true\s*$", quelle_config(env)) is not None, "")
-        zeilen = befehl(bot, "/cam stop all")
-        FIND.test("stop-command.enabled: false - /cam stop ist abgeschaltet",
-                  gesagt(zeilen, r"/cam stop is switched off"), zeige(zeilen))
+        FIND.test("Die ausgelieferte Datei hat keinen Schalter fuer /cam stop, nur das Recht camplugin.stop zaehlt",
+                  re.search(r"(?m)^stop-command:", quelle_config(env)) is None, "")
 
         zuschauer.start()
         if not FIND.test("Zweiter Spieler fuer /cam stop kommt herein",
                          zuschauer.call("wait_spawn", wait=90, timeout=75000).get("spawned"), ""):
             return
         time.sleep(1.5)
-        set_option(env, "enabled", "true", "stop-command")
         if not FIND.test("Der zweite Spieler ist fuer /cam stop im Cam-Modus", kamera_an(), ""):
             return
         pakete = pakete_seit_liste()
@@ -6716,10 +6706,11 @@ def stopp_checks(env, bot):
         FIND.test("/cam stop ohne camplugin.stop: keine Berechtigung, der Cam-Modus des anderen laeuft weiter",
                   gesagt(zeilen, r"permission") and noch_im_cam_modus(), zeige(zeilen))
 
-        set_option(env, "enabled", "false", "stop-command")
-        kamera_an()
+        set_option(env, "access", "all", "cam-list")
+        console(env, f"deop {BOT_NAME}", pause=1.5)
         pakete = pakete_seit_liste()
-        FIND.test("stop-command.enabled: false - die Liste ohne den Knopf",
+        console(env, f"op {BOT_NAME}", pause=1.5)
+        FIND.test("Ohne camplugin.stop - die Liste (cam-list.access: all) ohne den Knopf",
                   ZUSCHAUER_NAME in pakete and "/cam stop" not in pakete, pakete[-300:] or "kein Paket")
     finally:
         try:
@@ -6727,7 +6718,7 @@ def stopp_checks(env, bot):
                 zuschauer.stop()
             console(env, f"op {BOT_NAME}", pause=1.0)
             cam_off(bot)
-            set_option(env, "enabled", "false", "stop-command")
+            set_option(env, "access", "admin", "cam-list")
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Test von /cam stop: {exc}")
@@ -7185,8 +7176,8 @@ def startverzoegerung_checks(env, bot):
     """start-delay: Nach /cam beginnt der Cam-Modus erst, wenn der Spieler ein
     paar Sekunden still gestanden hat.
 
-    Voreingestellt ist es aus, mit 3 Sekunden - nachgesehen in der
-    ausgelieferten Datei. Eingeschaltet kommt nach /cam nicht gleich "Cam mode
+    Voreingestellt ist es aus, mit seconds: 0 - nachgesehen in der
+    ausgelieferten Datei. Mit 3 Sekunden kommt nach /cam nicht gleich "Cam mode
     activated", sondern "Cam mode in 3 seconds - stand still" in der
     Action-Bar, dann 2 und 1, jede Sekunde mit dem Ton von sounds.start-delay,
     und erst nach den drei Sekunden der Cam-Modus. Ein Schritt bricht den Start
@@ -7208,10 +7199,10 @@ def startverzoegerung_checks(env, bot):
 
     try:
         cam_off(bot)
-        FIND.test("Voreingestellt steht start-delay.enabled: false mit seconds: 3 da",
-                  re.search(r"(?m)^start-delay:\s*\n\s*enabled:\s*false\s*\n(?:\s*#.*\n)*\s*seconds:\s*3\s*$",
+        FIND.test("Voreingestellt steht start-delay.seconds: 0 da, ohne einen Schalter",
+                  re.search(r"(?m)^start-delay:\s*\n(?:\s*#.*\n)*\s*seconds:\s*0\s*$",
                             ausgeliefert(env)) is not None, "")
-        set_option(env, "enabled", "true", "start-delay")
+        set_option(env, "seconds", "3", "start-delay")
         hinstellen_auf_boden()
 
         seit = toene_marke(bot)
@@ -7266,7 +7257,7 @@ def startverzoegerung_checks(env, bot):
 
         bot.chat("/clear @s")
         time.sleep(0.5)
-        set_options(env, [("enabled", "true", "start-cost"), ("items", "{diamond: 3}", "start-cost")])
+        set_option(env, "items", "{diamond: 3}", "start-cost")
         z = befehl(bot, "/cam", warten=1.5)
         FIND.test("start-delay mit start-cost: wer nicht zahlen kann, hoert es gleich und wartet nicht",
                   gesagt(z, r"you are missing 3x diamond") and not gesagt(z, r"Cam mode in"), zeige(z))
@@ -7288,8 +7279,7 @@ def startverzoegerung_checks(env, bot):
         FIND.test("start-delay.seconds: mehr als 60 wird gemeldet und auf 60 gesenkt",
                   "start-delay.seconds is too large: 100. Using 60" in log, log.strip()[-200:] or "nichts im Log")
     finally:
-        set_options(env, [("enabled", "false", "start-delay"), ("seconds", "3", "start-delay"),
-                          ("enabled", "false", "start-cost"), ("items", "{}", "start-cost")])
+        set_options(env, [("seconds", "0", "start-delay"), ("items", "{}", "start-cost")])
         cam_off(bot)
         bot.chat("/clear @s")
         time.sleep(0.5)
@@ -7343,12 +7333,12 @@ def flugspur_checks(env, bot):
     dynamic so lange, wie beide Strecken zusammen ergeben; #3 gibt es nicht, und die Tab-Vervollstaendigung bietet 1, 2 und all an.
     flights: 1 laesst nach dem Reload nur den letzten stehen. Ein Name ohne
     Flug wird gemeldet, ohne camplugin.trail fehlt das Recht, und
-    enabled: false vergisst die Fluege - der Testserver merkt sie sich nur im
-    Arbeitsspeicher (storage: memory).
+    enabled: false vergisst die Fluege - der Test merkt sie sich zuerst nur im
+    Arbeitsspeicher (storage: memory ganz oben, fuer alles).
 
     Voreingestellt liegen sie in Dateien (storage: file) und bleiben 30 Tage
     (keep-days) - nachgesehen in der ausgelieferten Datei. Ein Flug aus der
-    Zeit von storage: memory bekommt mit dem Umschalten seine Datei unter
+    Zeit von storage: memory bekommt mit dem Umschalten auf file seine Datei unter
     playerdata/trails/<UUID>/, ein neuer beim Ende, mit Name, Start und der
     Linie zuletzt. Nach enabled: false und wieder true sind beide aus den
     Dateien wieder da, mit der Linie aus der Datei. Ein Flug, der vor 40
@@ -7386,8 +7376,10 @@ def flugspur_checks(env, bot):
         FIND.test("Voreingestellt steht cam-trail.show-mode: dynamic da, mit show-seconds: 30, show-min-blocks: 50, "
                   "show-min-seconds: 10, show-max-blocks: 1500 und show-max-seconds: 300",
                   all(re.search(rf"(?m)^  {k}:\s*{v}\s*$", quelle) for k, v in voreinstellung), "")
-        set_options(env, [("enabled", "true", "cam-trail"), ("show-mode", "fixed", "cam-trail"),
-                          ("show-seconds", "4", "cam-trail")])
+        # Fluege eines frueheren Laufs weg: playerdata bleibt stehen.
+        shutil.rmtree(spuren, ignore_errors=True)
+        set_options(env, [("storage", "memory"), ("enabled", "true", "cam-trail"),
+                          ("show-mode", "fixed", "cam-trail"), ("show-seconds", "4", "cam-trail")])
         heim = bot.server_pos()
         if not FIND.test("Cam-Modus fuer die Flugspur gestartet", heim is not None and cam_on(bot), ""):
             return
@@ -7631,7 +7623,7 @@ def flugspur_checks(env, bot):
 
         # storage: file - eine Datei je Flug unter playerdata/trails/<UUID>/.
         FIND.test("Voreingestellt steht storage: file ganz oben und cam-trail mit keep-days: 30 da, ohne ein "
-                  "eigenes storage (der Testserver merkt sich die Fluege nur im Arbeitsspeicher)",
+                  "eigenes storage",
                   re.search(r"(?m)^storage:\s*file\s*$", quelle) is not None
                   and re.search(r"(?m)^  keep-days:\s*30\s*$", quelle[quelle.index("\ncam-trail:"):]) is not None
                   and re.search(r"(?m)^  storage:", quelle[quelle.index("\ncam-trail:"):].split("\n\n# ")[0]) is None,
@@ -7664,7 +7656,7 @@ def flugspur_checks(env, bot):
                           ("show-seconds", "4", "cam-trail")])
         erster = flug(dy=4)
         vorher = dateien()
-        set_option(env, "storage", "file", "cam-trail")
+        set_option(env, "storage", "file")
         time.sleep(1.0)
         nach_umschalten = dateien()
         zweiter = flug(dx=-4, dy=2)
@@ -7735,7 +7727,7 @@ def flugspur_checks(env, bot):
                           ("show-seconds", "30", "cam-trail"), ("show-min-blocks", "50", "cam-trail"),
                           ("show-min-seconds", "10", "cam-trail"), ("show-max-blocks", "1500", "cam-trail"),
                           ("show-max-seconds", "300", "cam-trail"), ("flights", "5", "cam-trail"),
-                          ("storage", "memory", "cam-trail"), ("keep-days", "30", "cam-trail")])
+                          ("storage", "file"), ("keep-days", "30", "cam-trail")])
         time.sleep(1.0)
         shutil.rmtree(spuren, ignore_errors=True)
 
@@ -8089,7 +8081,7 @@ def aussichtspunkt_checks(env, bot):
         FIND.test("Ein geloeschter Punkt ist weg", gesagt(zeilen, r"You have no spot called Turm"), zeige(zeilen))
         cam_off(bot)
 
-        set_option(env, "storage", "memory", "viewpoints")
+        set_option(env, "storage", "memory")
         zeilen = befehl(bot, "/cam spot set Mem")
         text = datei_text()
         FIND.test("storage: memory - der Punkt ist gemerkt, aber nicht in der Datei",
@@ -8098,14 +8090,14 @@ def aussichtspunkt_checks(env, bot):
         zeilen = befehl(bot, "/cam spot list")
         FIND.test("storage: memory - nach /cam reload ist der Punkt weg", gesagt(zeilen, r"No spots yet"),
                   zeige(zeilen))
-        set_option(env, "storage", "file", "viewpoints")
+        set_option(env, "storage", "file")
         zeilen = befehl(bot, "/cam spot list")
         FIND.test("storage: file - der Punkt aus der Datei ist wieder da", gesagt(zeilen, r"- Weit: "), zeige(zeilen))
     finally:
         try:
             cam_off(bot)
             set_options(env, [("max-distance", "100.0"), ("max-distance-mode", "fixed"),
-                              ("max-per-player", "10"), ("storage", "file", "viewpoints"),
+                              ("max-per-player", "10"), ("storage", "file"),
                               ("start-distance", "16", "viewpoints")])
             spots_loeschen(bot, "Turm", "Weit", "Mem", "Dritter", "Mein Haus.1", "list")
             bot.chat(f"/fill {wand} minecraft:air")
@@ -8576,7 +8568,7 @@ def nachtsicht_wahl_checks(env, bot):
                   re.search(r"(?m)^settings:\s*\n(?:\s+.*\n)*?\s+night-vision:\s*'?on'?\s*$", text) is not None,
                   text[-300:] or "keine Datei")
 
-        set_option(env, "storage", "memory", "player-settings")
+        set_option(env, "storage", "memory")
         zeilen = befehl(bot, "/cam nightvision off")
         befehl(bot, "/cam nightvision on")
         FIND.test("storage: memory - die Meldung sagt, dass es bis zum Verlassen gilt",
@@ -8588,7 +8580,7 @@ def nachtsicht_wahl_checks(env, bot):
             FIND.test("storage: memory - nach dem Ab- und Anmelden ist die Wahl vergessen: am Tag wieder ohne",
                       not hat(), "")
             cam_off(bot)
-        set_option(env, "storage", "file", "player-settings")
+        set_option(env, "storage", "file")
         befehl(bot, "/cam nightvision reset")
 
         befehl(bot, "/cam nightvision on")
@@ -8602,7 +8594,7 @@ def nachtsicht_wahl_checks(env, bot):
                   "")
     finally:
         cam_off(bot)
-        set_options(env, [("player-choice", "true"), ("storage", "file", "player-settings")])
+        set_options(env, [("player-choice", "true"), ("storage", "file")])
         bot.chat("/cam nightvision reset")
         bot.chat("/time set noon")
         bot.chat("/effect clear @s")
@@ -8619,8 +8611,8 @@ def einstellungen_checks(env, bot):
     alle anderen Abschnitte ab. Mit remember: true beginnt der naechste Flug so
     schnell, wie der letzte aufhoerte, auch nach dem Ab- und Anmelden, und in
     der Datei des Bots steht es unter settings; mit false wieder mit
-    flight-speed.start. storage: memory fuer die eigenen Einstellungen allein
-    steht in einem Abschnitt player-settings, den der Test dafuer anlegt.
+    flight-speed.start. storage: memory stellt der Test ganz oben ein - eine
+    eigene Zeile fuer die Einstellungen allein gibt es nicht mehr.
 
     Die eigene Zeit und das eigene Wetter bleiben immer, wie die Nachtsicht:
     die Meldung sagt es, das Ende des Cam-Modus gibt trotzdem die der Welt
@@ -8738,7 +8730,7 @@ def einstellungen_checks(env, bot):
         FIND.test("reset nimmt die Zeit zurueck, auch fuer den naechsten Flug", zeit() == 1000, str(zeit()))
         cam_off(bot)
 
-        set_option(env, "storage", "memory", "player-settings")
+        set_option(env, "storage", "memory")
         zeilen = befehl(bot, "/cam time sunset")
         wetter = befehl(bot, "/cam weather rain")
         FIND.test("storage: memory - die Meldungen sagen, dass es bis zum Verlassen gilt",
@@ -8753,7 +8745,7 @@ def einstellungen_checks(env, bot):
     finally:
         try:
             cam_off(bot)
-            set_options(env, [("remember", "false", "flight-speed"), ("storage", "file", "player-settings")])
+            set_options(env, [("remember", "false", "flight-speed"), ("storage", "file")])
             befehl(bot, "/cam time reset")
             befehl(bot, "/cam weather reset")
             bot.call("hotbar", slot=0)
@@ -9840,10 +9832,9 @@ def fuehrung_ohne_cam_checks(env, bot):
     Hand mit ihrer Zahl, als eigene und am Bot,
     ein Schild mit seiner Verzauberung und seinem Schaden und einer mit seinem
     Namen, mit
-    mirror-swing: false schwingt nichts mit, mit mirror-effects:
-    false kommen keine Effekte, mit fine-hold: false haelt ihn der Server nur
-    jeden Tick fest. Mit mirror-hands: false kommt keine Hand des Bots beim
-    Gast an. Mit guide-name: above bleibt sein Name, ueber ihm steht nur der
+    mirror-effects: false kommen keine Effekte, mit fine-hold: false haelt
+    ihn der Server nur jeden Tick fest. Mit mirror-hands: false kommt keine
+    Hand des Bots beim Gast an, und sein Arm schwingt nicht mit. Mit guide-name: above bleibt sein Name, ueber ihm steht nur der
     Gast, und das Team gibt es nicht. Mit lead-without-cam: false heisst es
     wieder "Only in cam mode".
     """
@@ -9911,14 +9902,13 @@ def fuehrung_ohne_cam_checks(env, bot):
     dritter = BotClient(env, name=DRITTER_NAME)
     try:
         quelle = quelle_config(env)
-        FIND.test("Voreingestellt stehen lead-without-cam: true, guide-name: replace, sechs mirror-... und "
+        FIND.test("Voreingestellt stehen lead-without-cam: true, guide-name: replace, vier mirror-... und "
                   "fine-hold auf true, mirror-experience und mirror-item-details auf false da",
                   all(re.search(rf"(?m)^\s+{schluessel}:\s*{wert}\s*$", quelle) is not None
                       for schluessel, wert in (("lead-without-cam", "true"), ("guide-name", "replace"),
                                                ("mirror-health", "true"), ("mirror-hands", "true"),
-                                               ("mirror-swing", "true"),
                                                ("mirror-head", "true"), ("mirror-effects", "true"),
-                                               ("mirror-frost", "true"), ("mirror-experience", "false"),
+                                               ("mirror-experience", "false"),
                                                ("mirror-item-details", "false"), ("fine-hold", "true"))), "")
         zuschauer.start()
         dritter.start()
@@ -9984,7 +9974,7 @@ def fuehrung_ohne_cam_checks(env, bot):
         bot.call("swing", off=True)
         time.sleep(1.0)
         neu = [p.get("animation") for p in zuschauer.call("own_swings", since=schwuenge).get("packets", [])]
-        FIND.test("mirror-swing: schwingt der Bot den Arm, schwingt beim Gast der eigene mit dem Item darin - erst die "
+        FIND.test("mirror-hands: schwingt der Bot den Arm, schwingt beim Gast der eigene mit dem Item darin - erst die "
                   "Hand, dann die zweite Hand", neu == [0, 3], str(neu))
         # Beim Setzen eines Blocks meldet ein Client bis 26.2 den Schwung
         # selbst - seit 26.3 schwingt der Server, und CamFly schickt den
@@ -10255,7 +10245,7 @@ def fuehrung_ohne_cam_checks(env, bot):
         console(env, f"testfrost {BOT_NAME} 120", pause=1.0)
         werte = zuschauer.call("frosts", since=frost).get("values", [])
         eigener = daten_von(bot, ZUSCHAUER_NAME, "TicksFrozen")
-        FIND.test("mirror-frost: hat der Bot Frost, zeigt der Client des Gastes ihn als seinen eigenen (den Eis-Rand) "
+        FIND.test("mirror-effects: hat der Bot Frost, zeigt der Client des Gastes ihn als seinen eigenen (den Eis-Rand) "
                   "- am Server bleibt der Gast ohne",
                   any(w >= 60 for w in werte) and (eigener is None or re.search(r"data:\s*0\b", eigener)),
                   f"{werte[:6]} / {eigener}")
@@ -10356,8 +10346,7 @@ def fuehrung_ohne_cam_checks(env, bot):
         console(env, f"gamemode {spielmodus} {BOT_NAME}", pause=1.0)
 
         # Jeder Reload beendet den Cam-Modus des Gastes: danach von vorn.
-        set_options(env, [("mirror-swing", "false", "follow"),
-                          ("mirror-effects", "false", "follow"), ("fine-hold", "false", "follow"),
+        set_options(env, [("mirror-effects", "false", "follow"), ("fine-hold", "false", "follow"),
                           ("mirror-experience", "true", "follow"), ("mirror-item-details", "true", "follow")])
         hinstellen(bot, x, y, z)
         console(env, f"tp {ZUSCHAUER_NAME} {gast[0]} {y} {z}", pause=0.5)
@@ -10386,11 +10375,6 @@ def fuehrung_ohne_cam_checks(env, bot):
         FIND.test("mirror-item-details: true - der Schild kommt mit seinem Namen (\"Burgtor\")",
                   bool(eigen) and "custom_name" in bestandteile(eigen[-1]), str(eigen[-2:]))
         console(env, f"item replace entity {BOT_NAME} weapon.offhand with minecraft:shield", pause=0.3)
-        schwuenge = zuschauer.call("own_swings").get("count", 0)
-        bot.call("swing")
-        time.sleep(1.0)
-        neu = zuschauer.call("own_swings", since=schwuenge).get("packets", [])
-        FIND.test("mirror-swing: false - der Arm des Gastes schwingt nicht mit", not neu, str(neu))
         effekte = zuschauer.call("effects").get("count", 0)
         console(env, f"effect give {BOT_NAME} minecraft:speed 30 1", pause=1.5)
         pakete = [p for p in zuschauer.call("effects", since=effekte).get("packets", [])
@@ -10414,8 +10398,7 @@ def fuehrung_ohne_cam_checks(env, bot):
                   eigen.get("level") is not None and eigen.get("level") != 7, str(eigen))
         console(env, f"xp set {BOT_NAME} 0 levels", pause=0.3)
 
-        set_options(env, [("mirror-hands", "false", "follow"), ("mirror-swing", "true", "follow"),
-                          ("mirror-effects", "true", "follow"), ("fine-hold", "true", "follow"),
+        set_options(env, [("mirror-hands", "false", "follow"), ("mirror-effects", "true", "follow"), ("fine-hold", "true", "follow"),
                           ("mirror-experience", "false", "follow"), ("mirror-item-details", "false", "follow"),
                           ("guide-name", "above", "follow")])
         hinstellen(bot, x, y, z)
@@ -10426,6 +10409,11 @@ def fuehrung_ohne_cam_checks(env, bot):
         pakete = zuschauer.call("own_equipment", since=ausruestung).get("packets", [])
         FIND.test("mirror-hands: false - weder Schwert noch Schild des Bots kommen beim Gast an",
                   not any(p.get("slot") in (0, 1) and p.get("count", 0) > 0 for p in pakete), str(pakete[-6:]))
+        schwuenge = zuschauer.call("own_swings").get("count", 0)
+        bot.call("swing")
+        time.sleep(1.0)
+        neu = zuschauer.call("own_swings", since=schwuenge).get("packets", [])
+        FIND.test("mirror-hands: false - auch der Arm des Gastes schwingt nicht mit", not neu, str(neu))
         text = stapel(namen_texte(0.25875))
         FIND.test("guide-name: above - sein Name bleibt: ueber ihm steht nur der Gast, und das Team gibt es nicht",
                   ZUSCHAUER_NAME in text and "(Follower)" in text and "(Leader)" not in text and not im_team(),
@@ -10967,7 +10955,7 @@ def weiter_checks(env, bot):
         zeilen = befehl(bot, "/cam resume")
         FIND.test("resume-command.enabled: false - /cam resume ist aus",
                   gesagt(zeilen, r"/cam resume is switched off") and "resume" not in tab("/cam "), zeige(zeilen))
-        set_options(env, [("enabled", "true", "resume-command"), ("storage", "memory", "resume-command")])
+        set_options(env, [("enabled", "true", "resume-command"), ("storage", "memory")])
         zeilen = befehl(bot, "/cam resume")
         FIND.test("storage: memory - nach /cam reload ist kein Flug da", gesagt(zeilen, r"No flight to resume yet"),
                   zeige(zeilen))
@@ -10975,7 +10963,7 @@ def weiter_checks(env, bot):
         try:
             cam_off(bot)
             set_options(env, [("max-distance", "100.0"), ("enabled", "true", "resume-command"),
-                              ("storage", "file", "resume-command")])
+                              ("storage", "file")])
             if stein is not None:
                 bot.chat(f"/setblock {stein[0]} {stein[1]} {stein[2]} minecraft:air")
             hinstellen(bot, heim[0], heim[1], heim[2])
@@ -11246,11 +11234,12 @@ def menue_checks(env, bot):
     zweiten Klick auf "Delete for good".
 
     Unter dem Knopf der Statistik stehen die Zahlen des Bots, und er hat als
-    op den Knopf der Admin-Seite. Darauf stehen die Liste und die Statistik
-    anderer, Sperren und Flugspuren nicht, solange sie aus sind. Die Liste
+    op den Knopf der Admin-Seite. Darauf stehen die Liste, die Spieler (zum
+    Beenden, das mit dem Recht camplugin.stop immer geht) und die Statistik
+    anderer, Flugspuren nicht, solange sie aus sind. Die Liste
     zeigt den Bot im Cam-Modus, zum Hinteleportieren. Mit admin-access: menu
     verweist /cam list auf das Menue, die Konsole darf es weiter. Mit
-    cam-ban und stop-command an steht auf der Seite der Spieler unten in der
+    cam-ban an steht auf der Seite der Spieler unten in der
     Mitte (49) Everybody mit einem im Cam-Modus, vorn in der Liste der Bot;
     ein Klick darauf bietet Beenden und Sperren an. Beenden beendet den Cam-Modus aller.
     Sperren steht auf fuer immer; Tage, Stunden und Minuten - alle mit der
@@ -11498,10 +11487,10 @@ def menue_checks(env, bot):
         klick(23)
         f = fenster()
         knopf = f.get("slots", {})
-        FIND.test("Die Admin-Seite: wer im Cam-Modus ist und die Statistik anderer, ohne Spieler und Flugspuren, "
-                  "solange stop, ban und trail aus sind",
-                  "Cam admin" in (f.get("title") or "") and "10" in knopf and "14" in knopf
-                  and "12" not in knopf and "16" not in knopf
+        FIND.test("Die Admin-Seite: wer im Cam-Modus ist, die Spieler (Beenden geht immer) und die Statistik "
+                  "anderer, ohne Flugspuren, solange trail aus ist",
+                  "Cam admin" in (f.get("title") or "") and "10" in knopf and "12" in knopf and "14" in knopf
+                  and "16" not in knopf
                   and "teleport to them" in item_text(knopf.get("10")), f"{f.get('title')} / {sorted(knopf)}")
         klick(10)
         f = fenster()
@@ -11522,7 +11511,7 @@ def menue_checks(env, bot):
         FIND.test("admin-access: menu - /cam list verweist auf das Menue, die Konsole darf es weiter",
                   gesagt(zeilen, r"Use /cam menu for that") and "Nobody is in cam mode" in log
                   and "list" not in tab("/cam "), f"{zeige(zeilen)} / {log.strip()[-200:]}")
-        set_options(env, [("enabled", "true", "cam-ban"), ("enabled", "true", "stop-command")])
+        set_option(env, "enabled", "true", "cam-ban")
         cam_on(bot)
         menue()
         klick(23)
@@ -11628,8 +11617,7 @@ def menue_checks(env, bot):
                   and "Ban" in item_text(knopf.get("15"))
                   and not (knopf.get("15") or {}).get("glint"), f"{zeige(zeilen)} / {item_text(knopf.get('15'))}")
         bot.call("close_window", wait=10)
-        set_options(env, [("enabled", "false", "cam-ban"), ("enabled", "false", "stop-command"),
-                          ("admin-access", "both", "menu"), ("enabled", "true", "cam-trail"),
+        set_options(env, [("enabled", "false", "cam-ban"), ("admin-access", "both", "menu"), ("enabled", "true", "cam-trail"),
                           ("show-min-seconds", "60", "cam-trail")])
 
         # Zwei Fluege vom selben Platz, dann ein Stueck daneben.
@@ -11854,8 +11842,7 @@ def menue_checks(env, bot):
             # Wie der Testserver es fuer alle anderen Abschnitte hat.
             set_options(env, [("access", "both", "menu"), ("admin-access", "both", "menu"),
                               ("enabled", "false", "cam-ban"), ("enabled", "false", "cam-trail"),
-                              ("show-mode", "dynamic", "cam-trail"), ("show-min-seconds", "10", "cam-trail"),
-                              ("enabled", "false", "stop-command")])
+                              ("show-mode", "dynamic", "cam-trail"), ("show-min-seconds", "10", "cam-trail")])
             console(env, "cam unban all", pause=0.5)
             spots_loeschen(bot, "Menue")
             befehl(bot, "/cam time reset")
@@ -14076,25 +14063,28 @@ def herzen_am_namen_checks(env, bot):
 
 
 def wartezeit_checks(env, bot):
-    """cooldown: die Wartezeit nach dem Cam-Modus - ihre Bossbar, ihre
-    Einteilung und wo sie liegt.
+    """cooldown: die Wartezeit nach dem Cam-Modus - ihre Bossbar und wo sie
+    liegt.
 
-    Mit cooldown.enabled und 30 Sekunden Wartezeit bringt ein Ende durch
-    /cam reload keine Wartezeit, der Cam-Modus startet gleich wieder. Nach
-    einem /cam zeigt eine Bossbar "Cam mode again in ...", voreingestellt
-    ohne Einteilung, und ein neuer Start wird abgelehnt. /cam stats nennt die
-    Wartezeit, und sie steht in der Datei des Bots unter cooldown.started.
-    Voreingestellt liegt sie dort (storage: file): Ein /cam reload laesst
-    sie weiterlaufen, ebenso das Neuanmelden, und die Bossbar ist danach
-    wieder da. Mit bossbar-notches: 12 hat sie zwoelf Abschnitte, mit
-    show-bossbar: false gibt es keine. Mit storage: memory unter cooldown zaehlt
-    die Datei nicht, und ein /cam reload vergisst, was im Speicher liegt. Mit
-    3 Sekunden ist sie bald vorbei: "Cam mode available again", und die
-    Bossbar verschwindet.
+    Voreingestellt ist sie aus, mit seconds: 0 und ohne einen Schalter -
+    nachgesehen in der ausgelieferten Datei. Mit 30 Sekunden Wartezeit
+    bringt ein Ende durch /cam reload keine Wartezeit, der Cam-Modus startet
+    gleich wieder. Nach einem /cam zeigt eine Bossbar "Cam mode again in
+    ...", ohne Einteilung, und ein neuer Start wird abgelehnt. /cam stats
+    nennt die Wartezeit, und sie steht in der Datei des Bots unter
+    cooldown.started. Voreingestellt liegt sie dort (storage: file): Ein
+    /cam reload laesst sie weiterlaufen, ebenso das Neuanmelden, und die
+    Bossbar ist danach wieder da. Mit show-bossbar: false gibt es keine. Mit
+    storage: memory zaehlt die Datei nicht, und ein /cam reload vergisst, was
+    im Speicher liegt. Mit 3 Sekunden ist sie bald vorbei: "Cam mode
+    available again", und die Bossbar verschwindet.
     """
     try:
         cam_off(bot)
-        set_options(env, [("enabled", "true", "cooldown"), ("seconds", "30", "cooldown")])
+        FIND.test("Voreingestellt steht cooldown.seconds: 0 da, ohne einen Schalter",
+                  re.search(r"(?m)^cooldown:\s*\n(?:\s*#.*\n)*\s*seconds:\s*0\s*$",
+                            quelle_config(env)) is not None, "")
+        set_option(env, "seconds", "30", "cooldown")
         if not FIND.test("Cam-Modus fuer die Wartezeit gestartet", cam_on(bot), ""):
             return
         console(env, "cam reload", pause=2)
@@ -14104,7 +14094,7 @@ def wartezeit_checks(env, bot):
         time.sleep(1.5)
         treffer, titel = bossbar_suche(bot, r"Cam mode again in \d")
         FIND.test("cooldown.show-bossbar: nach dem Ende zeigt eine Bossbar die Wartezeit", bool(treffer), str(titel))
-        FIND.test("cooldown.bossbar-notches: voreingestellt 0 - die Bossbar ohne Einteilung",
+        FIND.test("cooldown: die Bossbar ohne Einteilung (fest eingebaut)",
                   bool(treffer) and treffer[0].get("dividers") == 0, str(treffer))
         z = befehl(bot, "/cam")
         FIND.test("cooldown: waehrend der Wartezeit wird ein Start abgelehnt",
@@ -14123,24 +14113,20 @@ def wartezeit_checks(env, bot):
             treffer, titel = bossbar_suche(bot, r"Cam mode again in")
             FIND.test("cooldown.show-bossbar: nach dem Betreten ist die Bossbar wieder da", bool(treffer), str(titel))
 
-        set_option(env, "bossbar-notches", "12", "cooldown")
-        treffer, titel = bossbar_suche(bot, r"Cam mode again in")
-        FIND.test("cooldown.bossbar-notches: 12 - die Bossbar in zwoelf Abschnitten",
-                  bool(treffer) and treffer[0].get("dividers") == 3, str(treffer))
         set_option(env, "show-bossbar", "false", "cooldown")
         treffer, titel = bossbar_suche(bot, r"Cam mode again in")
         FIND.test("cooldown.show-bossbar: false - keine Bossbar", not treffer, str(titel))
 
-        set_options(env, [("show-bossbar", "true", "cooldown"), ("storage", "memory", "cooldown")])
+        set_options(env, [("show-bossbar", "true", "cooldown"), ("storage", "memory")])
         an = cam_on(bot)
-        FIND.test("cooldown.storage: memory - die Wartezeit in der Datei zaehlt nicht", an, "")
+        FIND.test("cooldown mit storage: memory - die Wartezeit in der Datei zaehlt nicht", an, "")
         cam_off(bot)
         z = befehl(bot, "/cam")
-        FIND.test("cooldown.storage: memory - nach dem Ende wartet er wie sonst",
+        FIND.test("cooldown mit storage: memory - nach dem Ende wartet er wie sonst",
                   gesagt(z, r"Cam mode again in \d"), zeige(z))
         console(env, "cam reload", pause=2)
         an = cam_on(bot)
-        FIND.test("cooldown.storage: memory - /cam reload vergisst die Wartezeit", an, "")
+        FIND.test("cooldown mit storage: memory - /cam reload vergisst die Wartezeit", an, "")
         cam_off(bot)
 
         set_option(env, "seconds", "3", "cooldown")
@@ -14154,16 +14140,14 @@ def wartezeit_checks(env, bot):
                   bool(vorbei) and not treffer, str(titel))
     finally:
         cam_off(bot)
-        set_options(env, [("enabled", "false", "cooldown"), ("seconds", "120", "cooldown"),
-                          ("show-bossbar", "true", "cooldown"), ("bossbar-notches", "0", "cooldown"),
-                          ("storage", "file", "cooldown")])
+        set_options(env, [("seconds", "0", "cooldown"), ("show-bossbar", "true", "cooldown"),
+                          ("storage", "file")])
 
 
 def akku_speicher_checks(env, bot):
-    """battery.bossbar-notches und battery.storage.
+    """Die Einteilung der Bossbar des Akkus und wo sein Ladestand liegt.
 
-    Voreingestellt hat die Bossbar des Akkus zehn Abschnitte, mit
-    bossbar-notches: 6 sechs. Der Akku haelt 5 Sekunden und laedt so gut wie
+    Die Bossbar des Akkus hat zehn Abschnitte, fest eingebaut. Der Akku haelt 5 Sekunden und laedt so gut wie
     nicht: Nach dem Flug ist er leer. Voreingestellt liegt der Ladestand in
     der Datei (storage: file), nach /cam reload ist er also immer noch leer.
     Mit storage: memory zaehlt die Datei nicht, der Akku ist voll; ist er
@@ -14187,39 +14171,33 @@ def akku_speicher_checks(env, bot):
         if not FIND.test("Cam-Modus fuer die Einteilung der Akku-Bossbar gestartet", cam_on(bot), ""):
             return
         treffer, titel = bossbar_suche(bot, r"Battery: \d")
-        FIND.test("battery.bossbar-notches: voreingestellt zehn Abschnitte",
+        FIND.test("battery: die Bossbar in zehn Abschnitten (fest eingebaut)",
                   bool(treffer) and treffer[0].get("dividers") == 2, str(treffer))
-        cam_off(bot)
-        set_option(env, "bossbar-notches", "6", "battery")
-        cam_on(bot)
-        treffer, titel = bossbar_suche(bot, r"Battery: \d")
-        FIND.test("battery.bossbar-notches: 6 - sechs Abschnitte",
-                  bool(treffer) and treffer[0].get("dividers") == 1, str(treffer))
         cam_off(bot)
 
         set_option(env, "recharge-per-second", "0.01", "battery")
         FIND.test("battery: mit 5 Sekunden ist der Akku nach dem Flug leer", leer_fliegen(), "")
         console(env, "cam reload", pause=2)
         z = befehl(bot, "/cam")
-        FIND.test("battery.storage: file - nach /cam reload ist der Akku immer noch leer",
+        FIND.test("battery mit storage: file - nach /cam reload ist der Akku immer noch leer",
                   gesagt(z, r"Battery too low: 0 seconds") and not gesagt(z, r"[Cc]am mode activated"), zeige(z))
 
-        set_option(env, "storage", "memory", "battery")
+        set_option(env, "storage", "memory")
         an = cam_on(bot)
-        FIND.test("battery.storage: memory - der Ladestand in der Datei zaehlt nicht, der Akku ist voll", an, "")
+        FIND.test("battery mit storage: memory - der Ladestand in der Datei zaehlt nicht, der Akku ist voll", an, "")
         cam_off(bot)
         leer_fliegen()
         z = befehl(bot, "/cam")
-        FIND.test("battery.storage: memory - leer ist er auch im Speicher leer",
+        FIND.test("battery mit storage: memory - leer ist er auch im Speicher leer",
                   gesagt(z, r"Battery too low: 0 seconds"), zeige(z))
         console(env, "cam reload", pause=2)
         an = cam_on(bot)
-        FIND.test("battery.storage: memory - nach /cam reload ist der Akku wieder voll", an, "")
+        FIND.test("battery mit storage: memory - nach /cam reload ist der Akku wieder voll", an, "")
     finally:
         cam_off(bot)
         set_options(env, [("flight-limit", "false"), ("capacity", "300", "battery"),
                           ("recharge-per-second", "0.5", "battery"), ("min-start", "10", "battery"),
-                          ("bossbar-notches", "10", "battery"), ("storage", "file", "battery")])
+                          ("storage", "file")])
 
 
 # ---------------------------------------------------------------------------
@@ -16186,7 +16164,6 @@ NAME_VOREINSTELLUNG = [
     ("type", "armorstand"), ("visible", "true"), ("name-visible", "true", "body"),
     ("through-walls", "false", "body"),
     ("view-distance", "64", "body"), ("background", "true", "body"),
-    ("shadow", "false", "body"), ("scale", "1.0", "body"),
     ("armorstand.name-format", '"&e{player}\'s Body"', "messages"),
 ]
 
@@ -16240,7 +16217,7 @@ def name_checks(env, bot):
     Er ist nicht mehr das Namensschild des Koerpers, sondern eine eigene
     Entitaet ohne Hitbox, die ueber ihm steht. Nur so lassen sich die
     Schalter unter body.name umsetzen - durch Waende, Sichtweite,
-    Hintergrund, Schatten, Groesse - und seine Farbe aus dem Farbcode vorn im
+    Hintergrund; Schatten und Groesse sind fest - und seine Farbe aus dem Farbcode vorn im
     Text, gelb ohne einen, und nur so behaelt ein unsichtbarer
     Koerper seinen Namen, ohne dass ein Ruestungsstaender ihn tragen muss:
     Unsichtbar ist der Koerper bei beiden Typen ein einziges Mannequin.
@@ -16300,8 +16277,8 @@ def name_checks(env, bot):
                            "{see_through:0b}"),
                           ("Voreingestellt hat er den Hintergrund eines Namensschilds",
                            "{default_background:1b}"),
-                          ("Voreingestellt hat er keinen Schatten", "{shadow:0b}"),
-                          ("Voreingestellt hat er die Groesse 1",
+                          ("Er hat keinen Schatten (fest eingebaut)", "{shadow:0b}"),
+                          ("Er hat die Groesse eines Namensschilds (fest eingebaut)",
                            "{transformation:{scale:[1.0f,1.0f,1.0f]}}"),
                           ("Voreingestellt ist er 64 Bloecke weit zu sehen", "{view_range:1.0f}"),
                           ("Voreingestellt ist er immer hell", "{brightness:{block:15,sky:15}}"),
@@ -16377,8 +16354,7 @@ def name_checks(env, bot):
         # --- Die Schalter unter body.name, und ein Farbcode vorn im Text ---
         set_options(env, [("type", "armorstand"), ("armorstand.name-format", '"&c{player}\'s Body"', "messages"),
                           ("through-walls", "true", "body"),
-                          ("view-distance", "32", "body"), ("background", "false", "body"),
-                          ("shadow", "true", "body"), ("scale", "2.0", "body")])
+                          ("view-distance", "32", "body"), ("background", "false", "body")])
         if FIND.test("/cam startet mit geaenderten Schaltern fuer den Namen", start(), ""):
             text = daten_von(bot, NAME, "text")
             FIND.test("&c vorn in armorstand.name-format faerbt den Namen rot",
@@ -16388,14 +16364,11 @@ def name_checks(env, bot):
                               ("view-distance: 32 halbiert die Sichtweite", "{view_range:0.5f}"),
                               ("background: false nimmt den Hintergrund weg",
                                "{default_background:0b,background:0}"),
-                              ("shadow: true gibt ihm einen Schatten", "{shadow:1b}"),
-                              ("scale: 2.0 macht ihn doppelt so gross",
-                               "{transformation:{scale:[2.0f,2.0f,2.0f]}}"),
                               # Durch Waende zeichnet der Client ihn ohnehin voll hell;
                               # fest hell ist er deshalb auch ohne.
                               ("Er bleibt auch dabei fest hell", "{brightness:{block:15,sky:15}}")):
                 FIND.test(name, nbt_frage(bot, NAME, nbt), "")
-            FIND.test("Auch doppelt so gross steht er auf derselben Hoehe",
+            FIND.test("Auch dabei steht er auf derselben Hoehe",
                       name_ueber(bot, "armor_stand", NAME_UEBER_STAENDER), "")
             cam_off(bot)
             time.sleep(1.0)
@@ -16463,7 +16436,6 @@ SPIELERNAME_VOREINSTELLUNG = [
     ("name-visible", "true", "camera-mode"), ("name-mode", "move"),
     ("through-walls", "false", "camera-mode"),
     ("view-distance", "64", "camera-mode"), ("background", "true", "camera-mode"),
-    ("shadow", "false", "camera-mode"), ("scale", "1.0", "camera-mode"),
     ("player-visibility", "true"), ("invisible", "true", "camera-mode"),
     ("nether", "false", "portals"), ("nether", "false", "cam-area"),
     ("player.name-format", '"{player}\'s Cam"', "messages"),
@@ -16715,8 +16687,8 @@ def spielername_checks(env, bot):
                            "{see_through:0b}"),
                           ("Voreingestellt hat er den Hintergrund eines Namensschilds",
                            "{default_background:1b}"),
-                          ("Voreingestellt hat er keinen Schatten", "{shadow:0b}"),
-                          ("Voreingestellt hat er die Groesse 1",
+                          ("Er hat keinen Schatten (fest eingebaut)", "{shadow:0b}"),
+                          ("Er hat die Groesse eines Namensschilds (fest eingebaut)",
                            "{transformation:{scale:[1.0f,1.0f,1.0f]}}"),
                           ("Voreingestellt ist er 64 Bloecke weit zu sehen", "{view_range:1.0f}"),
                           ("Der Spielername ist immer hell", "{brightness:{block:15,sky:15}}"),
@@ -16751,8 +16723,7 @@ def spielername_checks(env, bot):
         # --- Die Schalter unter camera-mode.name ---
         set_options(env, [("through-walls", "true", "camera-mode"),
                           ("view-distance", "32", "camera-mode"),
-                          ("background", "false", "camera-mode"), ("shadow", "true", "camera-mode"),
-                          ("scale", "2.0", "camera-mode"),
+                          ("background", "false", "camera-mode"),
                           ("player.name-format", '"&cCam von {player}\\\\n&7Kamera"', "messages")])
         if FIND.test("/cam startet mit geaenderten Schaltern fuer den Spielernamen",
                      start() is not None, ""):
@@ -16769,10 +16740,7 @@ def spielername_checks(env, bot):
                                "{see_through:1b}"),
                               ("view-distance: 32 halbiert seine Sichtweite", "{view_range:0.5f}"),
                               ("background: false nimmt ihm den Hintergrund",
-                               "{default_background:0b,background:0}"),
-                              ("shadow: true gibt ihm einen Schatten", "{shadow:1b}"),
-                              ("scale: 2.0 macht ihn doppelt so gross, auf derselben Hoehe",
-                               "{transformation:{scale:[2.0f,2.0f,2.0f]}}")):
+                               "{default_background:0b,background:0}")):
                 FIND.test(name, spielername_frage(bot, nbt), "")
             koerper = server_says(
                 bot, f"/execute as @e[type=minecraft:armor_stand,distance=..8,limit=1] at @s "
@@ -18218,7 +18186,7 @@ def koerpersperre_checks(env, bot):
     if not FIND.test("Cam-Modus ist vor dem Test der Koerpersperre aus", cam_off(bot), ""):
         return
     try:
-        set_options(env, [("enabled", "true", "start-cost"), ("xp", "1", "start-cost")])
+        set_option(env, "xp", "1", "start-cost")
         bot.chat("/xp set @s 3 levels")
         time.sleep(0.5)
         console(env, "testspawnsperre an", pause=0.3)
@@ -18241,7 +18209,7 @@ def koerpersperre_checks(env, bot):
     finally:
         console(env, "testspawnsperre aus", pause=0.3)
         cam_off(bot)
-        set_options(env, [("enabled", "false", "start-cost"), ("xp", "0", "start-cost")])
+        set_option(env, "xp", "0", "start-cost")
         bot.chat("/xp set @s 0 levels")
         time.sleep(0.5)
 
@@ -18394,11 +18362,10 @@ def border_checks(env, bot):
         ein geaenderter Block in ihr wird gleich wieder zur Wand, der Bot
         bleibt an ihr stehen, und danach ist sie ganz weg.
       * an der Wand des Bioms, die eben ist und deshalb Platz fuer Proben
-        hat: Wasser, Lava und Pulverschnee zeigt sie voreingestellt als
-        blaues Glas, Magma und Schnee, halbe Bloecke ersetzt sie, ganze
-        laesst sie stehen - und in der Welt bleibt alles, wie es war.
-        border-block-water nimmt einen anderen Block, und einer, durch den
-        man durchkommt, gibt seinen Platz an border-block ab.
+        hat: Wasser, Lava und Pulverschnee zeigt sie als blaues Glas, Magma
+        und Schnee, halbe Bloecke ersetzt sie, ganze laesst sie stehen - und
+        in der Welt bleibt alles, wie es war. Die drei sind fest eingebaut:
+        Auch mit border-block: glass bleibt sie im Wasser blaues Glas.
     """
     if not FIND.test("Cam-Modus ist vor dem Grenztest aus", cam_off(bot), ""):
         return
@@ -18434,12 +18401,10 @@ def border_checks(env, bot):
     voreingestellt = all(re.search(rf"(?m)^\s*{schluessel}:\s*{wert}\s*$", text)
                          for schluessel, wert in (("border-mode", "barrier"),
                                                   ("border-block", "barrier"),
-                                                  ("border-block-water", "blue_stained_glass"),
-                                                  ("border-block-lava", "magma_block"),
-                                                  ("border-block-powder-snow", "snow_block"),
                                                   ("border-radius", "5")))
-    FIND.test("Voreingestellt steht border-mode: barrier mit border-block: barrier, "
-              "blauem Glas, Magma und Schnee und border-radius: 5 da", voreingestellt, "")
+    FIND.test("Voreingestellt steht border-mode: barrier mit border-block: barrier und border-radius: 5 da, "
+              "ohne eigene Bloecke fuer Wasser, Lava und Pulverschnee",
+              voreingestellt and re.search(r"(?m)^\s*border-block-", text) is None, "")
 
     def drin(ergebnis):
         """Ob der Bot nicht ueber max-distance hinaus kam, aber bis an sie heran."""
@@ -18695,22 +18660,13 @@ def border_checks(env, bot):
                   "; ".join(f"{welt}: vorher {vorher[zelle]}, danach {danach[zelle]}"
                             for zelle, _, welt, _ in proben))
 
-        # --- border-block-water ---
-        set_option(env, "border-block-water", "light_blue_stained_glass")
+        # --- Die Wand im Wasser ist fest blaues Glas ---
+        set_option(env, "border-block", "glass")
         grenz_lauf(bot, heim)
         time.sleep(1.5)
         im_wasser = sieht(wasser)
-        FIND.test("border-block-water: light_blue_stained_glass - diesen Block zeigt "
-                  "die Wand dann im Wasser", im_wasser == "light_blue_stained_glass",
-                  f"sieht: {im_wasser}")
-        cam_off(bot)
-        set_option(env, "border-block-water", "water")
-        grenz_lauf(bot, heim)
-        time.sleep(1.5)
-        im_wasser = sieht(wasser)
-        FIND.test("border-block-water: water - ein Block, durch den man durchkommt, "
-                  "gibt seinen Platz an border-block ab", im_wasser == "barrier",
-                  f"sieht: {im_wasser}")
+        FIND.test("border-block: glass - im Wasser bleibt die Wand blaues Glas (fest eingebaut)",
+                  im_wasser == "blue_stained_glass", f"sieht: {im_wasser}")
         cam_off(bot)
     finally:
         try:
@@ -18718,9 +18674,7 @@ def border_checks(env, bot):
             # mittendrin abgebrochen ist.
             set_options(env, [("max-distance", "100.0"), ("border-mode", "barrier"),
                               ("max-distance-mode", "fixed"), ("level", "always", "cam-area"),
-                              ("border-block", "barrier"),
-                              ("border-block-water", "blue_stained_glass"),
-                              ("border-radius", "5")])
+                              ("border-block", "barrier"), ("border-radius", "5")])
             cam_off(bot)
             proben_weg()
             bot.chat(f"/fillbiome {biom} minecraft:plains")

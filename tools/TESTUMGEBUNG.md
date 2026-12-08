@@ -37,8 +37,8 @@ mvn -B test -Dtest=ConfigUpdaterTest       # nur eine Klasse
 | Test                 | Was er prüft |
 |----------------------|--------------|
 | `ConfigUpdaterTest`  | Was der Config-Updater in eine Datei schreibt und wohin, was er stehen lässt, Umbenennungen, Versionen, Zeilenenden - und was er herausnimmt, in einen anderen Abschnitt verschiebt oder mit neuem Wert schreibt, samt Leerzeilen und Kommentar. |
-| `BundledFilesTest`   | Die mitgelieferte `config.yml` und `lang/en.yml`: Der Updater versteht sie, und **jeder** Schlüssel der `config.yml` (aus der `en.yml` eine Auswahl) kommt mit seinem Kommentar zurück, wenn er fehlt, ohne dass sich ein Wert ändert. Dazu eine Datei aus der Zeit von `/cam tour` und die `config.yml` von vor dem Aufräumen (`src/test/resources/config-before-tidy-up.yml`): mit ihren Standardwerten sagt sie danach genau, was die neue sagt, und eigene Werte bleiben - unter neuem Namen, im Abschnitt `cooldown`, als Wort statt Zahl. Ebenso die `config.yml` von vor dem zweiten Aufräumen (`config-before-fewer-switches.yml`): `max-distance-enabled: false` wird `max-distance-mode: false`, ein abgeschalteter Ton `volume: 0`, eine eigene Farbe eines Namens bleibt, die voreingestellte geht, die vier `follow.mirror-...` der Items werden `mirror-item-details` (an nur, wenn alle vier an waren), und was fest eingebaut ist, geht. Und die `config.yml` von vor dem dritten Aufräumen (`config-before-third-tidy-up.yml`): `allow-invisibility-potion` heißt `invisible` (auch aus der Form mit Unterstrichen), `cam-list.stop` und `viewpoints.options.delete` gehen, und `border-mode: false` oder `border-radius: 0` werden `push-back` mit `max-distance-mode: false` und `cam-area.level: start` - ein Signal oder ein `level`, das im Flug ohnehin nicht hält, bleibt, und fehlt der Abschnitt `cam-area`, kommt er ganz, mit `level: start`. Und die `config.yml` von vor dem fünften Aufräumen (`config-before-fifth-tidy-up.yml`): `fireguard.enabled` heißt `hide-burning` (aus nimmt auch `hide-fire` mit), `player-settings.flight-speed` wird `flight-speed.remember` (ein eigenes `player-settings.storage` bleibt), `mirror-main-hand` und `mirror-off-hand` werden `mirror-hands` (an nur, wenn beide an waren), `action-bar.on-duration` kommt in Sekunden als `on-seconds` (50 Ticks sind 2.5), `afk-end.warning-percent` als `warning-seconds` vor dem Ende (80 % von 300 sind 60), `resume-command.time`, `weather` und `night-vision` werden `resume-command.look` und `follow.guide-time`, `-weather` und `-night-vision` werden `follow.guide-look` (an nur, wenn alle drei an waren), und `viewpoints.options.rename`, `icon`, `share` und `body.move-threshold` gehen. |
-| `ConfigReaderTest`   | Wie Werte gelesen, begrenzt und ersetzt werden, welche Hinweise dabei entstehen, und dass jeder Hinweis seinen Text in der `en.yml` hat. Alte Werte einer Auswahl (Zahlen, `false`) zählen ohne Hinweis als ihr neuer Name, und ein eigenes `storage` eines Abschnitts geht vor dem ganz oben. |
+| `BundledFilesTest`   | Die mitgelieferte `config.yml` und `lang/en.yml`: Der Updater versteht sie, und **jeder** Schlüssel der `config.yml` (aus der `en.yml` eine Auswahl) kommt mit seinem Kommentar zurück, wenn er fehlt, ohne dass sich ein Wert ändert. Dazu eine Datei aus der Zeit von `/cam tour` und die `config.yml` von vor dem Aufräumen (`src/test/resources/config-before-tidy-up.yml`): mit ihren Standardwerten sagt sie danach genau, was die neue sagt, und eigene Werte bleiben - unter neuem Namen, im Abschnitt `cooldown`, als Wort statt Zahl. Ebenso die `config.yml` von vor dem zweiten Aufräumen (`config-before-fewer-switches.yml`): `max-distance-enabled: false` wird `max-distance-mode: false`, ein abgeschalteter Ton `volume: 0`, eine eigene Farbe eines Namens bleibt, die voreingestellte geht, die vier `follow.mirror-...` der Items werden `mirror-item-details` (an nur, wenn alle vier an waren), und was fest eingebaut ist, geht. Und die `config.yml` von vor dem dritten Aufräumen (`config-before-third-tidy-up.yml`): `allow-invisibility-potion` heißt `invisible` (auch aus der Form mit Unterstrichen), `cam-list.stop` und `viewpoints.options.delete` gehen, und `border-mode: false` oder `border-radius: 0` werden `push-back` mit `max-distance-mode: false` und `cam-area.level: start` - ein Signal oder ein `level`, das im Flug ohnehin nicht hält, bleibt, und fehlt der Abschnitt `cam-area`, kommt er ganz, mit `level: start`. Und die `config.yml` von vor dem fünften Aufräumen (`config-before-fifth-tidy-up.yml`): `fireguard.enabled` heißt `hide-burning` (aus nimmt auch `hide-fire` mit), `player-settings.flight-speed` wird `flight-speed.remember`, `mirror-main-hand` und `mirror-off-hand` werden `mirror-hands` (an nur, wenn beide an waren), `action-bar.on-duration` kommt in Sekunden als `on-seconds` (50 Ticks sind 2.5), `afk-end.warning-percent` als `warning-seconds` vor dem Ende (80 % von 300 sind 60), `resume-command.time`, `weather` und `night-vision` werden `resume-command.look` und `follow.guide-time`, `-weather` und `-night-vision` werden `follow.guide-look` (an nur, wenn alle drei an waren), und `viewpoints.options.rename`, `icon`, `share` und `body.move-threshold` gehen. Und die `config.yml` von vor dem sechsten Aufräumen (`config-before-sixth-tidy-up.yml`, `config-version: 1`): `action-bar.enabled: false` wird `display: false`, ein `display: false` von vorher `start-only` (in einer Datei mit `config-version: 2` bleibt es `false`), `cooldown.enabled` und `start-delay.enabled` aus werden `seconds: 0` (an bleiben die Sekunden, `start-delay` ohne Zahl 3), fehlt einer älteren Datei der Schalter, war er aus, `start-cost.enabled: false` wird `xp: 0`, `money: 0.0` und `items: {}`, `follow.mirror-swing: false` wird `mirror-hands: false`, `mirror-frost: false` `mirror-effects: false`, ein eigenes `storage` eines Abschnitts geht (sagte eins `file`, steht ganz oben `file`; sagten alle ohne eins ganz oben `memory`, steht dort `memory`), und `stop-command.enabled`, die `bossbar-notches`, `name.shadow` und `name.scale` und `border-block-water`, `-lava` und `-powder-snow` gehen. Dazu verliert die `en.yml` den Text `stop-off`. |
+| `ConfigReaderTest`   | Wie Werte gelesen, begrenzt und ersetzt werden, welche Hinweise dabei entstehen, und dass jeder Hinweis seinen Text in der `en.yml` hat. Alte Werte einer Auswahl (Zahlen, `false`) zählen ohne Hinweis als ihr neuer Name, ein eigenes `storage` eines Abschnitts einer älteren Datei hält auf der Platte, was es dort hielt, eine Datei ohne `config-version` zählt als Version 0, und ein Schalter `enabled`, der im sechsten Aufräumen ging, war in einer Datei von davor ohne ihn aus. |
 | `YamlOutlineTest`    | Welche Zeilen zu welchem Schlüssel gehören und bei welchen Dateien der Updater lieber nichts anfasst. |
 | `MessageKeysTest`    | Jeder Text, den der Code mit festem Schlüssel aus `Messages` holt, steht in der `en.yml` - ein Tippfehler im Schlüssel fiele sonst nie auf, die Meldung bliebe nur leer. |
 | `SignalPathTest`     | Die Stärke des Funksignals und welche Blöcke zwischen Körper und Kamera es durchquert, in einer Testwelt. |
@@ -1461,16 +1461,16 @@ einzutragen.
   `flight-speed.remember: false`, und nur der Test der eigenen
   Einstellungen schaltet es für sich ein. Die eigene Nachtsicht setzt der
   Test vorher und nachher mit `/cam nightvision reset` zurück.
-* **`stop-command`, `cam-ban` und `cam-trail` sind voreingestellt an**, der
+* **`cam-ban` und `cam-trail` sind voreingestellt an**, der
   Testserver startet sie aber aus: Ihre Abschnitte schalten sie für sich ein
   und prüfen dabei auch, was sie ausgeschaltet sagen, und `cam-trail` soll
   nicht die Flüge aller anderen Abschnitte aufzeichnen. Den Standard lesen sie
-  aus der `config.yml`, die das Plugin mitbringt.
-* **`storage` ist voreingestellt `file`**, der Testserver gibt `cam-trail`
-  eine eigene Zeile `storage: memory`: Sonst kämen die Flüge eines Abschnitts - und eines früheren
-  Laufs, `playerdata` bleibt stehen - bei jedem wieder, der `cam-trail`
-  einschaltet. Nur `flugspur` schaltet `file` für sich ein und löscht
-  `playerdata/trails` vorher und nachher.
+  aus der `config.yml`, die das Plugin mitbringt. `/cam stop` hat keinen
+  Schalter, nur das Recht `camplugin.stop`.
+* **`storage` gibt es nur einmal, ganz oben, voreingestellt `file`.** Ein
+  Abschnitt, der `memory` prüft, stellt es dort für sich um und danach
+  zurück. `flugspur` löscht `playerdata/trails` vorher und nachher: Sonst
+  kämen die Flüge eines früheren Laufs - `playerdata` bleibt stehen - wieder.
 * **Voreingestellt gehen `spot`, `photo`, `time` und die anderen nur über das
   Menü** (`menu.access: menu`), ebenso `list`, `stop`, `ban`, `trail` und die
   anderen für Admins (`menu.admin-access: menu`). Die Abschnitte tippen sie als
@@ -1677,8 +1677,8 @@ kein Mannequin · unsichtbar ist
 der Körper bei beiden Typen ein einziges unsichtbares
 Mannequin, ohne Rüstungsständer, mit dem Namen darüber · voreingestellt ist
 der Name gelb, nicht durch Wände zu sehen, hat den Hintergrund eines
-Namensschilds, keinen Schatten, Größe 1 und 64 Blöcke Sichtweite · jeder
-Schalter unter `body.name` ändert genau das, und fest hell ist der Name
+Namensschilds und 64 Blöcke Sichtweite, keinen Schatten und die Größe eines
+Namensschilds (beides fest) · jeder Schalter unter `body.name` ändert genau das, und fest hell ist der Name
 dabei immer · seine Farbe ist der Farbcode vorn in `armorstand.name-format`,
 ohne einen ist er gelb, ein Farbcode weiter hinten gilt weiter · `\n` beginnt
 eine neue Zeile · `name-visible: false`
@@ -1741,9 +1741,8 @@ Kamera-Spieler das Fliegen, darf er gleich wieder fliegen und fliegt, und nach
 dem Ende darf er es so wie vor dem Start · das Mannequin atmet und friert mit der
 Luft und dem Frost weiter, die der Spieler beim Start hatte, und nach dem
 Aussteigen hat der Spieler die des Mannequins · voreingestellt steht
-`border-mode: barrier` mit `border-block: barrier`, `border-block-water:
-blue_stained_glass`, `border-block-lava: magma_block`,
-`border-block-powder-snow: snow_block` und `border-radius: 5` da · die Kamera
+`border-mode: barrier` mit `border-block: barrier` und `border-radius: 5` da,
+ohne eigene Blöcke für Wasser, Lava und Pulverschnee · die Kamera
 bleibt dann an `max-distance` und an einem verbotenen Biom stehen, ohne je
 zurückgesetzt zu werden, und die Meldung kommt · die Wand steht nur im Client
 des Kamera-Spielers: der Server hat dort Luft, ein zweiter Spieler ebenso, und
@@ -1751,8 +1750,8 @@ nach dem Cam-Modus ist sie auch bei ihm wieder weg · Wasser, Lava und
 Pulverschnee zeigt sie als blaues Glas, Magma und Schnee, eine Stufe und einen
 Tropfstein ersetzt sie, einen ganzen Steinblock lässt sie stehen - in der Welt
 bleibt alles, wie es war, und nach dem Cam-Modus sieht der Spieler es auch
-wieder · `border-block-water` nimmt einen anderen Block, und mit `water` steht
-dort `border-block` · auf
+wieder · auch mit `border-block: glass` bleibt sie im Wasser blaues Glas
+(fest eingebaut) · auf
 `push-back` kommt die Kamera auch nicht weiter, wird dabei aber zurückgesetzt ·
 mit `max-distance-mode: false` gibt es keine Grenze · `border-block: air`
 schreibt `/cam reload` als keine Grenze um (`push-back`, `max-distance-mode:
@@ -1816,8 +1815,9 @@ die Zeit bis zum nächsten Start · `/cam stats` zeigt den Ladestand, und er
 steht in der Datei unter `playerdata/stats/` · mit schnellerem Laden geht
 `/cam` nach ein paar Sekunden wieder, und ist er voll, verschwindet die
 Bossbar · mit `show-bossbar-charging: false` gibt es nach dem Ende keine ·
-mit `flight-limit: time-limit` gibt es keinen Akku · ohne die Level und
-Items von `start-cost` startet der Cam-Modus nicht, und die Meldung nennt
+mit `flight-limit: time-limit` gibt es keinen Akku · voreingestellt kostet
+der Start nichts (`xp: 0`, `money: 0.0`, `items: {}`, ohne einen Schalter) ·
+ohne die Level und Items von `start-cost` startet der Cam-Modus nicht, und die Meldung nennt
 Kosten und was fehlt · mit allem startet er, die Meldung sagt, was es
 gekostet hat, und genau das ist weg · reicht es nur für einen Teil, wird
 nichts genommen · mit `xp-type: points` kostet er Punkte statt Level, und es
@@ -1845,7 +1845,7 @@ seinen Sachen, im Überlebensmodus, am Körper, ohne Leuchten · fehlt nach
 einem Absturz im Cam-Modus die Datei, nimmt ihm die Notiz in seinen Daten
 trotzdem das Leuchten ab ·
 `action-bar.display: start-only` zeigt die Startzeile mit dem Hinweis nur zu
-Beginn, danach kommt nichts mehr · `/cam back` setzt die Kamera an den
+Beginn, danach kommt nichts mehr, `false` gar nichts davon · `/cam back` setzt die Kamera an den
 Körper, der Cam-Modus läuft weiter, mit dem Ton und der Zeile in der
 Action-Bar, und sie fliegt danach weiter · mit `back-command.enabled: false`
 sagt `/cam back`, dass es aus ist, und die Kamera bleibt, wo sie ist, ohne
@@ -1861,7 +1861,8 @@ camera` und `body`, ohne `camplugin.teleport` und mit `teleport: false` nicht
 · `/cam tp ... body` stellt neben den Körper, nicht hinein · zur Kamera geht
 es im Überlebensmodus nicht, im Kreativmodus steht der Spieler danach bei
 ihr in der Luft · der Cam-Modus des anderen läuft dabei weiter ·
-voreingestellt ist `start-delay` aus, mit 3 Sekunden · eingeschaltet zählt
+voreingestellt ist `start-delay` aus, mit `seconds: 0` und ohne einen Schalter ·
+mit 3 Sekunden zählt
 die Action-Bar nach `/cam` 3, 2, 1 herunter, jede Sekunde mit dem Ton, und
 erst dann beginnt der Cam-Modus · ein Schritt, ein Treffer und ein zweites
 `/cam` brechen den Start ab · wer `start-cost` nicht zahlen kann, hört es
@@ -1938,7 +1939,7 @@ Blöcke weg geht es, mit `nearby-radius: 25` nicht (5 mehr) · für den anderen 
 Cam-Modus zählt nicht, mit `cam-safety.delay: 0` bleibt die Sperre durch Nähe, erst
 `nearby-radius: 0` nimmt sie weg · die eigene Nachtsicht gilt voreingestellt
 (`storage: file`) auch nach dem Ab- und Anmelden und steht in
-der Datei des Bots unter `settings`, mit `storage: memory` in einem eigenen Abschnitt `player-settings` sagt die Meldung,
+der Datei des Bots unter `settings`, mit `storage: memory` ganz oben sagt die Meldung,
 dass sie bis zum Verlassen gilt, und danach ist sie vergessen ·
 voreingestellt steht ganz oben `storage: file` und `flight-speed.remember:
 true` da, ein Abschnitt `player-settings` nicht mehr (der Testserver schaltet
@@ -1984,8 +1985,8 @@ Zeiten steht „Now“ unter der, die gerade gilt · mit `menu.buttons` steht de
 Start auf dem eingestellten Platz und startet von dort, ein Knopf auf einem
 besetzten Platz und ein unbekanntes Item werden gemeldet · unter dem Knopf der
 Statistik stehen die Zahlen, der Bot mit op hat die Admin-Seite mit „Who is in
-cam mode“ und der Statistik anderer (Spieler und Flugspuren nur, wenn stop, ban
-und trail an sind), und die Liste zeigt ihn im Cam-Modus zum Hinteleportieren
+cam mode“, den Spielern (Beenden geht mit dem Recht immer) und der Statistik
+anderer (Flugspuren nur, wenn trail an ist), und die Liste zeigt ihn im Cam-Modus zum Hinteleportieren
 · mit `admin-access: menu` verweist `/cam list` auf das Menü, die Konsole darf
 es weiter · auf der Seite der Spieler steht vorn „Everybody“ mit der Zahl im
 Cam-Modus, ein Klick bietet Beenden und Sperren an, Beenden beendet alle,

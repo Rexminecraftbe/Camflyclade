@@ -742,8 +742,8 @@ public final class CamBorderWall implements Listener, PluginPart {
      * on its own, and a see-through block in its place would open a window
      * into the ground. Everything else gives way to the wall - air, plants,
      * slabs, fences, pointed dripstone - and water, lava and powder snow to
-     * the block of their own, see {@code camera-mode.border-block-water},
-     * {@code -lava} and {@code -powder-snow}.</p>
+     * the block of their own, blue glass, magma and a block of snow, see
+     * {@link de.elia.cameraplugin.session.CameraModeSettings#borderBlock(FlightMedium)}.</p>
      *
      * <p>Two kinds stay nevertheless and leave a gap, which the checks of
      * {@link CamMovementGuard} close instead: fire, which

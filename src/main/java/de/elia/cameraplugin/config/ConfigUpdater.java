@@ -371,13 +371,41 @@ public final class ConfigUpdater {
         }
         String old = node.hasInlineValue() ? value(path) : valueBelow(node);
         YamlConfiguration parsed = parse("v: " + value);
-        Object now = parsed == null ? null : parsed.get("v");
+        Object now = parsed == null ? null : plain(parsed.get("v"));
         if (old != null && now != null && sameValue(old, now)) {
             return;
         }
         cut(path);
         place(path, value);
         newValues.put(path, List.of(String.valueOf(old), value));
+    }
+
+    /**
+     * Whether a key holds nothing: no value, an empty list or an empty
+     * section, on its line - {@code []}, {@code {}} - or below it. A key the
+     * file lacks holds nothing as well.
+     */
+    public boolean holdsNothing(String path) {
+        YamlOutline.Node node = outline.node(path);
+        if (node == null) {
+            return true;
+        }
+        StringBuilder text = new StringBuilder("v:");
+        if (node.hasInlineValue()) {
+            text.append(' ').append(lines.get(node.line).substring(node.valueStart));
+        }
+        for (int i = node.line + 1; i <= node.end; i++) {
+            text.append('\n').append(lines.get(i));
+        }
+        YamlConfiguration parsed = parse(text.toString());
+        Object value = parsed == null ? null : parsed.get("v");
+        return switch (value) {
+            case null -> true;
+            case org.bukkit.configuration.ConfigurationSection section -> section.getKeys(false).isEmpty();
+            case java.util.Collection<?> list -> list.isEmpty();
+            case java.util.Map<?, ?> map -> map.isEmpty();
+            default -> value.toString().isBlank();
+        };
     }
 
     /** Whether a value the file has says what another says: 5 and 5.0 are the same number. */
@@ -399,8 +427,16 @@ public final class ConfigUpdater {
             text.append('\n').append(lines.get(i));
         }
         YamlConfiguration below = parse(text.toString());
-        Object value = below == null ? null : below.get("v");
+        Object value = below == null ? null : plain(below.get("v"));
         return value == null ? null : value.toString();
+    }
+
+    /**
+     * A value as it is written, for a section the keys and values in it:
+     * a section itself only says where it stands, and two would be the same.
+     */
+    private static Object plain(Object value) {
+        return value instanceof org.bukkit.configuration.ConfigurationSection section ? section.getValues(true) : value;
     }
 
     /** Whether a key was written into the file by this update, itself or with a section it stands in. */

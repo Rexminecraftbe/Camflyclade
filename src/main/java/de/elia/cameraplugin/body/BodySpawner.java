@@ -325,7 +325,7 @@ public final class BodySpawner implements Listener {
         }
         return NameDisplay.spawnStyled(nameLocation(body), nameText(player, absorption), settings.body().nameStyle(),
                 nameKey, display -> {
-                    NameDisplay.putInFront(display, settings.body().nameStyle());
+                    NameDisplay.putInFront(display);
                     writeHearts(display, player, absorption, Layer.FRONT);
                 });
     }

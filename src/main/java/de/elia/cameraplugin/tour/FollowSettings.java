@@ -29,6 +29,21 @@ public final class FollowSettings {
     public static final List<String> OLD_GUIDE_SWITCHES = List.of("guide-time", "guide-weather", "guide-night-vision");
 
     /**
+     * The switch of the swing of the leader's arm, which goes with his hands
+     * now, {@code follow.mirror-hands}. The update of the file folds it into
+     * that one; only a file it could not change still has it, and is read as
+     * it was written - the hands on only where both were, like the update does.
+     */
+    public static final String OLD_SWING_SWITCH = "mirror-swing";
+
+    /**
+     * The switch of the leader's frost, which goes with his effects now,
+     * {@code follow.mirror-effects}. Folded and read the same way as
+     * {@link #OLD_SWING_SWITCH}.
+     */
+    public static final String OLD_FROST_SWITCH = "mirror-frost";
+
+    /**
      * The widest {@code follow.radius}: about as far as the server sends other
      * players to a client, and a guest is to be seen close by anyway.
      */
@@ -75,16 +90,15 @@ public final class FollowSettings {
     private boolean tourGuideNameReplaces;
     /** Whether the guests of a guide out of camera mode see his hearts as theirs, {@code follow.mirror-health}. */
     private boolean tourMirrorHealth;
-    /** Whether they see the items in his hands in theirs, {@code follow.mirror-hands}. */
+    /**
+     * Whether they see the items in his hands in theirs, and their arm with
+     * his item swing when his does, {@code follow.mirror-hands}.
+     */
     private boolean tourMirrorHands;
-    /** Whether their arm with his item swings when his does, {@code follow.mirror-swing}. */
-    private boolean tourMirrorSwing;
     /** Whether they see the item on his head on theirs, {@code follow.mirror-head}. */
     private boolean tourMirrorHead;
-    /** Whether they see his effects as theirs, {@code follow.mirror-effects}. */
+    /** Whether they see his effects and his frost as theirs, {@code follow.mirror-effects}. */
     private boolean tourMirrorEffects;
-    /** Whether they see his frost as theirs, {@code follow.mirror-frost}. */
-    private boolean tourMirrorFrost;
     /** Whether they see his experience bar and level as theirs, {@code follow.mirror-experience}. */
     private boolean tourMirrorExperience;
     /**
@@ -139,10 +153,10 @@ public final class FollowSettings {
                 tourMirrorHands &= config.getBoolean(follow + "." + hand, true);
             }
         }
-        tourMirrorSwing = config.getBoolean(follow + ".mirror-swing", true);
+        tourMirrorHands &= config.getBoolean(follow + "." + OLD_SWING_SWITCH, true);
         tourMirrorHead = config.getBoolean(follow + ".mirror-head", true);
         tourMirrorEffects = config.getBoolean(follow + ".mirror-effects", true);
-        tourMirrorFrost = config.getBoolean(follow + ".mirror-frost", true);
+        tourMirrorEffects &= config.getBoolean(follow + "." + OLD_FROST_SWITCH, true);
         tourMirrorExperience = config.getBoolean(follow + ".mirror-experience", false);
         tourMirrorItemDetails = config.getBoolean(follow + ".mirror-item-details", false);
         tourFineHold = config.getBoolean(follow + ".fine-hold", true);
@@ -217,14 +231,12 @@ public final class FollowSettings {
         return tourMirrorHealth;
     }
 
-    /** Whether they see the items in his hands in theirs, the main hand and the off hand. */
+    /**
+     * Whether they see the items in his hands in theirs, the main hand and the
+     * off hand - and their arm with his item swing when his does.
+     */
     public boolean mirrorHands() {
         return tourMirrorHands;
-    }
-
-    /** Whether the guests' arm with the guide's item swings when the guide's does. */
-    public boolean mirrorSwing() {
-        return tourMirrorSwing;
     }
 
     /** Whether the guests see the item on the guide's head - a carved pumpkin, say - on theirs. */
@@ -232,14 +244,9 @@ public final class FollowSettings {
         return tourMirrorHead;
     }
 
-    /** Whether the guests see the guide's effects as theirs. */
+    /** Whether the guests see the guide's effects as theirs, and his frost. */
     public boolean mirrorEffects() {
         return tourMirrorEffects;
-    }
-
-    /** Whether the guests see the guide's frost as theirs. */
-    public boolean mirrorFrost() {
-        return tourMirrorFrost;
     }
 
     /** Whether the guests see the guide's experience bar and level as theirs. */

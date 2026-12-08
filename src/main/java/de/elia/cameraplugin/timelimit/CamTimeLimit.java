@@ -186,8 +186,7 @@ public final class CamTimeLimit implements PluginPart {
      * the player, and he is not to wait for it.</p>
      */
     public void startCooldown(Player player, EndReason reason) {
-        if (!settings.timeLimit().cooldownsEnabled() || settings.timeLimit().cooldownSeconds() <= 0
-                || reason == EndReason.RELOAD) {
+        if (!settings.timeLimit().cooldownsEnabled() || reason == EndReason.RELOAD) {
             return;
         }
         UUID id = player.getUniqueId();

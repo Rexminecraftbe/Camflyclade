@@ -124,10 +124,8 @@ public final class NameDisplay {
             if (!style.background()) {
                 display.setBackgroundColor(NO_BACKGROUND);
             }
-            display.setShadowed(style.shadowed());
-            float scale = (float) style.scale();
-            display.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(),
-                    new Vector3f(scale), new AxisAngle4f()));
+            // Without a shadow and as large as a name tag, as the game draws a
+            // text display by itself.
             // Always lit. Left to the light where it stands, the client dims the
             // name in the dark - but only while it is not seen through walls: that
             // kind of text the client always draws at full brightness. The name
@@ -149,12 +147,11 @@ public final class NameDisplay {
      * shows him its side towards positive z, so that is the way to the
      * front.
      */
-    public static void putInFront(TextDisplay display, NameStyle style) {
+    public static void putInFront(TextDisplay display) {
         display.setDefaultBackground(false);
         display.setBackgroundColor(NO_BACKGROUND);
-        float scale = (float) style.scale();
         display.setTransformation(new Transformation(new Vector3f(0f, 0f, IN_FRONT), new AxisAngle4f(),
-                new Vector3f(scale), new AxisAngle4f()));
+                new Vector3f(1f), new AxisAngle4f()));
     }
 
     /**
