@@ -60,10 +60,13 @@ public final class SpotSettings {
     private boolean viewpointsSetInCamOnly;
     /** The icons a spot may have, {@code viewpoints.icons}: keys of items without the namespace. */
     private List<String> viewpointsIcons = DEFAULT_SPOT_ICONS;
-    /** What the owner may do on the page of the options, {@code viewpoints.options.<what>}. */
-    private boolean spotOptionRename;
-    private boolean spotOptionIcon;
-    private boolean spotOptionShare;
+    /**
+     * Whether the owner may move a spot on its page of options,
+     * {@code viewpoints.options.move}. Renaming, another icon, sharing and
+     * deleting have no switch: renaming, the icon and sharing come on the page
+     * of a new spot all the same, and without deleting a player at his limit
+     * would never get a new spot again.
+     */
     private boolean spotOptionMove;
     /** How long the same player at the same spot is no new view, {@code viewpoints.views-cooldown-minutes}. */
     private int viewsCooldownMinutes;
@@ -83,9 +86,6 @@ public final class SpotSettings {
         viewpointsStartDistance = config.getDouble("viewpoints.start-distance", 16.0, 0.0, CamSettings.MAX_START_DISTANCE);
         viewpointsSetInCamOnly = config.getBoolean("viewpoints.set-in-cam-only", true);
         viewpointsIcons = readSpotIcons(config);
-        spotOptionRename = config.getBoolean("viewpoints.options.rename", true);
-        spotOptionIcon = config.getBoolean("viewpoints.options.icon", true);
-        spotOptionShare = config.getBoolean("viewpoints.options.share", true);
         spotOptionMove = config.getBoolean("viewpoints.options.move", false);
         viewsCooldownMinutes = config.getInt("viewpoints.views-cooldown-minutes", 10, 0, MAX_VIEWS_COOLDOWN_MINUTES);
     }
@@ -160,21 +160,6 @@ public final class SpotSettings {
      */
     public List<String> icons() {
         return viewpointsIcons;
-    }
-
-    /** Whether the owner may rename a spot on its page of options, {@code viewpoints.options.rename}. */
-    public boolean optionRename() {
-        return spotOptionRename;
-    }
-
-    /** Whether the owner may give a spot another icon there, {@code viewpoints.options.icon}. */
-    public boolean optionIcon() {
-        return spotOptionIcon;
-    }
-
-    /** Whether the owner may share a spot there, or make it public, {@code viewpoints.options.share}. */
-    public boolean optionShare() {
-        return spotOptionShare && sharing();
     }
 
     /**

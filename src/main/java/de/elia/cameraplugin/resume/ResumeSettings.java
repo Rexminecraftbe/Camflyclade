@@ -4,6 +4,8 @@ import de.elia.cameraplugin.config.ConfigReader;
 import de.elia.cameraplugin.config.SettingValues;
 import de.elia.cameraplugin.storage.StorageMode;
 
+import java.util.List;
+
 /**
  * The section {@code resume-command} of the config file, for
  * {@code /cam resume}: whether the end of the last flight is kept, and what of
@@ -11,16 +13,27 @@ import de.elia.cameraplugin.storage.StorageMode;
  */
 public final class ResumeSettings {
 
+    /** The one switch for the time of day, the weather and the night vision of the last flight. */
+    public static final String LOOK = "resume-command.look";
+
+    /**
+     * The three switches {@link #LOOK} took the place of, one for each. The
+     * update of the file merges them; only a file it could not change still
+     * has them, and is read as it was written - on only where all three were,
+     * like the update does.
+     */
+    public static final List<String> OLD_LOOK_SWITCHES = List.of("resume-command.time", "resume-command.weather",
+            "resume-command.night-vision");
+
     /** Whether {@code /cam resume} goes on where the last flight ended, {@code resume-command.enabled}. */
     private boolean resumeEnabled;
     /** Where the end of the last flight is kept, {@code storage}. */
     private StorageMode resumeStorage;
-    /** Whether {@code /cam resume} shows the time of day of the last flight again, {@code resume-command.time}. */
-    private boolean resumeTime;
-    /** Whether it shows the weather of the last flight again, {@code resume-command.weather}. */
-    private boolean resumeWeather;
-    /** Whether it gives the night vision of the last flight again, {@code resume-command.night-vision}. */
-    private boolean resumeNightVision;
+    /**
+     * Whether {@code /cam resume} brings the time of day, the weather and the
+     * night vision of the last flight back, {@code resume-command.look}.
+     */
+    private boolean resumeLook;
 
     /** {@code cam-time.enabled}, without which no time comes back either. */
     private final boolean camTimeEnabled;
@@ -39,9 +52,12 @@ public final class ResumeSettings {
         this.nightVisionPlayerChoice = nightVisionPlayerChoice;
         resumeEnabled = config.getBoolean("resume-command.enabled", true);
         resumeStorage = SettingValues.storage(config, "resume-command.storage");
-        resumeTime = config.getBoolean("resume-command.time", true);
-        resumeWeather = config.getBoolean("resume-command.weather", true);
-        resumeNightVision = config.getBoolean("resume-command.night-vision", true);
+        resumeLook = config.getBoolean(LOOK, true);
+        if (!config.isSet(LOOK)) {
+            for (String old : OLD_LOOK_SWITCHES) {
+                resumeLook &= config.getBoolean(old, true);
+            }
+        }
     }
 
     public boolean enabled() {
@@ -54,12 +70,12 @@ public final class ResumeSettings {
 
     /** Whether {@code /cam resume} shows the time of day of the last flight again, while {@code cam-time} is on. */
     public boolean time() {
-        return resumeTime && camTimeEnabled;
+        return resumeLook && camTimeEnabled;
     }
 
     /** Whether {@code /cam resume} shows the weather of the last flight again, while {@code cam-weather} is on. */
     public boolean weather() {
-        return resumeWeather && camWeatherEnabled;
+        return resumeLook && camWeatherEnabled;
     }
 
     /**
@@ -68,6 +84,6 @@ public final class ResumeSettings {
      * his own - as a spot gives its night vision.
      */
     public boolean nightVision() {
-        return resumeNightVision && nightVisionPlayerChoice;
+        return resumeLook && nightVisionPlayerChoice;
     }
 }

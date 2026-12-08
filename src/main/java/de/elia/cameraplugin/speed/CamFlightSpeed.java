@@ -31,7 +31,7 @@ import java.util.UUID;
  * the slot. A number key therefore changes the speed by one step as well, in
  * the direction of the shorter way round the hotbar.</p>
  *
- * <p>With {@code player-settings.flight-speed} the next flight starts at the
+ * <p>With {@code flight-speed.remember} the next flight starts at the
  * speed the last one ended with, see
  * {@link de.elia.cameraplugin.preferences.CamPreferences} - held to
  * {@code min} and {@code max} as they are now, in case they changed since.</p>

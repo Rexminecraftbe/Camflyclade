@@ -164,7 +164,7 @@ public final class BodyWatch {
      *
      * <p>A text display does not move by itself: gravity, water and pistons all
      * pass it by. Whatever carries the body off - falling into place right
-     * after the start, or being moved less than {@code body.move-threshold}
+     * after the start, or being moved less than five hundredths of a block
      * and so without ending camera mode - would leave the name hanging where
      * the body used to be. It is therefore put back over the body whenever the
      * two have come apart.</p>

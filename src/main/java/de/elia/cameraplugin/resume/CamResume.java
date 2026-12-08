@@ -26,10 +26,9 @@ import java.util.UUID;
  * with the time of day, the weather and the night vision it had then, the
  * way a spot keeps them, see {@link SpotLook}: those he picked himself, or
  * that a spot or the guide he followed showed him. Once the camera goes on
- * there, they stand in for his own as those of a spot do, as far as
- * {@code resume-command.time}, {@code .weather} and {@code .night-vision}
- * say - until his camera is put down somewhere else, or he picks one
- * himself.</p>
+ * there, they stand in for his own as those of a spot do, with
+ * {@code resume-command.look} - until his camera is put down somewhere else,
+ * or he picks one himself.</p>
  *
  * <p>The camera is put down there only where it could fly to, see
  * {@link JumpCheck}: in the world of the body, within {@code max-distance} of
@@ -163,9 +162,9 @@ public final class CamResume implements PluginPart {
     }
 
     /**
-     * What of the look of the last flight is shown again: the parts
-     * {@code resume-command.time}, {@code .weather} and {@code .night-vision}
-     * let through.
+     * What of the look of the last flight is shown again: all of it with
+     * {@code resume-command.look}, each part as far as its own section is on,
+     * see {@link ResumeSettings#time()}.
      */
     private SpotLook lookToShow(SpotLook look) {
         return new SpotLook(settings.resume().time() ? look.time() : null,

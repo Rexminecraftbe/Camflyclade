@@ -14,18 +14,19 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The settings each player picks for himself, {@code player-settings}: his
- * night vision of {@code /cam nightvision}, the time and weather of
- * {@code /cam time} and {@code /cam weather}, and the speed he last flew at.
+ * The settings each player picks for himself: his night vision of
+ * {@code /cam nightvision}, the time and weather of {@code /cam time} and
+ * {@code /cam weather}, and the speed he last flew at.
  *
  * <p>The night vision, the time and the weather are always kept - that is
  * what picking them is for, before camera mode as well as in it. The speed
- * only while {@code player-settings.flight-speed} is on; otherwise every
- * flight starts with {@code flight-speed.start}.</p>
+ * only while {@code flight-speed.remember} is on; otherwise every flight
+ * starts with {@code flight-speed.start}.</p>
  *
- * <p>Where they are kept is {@code storage}: in the file of the
- * player, where they outlast his leaving and a restart, or in memory until
- * he leaves the server.</p>
+ * <p>Where they are kept is {@code storage}, or a {@code storage} of their
+ * own under {@code player-settings}: in the file of the player, where they
+ * outlast his leaving and a restart, or in memory until he leaves the
+ * server.</p>
  */
 public final class CamPreferences implements PluginPart {
 
@@ -86,9 +87,9 @@ public final class CamPreferences implements PluginPart {
         }
     }
 
-    /** Whether the speed he flies at is kept for the next flight, {@code player-settings.flight-speed}. */
+    /** Whether the speed he flies at is kept for the next flight, {@code flight-speed.remember}. */
     public boolean keepsFlightSpeed() {
-        return settings.isPlayerSettingsFlightSpeed();
+        return settings.isFlightSpeedRemembered();
     }
 
     /** The speed he last flew at, or {@code null} for none or while it is not kept. */

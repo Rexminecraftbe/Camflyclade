@@ -269,9 +269,9 @@ final class GuideMirror {
         state.offHandUsed = false;
         // With Geyser's camera, which draws no hands, the guide's items go into his hotbar alone.
         boolean hotbarOnly = handless.test(guest);
-        state.mainHand = mirror(guest, EquipmentSlot.HAND, settings.follow().mirrorMainHand(), hotbarOnly, mainHand,
+        state.mainHand = mirror(guest, EquipmentSlot.HAND, settings.follow().mirrorHands(), hotbarOnly, mainHand,
                 guest.getInventory().getItemInMainHand(), state.mainHand, mainHandMarked, refresh || mainHandAgain);
-        state.offHand = mirror(guest, EquipmentSlot.OFF_HAND, settings.follow().mirrorOffHand(), hotbarOnly, offHand,
+        state.offHand = mirror(guest, EquipmentSlot.OFF_HAND, settings.follow().mirrorHands(), hotbarOnly, offHand,
                 guest.getInventory().getItemInOffHand(), state.offHand, offHandMarked, refresh || offHandAgain);
         state.head = mirror(guest, EquipmentSlot.HEAD, settings.follow().mirrorHead(), false,
                 guide.getInventory().getHelmet(), guest.getInventory().getHelmet(), state.head, false, refresh);
@@ -763,7 +763,7 @@ final class GuideMirror {
      */
     boolean isOn() {
         FollowSettings follow = settings.follow();
-        return follow.mirrorHealth() || follow.mirrorMainHand() || follow.mirrorOffHand()
+        return follow.mirrorHealth() || follow.mirrorHands()
                 || follow.mirrorHead() || follow.mirrorEffects() || follow.mirrorFrost()
                 || follow.mirrorExperience() || hides();
     }

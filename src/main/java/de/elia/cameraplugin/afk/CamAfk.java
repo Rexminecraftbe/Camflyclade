@@ -28,7 +28,7 @@ import java.util.UUID;
  * <p>Still means the player does nothing at all: he does not fly, does not
  * look around and does not turn the mouse wheel. A step the border turns
  * away counts as doing something - he is at the keys, only the camera cannot
- * go there. Once {@code warning-percent} of the while has passed, he is
+ * go there. {@code warning-seconds} before the end of the while, he is
  * warned with the sound and the line of {@code end-warning} - once, and
  * again only after he has done something in between.</p>
  *
@@ -64,8 +64,8 @@ public final class CamAfk implements Listener, PluginPart {
         UUID id = player.getUniqueId();
         lastActive.put(id, System.currentTimeMillis());
         long limit = settings.getAfkEndSeconds() * 1000L;
-        int percent = settings.getAfkWarningPercent();
-        long warnAt = limit * percent / 100L;
+        int warning = settings.getAfkWarningSeconds();
+        long warnAt = limit - warning * 1000L;
         SessionTask task = new SessionTask() {
             /** Whether he has been warned since he last did something. */
             private boolean warned;
@@ -81,7 +81,7 @@ public final class CamAfk implements Listener, PluginPart {
                 double left = (limit - still) / 1000.0;
                 if (still < warnAt) {
                     warned = false;
-                } else if (percent > 0 && !warned && left > 0.0) {
+                } else if (warning > 0 && !warned && left > 0.0) {
                     warned = true;
                     plugin.getEndWarning().warn(player, left, "end-warning-afk");
                 }

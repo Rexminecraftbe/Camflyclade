@@ -46,7 +46,7 @@ import java.util.UUID;
  * night vision of his last flight again the same way.</p>
  *
  * <p>A guest on a tour has the night vision of his guide in place of his own,
- * {@code follow.guide-night-vision}: the mode that holds for the guide in
+ * with {@code follow.guide-look}: the mode that holds for the guide in
  * camera mode, none while the guide leads out of it - the guide sees no
  * brighter world either, see {@link #showGuide}. He may pick his own all the
  * same: it is kept, but the guide's holds until he is off the tour; then his
@@ -126,7 +126,7 @@ public final class CamNightVision implements PluginPart {
     /**
      * A guest follows his guide on a tour, every tick: the mode that holds
      * for the guide in camera mode stands in for his own - none while the
-     * guide leads out of it -, with {@code follow.guide-night-vision}. What he
+     * guide leads out of it -, with {@code follow.guide-look}. What he
      * picks himself meanwhile is kept and holds after the tour. Only a change
      * counts.
      */

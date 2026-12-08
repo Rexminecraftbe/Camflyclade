@@ -1,10 +1,14 @@
 package de.elia.cameraplugin.config;
 
 import de.elia.cameraplugin.bedrock.BedrockSettings;
+import de.elia.cameraplugin.display.ActionBarSettings;
+import de.elia.cameraplugin.fire.CamFireGuard;
 import de.elia.cameraplugin.menu.AdminButton;
 import de.elia.cameraplugin.menu.MenuButton;
+import de.elia.cameraplugin.resume.ResumeSettings;
 import de.elia.cameraplugin.session.CameraModeSettings;
 import de.elia.cameraplugin.sound.SoundSettings;
+import de.elia.cameraplugin.tour.FollowSettings;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
@@ -168,8 +172,11 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        // The four switches of the items of the leader were all off, which the one that took their place is anyway.
-        assertEquals(List.of(SettingValues.STORAGE, "follow.mirror-item-details"), result.added());
+        // The four switches of the items of the leader were all off, which the one that took their place is
+        // anyway. Around them what the fifth tidying up writes anew.
+        assertEquals(List.of("action-bar.on-seconds", "afk-end.warning-seconds", SettingValues.STORAGE,
+                ResumeSettings.LOOK, "follow.mirror-hands", "follow.mirror-item-details", "follow.guide-look"),
+                result.added());
         assertTrue(result.removed().containsAll(List.of("crash-protection", "action-bar.off-duration",
                 "viewpoints.create-page", "viewpoints.options.enabled", "portals.forget-radius",
                 "cam-area.warning-cooldown", "time-limit.storage", "viewpoints.storage")), result.removed().toString());
@@ -262,15 +269,16 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(List.of("follow.mirror-item-details"), result.added());
+        assertEquals(List.of("action-bar.on-seconds", "afk-end.warning-seconds", ResumeSettings.LOOK,
+                "follow.mirror-hands", "follow.mirror-item-details", "follow.guide-look"), result.added());
         assertTrue(result.removed().containsAll(List.of("exit-click-guard.seconds", "web-map.bluemap",
                 "web-map.dynmap", "web-map.squaremap", "bedrock.map-icons", "body.mob-target-heads", "menu.ban-shift-step",
                 "signal.levels", "camera-mode.max-distance-enabled", "camera-mode.name.color", "body.name.color",
                 "sounds.start.enabled", "sounds.follow-reach.enabled", "follow.mirror-count", "follow.mirror-name")),
                 result.removed().toString());
         assertEquals(FOURTH_TIDY_UP_VALUES, result.values());
-        // Renamed in the third tidying up, which runs on it as well.
-        assertEquals(Map.of(CameraModeSettings.OLD_INVISIBLE, "camera-mode.invisible"), result.renamed());
+        // Renamed in the third and the fifth tidying up, which run on it as well.
+        assertEquals(renamedInThirdAndFifth(), result.renamed());
         // Every default of before is the default of now.
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -366,11 +374,12 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(List.of(), result.added());
+        assertEquals(FIFTH_TIDY_UP_ADDED, result.added());
         List<String> removed = new ArrayList<>(List.of("cam-list.stop", "viewpoints.options.delete"));
         removed.addAll(FOURTH_TIDY_UP_REMOVED);
+        removed.addAll(FIFTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
-        assertEquals(Map.of(CameraModeSettings.OLD_INVISIBLE, "camera-mode.invisible"), result.renamed());
+        assertEquals(renamedInThirdAndFifth(), result.renamed());
         // The border of the file out of the box is one that holds: nothing about it changes. What does are
         // the switches that were off, in the fourth tidying up that runs on it as well.
         assertEquals(FOURTH_TIDY_UP_VALUES, result.values());
@@ -478,7 +487,9 @@ class BundledFilesTest {
                 ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(List.of("cam-area"), result.added());
+        List<String> added = new ArrayList<>(List.of("cam-area"));
+        added.addAll(FIFTH_TIDY_UP_ADDED);
+        assertEquals(added, result.added());
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals("start", actual.getString("cam-area.level"));
         // The rest of the section as the jar has it.
@@ -564,9 +575,12 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(List.of(), result.added());
-        assertEquals(FOURTH_TIDY_UP_REMOVED, result.removed());
-        assertEquals(Map.of(), result.renamed());
+        // The fifth tidying up runs on it as well.
+        assertEquals(FIFTH_TIDY_UP_ADDED, result.added());
+        List<String> removed = new ArrayList<>(FOURTH_TIDY_UP_REMOVED);
+        removed.addAll(FIFTH_TIDY_UP_REMOVED);
+        assertEquals(removed, result.removed());
+        assertEquals(FIFTH_TIDY_UP_RENAMED, result.renamed());
         assertEquals(FOURTH_TIDY_UP_VALUES, result.values());
         // Every default of before is the default of now.
         YamlConfiguration expected = BuiltIn.yaml(text);
@@ -748,6 +762,237 @@ class BundledFilesTest {
 
     private static YamlConfiguration afterFourthTidyUp(String... replacements) {
         return BuiltIn.yaml(fourthTidyUp(replacements).text());
+    }
+
+    /**
+     * The config file as the jar had it before the fifth tidying up, which
+     * gave {@code fireguard.enabled} a name that says what it does, moved the
+     * one switch of {@code player-settings} to the flight speed, made one
+     * switch of the two hands of the leader and one each of the three for the
+     * time of day, the weather and the night vision of {@code /cam resume}
+     * and of the leader, gave the start line of the action
+     * bar and the warning of {@code afk-end} in seconds, and fixed the
+     * switches that only hid a button and the distance the body may be moved.
+     */
+    private static final String BEFORE_FIFTH_TIDY_UP = "config-before-fifth-tidy-up.yml";
+
+    /** What the fifth tidying up takes out of a file as the jar had it, in this order. */
+    private static final List<String> FIFTH_TIDY_UP_REMOVED = List.of("viewpoints.options.rename",
+            "viewpoints.options.icon", "viewpoints.options.share", "body.move-threshold", "follow.mirror-main-hand",
+            "follow.mirror-off-hand", "follow.guide-time", "follow.guide-weather", "follow.guide-night-vision",
+            "resume-command.time", "resume-command.weather", "resume-command.night-vision", "action-bar.on-duration",
+            "afk-end.warning-percent");
+
+    /** What it moves to another name or place, with the value as it was. */
+    private static final Map<String, String> FIFTH_TIDY_UP_RENAMED = Map.of(
+            CamFireGuard.OLD_SWITCH, CamFireGuard.HIDE_BURNING,
+            CamSettings.OLD_REMEMBER_FLIGHT_SPEED, CamSettings.REMEMBER_FLIGHT_SPEED);
+
+    /**
+     * What it writes in such a file under a new name, in this order: the two
+     * times in seconds, and the one switch each in place of several.
+     */
+    private static final List<String> FIFTH_TIDY_UP_ADDED = List.of("action-bar.on-seconds",
+            "afk-end.warning-seconds", ResumeSettings.LOOK, "follow.mirror-hands", "follow.guide-look");
+
+    /** What the third and the fifth tidying up rename in a file from before both. */
+    private static Map<String, String> renamedInThirdAndFifth() {
+        Map<String, String> renamed = new LinkedHashMap<>(FIFTH_TIDY_UP_RENAMED);
+        renamed.put(CameraModeSettings.OLD_INVISIBLE, "camera-mode.invisible");
+        return renamed;
+    }
+
+    @Test
+    void fileFromBeforeTheFifthTidyUpSaysWhatTheNewOneSays() {
+        String text = BuiltIn.text(BuiltIn.CONFIG);
+
+        ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_FIFTH_TIDY_UP), text,
+                CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
+
+        assertNull(result.failure());
+        assertEquals(FIFTH_TIDY_UP_ADDED, result.added());
+        assertEquals(FIFTH_TIDY_UP_REMOVED, result.removed());
+        assertEquals(FIFTH_TIDY_UP_RENAMED, result.renamed());
+        assertEquals(Map.of(), result.values());
+        // Every default of before is the default of now: 60 ticks are 3 seconds, and 80 percent of 300
+        // seconds leave 60 before the end.
+        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+        assertEquals(expected.getKeys(true), actual.getKeys(true));
+        for (String path : expected.getKeys(true)) {
+            if (!expected.isConfigurationSection(path)) {
+                assertEquals(expected.get(path), actual.get(path), path);
+            }
+        }
+        assertFalse(actual.contains("player-settings"));
+        // Done once: the next start finds nothing to do.
+        assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
+                .changed());
+    }
+
+    @Test
+    void fireguardSwitchedOffNeitherHidesTheBurningNorTheFire() {
+        YamlConfiguration actual = afterFifthTidyUp("fireguard:\n  enabled: true", "fireguard:\n  enabled: false");
+
+        assertFalse(actual.getBoolean(CamFireGuard.HIDE_BURNING, true));
+        assertFalse(actual.getBoolean("fireguard.hide-fire", true));
+        assertFalse(actual.contains(CamFireGuard.OLD_SWITCH));
+    }
+
+    @Test
+    void fireguardOnKeepsTheFireHiddenAsItWasSet() {
+        YamlConfiguration actual = afterFifthTidyUp("  hide-fire: true", "  hide-fire: false");
+
+        assertTrue(actual.getBoolean(CamFireGuard.HIDE_BURNING, false));
+        assertFalse(actual.getBoolean("fireguard.hide-fire", true));
+    }
+
+    @Test
+    void flightSpeedNotRememberedStaysSoAtTheFlightSpeed() {
+        YamlConfiguration actual = afterFifthTidyUp("  flight-speed: true", "  flight-speed: false");
+
+        assertFalse(actual.getBoolean(CamSettings.REMEMBER_FLIGHT_SPEED, true));
+        assertFalse(actual.contains("player-settings"));
+    }
+
+    @Test
+    void storageOfThePlayerSettingsOfTheirOwnStaysWithTheirSection() {
+        YamlConfiguration actual = afterFifthTidyUp("  flight-speed: true",
+                "  flight-speed: false\n  storage: memory");
+
+        assertFalse(actual.getBoolean(CamSettings.REMEMBER_FLIGHT_SPEED, true));
+        assertEquals("memory", actual.getString("player-settings.storage"));
+        assertFalse(actual.contains(CamSettings.OLD_REMEMBER_FLIGHT_SPEED));
+    }
+
+    @Test
+    void oneHandOffIsBothHandsOff() {
+        ConfigUpdater.Result result = fifthTidyUp("  mirror-off-hand: true", "  mirror-off-hand: false");
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+
+        assertFalse(actual.getBoolean("follow.mirror-hands", true));
+        assertFalse(actual.contains("follow.mirror-main-hand"));
+        assertFalse(actual.contains("follow.mirror-off-hand"));
+    }
+
+    @Test
+    void guideNightVisionOffIsTheWholeLookOfTheGuideOff() {
+        YamlConfiguration actual = afterFifthTidyUp("  guide-night-vision: true", "  guide-night-vision: false");
+
+        assertFalse(actual.getBoolean("follow.guide-look", true));
+        for (String old : FollowSettings.OLD_GUIDE_SWITCHES) {
+            assertFalse(actual.contains("follow." + old), old);
+        }
+        // /cam resume keeps its own.
+        assertTrue(actual.getBoolean(ResumeSettings.LOOK, false));
+    }
+
+    @Test
+    void resumeWithoutTheWeatherBringsNothingOfTheLookBack() {
+        YamlConfiguration actual = afterFifthTidyUp("  weather: true", "  weather: false");
+
+        assertFalse(actual.getBoolean(ResumeSettings.LOOK, true));
+        for (String old : ResumeSettings.OLD_LOOK_SWITCHES) {
+            assertFalse(actual.contains(old), old);
+        }
+        assertTrue(actual.getBoolean("follow.guide-look", false));
+    }
+
+    @Test
+    void startLineOfTheActionBarComesInSeconds() {
+        YamlConfiguration actual = afterFifthTidyUp("  on-duration: 60", "  on-duration: 50");
+
+        assertEquals(2.5, actual.getDouble(ActionBarSettings.ON_SECONDS));
+        assertFalse(actual.contains(ActionBarSettings.OLD_ON_DURATION));
+    }
+
+    @Test
+    void startLineThatIsNoNumberKeepsItsValueUnderTheNewName() {
+        ConfigUpdater.Result result = fifthTidyUp("  on-duration: 60", "  on-duration: long");
+
+        assertEquals("long", BuiltIn.yaml(result.text()).getString(ActionBarSettings.ON_SECONDS));
+        assertEquals(ActionBarSettings.ON_SECONDS, result.renamed().get(ActionBarSettings.OLD_ON_DURATION));
+    }
+
+    @Test
+    void warningOfAfkEndComesAsManySecondsBeforeTheEnd() {
+        YamlConfiguration actual = afterFifthTidyUp("  seconds: 300\n", "  seconds: 12\n",
+                "  warning-percent: 80", "  warning-percent: 50");
+
+        assertEquals(6, actual.getInt(CamSettings.AFK_WARNING));
+        assertFalse(actual.contains(CamSettings.OLD_AFK_WARNING));
+    }
+
+    @Test
+    void warningOfAfkEndSwitchedOffStaysOff() {
+        YamlConfiguration actual = afterFifthTidyUp("  warning-percent: 80", "  warning-percent: 0");
+
+        assertEquals(0, actual.getInt(CamSettings.AFK_WARNING, -1));
+    }
+
+    @Test
+    void afkEndWithoutThePercentWarnsAsItDidAtEightyPercent() {
+        YamlConfiguration actual = afterFifthTidyUp("  seconds: 300\n", "  seconds: 120\n",
+                "  warning-percent: 80\n", "");
+
+        assertEquals(24, actual.getInt(CamSettings.AFK_WARNING));
+    }
+
+    @Test
+    void switchesThatOnlyHidAButtonGoAndMoveStays() {
+        YamlConfiguration actual = afterFifthTidyUp("    rename: true", "    rename: false",
+                "    move: false", "    move: true", "  move-threshold: 0.05", "  move-threshold: 0.5");
+
+        assertFalse(actual.contains("viewpoints.options.rename"));
+        assertFalse(actual.contains("viewpoints.options.share"));
+        assertFalse(actual.contains("body.move-threshold"));
+        assertTrue(actual.getBoolean("viewpoints.options.move"));
+    }
+
+    @Test
+    void secondsOfTheWarningOfAfkEndFromThePercent() {
+        assertEquals(60, CamSettings.afkWarningBefore(300, 80));
+        assertEquals(6, CamSettings.afkWarningBefore(12, 50));
+        assertEquals(7, CamSettings.afkWarningBefore(13, 50));
+        assertEquals(1, CamSettings.afkWarningBefore(10, 99));
+        // One percent of less than 100 seconds is no whole second: the warning comes a second after he stopped.
+        assertEquals(29, CamSettings.afkWarningBefore(30, 1));
+        assertEquals(0, CamSettings.afkWarningBefore(300, 0));
+    }
+
+    @Test
+    void ticksAsSeconds() {
+        assertEquals("3", ConfigMigrations.ticksToSeconds("60"));
+        assertEquals("2.5", ConfigMigrations.ticksToSeconds("50"));
+        assertEquals("0.35", ConfigMigrations.ticksToSeconds("7"));
+        assertEquals("0", ConfigMigrations.ticksToSeconds("0"));
+        assertNull(ConfigMigrations.ticksToSeconds("-20"));
+        assertNull(ConfigMigrations.ticksToSeconds("long"));
+    }
+
+    /**
+     * The config file from before the fifth tidying up with these lines
+     * changed, each pair the line and what it becomes, after the update.
+     */
+    private static ConfigUpdater.Result fifthTidyUp(String... replacements) {
+        String before = BuiltIn.text(BEFORE_FIFTH_TIDY_UP);
+        for (int i = 0; i < replacements.length; i += 2) {
+            assertEquals(1, before.split(java.util.regex.Pattern.quote(replacements[i]), -1).length - 1,
+                    "the test does not find its line once: " + replacements[i]);
+            before = before.replace(replacements[i], replacements[i + 1]);
+        }
+        String text = BuiltIn.text(BuiltIn.CONFIG);
+        ConfigUpdater.Result result = ConfigUpdater.update(before, text, CamSettings.UNLISTED_KEYS,
+                ConfigMigrations.CONFIG);
+        assertNull(result.failure());
+        // Done once: the next start finds nothing to do.
+        assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
+                .changed());
+        return result;
+    }
+
+    private static YamlConfiguration afterFifthTidyUp(String... replacements) {
+        return BuiltIn.yaml(fifthTidyUp(replacements).text());
     }
 
     @Test

@@ -37,7 +37,7 @@ mvn -B test -Dtest=ConfigUpdaterTest       # nur eine Klasse
 | Test                 | Was er prüft |
 |----------------------|--------------|
 | `ConfigUpdaterTest`  | Was der Config-Updater in eine Datei schreibt und wohin, was er stehen lässt, Umbenennungen, Versionen, Zeilenenden - und was er herausnimmt, in einen anderen Abschnitt verschiebt oder mit neuem Wert schreibt, samt Leerzeilen und Kommentar. |
-| `BundledFilesTest`   | Die mitgelieferte `config.yml` und `lang/en.yml`: Der Updater versteht sie, und **jeder** Schlüssel der `config.yml` (aus der `en.yml` eine Auswahl) kommt mit seinem Kommentar zurück, wenn er fehlt, ohne dass sich ein Wert ändert. Dazu eine Datei aus der Zeit von `/cam tour` und die `config.yml` von vor dem Aufräumen (`src/test/resources/config-before-tidy-up.yml`): mit ihren Standardwerten sagt sie danach genau, was die neue sagt, und eigene Werte bleiben - unter neuem Namen, im Abschnitt `cooldown`, als Wort statt Zahl. Ebenso die `config.yml` von vor dem zweiten Aufräumen (`config-before-fewer-switches.yml`): `max-distance-enabled: false` wird `max-distance-mode: false`, ein abgeschalteter Ton `volume: 0`, eine eigene Farbe eines Namens bleibt, die voreingestellte geht, die vier `follow.mirror-...` der Items werden `mirror-item-details` (an nur, wenn alle vier an waren), und was fest eingebaut ist, geht. Und die `config.yml` von vor dem dritten Aufräumen (`config-before-third-tidy-up.yml`): `allow-invisibility-potion` heißt `invisible` (auch aus der Form mit Unterstrichen), `cam-list.stop` und `viewpoints.options.delete` gehen, und `border-mode: false` oder `border-radius: 0` werden `push-back` mit `max-distance-mode: false` und `cam-area.level: start` - ein Signal oder ein `level`, das im Flug ohnehin nicht hält, bleibt, und fehlt der Abschnitt `cam-area`, kommt er ganz, mit `level: start`. |
+| `BundledFilesTest`   | Die mitgelieferte `config.yml` und `lang/en.yml`: Der Updater versteht sie, und **jeder** Schlüssel der `config.yml` (aus der `en.yml` eine Auswahl) kommt mit seinem Kommentar zurück, wenn er fehlt, ohne dass sich ein Wert ändert. Dazu eine Datei aus der Zeit von `/cam tour` und die `config.yml` von vor dem Aufräumen (`src/test/resources/config-before-tidy-up.yml`): mit ihren Standardwerten sagt sie danach genau, was die neue sagt, und eigene Werte bleiben - unter neuem Namen, im Abschnitt `cooldown`, als Wort statt Zahl. Ebenso die `config.yml` von vor dem zweiten Aufräumen (`config-before-fewer-switches.yml`): `max-distance-enabled: false` wird `max-distance-mode: false`, ein abgeschalteter Ton `volume: 0`, eine eigene Farbe eines Namens bleibt, die voreingestellte geht, die vier `follow.mirror-...` der Items werden `mirror-item-details` (an nur, wenn alle vier an waren), und was fest eingebaut ist, geht. Und die `config.yml` von vor dem dritten Aufräumen (`config-before-third-tidy-up.yml`): `allow-invisibility-potion` heißt `invisible` (auch aus der Form mit Unterstrichen), `cam-list.stop` und `viewpoints.options.delete` gehen, und `border-mode: false` oder `border-radius: 0` werden `push-back` mit `max-distance-mode: false` und `cam-area.level: start` - ein Signal oder ein `level`, das im Flug ohnehin nicht hält, bleibt, und fehlt der Abschnitt `cam-area`, kommt er ganz, mit `level: start`. Und die `config.yml` von vor dem fünften Aufräumen (`config-before-fifth-tidy-up.yml`): `fireguard.enabled` heißt `hide-burning` (aus nimmt auch `hide-fire` mit), `player-settings.flight-speed` wird `flight-speed.remember` (ein eigenes `player-settings.storage` bleibt), `mirror-main-hand` und `mirror-off-hand` werden `mirror-hands` (an nur, wenn beide an waren), `action-bar.on-duration` kommt in Sekunden als `on-seconds` (50 Ticks sind 2.5), `afk-end.warning-percent` als `warning-seconds` vor dem Ende (80 % von 300 sind 60), `resume-command.time`, `weather` und `night-vision` werden `resume-command.look` und `follow.guide-time`, `-weather` und `-night-vision` werden `follow.guide-look` (an nur, wenn alle drei an waren), und `viewpoints.options.rename`, `icon`, `share` und `body.move-threshold` gehen. |
 | `ConfigReaderTest`   | Wie Werte gelesen, begrenzt und ersetzt werden, welche Hinweise dabei entstehen, und dass jeder Hinweis seinen Text in der `en.yml` hat. Alte Werte einer Auswahl (Zahlen, `false`) zählen ohne Hinweis als ihr neuer Name, und ein eigenes `storage` eines Abschnitts geht vor dem ganz oben. |
 | `YamlOutlineTest`    | Welche Zeilen zu welchem Schlüssel gehören und bei welchen Dateien der Updater lieber nichts anfasst. |
 | `MessageKeysTest`    | Jeder Text, den der Code mit festem Schlüssel aus `Messages` holt, steht in der `en.yml` - ein Tippfehler im Schlüssel fiele sonst nie auf, die Meldung bliebe nur leer. |
@@ -1458,7 +1458,7 @@ einzutragen.
   `settings` in seiner Datei. Ein Tempo, das ein Abschnitt am Mausrad
   eingestellt hat, verschöbe die festen Flugzeiten aller späteren - bis in den
   nächsten Lauf. Der Testserver startet deshalb mit
-  `player-settings.flight-speed: false`, und nur der Test der eigenen
+  `flight-speed.remember: false`, und nur der Test der eigenen
   Einstellungen schaltet es für sich ein. Die eigene Nachtsicht setzt der
   Test vorher und nachher mit `/cam nightvision reset` zurück.
 * **`stop-command`, `cam-ban` und `cam-trail` sind voreingestellt an**, der
@@ -1801,7 +1801,7 @@ Taste und auf `/cam` in der Action-Bar, die Taste als Keybind
 Tauschen der Hände beendet den Cam-Modus, und was der Spieler vorher hielt,
 ist danach in derselben Hand · Gegenprobe: ohne Cam-Modus tauscht sie die
 Hände · mit `exit-key: false` nennt der Hinweis nur noch `/cam`, und die
-Taste lässt den Cam-Modus laufen · `action-bar.on-duration: 100` hält die Startzeile fünf
+Taste lässt den Cam-Modus laufen · `action-bar.on-seconds: 5` hält die Startzeile fünf
 Sekunden, mit `0` kommt gleich der Abstand ·
 voreingestellt schreibt `cam-log` nichts · eingeschaltet steht der Start mit
 Name, UUID und dem Platz des Körpers in `logs/<Datum>.log`, das Ende mit
@@ -1938,11 +1938,11 @@ Blöcke weg geht es, mit `nearby-radius: 25` nicht (5 mehr) · für den anderen 
 Cam-Modus zählt nicht, mit `cam-safety.delay: 0` bleibt die Sperre durch Nähe, erst
 `nearby-radius: 0` nimmt sie weg · die eigene Nachtsicht gilt voreingestellt
 (`storage: file`) auch nach dem Ab- und Anmelden und steht in
-der Datei des Bots unter `settings`, mit `storage: memory` unter `player-settings` sagt die Meldung,
+der Datei des Bots unter `settings`, mit `storage: memory` in einem eigenen Abschnitt `player-settings` sagt die Meldung,
 dass sie bis zum Verlassen gilt, und danach ist sie vergessen ·
-voreingestellt steht ganz oben `storage: file` und `player-settings` mit `flight-speed:
-true`, `time: false` und `weather: false` da (der Testserver schaltet
-`flight-speed` für alle anderen Abschnitte ab) · mit `flight-speed: true`
+voreingestellt steht ganz oben `storage: file` und `flight-speed.remember:
+true` da, ein Abschnitt `player-settings` nicht mehr (der Testserver schaltet
+`remember` für alle anderen Abschnitte ab) · mit `remember: true`
 beginnt der nächste Flug so schnell, wie der letzte aufhörte, auch nach dem
 Ab- und Anmelden, mit `false` wieder mit `flight-speed.start` · mit `time:
 true` und `weather: true` beginnt der nächste Flug mit dem Sonnenuntergang

@@ -47,7 +47,7 @@ import java.util.UUID;
  * {@link de.elia.cameraplugin.resume.CamResume}.</p>
  *
  * <p>A guest on a tour sees the time and weather of his guide in place of
- * his own, {@code follow.guide-time} and {@code follow.guide-weather}: the
+ * his own, with {@code follow.guide-look}: the
  * ones the guide sees in camera mode, the ones of the world while the guide
  * leads out of it, see {@link #showGuide}. He may pick his own all the same,
  * in camera mode as before it: it is kept, but he goes on seeing the guide's
@@ -435,8 +435,8 @@ public final class CamSky {
 
     /**
      * A guest follows his guide on a tour, every tick: the guide's time and
-     * weather stand in for his own, as far as {@code follow.guide-time} and
-     * {@code follow.guide-weather} say - those the guide sees in camera mode,
+     * weather stand in for his own, with {@code follow.guide-look} - those the
+     * guide sees in camera mode,
      * the ones of the world while he leads out of it. What the guest picks
      * meanwhile goes under them, see {@link #guideStandIn}. Only a change goes
      * to his client.

@@ -230,7 +230,7 @@ messages:
   distance-from-body: "your body"
   distance-from-portal: "the portal"
   distance-limit: "&cYou can't go further than {distance} blocks from {from}."
-  # {time} is the time left; end-warning-afk comes at afk-end.warning-percent.
+  # {time} is the time left; end-warning-afk comes afk-end.warning-seconds before the end.
   end-warning-afk: "&eInactive: cam mode ends in {time}"
   end-warning-battery: "&eBattery almost empty: {time} left"
   end-warning-time-limit: "&eCam mode ends in {time}"
@@ -574,7 +574,7 @@ messages:
   menu-nightvision-on: "always"
   menu-nightvision-reset: "server default ({mode})"
   # Under the buttons of the time, the weather and the night vision while the leader one follows shows his in their
-  # place (follow.guide-time, -weather, -night-vision): what one picks there holds once one stops following.
+  # place (follow.guide-look): what one picks there holds once one stops following.
   menu-own-later: "&6Following: you see the leader's.\n&6Yours applies afterwards."
   menu-off: "&c/cam menu is switched off."
   menu-offer: "&e{spot} &7({owner})"
