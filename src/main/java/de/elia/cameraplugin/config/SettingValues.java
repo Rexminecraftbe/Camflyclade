@@ -23,8 +23,8 @@ public final class SettingValues {
     }
 
     /**
-     * Reads a block, such as the one of the wall,
-     * {@code camera-mode.border-block}: the name of a block, with or without
+     * Reads one of the blocks of the wall, {@code camera-mode.border-block}
+     * and its three companions: the name of a block, with or without
      * {@code minecraft:} in front, capitals and spaces not counting -
      * {@code light_blue_stained_glass} and {@code Light Blue Stained Glass}
      * are the same block. Its states may follow in square brackets, the way

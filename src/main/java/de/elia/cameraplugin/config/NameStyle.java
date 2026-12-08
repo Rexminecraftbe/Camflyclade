@@ -21,12 +21,11 @@ import java.util.Locale;
  * @param throughWalls whether it shows through blocks, {@code through-walls}
  * @param viewDistance how far away it is seen, in blocks, {@code view-distance}
  * @param background   whether it has the dark background of a name tag, {@code background}
- *
- * <p>Its size and its shadow are fixed since the sixth tidying up: as large
- * as a name tag and without a shadow, the way a name tag is drawn.</p>
+ * @param shadowed     whether it casts a shadow, {@code shadow}
+ * @param scale        its size, 1 being a name tag, {@code scale}
  */
 public record NameStyle(ChatColor color, ChatColor defaultColor, boolean throughWalls, double viewDistance,
-                        boolean background) {
+                        boolean background, boolean shadowed, double scale) {
 
     /**
      * The key of the colour that a section had until the colour came from
@@ -47,7 +46,9 @@ public record NameStyle(ChatColor color, ChatColor defaultColor, boolean through
                 defaultColor,
                 config.getBoolean(path + ".through-walls", false),
                 config.getDouble(path + ".view-distance", 64.0, 1.0),
-                config.getBoolean(path + ".background", true));
+                config.getBoolean(path + ".background", true),
+                config.getBoolean(path + ".shadow", false),
+                config.getDouble(path + ".scale", 1.0, 0.1, 10.0));
     }
 
     /**

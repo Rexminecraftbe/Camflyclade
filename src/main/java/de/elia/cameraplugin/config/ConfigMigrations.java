@@ -400,9 +400,9 @@ final class ConfigMigrations {
     /**
      * The sixth tidying up: a value of 0 or {@code false} where a switch
      * {@code enabled} said the same, the swing of the leader's arm with his
-     * hands and his frost with his effects, one storage for everything, and
-     * what only changed how something looks fixed in the code - and the
-     * switch of {@code /cam stop}, which its right says.
+     * hands and his frost with his effects, one storage for everything, the
+     * notches of the bossbars fixed in the code - and the switch of
+     * {@code /cam stop}, which its right says.
      */
     private static void leaner(ConfigUpdater file) {
         for (String gone : FIXED_IN_SIXTH) {
@@ -690,14 +690,10 @@ final class ConfigMigrations {
     /**
      * What is no setting any more since the sixth tidying up, fixed in the
      * code: the switch of {@code /cam stop}, which its right
-     * {@code camplugin.stop} says alone; the notches of the bossbars; the
-     * shadow and the size of the names; and the blocks of the wall in water,
-     * lava and powder snow.
+     * {@code camplugin.stop} says alone, and the notches of the bossbars.
      */
     private static final List<String> FIXED_IN_SIXTH = List.of("stop-command.enabled",
-            "time-limit.bossbar-notches", "battery.bossbar-notches", "cooldown.bossbar-notches",
-            "camera-mode.name.shadow", "camera-mode.name.scale", "body.name.shadow", "body.name.scale",
-            "camera-mode.border-block-water", "camera-mode.border-block-lava", "camera-mode.border-block-powder-snow");
+            "time-limit.bossbar-notches", "battery.bossbar-notches", "cooldown.bossbar-notches");
 
     private static final String AFK_SECONDS = "afk-end.seconds";
     private static final String COOLDOWN_SECONDS = "cooldown.seconds";

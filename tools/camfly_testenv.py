@@ -16164,6 +16164,7 @@ NAME_VOREINSTELLUNG = [
     ("type", "armorstand"), ("visible", "true"), ("name-visible", "true", "body"),
     ("through-walls", "false", "body"),
     ("view-distance", "64", "body"), ("background", "true", "body"),
+    ("shadow", "false", "body"), ("scale", "1.0", "body"),
     ("armorstand.name-format", '"&e{player}\'s Body"', "messages"),
 ]
 
@@ -16217,7 +16218,7 @@ def name_checks(env, bot):
     Er ist nicht mehr das Namensschild des Koerpers, sondern eine eigene
     Entitaet ohne Hitbox, die ueber ihm steht. Nur so lassen sich die
     Schalter unter body.name umsetzen - durch Waende, Sichtweite,
-    Hintergrund; Schatten und Groesse sind fest - und seine Farbe aus dem Farbcode vorn im
+    Hintergrund, Schatten, Groesse - und seine Farbe aus dem Farbcode vorn im
     Text, gelb ohne einen, und nur so behaelt ein unsichtbarer
     Koerper seinen Namen, ohne dass ein Ruestungsstaender ihn tragen muss:
     Unsichtbar ist der Koerper bei beiden Typen ein einziges Mannequin.
@@ -16277,8 +16278,8 @@ def name_checks(env, bot):
                            "{see_through:0b}"),
                           ("Voreingestellt hat er den Hintergrund eines Namensschilds",
                            "{default_background:1b}"),
-                          ("Er hat keinen Schatten (fest eingebaut)", "{shadow:0b}"),
-                          ("Er hat die Groesse eines Namensschilds (fest eingebaut)",
+                          ("Voreingestellt hat er keinen Schatten", "{shadow:0b}"),
+                          ("Voreingestellt hat er die Groesse 1",
                            "{transformation:{scale:[1.0f,1.0f,1.0f]}}"),
                           ("Voreingestellt ist er 64 Bloecke weit zu sehen", "{view_range:1.0f}"),
                           ("Voreingestellt ist er immer hell", "{brightness:{block:15,sky:15}}"),
@@ -16354,7 +16355,8 @@ def name_checks(env, bot):
         # --- Die Schalter unter body.name, und ein Farbcode vorn im Text ---
         set_options(env, [("type", "armorstand"), ("armorstand.name-format", '"&c{player}\'s Body"', "messages"),
                           ("through-walls", "true", "body"),
-                          ("view-distance", "32", "body"), ("background", "false", "body")])
+                          ("view-distance", "32", "body"), ("background", "false", "body"),
+                          ("shadow", "true", "body"), ("scale", "2.0", "body")])
         if FIND.test("/cam startet mit geaenderten Schaltern fuer den Namen", start(), ""):
             text = daten_von(bot, NAME, "text")
             FIND.test("&c vorn in armorstand.name-format faerbt den Namen rot",
@@ -16364,11 +16366,14 @@ def name_checks(env, bot):
                               ("view-distance: 32 halbiert die Sichtweite", "{view_range:0.5f}"),
                               ("background: false nimmt den Hintergrund weg",
                                "{default_background:0b,background:0}"),
+                              ("shadow: true gibt ihm einen Schatten", "{shadow:1b}"),
+                              ("scale: 2.0 macht ihn doppelt so gross",
+                               "{transformation:{scale:[2.0f,2.0f,2.0f]}}"),
                               # Durch Waende zeichnet der Client ihn ohnehin voll hell;
                               # fest hell ist er deshalb auch ohne.
                               ("Er bleibt auch dabei fest hell", "{brightness:{block:15,sky:15}}")):
                 FIND.test(name, nbt_frage(bot, NAME, nbt), "")
-            FIND.test("Auch dabei steht er auf derselben Hoehe",
+            FIND.test("Auch doppelt so gross steht er auf derselben Hoehe",
                       name_ueber(bot, "armor_stand", NAME_UEBER_STAENDER), "")
             cam_off(bot)
             time.sleep(1.0)
@@ -16436,6 +16441,7 @@ SPIELERNAME_VOREINSTELLUNG = [
     ("name-visible", "true", "camera-mode"), ("name-mode", "move"),
     ("through-walls", "false", "camera-mode"),
     ("view-distance", "64", "camera-mode"), ("background", "true", "camera-mode"),
+    ("shadow", "false", "camera-mode"), ("scale", "1.0", "camera-mode"),
     ("player-visibility", "true"), ("invisible", "true", "camera-mode"),
     ("nether", "false", "portals"), ("nether", "false", "cam-area"),
     ("player.name-format", '"{player}\'s Cam"', "messages"),
@@ -16687,8 +16693,8 @@ def spielername_checks(env, bot):
                            "{see_through:0b}"),
                           ("Voreingestellt hat er den Hintergrund eines Namensschilds",
                            "{default_background:1b}"),
-                          ("Er hat keinen Schatten (fest eingebaut)", "{shadow:0b}"),
-                          ("Er hat die Groesse eines Namensschilds (fest eingebaut)",
+                          ("Voreingestellt hat er keinen Schatten", "{shadow:0b}"),
+                          ("Voreingestellt hat er die Groesse 1",
                            "{transformation:{scale:[1.0f,1.0f,1.0f]}}"),
                           ("Voreingestellt ist er 64 Bloecke weit zu sehen", "{view_range:1.0f}"),
                           ("Der Spielername ist immer hell", "{brightness:{block:15,sky:15}}"),
@@ -16723,7 +16729,8 @@ def spielername_checks(env, bot):
         # --- Die Schalter unter camera-mode.name ---
         set_options(env, [("through-walls", "true", "camera-mode"),
                           ("view-distance", "32", "camera-mode"),
-                          ("background", "false", "camera-mode"),
+                          ("background", "false", "camera-mode"), ("shadow", "true", "camera-mode"),
+                          ("scale", "2.0", "camera-mode"),
                           ("player.name-format", '"&cCam von {player}\\\\n&7Kamera"', "messages")])
         if FIND.test("/cam startet mit geaenderten Schaltern fuer den Spielernamen",
                      start() is not None, ""):
@@ -16740,7 +16747,10 @@ def spielername_checks(env, bot):
                                "{see_through:1b}"),
                               ("view-distance: 32 halbiert seine Sichtweite", "{view_range:0.5f}"),
                               ("background: false nimmt ihm den Hintergrund",
-                               "{default_background:0b,background:0}")):
+                               "{default_background:0b,background:0}"),
+                              ("shadow: true gibt ihm einen Schatten", "{shadow:1b}"),
+                              ("scale: 2.0 macht ihn doppelt so gross, auf derselben Hoehe",
+                               "{transformation:{scale:[2.0f,2.0f,2.0f]}}")):
                 FIND.test(name, spielername_frage(bot, nbt), "")
             koerper = server_says(
                 bot, f"/execute as @e[type=minecraft:armor_stand,distance=..8,limit=1] at @s "
@@ -18362,10 +18372,11 @@ def border_checks(env, bot):
         ein geaenderter Block in ihr wird gleich wieder zur Wand, der Bot
         bleibt an ihr stehen, und danach ist sie ganz weg.
       * an der Wand des Bioms, die eben ist und deshalb Platz fuer Proben
-        hat: Wasser, Lava und Pulverschnee zeigt sie als blaues Glas, Magma
-        und Schnee, halbe Bloecke ersetzt sie, ganze laesst sie stehen - und
-        in der Welt bleibt alles, wie es war. Die drei sind fest eingebaut:
-        Auch mit border-block: glass bleibt sie im Wasser blaues Glas.
+        hat: Wasser, Lava und Pulverschnee zeigt sie voreingestellt als
+        blaues Glas, Magma und Schnee, halbe Bloecke ersetzt sie, ganze
+        laesst sie stehen - und in der Welt bleibt alles, wie es war.
+        border-block-water nimmt einen anderen Block, und einer, durch den
+        man durchkommt, gibt seinen Platz an border-block ab.
     """
     if not FIND.test("Cam-Modus ist vor dem Grenztest aus", cam_off(bot), ""):
         return
@@ -18401,10 +18412,12 @@ def border_checks(env, bot):
     voreingestellt = all(re.search(rf"(?m)^\s*{schluessel}:\s*{wert}\s*$", text)
                          for schluessel, wert in (("border-mode", "barrier"),
                                                   ("border-block", "barrier"),
+                                                  ("border-block-water", "blue_stained_glass"),
+                                                  ("border-block-lava", "magma_block"),
+                                                  ("border-block-powder-snow", "snow_block"),
                                                   ("border-radius", "5")))
-    FIND.test("Voreingestellt steht border-mode: barrier mit border-block: barrier und border-radius: 5 da, "
-              "ohne eigene Bloecke fuer Wasser, Lava und Pulverschnee",
-              voreingestellt and re.search(r"(?m)^\s*border-block-", text) is None, "")
+    FIND.test("Voreingestellt steht border-mode: barrier mit border-block: barrier, "
+              "blauem Glas, Magma und Schnee und border-radius: 5 da", voreingestellt, "")
 
     def drin(ergebnis):
         """Ob der Bot nicht ueber max-distance hinaus kam, aber bis an sie heran."""
@@ -18660,13 +18673,22 @@ def border_checks(env, bot):
                   "; ".join(f"{welt}: vorher {vorher[zelle]}, danach {danach[zelle]}"
                             for zelle, _, welt, _ in proben))
 
-        # --- Die Wand im Wasser ist fest blaues Glas ---
-        set_option(env, "border-block", "glass")
+        # --- border-block-water ---
+        set_option(env, "border-block-water", "light_blue_stained_glass")
         grenz_lauf(bot, heim)
         time.sleep(1.5)
         im_wasser = sieht(wasser)
-        FIND.test("border-block: glass - im Wasser bleibt die Wand blaues Glas (fest eingebaut)",
-                  im_wasser == "blue_stained_glass", f"sieht: {im_wasser}")
+        FIND.test("border-block-water: light_blue_stained_glass - diesen Block zeigt "
+                  "die Wand dann im Wasser", im_wasser == "light_blue_stained_glass",
+                  f"sieht: {im_wasser}")
+        cam_off(bot)
+        set_option(env, "border-block-water", "water")
+        grenz_lauf(bot, heim)
+        time.sleep(1.5)
+        im_wasser = sieht(wasser)
+        FIND.test("border-block-water: water - ein Block, durch den man durchkommt, "
+                  "gibt seinen Platz an border-block ab", im_wasser == "barrier",
+                  f"sieht: {im_wasser}")
         cam_off(bot)
     finally:
         try:
@@ -18674,7 +18696,9 @@ def border_checks(env, bot):
             # mittendrin abgebrochen ist.
             set_options(env, [("max-distance", "100.0"), ("border-mode", "barrier"),
                               ("max-distance-mode", "fixed"), ("level", "always", "cam-area"),
-                              ("border-block", "barrier"), ("border-radius", "5")])
+                              ("border-block", "barrier"),
+                              ("border-block-water", "blue_stained_glass"),
+                              ("border-radius", "5")])
             cam_off(bot)
             proben_weg()
             bot.chat(f"/fillbiome {biom} minecraft:plains")

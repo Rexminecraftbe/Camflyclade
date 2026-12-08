@@ -78,9 +78,12 @@ camera-mode:
   # Wasser oder Gras wären keine Wand, dafür nimmt das Plugin barrier und sagt es in der Konsole.
   # Ganze Blöcke bleiben stehen, Luft und halbe Blöcke (Stufen, Zäune, Tropfstein ...) werden ersetzt.
   # Die Wand steht nur, wo die Kamera hinkommt: bei einem See z. B. an der Oberfläche, nicht am Grund und nicht im Fels.
-  # In Wasser, Lava und Pulverschnee ist sie immer zu sehen: aus blauem Glas, Magmablöcken und Schneeblöcken - dort
-  # hält eine Wand, durch die man durchsieht, keiner für eine Wand.
   border-block: barrier
+
+  # Block der Wand in Wasser, Lava und Pulverschnee (ein Block, durch den man durchkommt, z. B. water = wie border-block)
+  border-block-water: blue_stained_glass
+  border-block-lava: magma_block
+  border-block-powder-snow: snow_block
 
   # Wie weit um den Spieler die Wand erscheint, in Blöcken (mindestens 1)
   # Höchstens so weit, wie der Server die Welt schickt: view-distance aus server.properties mal 16.
@@ -128,14 +131,18 @@ camera-mode:
     view-distance: 64
     # Dunkler Hintergrund wie bei einem Namensschild (false = keiner)
     background: true
+    # Schatten unter der Schrift
+    shadow: false
+    # Größe (1 = wie ein Namensschild, 0.1 bis 10)
+    scale: 1.0
 
-  # Flug durch Lava (false = an der Lava geht es nicht weiter, bei border-mode: barrier wird sie zur Wand aus Magmablöcken; in Lava startet der Cam-Modus nicht)
+  # Flug durch Lava (false = an der Lava geht es nicht weiter, bei border-mode: barrier wird sie zur Wand aus border-block-lava; in Lava startet der Cam-Modus nicht)
   allow-lava-flight: true
 
-  # Flug durch Wasser (false = am Wasser geht es nicht weiter, bei border-mode: barrier wird es zur Wand aus blauem Glas; im Wasser startet der Cam-Modus nicht)
+  # Flug durch Wasser (false = am Wasser geht es nicht weiter, bei border-mode: barrier wird es zur Wand aus border-block-water; im Wasser startet der Cam-Modus nicht)
   allow-water-flight: true
 
-  # Flug durch Pulverschnee (false = am Pulverschnee geht es nicht weiter, bei border-mode: barrier wird er zur Wand aus Schneeblöcken; darin startet der Cam-Modus nicht)
+  # Flug durch Pulverschnee (false = am Pulverschnee geht es nicht weiter, bei border-mode: barrier wird er zur Wand aus border-block-powder-snow; darin startet der Cam-Modus nicht)
   allow-powder-snow-flight: true
 
   # Spielmodus im Cam-Modus:
@@ -244,6 +251,10 @@ body:
     view-distance: 64
     # Dunkler Hintergrund wie bei einem Namensschild (false = keiner)
     background: true
+    # Schatten unter der Schrift
+    shadow: false
+    # Größe (1 = wie ein Namensschild, 0.1 bis 10)
+    scale: 1.0
 
   # Körper sichtbar (false = unsichtbar, der Name bleibt; armorstand und mannequin sind dann gleich)
   visible: true

@@ -1019,16 +1019,14 @@ class BundledFilesTest {
      * The config file as the jar had it before the sixth tidying up, which
      * said with a value of 0 or false what a switch {@code enabled} said,
      * folded the swing and the frost of the leader into his hands and his
-     * effects, kept one storage for everything, fixed in the code what only
-     * changed how something looks, and left {@code /cam stop} to its right.
+     * effects, kept one storage for everything, fixed the notches of the
+     * bossbars in the code, and left {@code /cam stop} to its right.
      */
     private static final String BEFORE_SIXTH_TIDY_UP = "config-before-sixth-tidy-up.yml";
 
     /** What the sixth tidying up takes out of a file as the jar had it, in this order. */
     private static final List<String> SIXTH_TIDY_UP_REMOVED = List.of("stop-command.enabled",
             "time-limit.bossbar-notches", "battery.bossbar-notches", "cooldown.bossbar-notches",
-            "camera-mode.name.shadow", "camera-mode.name.scale", "body.name.shadow", "body.name.scale",
-            "camera-mode.border-block-water", "camera-mode.border-block-lava", "camera-mode.border-block-powder-snow",
             ActionBarSettings.OLD_SWITCH, TimeLimitSettings.OLD_COOLDOWN_SWITCH, CamSettings.OLD_START_DELAY_SWITCH,
             StartCostSettings.OLD_SWITCH, "follow." + FollowSettings.OLD_SWING_SWITCH,
             "follow." + FollowSettings.OLD_FROST_SWITCH);
@@ -1201,13 +1199,16 @@ class BundledFilesTest {
     }
 
     @Test
-    void wallInWaterAndTheLookOfTheNamesAreNoSettingsAnyMore() {
+    void stopSwitchedOffGoesAndTheWallInWaterAndTheLookOfTheNamesStay() {
         YamlConfiguration actual = afterSixthTidyUp("  border-block-water: blue_stained_glass",
-                "  border-block-water: water", "stop-command:\n  enabled: true", "stop-command:\n  enabled: false");
+                "  border-block-water: water", "stop-command:\n  enabled: true", "stop-command:\n  enabled: false",
+                "    shadow: false\n    # Größe (1 = wie ein Namensschild, 0.1 bis 10)\n    scale: 1.0\n\n  # Flug",
+                "    shadow: true\n    # Größe (1 = wie ein Namensschild, 0.1 bis 10)\n    scale: 2.0\n\n  # Flug");
 
-        assertFalse(actual.contains("camera-mode.border-block-water"));
-        assertFalse(actual.contains("camera-mode.name.shadow"));
         assertFalse(actual.contains("stop-command"));
+        assertEquals("water", actual.getString("camera-mode.border-block-water"));
+        assertTrue(actual.getBoolean("camera-mode.name.shadow"));
+        assertEquals(2.0, actual.getDouble("camera-mode.name.scale"));
     }
 
     @Test

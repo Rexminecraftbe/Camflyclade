@@ -80,17 +80,10 @@ public final class CameraModeSettings {
     /** What the wall of the mode barrier is made of, {@code camera-mode.border-block}. */
     private BlockData borderBlock;
     /**
-     * What the wall shows in place of water, lava and powder snow: a block of
-     * their colour that cannot be walked through - blue glass, magma and a
-     * block of snow. Fixed since the sixth tidying up; until then
+     * What the wall shows in place of water, lava and powder snow,
      * {@code camera-mode.border-block-water}, {@code -lava} and
      * {@code -powder-snow}.
      */
-    private static final Map<FlightMedium, String> MEDIUM_BORDER_BLOCKS = Map.of(
-            FlightMedium.WATER, "blue_stained_glass",
-            FlightMedium.LAVA, "magma_block",
-            FlightMedium.POWDER_SNOW, "snow_block");
-    /** The blocks of {@link #MEDIUM_BORDER_BLOCKS}, made once. */
     private final Map<FlightMedium, BlockData> mediumBorderBlocks = new EnumMap<>(FlightMedium.class);
     /** How far around the player that wall is built, {@code camera-mode.border-radius}. */
     private double borderRadius;
@@ -170,7 +163,10 @@ public final class CameraModeSettings {
             borderBlock = SettingValues.parseBlock(SOLID_DEFAULT);
         }
         mediumBorderBlocks.clear();
-        MEDIUM_BORDER_BLOCKS.forEach((medium, block) -> mediumBorderBlocks.put(medium, SettingValues.parseBlock(block)));
+        readMediumBorderBlock(config, messages, FlightMedium.WATER, "camera-mode.border-block-water", "blue_stained_glass");
+        readMediumBorderBlock(config, messages, FlightMedium.LAVA, "camera-mode.border-block-lava", "magma_block");
+        readMediumBorderBlock(config, messages, FlightMedium.POWDER_SNOW, "camera-mode.border-block-powder-snow",
+                "snow_block");
         // No further than the server sends the world to a client, sixteen
         // blocks for each chunk of its view-distance: the client throws away
         // every block beyond that. A world with a smaller view-distance of
@@ -226,6 +222,21 @@ public final class CameraModeSettings {
             default -> EffectStart.POSITIVE;
         };
     }
+
+    /**
+     * Reads what the wall shows in place of water, lava or powder snow.
+     *
+     * <p>A block that can be walked through would leave a hole in the wall
+     * right there. The wall takes its own block, {@code border-block}, in
+     * such a place instead. A barrier stands under water, so with the barrier
+     * as {@code border-block} an entry of {@code water} keeps the water as it
+     * looks.</p>
+     */
+    private void readMediumBorderBlock(ConfigReader config, Messages messages, FlightMedium medium, String path, String def) {
+        BlockData block = SettingValues.block(config, messages, path, def);
+        mediumBorderBlocks.put(medium, block.getMaterial().isSolid() ? block : borderBlock.clone());
+    }
+
 
     public double maxDistance() {
         return maxDistance;
