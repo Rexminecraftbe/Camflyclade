@@ -1,7 +1,6 @@
 package de.elia.cameraplugin.stop;
 
 import de.elia.cameraplugin.camfly2.CameraPlugin;
-import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.EndReason;
@@ -15,9 +14,10 @@ import java.util.UUID;
 
 /**
  * {@code /cam stop <player>} and {@code /cam stop all}: ends the camera mode
- * of somebody else, or of everybody - before an event or a restart, say. The
- * section {@code stop-command}; {@code /cam list} offers it as a button
- * behind each line to whoever may use it.
+ * of somebody else, or of everybody - before an event or a restart, say.
+ * Whoever has the right {@link #PERMISSION} may use it - there is no switch
+ * in the config file besides; {@code /cam list} offers it as a button behind
+ * each line to whoever may use it.
  *
  * <p>It ends the way {@code /cam reload} ends it, from outside: he is put
  * back at his body, hears {@code sounds.end-forced}, and is told who it
@@ -32,25 +32,21 @@ public final class CamStop {
     private static final String ALL = "all";
 
     private final CameraPlugin plugin;
-    private final CamSettings settings;
     private final Messages messages;
     private final CameraPlayers cameraPlayers;
 
     public CamStop(CameraPlugin plugin) {
         this.plugin = plugin;
-        this.settings = plugin.getSettings();
         this.messages = plugin.getMessages();
         this.cameraPlayers = plugin.getCameraPlayers();
     }
 
     /**
-     * Whether this sender may end the camera mode of others: while
-     * {@code stop-command.enabled} is on, a player with the right of the
-     * command, and the console, which is the server.
+     * Whether this sender may end the camera mode of others: a player with the
+     * right of the command, and the console, which is the server.
      */
     public boolean mayUse(CommandSender sender) {
-        return settings.isStopCommandEnabled()
-                && (!(sender instanceof Player player) || player.hasPermission(PERMISSION));
+        return !(sender instanceof Player player) || player.hasPermission(PERMISSION);
     }
 
     /**
@@ -65,10 +61,6 @@ public final class CamStop {
 
     /** {@code /cam stop}, with what follows it. */
     public void command(CommandSender sender, String[] args) {
-        if (!settings.isStopCommandEnabled()) {
-            messages.sendConfiguredMessage(sender, "stop-off");
-            return;
-        }
         if (!mayUse(sender)) {
             messages.sendConfiguredMessage(sender, "no-permission");
             return;

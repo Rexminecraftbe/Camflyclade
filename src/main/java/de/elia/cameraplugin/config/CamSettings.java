@@ -71,6 +71,13 @@ public final class CamSettings {
      */
     private static final int MAX_START_DELAY_SECONDS = 60;
 
+    /**
+     * The switch of {@code start-delay}, until {@code seconds: 0} said the
+     * same. The update of the file takes it out; only a file it could not
+     * change still has it, and is read as it was written.
+     */
+    public static final String OLD_START_DELAY_SWITCH = "start-delay.enabled";
+
 
 
 
@@ -137,6 +144,34 @@ public final class CamSettings {
     /** The longest {@code afk-end.seconds} out of the box, which a file without it has. */
     public static final int AFK_END_DEFAULT = 300;
 
+    /**
+     * The {@code config-version} of the sixth tidying up, from which on two
+     * things mean something else. {@code action-bar.display: false} shows
+     * nothing at all - before, it was the line at the start alone, which is
+     * {@code start-only} now. And {@code cooldown}, {@code start-delay} and
+     * {@code start-cost} are on as soon as their value is more than 0, their
+     * switch {@code enabled} is gone - before, a file without the switch had
+     * them off.
+     */
+    public static final int LEANER = 2;
+
+    /**
+     * Whether a section whose switch {@code enabled} went in the sixth tidying
+     * up is on, in a file the update could not change: as the switch says
+     * where the file still has it - the first of these paths it has - and
+     * without one as it was out of the box, off, in a file from before
+     * {@link #LEANER}. In a file from after it the value alone says it, and
+     * this is always on.
+     */
+    public static boolean oldSwitchOn(ConfigReader config, String... paths) {
+        for (String path : paths) {
+            if (config.isSet(path)) {
+                return config.getBoolean(path, false);
+            }
+        }
+        return config.fileVersion() >= LEANER;
+    }
+
     /** The section of {@code /cam follow}. */
     public static final String FOLLOW_SECTION = "follow";
 
@@ -162,13 +197,15 @@ public final class CamSettings {
         List<String> keys = new ArrayList<>(List.of("mirror-damage.debug", "start-cost.items",
             "signal.block-costs", "hide-ores.blocks", "visitor-camera", OLD_FOLLOW_SECTION, "sounds.tour-invite", "sounds.tour-reach",
             "menu.buttons.tour", "menu.admin-buttons.tours",
-            // A storage of a section's own, apart from the one at the top, see SettingValues#storage.
-            "player-settings.storage", "battery.storage", "resume-command.storage", "viewpoints.storage",
-            "cam-trail.storage", "cooldown.storage", "time-limit.storage",
+            // The sixth tidying up: switches for which a value of 0 or false says the same, still read in
+            // a file the update could not change.
+            ActionBarSettings.OLD_SWITCH, TimeLimitSettings.OLD_COOLDOWN_SWITCH, OLD_START_DELAY_SWITCH,
+            StartCostSettings.OLD_SWITCH,
+            FOLLOW_SECTION + "." + FollowSettings.OLD_SWING_SWITCH, FOLLOW_SECTION + "." + FollowSettings.OLD_FROST_SWITCH,
             // The fifth tidying up: renamed and merged, still read in a file the update could not change.
             CamFireGuard.OLD_SWITCH, OLD_REMEMBER_FLIGHT_SPEED, OLD_AFK_WARNING, ActionBarSettings.OLD_ON_DURATION,
             // The old names of keys that were moved or renamed, read as long as the new ones are missing.
-            "time-limit.cooldowns-enabled", "time-limit.cooldown-seconds", "time-limit.show-bossbar-cooldown",
+            TimeLimitSettings.OLDER_COOLDOWN_SWITCH, "time-limit.cooldown-seconds", "time-limit.show-bossbar-cooldown",
             "camera-mode.distance-warning-cooldown", "camera-mode.player_visibility_mode",
             "camera-mode.allow_invisibility_potion", "camera-mode.allow_lava_flight", "camera-mode.allow_water_flight",
             "camera-mode.allow_powder_snow_flight",
@@ -195,6 +232,8 @@ public final class CamSettings {
             keys.add(FOLLOW_SECTION + "." + guide);
         }
         keys.addAll(ResumeSettings.OLD_LOOK_SWITCHES);
+        // A storage of a section's own, which went in the sixth tidying up as well, see SettingValues#storage.
+        keys.addAll(SettingValues.OWN_STORAGE);
         return Set.copyOf(keys);
     }
 
@@ -240,9 +279,6 @@ public final class CamSettings {
     /** Whether the list offers to go to a camera or a body, {@code cam-list.teleport}. */
     private boolean camListTeleport;
 
-    /** Whether {@code /cam stop} ends the camera mode of others, {@code stop-command.enabled}. */
-    private boolean stopCommandEnabled;
-
     /** Whether {@code /cam ban} keeps players out of camera mode, {@code cam-ban.enabled}. */
     private boolean camBanEnabled;
 
@@ -279,9 +315,7 @@ public final class CamSettings {
     /** Whether {@code /cam weather} gives him a weather of his own, {@code cam-weather.enabled}. */
     private boolean camWeatherEnabled;
 
-    /** Whether the player waits before camera mode starts, {@code start-delay.enabled}. */
-    private boolean startDelayEnabled;
-    /** How long, in seconds, {@code start-delay.seconds}. */
+    /** How long the player waits before camera mode starts, in seconds, 0 for not at all, {@code start-delay.seconds}. */
     private int startDelaySeconds;
 
 
@@ -415,7 +449,6 @@ public final class CamSettings {
         sounds = new SoundSettings(config, messages);
         camListAccess = SettingValues.access(config, "cam-list.access");
         camListTeleport = config.getBoolean("cam-list.teleport", true);
-        stopCommandEnabled = config.getBoolean("stop-command.enabled", true);
         camBanEnabled = config.getBoolean("cam-ban.enabled", true);
         afkEndEnabled = config.getBoolean("afk-end.enabled", false);
         afkEndSeconds = config.getInt("afk-end.seconds", 300, MIN_AFK_SECONDS);
@@ -426,7 +459,7 @@ public final class CamSettings {
         hideOres = new OreSettings(config, messages);
         webMap = new WebMapSettings(config, spots.sharing());
         resume = new ResumeSettings(config, camTimeEnabled, camWeatherEnabled, nightVisionPlayerChoice);
-        playerSettingsStorage = SettingValues.storage(config, "player-settings.storage");
+        playerSettingsStorage = SettingValues.storage(config);
         rememberFlightSpeed = config.getBoolean(config.renamed(REMEMBER_FLIGHT_SPEED, OLD_REMEMBER_FLIGHT_SPEED), true);
         antiScoutingEnabled = config.getBoolean("anti-scouting.enabled", false);
         antiScoutingRadius = config.getDouble("anti-scouting.radius", 32.0, 0.0, MAX_SCOUT_RADIUS);
@@ -434,8 +467,13 @@ public final class CamSettings {
                 .equalsIgnoreCase("camera") ? ScoutAnchor.CAMERA : ScoutAnchor.BODY;
         menu = new MenuSettings(config, messages);
         photo = new PhotoSettings(config);
-        startDelayEnabled = config.getBoolean("start-delay.enabled", false);
-        startDelaySeconds = config.getInt("start-delay.seconds", 3, 1, MAX_START_DELAY_SECONDS);
+        startDelaySeconds = config.getInt("start-delay.seconds", 0, 0, MAX_START_DELAY_SECONDS);
+        if (!oldSwitchOn(config, OLD_START_DELAY_SWITCH)) {
+            startDelaySeconds = 0;
+        } else if (config.isSet(OLD_START_DELAY_SWITCH)) {
+            // Switched on it waited at least a second, 3 without a number.
+            startDelaySeconds = config.isSet("start-delay.seconds") ? Math.max(1, startDelaySeconds) : 3;
+        }
         trail = new TrailSettings(config);
         endWarningSeconds = readSeconds(config, "end-warning.seconds", List.of(30, 10));
         if (!config.getBoolean(OLD_END_WARNING_SWITCH, true)) {
@@ -642,11 +680,7 @@ public final class CamSettings {
         return camListTeleport;
     }
 
-    // ------------------------------------------- stop-command, cam-ban, afk-end
-
-    public boolean isStopCommandEnabled() {
-        return stopCommandEnabled;
-    }
+    // ------------------------------------------------------- cam-ban, afk-end
 
     public boolean isCamBanEnabled() {
         return camBanEnabled;
@@ -745,8 +779,9 @@ public final class CamSettings {
 
     // -------------------------------------------------------------- start-delay
 
+    /** Whether the player waits before camera mode starts: {@code start-delay.seconds} more than 0. */
     public boolean isStartDelayEnabled() {
-        return startDelayEnabled;
+        return startDelaySeconds > 0;
     }
 
     public int getStartDelaySeconds() {

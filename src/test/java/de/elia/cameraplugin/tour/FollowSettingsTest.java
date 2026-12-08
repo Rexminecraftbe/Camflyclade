@@ -10,8 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * {@link FollowSettings}: the switches that stand for several parts at once,
- * {@code follow.guide-look} and {@code follow.mirror-hands} - and those they
- * took the place of, in a file the update could not change.
+ * {@code follow.guide-look}, {@code follow.mirror-hands} and
+ * {@code follow.mirror-effects} - and those they took the place of, in a file
+ * the update could not change.
  */
 class FollowSettingsTest {
 
@@ -76,5 +77,19 @@ class FollowSettingsTest {
 
         assertTrue(follow.guideTime());
         assertTrue(follow.mirrorHands());
+    }
+
+    @Test
+    void swingOrFrostOffOfAnOlderFileIsTheHandsOrTheEffectsOff() throws InvalidConfigurationException {
+        FollowSettings swing = read("follow:\n  mirror-hands: true\n  mirror-swing: false\n");
+        FollowSettings frost = read("follow:\n  mirror-effects: true\n  mirror-frost: false\n");
+        FollowSettings both = read("follow:\n  mirror-swing: true\n  mirror-frost: true\n");
+
+        assertFalse(swing.mirrorHands());
+        assertTrue(swing.mirrorEffects());
+        assertFalse(frost.mirrorEffects());
+        assertTrue(frost.mirrorHands());
+        assertTrue(both.mirrorHands());
+        assertTrue(both.mirrorEffects());
     }
 }

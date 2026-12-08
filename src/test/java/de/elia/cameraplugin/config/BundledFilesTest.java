@@ -1,6 +1,7 @@
 package de.elia.cameraplugin.config;
 
 import de.elia.cameraplugin.bedrock.BedrockSettings;
+import de.elia.cameraplugin.cost.StartCostSettings;
 import de.elia.cameraplugin.display.ActionBarSettings;
 import de.elia.cameraplugin.fire.CamFireGuard;
 import de.elia.cameraplugin.menu.AdminButton;
@@ -8,6 +9,7 @@ import de.elia.cameraplugin.menu.MenuButton;
 import de.elia.cameraplugin.resume.ResumeSettings;
 import de.elia.cameraplugin.session.CameraModeSettings;
 import de.elia.cameraplugin.sound.SoundSettings;
+import de.elia.cameraplugin.timelimit.TimeLimitSettings;
 import de.elia.cameraplugin.tour.FollowSettings;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.DynamicTest;
@@ -180,7 +182,10 @@ class BundledFilesTest {
         assertTrue(result.removed().containsAll(List.of("crash-protection", "action-bar.off-duration",
                 "viewpoints.create-page", "viewpoints.options.enabled", "portals.forget-radius",
                 "cam-area.warning-cooldown", "time-limit.storage", "viewpoints.storage")), result.removed().toString());
-        assertEquals("cooldown.enabled", result.renamed().get("time-limit.cooldowns-enabled"));
+        // The cooldown was off: its switch and its seconds go, the section has 0 of them.
+        assertTrue(result.removed().containsAll(List.of(TimeLimitSettings.OLDER_COOLDOWN_SWITCH,
+                "time-limit.cooldown-seconds")), result.removed().toString());
+        assertFalse(result.renamed().containsKey(TimeLimitSettings.OLDER_COOLDOWN_SWITCH));
         assertEquals("camera-mode.player-visibility", result.renamed().get("camera-mode.player_visibility_mode"));
         assertEquals(List.of("2", "always"), result.values().get("cam-area.level"));
         // Every default of before is the default of now, under its new name.
@@ -241,17 +246,17 @@ class BundledFilesTest {
         assertEquals("fixed", actual.getString("body.movement-sensitivity"));
         assertEquals("start-only", actual.getString("action-bar.display"));
         assertEquals(7, actual.getInt("camera-mode.warning-cooldown"));
-        assertTrue(actual.getBoolean("cooldown.enabled"));
+        assertFalse(actual.contains(TimeLimitSettings.OLD_COOLDOWN_SWITCH));
+        assertFalse(actual.contains(TimeLimitSettings.OLDER_COOLDOWN_SWITCH));
         assertEquals(30, actual.getInt("cooldown.seconds"));
         assertEquals("RED", actual.getString("time-limit.bossbar-color"));
         assertEquals("RED", actual.getString("cooldown.bossbar-color"));
         assertEquals("start", actual.getString("cam-area.level"));
-        // A storage of their own that says otherwise stays, and is read there.
+        // One storage for everything: the other sections kept theirs on the disk, and so it stays there.
         assertEquals("file", actual.getString("storage"));
-        assertEquals("memory", actual.getString("viewpoints.storage"));
-        assertEquals("memory", actual.getString("cooldown.storage"));
-        assertFalse(actual.contains("time-limit.storage"));
-        assertFalse(actual.contains("battery.storage"));
+        for (String own : SettingValues.OWN_STORAGE) {
+            assertFalse(actual.contains(own), own);
+        }
     }
 
     /**
@@ -276,7 +281,7 @@ class BundledFilesTest {
                 "signal.levels", "camera-mode.max-distance-enabled", "camera-mode.name.color", "body.name.color",
                 "sounds.start.enabled", "sounds.follow-reach.enabled", "follow.mirror-count", "follow.mirror-name")),
                 result.removed().toString());
-        assertEquals(FOURTH_TIDY_UP_VALUES, result.values());
+        assertEquals(valuesOfFourthAndSixth(), result.values());
         // Renamed in the third and the fifth tidying up, which run on it as well.
         assertEquals(renamedInThirdAndFifth(), result.renamed());
         // Every default of before is the default of now.
@@ -378,11 +383,12 @@ class BundledFilesTest {
         List<String> removed = new ArrayList<>(List.of("cam-list.stop", "viewpoints.options.delete"));
         removed.addAll(FOURTH_TIDY_UP_REMOVED);
         removed.addAll(FIFTH_TIDY_UP_REMOVED);
+        removed.addAll(SIXTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
         assertEquals(renamedInThirdAndFifth(), result.renamed());
         // The border of the file out of the box is one that holds: nothing about it changes. What does are
-        // the switches that were off, in the fourth tidying up that runs on it as well.
-        assertEquals(FOURTH_TIDY_UP_VALUES, result.values());
+        // the switches that were off, in the fourth and the sixth tidying up that run on it as well.
+        assertEquals(valuesOfFourthAndSixth(), result.values());
         // Every default of before is the default of now.
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -575,13 +581,14 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        // The fifth tidying up runs on it as well.
+        // The fifth and the sixth tidying up run on it as well.
         assertEquals(FIFTH_TIDY_UP_ADDED, result.added());
         List<String> removed = new ArrayList<>(FOURTH_TIDY_UP_REMOVED);
         removed.addAll(FIFTH_TIDY_UP_REMOVED);
+        removed.addAll(SIXTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
         assertEquals(FIFTH_TIDY_UP_RENAMED, result.renamed());
-        assertEquals(FOURTH_TIDY_UP_VALUES, result.values());
+        assertEquals(valuesOfFourthAndSixth(), result.values());
         // Every default of before is the default of now.
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -811,9 +818,12 @@ class BundledFilesTest {
 
         assertNull(result.failure());
         assertEquals(FIFTH_TIDY_UP_ADDED, result.added());
-        assertEquals(FIFTH_TIDY_UP_REMOVED, result.removed());
+        List<String> removed = new ArrayList<>(FIFTH_TIDY_UP_REMOVED);
+        removed.addAll(SIXTH_TIDY_UP_REMOVED);
+        assertEquals(removed, result.removed());
         assertEquals(FIFTH_TIDY_UP_RENAMED, result.renamed());
-        assertEquals(Map.of(), result.values());
+        // The sixth tidying up runs on it as well.
+        assertEquals(SIXTH_TIDY_UP_VALUES, result.values());
         // Every default of before is the default of now: 60 ticks are 3 seconds, and 80 percent of 300
         // seconds leave 60 before the end.
         YamlConfiguration expected = BuiltIn.yaml(text);
@@ -856,13 +866,14 @@ class BundledFilesTest {
     }
 
     @Test
-    void storageOfThePlayerSettingsOfTheirOwnStaysWithTheirSection() {
+    void storageOfThePlayerSettingsOfTheirOwnGoesWithTheirSection() {
         YamlConfiguration actual = afterFifthTidyUp("  flight-speed: true",
                 "  flight-speed: false\n  storage: memory");
 
         assertFalse(actual.getBoolean(CamSettings.REMEMBER_FLIGHT_SPEED, true));
-        assertEquals("memory", actual.getString("player-settings.storage"));
-        assertFalse(actual.contains(CamSettings.OLD_REMEMBER_FLIGHT_SPEED));
+        // The one storage at the top keeps them on the disk, as everything else: nothing is lost by that.
+        assertFalse(actual.contains("player-settings"));
+        assertEquals("file", actual.getString(SettingValues.STORAGE));
     }
 
     @Test
@@ -975,7 +986,16 @@ class BundledFilesTest {
      * changed, each pair the line and what it becomes, after the update.
      */
     private static ConfigUpdater.Result fifthTidyUp(String... replacements) {
-        String before = BuiltIn.text(BEFORE_FIFTH_TIDY_UP);
+        return updated(BEFORE_FIFTH_TIDY_UP, replacements);
+    }
+
+    /**
+     * An older config file with these lines changed, each pair the line and
+     * what it becomes, after the update - which leaves nothing to do for the
+     * next one.
+     */
+    private static ConfigUpdater.Result updated(String file, String... replacements) {
+        String before = BuiltIn.text(file);
         for (int i = 0; i < replacements.length; i += 2) {
             assertEquals(1, before.split(java.util.regex.Pattern.quote(replacements[i]), -1).length - 1,
                     "the test does not find its line once: " + replacements[i]);
@@ -993,6 +1013,229 @@ class BundledFilesTest {
 
     private static YamlConfiguration afterFifthTidyUp(String... replacements) {
         return BuiltIn.yaml(fifthTidyUp(replacements).text());
+    }
+
+    /**
+     * The config file as the jar had it before the sixth tidying up, which
+     * said with a value of 0 or false what a switch {@code enabled} said,
+     * folded the swing and the frost of the leader into his hands and his
+     * effects, kept one storage for everything, fixed the notches of the
+     * bossbars in the code, and left {@code /cam stop} to its right.
+     */
+    private static final String BEFORE_SIXTH_TIDY_UP = "config-before-sixth-tidy-up.yml";
+
+    /** What the sixth tidying up takes out of a file as the jar had it, in this order. */
+    private static final List<String> SIXTH_TIDY_UP_REMOVED = List.of("stop-command.enabled",
+            "time-limit.bossbar-notches", "battery.bossbar-notches", "cooldown.bossbar-notches",
+            ActionBarSettings.OLD_SWITCH, TimeLimitSettings.OLD_COOLDOWN_SWITCH, CamSettings.OLD_START_DELAY_SWITCH,
+            StartCostSettings.OLD_SWITCH, "follow." + FollowSettings.OLD_SWING_SWITCH,
+            "follow." + FollowSettings.OLD_FROST_SWITCH);
+
+    /**
+     * What it writes in such a file: the cooldown and the wait before the
+     * start, which their switch had off out of the box, off now by 0 seconds.
+     */
+    private static final Map<String, List<String>> SIXTH_TIDY_UP_VALUES = Map.of(
+            "cooldown.seconds", List.of("120", "0"),
+            "start-delay.seconds", List.of("3", "0"));
+
+    /** What the fourth and the sixth tidying up write in a file from before both. */
+    private static Map<String, List<String>> valuesOfFourthAndSixth() {
+        Map<String, List<String>> values = new LinkedHashMap<>(FOURTH_TIDY_UP_VALUES);
+        values.putAll(SIXTH_TIDY_UP_VALUES);
+        return values;
+    }
+
+    @Test
+    void fileFromBeforeTheSixthTidyUpSaysWhatTheNewOneSays() {
+        String text = BuiltIn.text(BuiltIn.CONFIG);
+
+        ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_SIXTH_TIDY_UP), text,
+                CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
+
+        assertNull(result.failure());
+        assertEquals(List.of(), result.added());
+        assertEquals(SIXTH_TIDY_UP_REMOVED, result.removed());
+        assertEquals(Map.of(), result.renamed());
+        assertEquals(SIXTH_TIDY_UP_VALUES, result.values());
+        // Every default of before is the default of now, and the version is the new one.
+        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+        assertEquals(expected.getKeys(true), actual.getKeys(true));
+        for (String path : expected.getKeys(true)) {
+            if (!expected.isConfigurationSection(path)) {
+                assertEquals(expected.get(path), actual.get(path), path);
+            }
+        }
+        assertEquals(CamSettings.LEANER, actual.getInt(ConfigUpdater.VERSION_KEY));
+        // Done once: the next start finds nothing to do.
+        assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
+                .changed());
+    }
+
+    @Test
+    void actionBarSwitchedOffShowsNothingByItsValue() {
+        YamlConfiguration actual = afterSixthTidyUp("action-bar:\n  enabled: true", "action-bar:\n  enabled: false");
+
+        assertEquals("false", actual.getString("action-bar.display"));
+        assertFalse(actual.contains(ActionBarSettings.OLD_SWITCH));
+    }
+
+    @Test
+    void displayFalseOfBeforeIsTheLineAtTheStartAlone() {
+        YamlConfiguration actual = afterSixthTidyUp("  display: distance", "  display: false");
+
+        assertEquals(ActionBarSettings.START_ONLY, actual.getString("action-bar.display"));
+    }
+
+    @Test
+    void displayFalseOfNowStaysFalse() {
+        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String own = text.replace("  display: distance", "  display: false");
+
+        assertFalse(ConfigUpdater.update(own, text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG).changed());
+    }
+
+    @Test
+    void cooldownSwitchedOnKeepsItsSeconds() {
+        YamlConfiguration actual = afterSixthTidyUp("cooldown:\n  enabled: false", "cooldown:\n  enabled: true");
+
+        assertEquals(120, actual.getInt("cooldown.seconds"));
+        assertFalse(actual.contains(TimeLimitSettings.OLD_COOLDOWN_SWITCH));
+    }
+
+    @Test
+    void cooldownWithoutItsSwitchInAnOlderFileWasOffAndIsNone() {
+        YamlConfiguration actual = afterSixthTidyUp("cooldown:\n  enabled: false\n", "cooldown:\n",
+                "  # Wie lange, in Sekunden\n  seconds: 120", "  # Wie lange, in Sekunden\n  seconds: 30");
+
+        assertEquals(0, actual.getInt("cooldown.seconds"));
+    }
+
+    @Test
+    void cooldownSwitchedOnUnderTimeLimitKeepsItsSeconds() {
+        YamlConfiguration actual = afterTidyUp("  cooldowns-enabled: false", "  cooldowns-enabled: true",
+                "  cooldown-seconds: 120", "  cooldown-seconds: 45");
+
+        assertEquals(45, actual.getInt("cooldown.seconds"));
+        assertFalse(actual.contains(TimeLimitSettings.OLDER_COOLDOWN_SWITCH));
+        assertFalse(actual.contains("time-limit.cooldown-seconds"));
+    }
+
+    @Test
+    void startDelaySwitchedOnWithoutItsSecondsWaitsThree() {
+        YamlConfiguration actual = afterSixthTidyUp("start-delay:\n  enabled: false", "start-delay:\n  enabled: true",
+                "  # Wie lange, in Sekunden (1 bis 60)\n  seconds: 3\n", "");
+
+        assertEquals(3, actual.getInt("start-delay.seconds"));
+        assertFalse(actual.contains(CamSettings.OLD_START_DELAY_SWITCH));
+    }
+
+    @Test
+    void startDelaySwitchedOnKeepsItsSeconds() {
+        YamlConfiguration actual = afterSixthTidyUp("start-delay:\n  enabled: false", "start-delay:\n  enabled: true",
+                "  seconds: 3\n", "  seconds: 7\n");
+
+        assertEquals(7, actual.getInt("start-delay.seconds"));
+    }
+
+    @Test
+    void startCostSwitchedOffHasNothingToPay() {
+        YamlConfiguration actual = afterSixthTidyUp("  xp: 0", "  xp: 5", "  money: 0.0", "  money: 10.0",
+                "  items: {}", "  items:\n    ender_eye: 1");
+
+        assertEquals(0, actual.getInt("start-cost.xp"));
+        assertEquals(0.0, actual.getDouble("start-cost.money"));
+        assertTrue(actual.getConfigurationSection("start-cost.items").getKeys(false).isEmpty());
+        assertFalse(actual.contains(StartCostSettings.OLD_SWITCH));
+    }
+
+    @Test
+    void startCostSwitchedOnKeepsWhatItCosts() {
+        YamlConfiguration actual = afterSixthTidyUp("start-cost:\n  enabled: false", "start-cost:\n  enabled: true",
+                "  xp: 0", "  xp: 5", "  items: {}", "  items:\n    ender_eye: 1");
+
+        assertEquals(5, actual.getInt("start-cost.xp"));
+        assertEquals(1, actual.getInt("start-cost.items.ender_eye"));
+    }
+
+    @Test
+    void swingOffIsTheHandsOffAndFrostOffTheEffects() {
+        YamlConfiguration actual = afterSixthTidyUp("  mirror-swing: true", "  mirror-swing: false",
+                "  mirror-frost: true", "  mirror-frost: false");
+
+        assertFalse(actual.getBoolean("follow.mirror-hands", true));
+        assertFalse(actual.getBoolean("follow.mirror-effects", true));
+        assertFalse(actual.contains("follow." + FollowSettings.OLD_SWING_SWITCH));
+        assertFalse(actual.contains("follow." + FollowSettings.OLD_FROST_SWITCH));
+    }
+
+    @Test
+    void handsOffStayOffWhateverTheSwingSaid() {
+        YamlConfiguration actual = afterSixthTidyUp("  mirror-hands: true", "  mirror-hands: false");
+
+        assertFalse(actual.getBoolean("follow.mirror-hands", true));
+        assertTrue(actual.getBoolean("follow.mirror-effects", false));
+    }
+
+    @Test
+    void storageOfASectionOnTheDiskKeepsEverythingThere() {
+        YamlConfiguration actual = afterSixthTidyUp("\nstorage: file\n", "\nstorage: memory\n",
+                "\nbattery:\n", "\nbattery:\n  storage: file\n");
+
+        assertEquals("file", actual.getString(SettingValues.STORAGE));
+        assertFalse(actual.contains("battery.storage"));
+    }
+
+    @Test
+    void storageOfEverySectionInMemoryWithoutOneAtTheTopStaysInMemory() {
+        YamlConfiguration actual = afterSixthTidyUp("\nstorage: file\n", "\n",
+                "\nbattery:\n", "\nbattery:\n  storage: memory\n",
+                "\ncooldown:\n", "\ncooldown:\n  storage: memory\n");
+
+        assertEquals("memory", actual.getString(SettingValues.STORAGE));
+        assertFalse(actual.contains("battery.storage"));
+        assertFalse(actual.contains("cooldown.storage"));
+    }
+
+    @Test
+    void stopSwitchedOffGoesAndTheWallInWaterAndTheLookOfTheNamesStay() {
+        YamlConfiguration actual = afterSixthTidyUp("  border-block-water: blue_stained_glass",
+                "  border-block-water: water", "stop-command:\n  enabled: true", "stop-command:\n  enabled: false",
+                "    shadow: false\n    # Größe (1 = wie ein Namensschild, 0.1 bis 10)\n    scale: 1.0\n\n  # Flug",
+                "    shadow: true\n    # Größe (1 = wie ein Namensschild, 0.1 bis 10)\n    scale: 2.0\n\n  # Flug");
+
+        assertFalse(actual.contains("stop-command"));
+        assertEquals("water", actual.getString("camera-mode.border-block-water"));
+        assertTrue(actual.getBoolean("camera-mode.name.shadow"));
+        assertEquals(2.0, actual.getDouble("camera-mode.name.scale"));
+    }
+
+    @Test
+    void languageFileLosesTheNoteThatStopIsSwitchedOff() {
+        String text = BuiltIn.text(BuiltIn.LANGUAGE);
+        String before = text
+                .replace("  console-name: ", "  stop-off: \"&c/cam stop is switched off.\"\n  console-name: ")
+                .replace("  menu-spot-name: true", "  menu-spot-name: true\n  stop-off: true");
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.LANGUAGE);
+
+        assertNull(result.failure());
+        assertEquals(List.of("messages.stop-off", "message-settings.stop-off"), result.removed());
+        assertEquals(text, result.text());
+    }
+
+    /**
+     * The config file from before the sixth tidying up with these lines
+     * changed, each pair the line and what it becomes, after the update.
+     */
+    private static YamlConfiguration afterSixthTidyUp(String... replacements) {
+        return BuiltIn.yaml(updated(BEFORE_SIXTH_TIDY_UP, replacements).text());
+    }
+
+    /** The same for the file from before the first tidying up. */
+    private static YamlConfiguration afterTidyUp(String... replacements) {
+        return BuiltIn.yaml(updated(BEFORE_TIDY_UP, replacements).text());
     }
 
     @Test

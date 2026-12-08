@@ -13,9 +13,14 @@ public enum ActionBarDisplay {
      */
     DISTANCE,
     /**
-     * {@code false}: only {@code actionbar-on} at the start, for
+     * {@code start-only}: only {@code actionbar-on} at the start, for
      * {@code on-seconds}, and then nothing. Left alone, the line fades the
      * way {@code actionbar-off} does.
      */
-    START
+    START,
+    /**
+     * {@code false}: nothing of its own, neither at the start nor at the end.
+     * The warnings and the messages sent there come all the same.
+     */
+    OFF
 }

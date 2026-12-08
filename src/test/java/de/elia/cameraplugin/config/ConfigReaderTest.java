@@ -57,14 +57,39 @@ class ConfigReaderTest {
     }
 
     @Test
-    void storageOfASectionCountsWhereAnOlderFileHasIt() {
-        ConfigReader reader = reader("storage: memory\nviewpoints:\n  storage: file\nbattery:\n  capacity: 3\n");
+    void storageOfASectionOfAnOlderFileKeepsOnTheDiskWhatItKeptThere() {
+        ConfigReader kept = reader("storage: memory\nviewpoints:\n  storage: file\nbattery:\n  capacity: 3\n");
+        ConfigReader top = reader("storage: memory\nbattery:\n  storage: memory\n");
+        ConfigReader onlyOwn = reader("battery:\n  storage: memory\ncooldown:\n  storage: memory\n");
+        ConfigReader mixed = reader("battery:\n  storage: memory\ncooldown:\n  storage: file\n");
+        ConfigReader topFile = reader("storage: file\nbattery:\n  storage: memory\n");
 
-        assertEquals(de.elia.cameraplugin.storage.StorageMode.FILE,
-                SettingValues.storage(reader, "viewpoints.storage"));
-        assertEquals(de.elia.cameraplugin.storage.StorageMode.MEMORY,
-                SettingValues.storage(reader, "battery.storage"));
-        assertEquals(List.of(), notes(reader));
+        assertEquals(de.elia.cameraplugin.storage.StorageMode.FILE, SettingValues.storage(kept));
+        assertEquals(de.elia.cameraplugin.storage.StorageMode.MEMORY, SettingValues.storage(top));
+        assertEquals(de.elia.cameraplugin.storage.StorageMode.MEMORY, SettingValues.storage(onlyOwn));
+        assertEquals(de.elia.cameraplugin.storage.StorageMode.FILE, SettingValues.storage(mixed));
+        assertEquals(de.elia.cameraplugin.storage.StorageMode.FILE, SettingValues.storage(topFile));
+        assertEquals(List.of(), notes(kept));
+    }
+
+    @Test
+    void versionOfTheFileIsWhatItSaysAndWithoutOne0() {
+        assertEquals(2, reader("config-version: 2\n").fileVersion());
+        assertEquals(0, reader("other: 1\n").fileVersion());
+        assertEquals(0, reader("config-version: two\n").fileVersion());
+    }
+
+    @Test
+    void switchThatWentIsOffWithoutItOnlyInAFileFromBefore() {
+        String path = "cooldown.enabled";
+
+        assertTrue(CamSettings.oldSwitchOn(reader("cooldown:\n  enabled: true\n"), path));
+        assertFalse(CamSettings.oldSwitchOn(reader("config-version: 2\ncooldown:\n  enabled: false\n"), path));
+        assertFalse(CamSettings.oldSwitchOn(reader("config-version: 1\ncooldown:\n  seconds: 5\n"), path));
+        assertFalse(CamSettings.oldSwitchOn(reader("cooldown:\n  seconds: 5\n"), path));
+        assertTrue(CamSettings.oldSwitchOn(reader("config-version: 2\ncooldown:\n  seconds: 5\n"), path));
+        assertTrue(CamSettings.oldSwitchOn(
+                reader("time-limit:\n  cooldowns-enabled: true\n"), path, "time-limit.cooldowns-enabled"));
     }
 
     @Test

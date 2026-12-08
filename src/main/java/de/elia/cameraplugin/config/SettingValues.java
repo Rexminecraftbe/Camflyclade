@@ -7,14 +7,14 @@ import org.bukkit.Particle;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.MultipleFacing;
-import org.bukkit.boss.BarStyle;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
  * Values that several sections of the config file have, read the same way
  * in each: a block, a particle, where something is kept, who may use
- * something, how a bossbar is divided. For {@link CamSettings} and the
+ * something. For {@link CamSettings} and the
  * classes of its sections.
  */
 public final class SettingValues {
@@ -105,17 +105,44 @@ public final class SettingValues {
     public static final String STORAGE = "storage";
 
     /**
-     * Reads where the things of a section are kept, the values file and
-     * memory: {@code storage} at the top of the file, unless the section has
-     * a {@code storage} of its own.
-     *
-     * @param ownPath where the section has its own
+     * Where a section could keep its things apart from the rest, with a
+     * {@code storage} of its own, until the sixth tidying up - the cooldowns
+     * first under {@code time-limit}. The update of the file takes them out;
+     * only a file it could not change still has them, see {@link #storage}.
      */
-    public static StorageMode storage(ConfigReader config, String ownPath) {
-        String path = config.isSet(ownPath) ? ownPath : STORAGE;
-        return config.getChoice(path, "file", "file", "memory").equalsIgnoreCase("memory")
-                ? StorageMode.MEMORY
-                : StorageMode.FILE;
+    public static final List<String> OWN_STORAGE = List.of("player-settings.storage", "battery.storage",
+            "resume-command.storage", "viewpoints.storage", "cam-trail.storage", "cooldown.storage",
+            "time-limit.storage");
+
+    /**
+     * Reads where everything about the players is kept, {@code storage} at
+     * the top of the file: the values file and memory.
+     *
+     * <p>A file the update could not change may still have a {@code storage}
+     * of a section's own, see {@link #OWN_STORAGE}. It is read as the update
+     * would have written it: what one of them kept on the disk stays there,
+     * so memory only where none of them says file - and memory as well in a
+     * file without one at the top whose sections all say memory.</p>
+     */
+    public static StorageMode storage(ConfigReader config) {
+        boolean kept = false;
+        boolean inMemory = false;
+        for (String own : OWN_STORAGE) {
+            if (config.isSet(own)) {
+                boolean memory = isMemory(config.getString(own, "file"));
+                kept |= !memory;
+                inMemory |= memory;
+            }
+        }
+        boolean memory = config.isSet(STORAGE)
+                ? isMemory(config.getChoice(STORAGE, "file", "file", "memory")) && !kept
+                : inMemory && !kept;
+        return memory ? StorageMode.MEMORY : StorageMode.FILE;
+    }
+
+    /** Whether a value of {@code storage} says memory; anything else is a file, as the default is. */
+    public static boolean isMemory(String value) {
+        return value != null && value.trim().equalsIgnoreCase("memory");
     }
 
     /** Reads who may use something, the values admin, all and false. */
@@ -125,33 +152,6 @@ public final class SettingValues {
             case "all" -> ListAccess.ALL;
             case "false" -> ListAccess.OFF;
             default -> ListAccess.ADMIN;
-        };
-    }
-
-    /**
-     * Reads how many notches a bossbar is divided into, such as
-     * {@code time-limit.bossbar-notches}: 0 for none, or 6, 10, 12 or 20 -
-     * the ones the game can draw, as {@code /bossbar} has them.
-     */
-    public static BarStyle notches(ConfigReader config, String path, int def) {
-        int notches = config.getInt(path, def);
-        BarStyle style = notchStyle(notches);
-        if (style == null) {
-            config.warnUnknownValue(path, notches, "0, 6, 10, 12, 20", String.valueOf(def));
-            return notchStyle(def);
-        }
-        return style;
-    }
-
-    /** The bossbar with this many notches, or {@code null} when the game has none. */
-    private static BarStyle notchStyle(int notches) {
-        return switch (notches) {
-            case 0 -> BarStyle.SOLID;
-            case 6 -> BarStyle.SEGMENTED_6;
-            case 10 -> BarStyle.SEGMENTED_10;
-            case 12 -> BarStyle.SEGMENTED_12;
-            case 20 -> BarStyle.SEGMENTED_20;
-            default -> null;
         };
     }
 }

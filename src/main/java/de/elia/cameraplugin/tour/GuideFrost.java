@@ -10,7 +10,7 @@ import java.util.logging.Level;
 
 /**
  * The frost of a guide out of camera mode, on the screens of his guests,
- * {@code follow.mirror-frost}: stuck in powder snow, he sees the icy rim
+ * with {@code follow.mirror-effects}: stuck in powder snow, he sees the icy rim
  * round his screen grow - and so do they, see {@link GuideMirror}.
  *
  * <p>A client draws the rim after the frost of its own player, which the

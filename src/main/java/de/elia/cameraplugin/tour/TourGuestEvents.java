@@ -86,7 +86,7 @@ public final class TourGuestEvents implements Listener {
     /**
      * A guide out of camera mode swings his arm - hits, digs, and up to 26.2
      * places blocks -: his guests who are shown his items see the arm that
-     * holds them swing, with {@code follow.mirror-swing}, see
+     * holds them swing, with {@code follow.mirror-hands}, see
      * {@link GuideSwing}. Up to 26.2 their clients answer with a swing of
      * their own, which leads no tour.
      */
@@ -108,7 +108,7 @@ public final class TourGuestEvents implements Listener {
     public void onGuidePlace(BlockPlaceEvent event) {
         Player guide = event.getPlayer();
         boolean offHand = event.getHand() == EquipmentSlot.OFF_HAND;
-        boolean swings = settings.follow().mirrorSwing() && swing.serverSwingsOnUse();
+        boolean swings = settings.follow().mirrorHands() && swing.serverSwingsOnUse();
         for (Player guest : shownGuests(guide)) {
             mirror.placed(guest.getUniqueId(), offHand);
             if (swings && !tours.geyserCamera(guest)) {
@@ -122,7 +122,7 @@ public final class TourGuestEvents implements Listener {
      * the guide's swung: at a hit, or at a use of the item.
      */
     private void swingGuests(Player guide, boolean offHand, boolean use) {
-        if (settings.follow().mirrorSwing()) {
+        if (settings.follow().mirrorHands()) {
             for (Player guest : shownGuests(guide)) {
                 // Geyser's camera on Bedrock draws no hands, see GuideMirror: nothing to swing.
                 if (!tours.geyserCamera(guest)) {

@@ -8,7 +8,7 @@
 # Wert. Ebenso eine, die umbenannt wurde. Sonst bleibt alles, wie es ist, auch jeder eigene Kommentar. Die Datei davor
 # liegt danach als config.yml.bak daneben, und in der Konsole steht, was dazukam.
 # Dasselbe gilt für lang/en.yml. Eine Datei einer anderen Sprache bleibt, wie sie ist: Was ihr fehlt, kommt aus en.
-config-version: 1
+config-version: 2
 
 # Sprache der Texte, die das Plugin ausgibt: der Name einer Datei im Ordner lang, ohne .yml.
 # Mitgeliefert wird nur en (lang/en.yml). Für eine andere Sprache lang/en.yml kopieren,
@@ -22,14 +22,10 @@ language: en
 #   file   = auf der Platte, in plugins/CamFly/playerdata - es bleibt nach dem Verlassen, /cam reload und einem Neustart
 #   memory = nur im Arbeitsspeicher - die Einstellungen bis der Spieler den Server verlässt, die Flugspuren bis zum
 #            Neustart, alles andere bis /cam reload oder zum Neustart
-# Ein einzelner Abschnitt kann davon abweichen, mit einer eigenen Zeile storage: file oder storage: memory unter
-# cooldown, battery, resume-command, viewpoints oder cam-trail - für die eigenen Einstellungen in einem Abschnitt
-# player-settings, der nur diese Zeile hat.
 storage: file
 
 # Anzeige in der Action-Bar
 action-bar:
-  enabled: true
   # Was dort steht, solange der Cam-Modus läuft:
   #   distance = wie weit der Körper weg ist und in welche Richtung, z. B. "Body: 42 blocks ↖"
   #              (Text: actionbar-distance in der Sprachdatei; zu Beginn steht für on-seconds actionbar-on)
@@ -40,9 +36,10 @@ action-bar:
   #   text       = der feste Text actionbar-on, die ganze Zeit
   #   start-only = nur zu Beginn actionbar-on mit dem Hinweis, für on-seconds; danach verblasst die Zeile
   #                wie actionbar-off und es kommt nichts mehr
+  #   false      = nichts davon, auch nicht actionbar-on zu Beginn und actionbar-off am Ende
   # actionbar-on trägt den Hinweis, wie man den Cam-Modus beendet: mit der Taste (exit-key) oder /cam,
   # Text: actionbar-hint (bei exit-key: false actionbar-hint-command, nur /cam).
-  # Warnungen (end-warning, body-alarm) und das Tempo des Mausrads kommen bei jeder Einstellung.
+  # Warnungen (end-warning, body-alarm) und das Tempo des Mausrads kommen bei jeder Einstellung, auch bei false.
   # Ebenso jede Meldung, deren Schalter in der Sprachdatei unter message-settings auf actionbar steht (voreingestellt
   # z. B. die Warnungen an der Grenze, warum der Cam-Modus nicht startet, ein Sprung, der nicht geht): Sie steht dort
   # statt im Chat, etwa drei Sekunden lang, und der Abstand wartet so lange.
@@ -478,7 +475,7 @@ cam-list:
   # Wer selbst im Cam-Modus ist, beendet ihn dabei. Zur Kamera kommt nur, wer fliegen kann
   # (Kreativ- oder Zuschauermodus, oder /fly), sonst fiele er herunter. Der Cam-Modus des anderen läuft weiter.
   # Ein dritter Knopf [Stop] beendet den Cam-Modus des Spielers (Text: cam-list-stop, ein Klick schickt
-  # /cam stop <Name>) - für jeden, der /cam stop benutzen darf (stop-command).
+  # /cam stop <Name>) - für jeden, der /cam stop benutzen darf (Recht camplugin.stop).
   teleport: true
 
 # Statistik: wie oft jemand im Cam-Modus war, wie lange und wie weit die Kamera insgesamt geflogen ist, beides im
@@ -555,8 +552,6 @@ time-limit:
   show-bossbar: true
   # BLUE, GREEN, PINK, PURPLE, RED, WHITE oder YELLOW
   bossbar-color: BLUE
-  # Einteilung der Bossbar in Abschnitte: 0 = keine, 6, 10, 12 oder 20
-  bossbar-notches: 0
 
 # Akku (bei flight-limit: battery): Im Cam-Modus läuft er leer, außerhalb lädt er sich wieder auf.
 # Ist er leer, endet der Cam-Modus. Zu sehen ist der Ladestand mit /cam stats. Gemerkt wird er nach storage (ganz oben) -
@@ -576,10 +571,8 @@ battery:
   # Die Bossbar nach dem Ende weiter zeigen, solange der Akku lädt, bis er wieder voll ist
   # (auch nach dem Betreten des Servers; Text: battery-bossbar-charging)
   show-bossbar-charging: true
-  # BLUE, GREEN, PINK, PURPLE, RED, WHITE oder YELLOW (für beide Bossbars)
+  # BLUE, GREEN, PINK, PURPLE, RED, WHITE oder YELLOW (für beide Bossbars, in zehn Abschnitte geteilt)
   bossbar-color: GREEN
-  # Einteilung der Bossbars in Abschnitte: 0 = keine, 6, 10, 12 oder 20
-  bossbar-notches: 10
 
 # Warnung kurz vor dem Ende durch flight-limit (Zeitlimit oder Akku): ein Ton (sounds.end-warning)
 # und eine Zeile in der Action-Bar (Texte: end-warning-time-limit, end-warning-battery).
@@ -606,16 +599,13 @@ afk-end:
 # plugins/CamFly/playerdata/stats/<UUID>.yml, dann läuft sie nach /cam reload und einem Neustart weiter - oder nur im
 # Arbeitsspeicher, dann ist sie nach /cam reload oder einem Neustart vorbei. Texte: cooldown-text, cooldown-available.
 cooldown:
-  enabled: false
-  # Wie lange, in Sekunden
-  seconds: 120
+  # Wie lange, in Sekunden, z. B. 120 (0 = keine Wartezeit)
+  seconds: 0
   # Die Wartezeit als Bossbar anzeigen, bis man wieder in den Cam-Modus darf - auch nach dem Betreten des Servers
   # (Text: cooldown-bossbar in der Sprachdatei)
   show-bossbar: true
   # BLUE, GREEN, PINK, PURPLE, RED, WHITE oder YELLOW
   bossbar-color: BLUE
-  # Einteilung der Bossbar in Abschnitte: 0 = keine, 6, 10, 12 oder 20
-  bossbar-notches: 0
 
 # Kein Cam-Modus direkt nach erlittenem Schaden (und mit nearby-radius nicht neben einem anderen Spieler)
 cam-safety:
@@ -639,8 +629,8 @@ cam-safety:
 
 # Was ein Start des Cam-Modus kostet. Bezahlt wird erst, wenn sonst nichts mehr gegen den Start spricht.
 # Fehlt etwas, wird gar nichts genommen und der Spieler erfährt, was ihm fehlt.
+# Ist alles 0 und {}, kostet der Start nichts.
 start-cost:
-  enabled: false
   # Erfahrung pro Start (0 = keine)
   xp: 0
   # Worin xp zählt:
@@ -666,9 +656,8 @@ start-cost:
 # Ob er starten darf (cam-ban, Wartezeit, Akku, cam-area, cam-safety ...), wird vorher und am Ende noch einmal
 # geprüft. start-cost wird vorher nur nachgesehen und erst bezahlt, wenn der Cam-Modus wirklich beginnt.
 start-delay:
-  enabled: false
-  # Wie lange, in Sekunden (1 bis 60)
-  seconds: 3
+  # Wie lange, in Sekunden, z. B. 3 (0 = keine Wartezeit, höchstens 60)
+  seconds: 0
 
 # Partikel um den Spieler im Cam-Modus (er selbst sieht sie nicht, nur andere)
 camera-particles:
@@ -815,7 +804,7 @@ menu:
       item: spyglass
       slot: 10
     # Spieler stoppen und sperren: ein Klick auf einen Kopf - oder unten in der Mitte auf "Everybody" für alle - zeigt,
-    # was geht: den Cam-Modus beenden (stop-command, camplugin.stop) und sperren (cam-ban, camplugin.ban). Ist er
+    # was geht: den Cam-Modus beenden (camplugin.stop) und sperren (cam-ban, camplugin.ban). Ist er
     # gesperrt, glänzt der Knopf zum Sperren (einen Kopf zeichnet Minecraft nie glänzend) und führt dahin, wo man seine
     # Sperre ändert oder aufhebt. Die Dauer einer Sperre: für immer, oder Tage, Stunden und Minuten - Linksklick eins
     # dazu, Rechtsklick eins weg, mit Umschalt zehn. Bei einem Gesperrten steht da, was
@@ -1234,7 +1223,9 @@ follow:
   guide-name: replace
   # Was die Follower eines Leaders ohne Cam-Modus von ihm sehen: seine Herzen (mirror-health) und die Items in seinen
   # beiden Händen (mirror-hands). Setzt er einen Block, sinkt das Item bei ihnen kurz ab und kommt wieder hoch wie bei
-  # ihm, auch im Kreativmodus
+  # ihm, auch im Kreativmodus. Schwingt sein Arm (schlagen, abbauen, Blöcke setzen), schwingt ihrer mit seinem Item mit -
+  # nur der Schwung: Wie das Item nach einem Schlag absinkt und wieder hochkommt, zeigt ein Client nur bei eigenen. Das
+  # Schwingen geht wie guide-view nur auf Paper (ein Paket über das Innere des Servers).
   mirror-health: true
   mirror-hands: true
   # Ob sie alles von den Items in seinen Händen sehen: wie viele in einem Stapel sind (die Zahl in ihrer Hotbar und - im
@@ -1245,10 +1236,6 @@ follow:
   # "Exkalibur" genannt hat, heißt bei ihnen "Diamantschwert". Am Server und für alle anderen bleibt alles, wie es ist.
   # Gilt auch für das Item auf seinem Kopf (mirror-head).
   mirror-item-details: false
-  # Ob ihr Arm mit seinem Item schwingt, wenn seiner schwingt (schlagen, abbauen, Blöcke setzen). Nur der Schwung:
-  # Wie das Item nach einem Schlag oder dem Setzen absinkt und wieder hochkommt, zeigt ein Client nur bei eigenen.
-  # Geht wie guide-view nur auf Paper (ein Paket über das Innere des Servers).
-  mirror-swing: true
   # Ob sie das Item auf seinem Kopf auf ihrem sehen: Trägt er einen geschnitzten Kürbis, sehen sie den Kürbis-Rand um
   # den Bildschirm wie er (auch ein Item mit eigenem Rand aus einem Ressourcenpaket)
   mirror-head: true
@@ -1256,10 +1243,9 @@ follow:
   # den Nebel von Blindheit und Dunkelheit und die Farbe der Herzen (z. B. grün bei Vergiftung). Nicht dabei sind
   # Schwebe, Sanfter Fall, Sprungkraft und Gunst des Delfins: Die würden ihre eigene Kamera auf ihrem Client bewegen.
   # Endet einer seiner Effekte, sehen sie wieder ihren eigenen dieser Art, falls sie einen haben.
+  # Dazu sein Frost: Steckt er im Pulverschnee, wächst bei ihnen der Eis-Rand um den Bildschirm wie bei ihm. Erfrieren
+  # tun sie davon nicht. Der Rand geht wie guide-view nur auf Paper (ein Paket über das Innere des Servers).
   mirror-effects: true
-  # Ob sie seinen Frost sehen: Steckt er im Pulverschnee, wächst bei ihnen der Eis-Rand um den Bildschirm wie bei
-  # ihm. Erfrieren tun sie davon nicht. Geht wie guide-view nur auf Paper (ein Paket über das Innere des Servers).
-  mirror-frost: true
   # Ob sie seine XP-Leiste und sein Level sehen statt ihrer eigenen. Am Server bleiben ihre XP ihre, und sobald sie
   # aufhören zu folgen, sehen sie wieder ihre eigenen. Die Leiste zeigt das Spiel nur im Überleben und im Abenteuer -
   # und an ihrer Stelle die Ortungsleiste (andere Spieler als Punkte), sobald es dort jemanden gibt: dann den
@@ -1424,10 +1410,9 @@ progress-guard:
 
 # /cam stop <Name> beendet den Cam-Modus eines anderen Spielers, /cam stop all den von allen - z. B. vor einem
 # Event oder einem Neustart. Er kommt zurück zu seinem Körper und erfährt, wer es war (Text: stopped-by).
-# Benutzen dürfen es die Konsole und wer das Recht camplugin.stop hat (Operatoren haben es). Ton: sounds.end-forced.
-stop-command:
-  enabled: true
-
+# Benutzen dürfen es die Konsole und wer das Recht camplugin.stop hat (Operatoren haben es) - wer das Recht
+# niemandem gibt, hat es aus. Ton: sounds.end-forced.
+#
 # /cam ban sperrt Spieler aus dem Cam-Modus aus, einzelne oder alle:
 #   /cam ban <Name> [Zeit] [Grund]  = einen Spieler, z. B. /cam ban Steve 2h Griefing (ohne Zeit für immer);
 #                                     ist er schon gesperrt, gelten ab jetzt die neue Zeit und der neue Grund

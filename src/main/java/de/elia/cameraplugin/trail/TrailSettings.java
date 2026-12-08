@@ -66,7 +66,7 @@ public final class TrailSettings {
                 MAX_TRAIL_SHOW_BLOCKS);
         trailShowMaxSeconds = config.getInt("cam-trail.show-max-seconds", 300, trailShowMinSeconds,
                 MAX_TRAIL_SHOW_SECONDS);
-        trailStorage = SettingValues.storage(config, "cam-trail.storage");
+        trailStorage = SettingValues.storage(config);
         // In files as many as he says, 0 for all of them; in memory up to
         // MAX_TRAIL_FLIGHTS, and 0 is as many as that.
         if (trailStorage == StorageMode.FILE) {

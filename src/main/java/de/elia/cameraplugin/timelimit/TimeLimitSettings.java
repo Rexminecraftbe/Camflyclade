@@ -1,5 +1,6 @@
 package de.elia.cameraplugin.timelimit;
 
+import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.ConfigReader;
 import de.elia.cameraplugin.config.SettingValues;
 import de.elia.cameraplugin.storage.StorageMode;
@@ -19,20 +20,31 @@ import org.bukkit.boss.BarStyle;
  */
 public final class TimeLimitSettings {
 
+    /**
+     * The switch of the cooldown, until {@code seconds: 0} said the same - and
+     * under {@code time-limit} its name of before that. The update of the file
+     * takes them out; only a file it could not change still has them, and is
+     * read as it was written.
+     */
+    public static final String OLD_COOLDOWN_SWITCH = "cooldown.enabled";
+    public static final String OLDER_COOLDOWN_SWITCH = "time-limit.cooldowns-enabled";
+
+    /**
+     * How both bossbars of this section are divided: not at all. A time that
+     * runs out says itself how much is left; notches would only cut it up.
+     */
+    private static final BarStyle BOSSBAR_STYLE = BarStyle.SOLID;
+
     // Time limit and cooldown settings
-    private boolean cooldownsEnabled;
     private int durationSeconds;
+    /** How long a player waits after camera mode, 0 for not at all, {@code cooldown.seconds}. */
     private int cooldownSeconds;
     private boolean showBossbar;
     /** Whether the cooldown shows as a bossbar until it is over, {@code cooldown.show-bossbar}. */
     private boolean cooldownBossbar;
     private BarColor bossbarColor;
-    /** The notches of the bossbar of the time limit, {@code time-limit.bossbar-notches}. */
-    private BarStyle bossbarStyle;
     /** The colour of the bossbar of the cooldown, {@code cooldown.bossbar-color}. */
     private BarColor cooldownBossbarColor;
-    /** The notches of the bossbar of the cooldown, {@code cooldown.bossbar-notches}. */
-    private BarStyle cooldownBossbarStyle;
     /** Where the cooldowns are kept, {@code storage}. */
     private StorageMode cooldownStorage;
 
@@ -48,18 +60,21 @@ public final class TimeLimitSettings {
         durationSeconds = config.getInt("time-limit.duration-seconds", 300, 1);
         showBossbar = config.getBoolean("time-limit.show-bossbar", true);
         bossbarColor = config.getEnum("time-limit.bossbar-color", BarColor.class, BarColor.BLUE);
-        bossbarStyle = SettingValues.notches(config, "time-limit.bossbar-notches", 0);
-        cooldownsEnabled = config.getBoolean(config.renamed("cooldown.enabled", "time-limit.cooldowns-enabled"), false);
-        cooldownSeconds = config.getInt(config.renamed("cooldown.seconds", "time-limit.cooldown-seconds"), 120, 0);
+        String seconds = config.renamed("cooldown.seconds", "time-limit.cooldown-seconds");
+        cooldownSeconds = config.getInt(seconds, 0, 0);
+        if (!CamSettings.oldSwitchOn(config, OLD_COOLDOWN_SWITCH, OLDER_COOLDOWN_SWITCH)) {
+            cooldownSeconds = 0;
+        } else if ((config.isSet(OLD_COOLDOWN_SWITCH) || config.isSet(OLDER_COOLDOWN_SWITCH)) && !config.isSet(seconds)) {
+            // Switched on without a number of its own, it lasted 120 seconds.
+            cooldownSeconds = 120;
+        }
         cooldownBossbar = config.getBoolean(
                 config.renamed("cooldown.show-bossbar", "time-limit.show-bossbar-cooldown"), true);
-        // Both bossbars had the colour and the notches of time-limit, until
-        // the cooldown got a section of its own.
+        // Both bossbars had the colour of time-limit, until the cooldown got
+        // a section of its own.
         cooldownBossbarColor = config.getEnum(config.renamed("cooldown.bossbar-color", "time-limit.bossbar-color"),
                 BarColor.class, BarColor.BLUE);
-        cooldownBossbarStyle = SettingValues.notches(config,
-                config.renamed("cooldown.bossbar-notches", "time-limit.bossbar-notches"), 0);
-        cooldownStorage = SettingValues.storage(config, config.renamed("cooldown.storage", "time-limit.storage"));
+        cooldownStorage = SettingValues.storage(config);
     }
 
     /** Whether {@code flight-limit} is {@code time-limit}. */
@@ -67,8 +82,9 @@ public final class TimeLimitSettings {
         return flightLimit == FlightLimit.TIME_LIMIT;
     }
 
+    /** Whether a player waits after camera mode at all: {@code cooldown.seconds} more than 0. */
     public boolean cooldownsEnabled() {
-        return cooldownsEnabled;
+        return cooldownSeconds > 0;
     }
 
     public int durationSeconds() {
@@ -92,7 +108,7 @@ public final class TimeLimitSettings {
     }
 
     public BarStyle bossbarStyle() {
-        return bossbarStyle;
+        return BOSSBAR_STYLE;
     }
 
     public BarColor cooldownBossbarColor() {
@@ -100,7 +116,7 @@ public final class TimeLimitSettings {
     }
 
     public BarStyle cooldownBossbarStyle() {
-        return cooldownBossbarStyle;
+        return BOSSBAR_STYLE;
     }
 
     public StorageMode cooldownStorage() {

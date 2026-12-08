@@ -33,7 +33,7 @@ permissions:
     description: Allows the buttons of /cam list and /cam tp, to go to a camera or a body
     default: op
   camplugin.stop:
-    description: Allows /cam stop and its button in /cam list, to end the cam mode of others, while stop-command is on
+    description: Allows /cam stop and its button in /cam list, to end the cam mode of others
     default: op
   camplugin.ban:
     description: Allows /cam ban, /cam unban and /cam banlist, to keep players out of cam mode, while cam-ban is on

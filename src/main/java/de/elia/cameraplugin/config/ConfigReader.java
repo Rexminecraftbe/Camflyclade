@@ -75,6 +75,19 @@ public final class ConfigReader {
         return config.contains(path, true);
     }
 
+    /**
+     * The {@code config-version} the file itself has: 0 for one without it,
+     * as the files of every version before there was one, see
+     * {@link ConfigUpdater.Migration}. For a value that means something else
+     * since a version, in a file the update could not change.
+     */
+    public int fileVersion() {
+        if (!isSet(ConfigUpdater.VERSION_KEY)) {
+            return 0;
+        }
+        return config.get(ConfigUpdater.VERSION_KEY) instanceof Number version ? version.intValue() : 0;
+    }
+
     // ------------------------------------------------------------ truth values
 
     public boolean getBoolean(String path, boolean def) {

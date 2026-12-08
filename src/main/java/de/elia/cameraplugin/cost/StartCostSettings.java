@@ -1,5 +1,6 @@
 package de.elia.cameraplugin.cost;
 
+import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.ConfigReader;
 import org.bukkit.Material;
 
@@ -20,8 +21,14 @@ public final class StartCostSettings {
      */
     private static final int MAX_COST_ITEMS = 36 * 64;
 
-    /** Whether a start costs something, the section {@code start-cost}. */
-    private boolean startCostEnabled;
+    /**
+     * The switch of {@code start-cost}, until nothing to pay - {@code xp: 0},
+     * {@code money: 0} and {@code items: {}} - said the same. The update of
+     * the file takes it out; only a file it could not change still has it, and
+     * is read as it was written.
+     */
+    public static final String OLD_SWITCH = "start-cost.enabled";
+
     /** Experience a start costs, in levels or points. */
     private int startCostXp;
     /** Whether {@link #startCostXp} counts points rather than levels, {@code start-cost.xp-type}. */
@@ -44,7 +51,6 @@ public final class StartCostSettings {
      * that cannot be carried, is reported and left out of the cost.
      */
     private void readStartCost(ConfigReader config) {
-        startCostEnabled = config.getBoolean("start-cost.enabled", false);
         startCostXp = config.getInt("start-cost.xp", 0, 0);
         startCostXpPoints = config.getChoice("start-cost.xp-type", "levels", "levels", "points")
                 .equalsIgnoreCase("points");
@@ -59,6 +65,11 @@ public final class StartCostSettings {
                 startCostItems.merge(material, entry.getValue(), Integer::sum);
             }
         }
+        if (!CamSettings.oldSwitchOn(config, OLD_SWITCH)) {
+            startCostXp = 0;
+            startCostMoney = 0.0;
+            startCostItems.clear();
+        }
     }
 
     /** The item a name stands for, or {@code null} when it is none a player can carry. */
@@ -70,9 +81,9 @@ public final class StartCostSettings {
         return material;
     }
 
-    /** Whether a start costs anything at all: switched on, and something to pay. */
+    /** Whether a start costs anything at all: something to pay. */
     public boolean costsAnything() {
-        return startCostEnabled && (startCostXp > 0 || startCostMoney > 0.0 || !startCostItems.isEmpty());
+        return startCostXp > 0 || startCostMoney > 0.0 || !startCostItems.isEmpty();
     }
 
     /** The experience a start costs, in points or levels as {@link #costsXpPoints()} says. */
