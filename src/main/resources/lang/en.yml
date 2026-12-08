@@ -230,7 +230,7 @@ messages:
   distance-from-body: "your body"
   distance-from-portal: "the portal"
   distance-limit: "&cYou can't go further than {distance} blocks from {from}."
-  # {time} is the time left; end-warning-afk comes at afk-end.warning-percent.
+  # {time} is the time left; end-warning-afk comes afk-end.warning-seconds before the end.
   end-warning-afk: "&eInactive: cam mode ends in {time}"
   end-warning-battery: "&eBattery almost empty: {time} left"
   end-warning-time-limit: "&eCam mode ends in {time}"

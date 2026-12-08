@@ -3,6 +3,8 @@ package de.elia.cameraplugin.tour;
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.ConfigReader;
 
+import java.util.List;
+
 /**
  * The section {@code follow} of the config file, for {@code /cam follow}:
  * how far a follower may fall behind, how many there may be, and what of the
@@ -10,6 +12,14 @@ import de.elia.cameraplugin.config.ConfigReader;
  * as. See {@link CamSettings#follow()}.
  */
 public final class FollowSettings {
+
+    /**
+     * The two switches {@code follow.mirror-hands} took the place of, one for
+     * each hand. The update of the file merges them; only a file it could not
+     * change still has them, and is read as it was written - on only where
+     * both were, like the update does.
+     */
+    public static final List<String> OLD_HAND_SWITCHES = List.of("mirror-main-hand", "mirror-off-hand");
 
     /**
      * The widest {@code follow.radius}: about as far as the server sends other
@@ -58,10 +68,8 @@ public final class FollowSettings {
     private boolean tourGuideNameReplaces;
     /** Whether the guests of a guide out of camera mode see his hearts as theirs, {@code follow.mirror-health}. */
     private boolean tourMirrorHealth;
-    /** Whether they see the item in his hand in theirs, {@code follow.mirror-main-hand}. */
-    private boolean tourMirrorMainHand;
-    /** Whether they see the item in his off hand in theirs, {@code follow.mirror-off-hand}. */
-    private boolean tourMirrorOffHand;
+    /** Whether they see the items in his hands in theirs, {@code follow.mirror-hands}. */
+    private boolean tourMirrorHands;
     /** Whether their arm with his item swings when his does, {@code follow.mirror-swing}. */
     private boolean tourMirrorSwing;
     /** Whether they see the item on his head on theirs, {@code follow.mirror-head}. */
@@ -119,8 +127,12 @@ public final class FollowSettings {
         tourGuideNameReplaces = config.getChoice(follow + ".guide-name", "replace", "replace", "above")
                 .equalsIgnoreCase("replace");
         tourMirrorHealth = config.getBoolean(follow + ".mirror-health", true);
-        tourMirrorMainHand = config.getBoolean(follow + ".mirror-main-hand", true);
-        tourMirrorOffHand = config.getBoolean(follow + ".mirror-off-hand", true);
+        tourMirrorHands = config.getBoolean(follow + ".mirror-hands", true);
+        if (!config.isSet(follow + ".mirror-hands")) {
+            for (String hand : OLD_HAND_SWITCHES) {
+                tourMirrorHands &= config.getBoolean(follow + "." + hand, true);
+            }
+        }
         tourMirrorSwing = config.getBoolean(follow + ".mirror-swing", true);
         tourMirrorHead = config.getBoolean(follow + ".mirror-head", true);
         tourMirrorEffects = config.getBoolean(follow + ".mirror-effects", true);
@@ -196,14 +208,9 @@ public final class FollowSettings {
         return tourMirrorHealth;
     }
 
-    /** Whether they see the item in his hand in theirs. */
-    public boolean mirrorMainHand() {
-        return tourMirrorMainHand;
-    }
-
-    /** Whether they see the item in his off hand in theirs. */
-    public boolean mirrorOffHand() {
-        return tourMirrorOffHand;
+    /** Whether they see the items in his hands in theirs, the main hand and the off hand. */
+    public boolean mirrorHands() {
+        return tourMirrorHands;
     }
 
     /** Whether the guests' arm with the guide's item swings when the guide's does. */

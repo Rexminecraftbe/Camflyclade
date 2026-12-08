@@ -16,8 +16,25 @@ public final class ActionBarSettings {
     /** What {@link #START_ONLY} was called before: {@code false}, which an older file may still have. */
     public static final Map<String, String> OLD_DISPLAY_VALUES = Map.of("false", START_ONLY);
 
+    /** How long {@code actionbar-on} stands at the start, in seconds. */
+    public static final String ON_SECONDS = "action-bar.on-seconds";
+
+    /**
+     * What {@link #ON_SECONDS} was before: the same in ticks, the one time in
+     * the file that was not given in seconds. The update of the file turns it
+     * into seconds; only a file it could not change still has it, and is read
+     * as it was written.
+     */
+    public static final String OLD_ON_DURATION = "action-bar.on-duration";
+
+    /** Ticks in a second. */
+    private static final int TICKS_PER_SECOND = 20;
+
     private boolean actionBarEnabled;
-    /** How long {@code actionbar-on} stands at the start before the distance, in ticks, {@code action-bar.on-duration}. */
+    /**
+     * How long {@code actionbar-on} stands at the start before the distance,
+     * {@code action-bar.on-seconds} - in ticks, which the action bar counts in.
+     */
     private int actionBarOnDuration;
     /** What the action bar shows while camera mode runs, {@code action-bar.display}. */
     private ActionBarDisplay actionBarDisplay;
@@ -28,7 +45,11 @@ public final class ActionBarSettings {
      */
     public ActionBarSettings(ConfigReader config) {
         actionBarEnabled = config.getBoolean("action-bar.enabled", true);
-        actionBarOnDuration = config.getInt("action-bar.on-duration", 60, 0);
+        if (!config.isSet(ON_SECONDS) && config.isSet(OLD_ON_DURATION)) {
+            actionBarOnDuration = config.getInt(OLD_ON_DURATION, 60, 0);
+        } else {
+            actionBarOnDuration = toTicks(config.getDouble(ON_SECONDS, 3.0, 0.0));
+        }
         String display = config.getChoice("action-bar.display", "distance", OLD_DISPLAY_VALUES,
                 "distance", "text", START_ONLY);
         actionBarDisplay = switch (display) {
@@ -38,10 +59,16 @@ public final class ActionBarSettings {
         };
     }
 
+    /** Seconds in ticks, rounded to the nearest one - and at most as many as an int holds. */
+    private static int toTicks(double seconds) {
+        return (int) Math.min(Integer.MAX_VALUE, Math.round(seconds * TICKS_PER_SECOND));
+    }
+
     public boolean enabled() {
         return actionBarEnabled;
     }
 
+    /** How long {@code actionbar-on} stands at the start, in ticks. */
     public int onDuration() {
         return actionBarOnDuration;
     }

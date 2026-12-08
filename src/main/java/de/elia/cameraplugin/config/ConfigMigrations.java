@@ -8,15 +8,18 @@ import de.elia.cameraplugin.body.MovementSensitivity;
 import de.elia.cameraplugin.display.ActionBarSettings;
 import de.elia.cameraplugin.display.NameMode;
 import de.elia.cameraplugin.display.ParticleSettings;
+import de.elia.cameraplugin.fire.CamFireGuard;
 import de.elia.cameraplugin.menu.AdminButton;
 import de.elia.cameraplugin.menu.MenuButton;
 import de.elia.cameraplugin.session.CameraModeSettings;
 import de.elia.cameraplugin.sound.CamSound;
 import de.elia.cameraplugin.sound.SoundSettings;
 import de.elia.cameraplugin.start.CamSafetySettings;
+import de.elia.cameraplugin.tour.FollowSettings;
 import org.bukkit.Bukkit;
 import org.bukkit.block.data.BlockData;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
@@ -82,7 +85,8 @@ final class ConfigMigrations {
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::tidyUp),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::fewerSwitches),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::noTraps),
-            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, file -> oneWayEach(file, passable)));
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, file -> oneWayEach(file, passable)),
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::plainer));
     }
 
     /**
@@ -328,6 +332,94 @@ final class ConfigMigrations {
     }
 
     /**
+     * The fifth tidying up: names that say what a key does, one switch where
+     * two said one thing, the units of the rest of the file, and switches
+     * that only hid a button or that nobody had reason to change.
+     */
+    private static void plainer(ConfigUpdater file) {
+        for (String gone : FIXED_IN_FIFTH) {
+            file.remove(gone);
+        }
+        // fireguard.enabled kept the camera from burning, and took the hiding
+        // of the fire around him with it: off, neither happened. Where the
+        // file has the new name already, the old one only goes.
+        if (!file.has(CamFireGuard.HIDE_BURNING) && isFalse(file.value(CamFireGuard.OLD_SWITCH))) {
+            setOrAdd(file, "fireguard.hide-fire", "false");
+        }
+        file.move(CamFireGuard.OLD_SWITCH, CamFireGuard.HIDE_BURNING);
+        // The only switch of player-settings went to the speed it is about.
+        // A storage of its own stays there, see SettingValues#storage.
+        file.move(CamSettings.OLD_REMEMBER_FLIGHT_SPEED, CamSettings.REMEMBER_FLIGHT_SPEED);
+        // One switch for both hands of the leader. On only where both were:
+        // each shows something of what he holds, and the one switch shows both.
+        boolean anyHand = false;
+        boolean bothHands = true;
+        for (String hand : FollowSettings.OLD_HAND_SWITCHES) {
+            String path = CamSettings.FOLLOW_SECTION + "." + hand;
+            anyHand |= file.has(path);
+            bothHands &= !isFalse(file.value(path));
+        }
+        if (anyHand && !bothHands && !file.has(MIRROR_HANDS)) {
+            setOrAdd(file, MIRROR_HANDS, "false");
+        }
+        for (String hand : FollowSettings.OLD_HAND_SWITCHES) {
+            file.remove(CamSettings.FOLLOW_SECTION + "." + hand);
+        }
+        // The start line of the action bar in seconds like every other time, where it was in ticks.
+        if (file.has(ActionBarSettings.OLD_ON_DURATION) && !file.has(ActionBarSettings.ON_SECONDS)) {
+            String seconds = ticksToSeconds(file.value(ActionBarSettings.OLD_ON_DURATION));
+            if (seconds == null) {
+                // No number: read as such under the new name, and reported there.
+                file.move(ActionBarSettings.OLD_ON_DURATION, ActionBarSettings.ON_SECONDS);
+            } else {
+                setOrAdd(file, ActionBarSettings.ON_SECONDS, seconds);
+            }
+        }
+        file.remove(ActionBarSettings.OLD_ON_DURATION);
+        // The warning of afk-end in seconds before the end, like that of
+        // end-warning, where it was a percent of afk-end.seconds. A file with
+        // afk-end.seconds but without the percent warned at 80 percent.
+        if ((file.has(CamSettings.OLD_AFK_WARNING) || file.has(AFK_SECONDS)) && !file.has(CamSettings.AFK_WARNING)) {
+            int seconds = wholeNumber(file.value(AFK_SECONDS), CamSettings.AFK_END_DEFAULT);
+            int percent = wholeNumber(file.value(CamSettings.OLD_AFK_WARNING), CamSettings.OLD_AFK_WARNING_DEFAULT);
+            setOrAdd(file, CamSettings.AFK_WARNING,
+                    String.valueOf(CamSettings.afkWarningBefore(seconds, Math.max(0, percent))));
+        }
+        file.remove(CamSettings.OLD_AFK_WARNING);
+    }
+
+    /**
+     * A number of ticks as seconds, without trailing zeros: 60 is 3, 50 is
+     * 2.5 - or {@code null} for what is no number of 0 or more.
+     */
+    static String ticksToSeconds(String ticks) {
+        if (ticks == null) {
+            return null;
+        }
+        try {
+            BigDecimal value = new BigDecimal(ticks.trim());
+            if (value.signum() < 0) {
+                return null;
+            }
+            return value.divide(BigDecimal.valueOf(20)).stripTrailingZeros().toPlainString();
+        } catch (NumberFormatException | ArithmeticException notANumber) {
+            return null;
+        }
+    }
+
+    /** A whole number as the file has it, or {@code otherwise} for none or another value. */
+    private static int wholeNumber(String value, int otherwise) {
+        if (value == null) {
+            return otherwise;
+        }
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (NumberFormatException notANumber) {
+            return otherwise;
+        }
+    }
+
+    /**
      * Takes the switch of lists of {@code cam-area} out: off, the lists are
      * empty now; on, they stay - and get the example they had out of the box
      * where the file lacks them.
@@ -443,6 +535,18 @@ final class ConfigMigrations {
     private static final List<String> FIXED_IN_FOURTH = List.of("menu.live-update", "bedrock.chat-commands",
             "statistics.count-follow-distance", "mirror-damage.respect-unbreaking");
 
+    /**
+     * What is no setting any more since the fifth tidying up: the switches
+     * on the page of options of a spot that only hid a button - renaming, the
+     * icon and sharing come on the page of a new spot all the same, and
+     * sharing has viewpoints.sharing -, and the distance the body may be
+     * moved, which nobody had reason to change.
+     */
+    private static final List<String> FIXED_IN_FIFTH = List.of("viewpoints.options.rename",
+            "viewpoints.options.icon", "viewpoints.options.share", "body.move-threshold");
+
+    private static final String AFK_SECONDS = "afk-end.seconds";
+    private static final String MIRROR_HANDS = "follow.mirror-hands";
     private static final String NEARBY_RADIUS = "cam-safety.nearby-radius";
     private static final String PLAYER_RADIUS = "body-alarm.player-radius";
     private static final String MOB_TARGET = "body.mob-target";

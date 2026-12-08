@@ -15,14 +15,16 @@ config-version: 1
 # z. B. als lang/de.yml, die Texte darin übersetzen und hier de eintragen.
 language: en
 
-# Wo sich das Plugin merkt, was zu den Spielern gehört: ihre eigenen Einstellungen (player-settings), die Wartezeiten
-# (cooldown), den Ladestand des Akkus (battery), das Ende des letzten Flugs (resume-command), die Aussichtspunkte mit
-# Teilen, Aufrufen und Gästebuch (viewpoints) und die Flugspuren (cam-trail):
+# Wo sich das Plugin merkt, was zu den Spielern gehört: ihre eigenen Einstellungen (die Nachtsicht von
+# /cam nightvision, die Tageszeit von /cam time, das Wetter von /cam weather und die Fluggeschwindigkeit bei
+# flight-speed.remember), die Wartezeiten (cooldown), den Ladestand des Akkus (battery), das Ende des letzten Flugs
+# (resume-command), die Aussichtspunkte mit Teilen, Aufrufen und Gästebuch (viewpoints) und die Flugspuren (cam-trail):
 #   file   = auf der Platte, in plugins/CamFly/playerdata - es bleibt nach dem Verlassen, /cam reload und einem Neustart
 #   memory = nur im Arbeitsspeicher - die Einstellungen bis der Spieler den Server verlässt, die Flugspuren bis zum
 #            Neustart, alles andere bis /cam reload oder zum Neustart
 # Ein einzelner Abschnitt kann davon abweichen, mit einer eigenen Zeile storage: file oder storage: memory unter
-# player-settings, cooldown, battery, resume-command, viewpoints oder cam-trail.
+# cooldown, battery, resume-command, viewpoints oder cam-trail - für die eigenen Einstellungen in einem Abschnitt
+# player-settings, der nur diese Zeile hat.
 storage: file
 
 # Anzeige in der Action-Bar
@@ -30,13 +32,13 @@ action-bar:
   enabled: true
   # Was dort steht, solange der Cam-Modus läuft:
   #   distance = wie weit der Körper weg ist und in welche Richtung, z. B. "Body: 42 blocks ↖"
-  #              (Text: actionbar-distance in der Sprachdatei; zu Beginn steht für on-duration actionbar-on)
+  #              (Text: actionbar-distance in der Sprachdatei; zu Beginn steht für on-seconds actionbar-on)
   #              Der Pfeil zeigt von der Blickrichtung aus. ▲/▼ = der Körper liegt steiler als 60° über/unter dir,
   #              ● = du bist höchstens 2 Blöcke von ihm weg.
   #              In einer anderen Welt zeigt er zum Portal, aus dem man kam (actionbar-distance-portal).
   #              Bei camera-mode.max-distance-mode: signal steht dahinter, wie stark das Funksignal ist (actionbar-signal).
   #   text       = der feste Text actionbar-on, die ganze Zeit
-  #   start-only = nur zu Beginn actionbar-on mit dem Hinweis, für on-duration; danach verblasst die Zeile
+  #   start-only = nur zu Beginn actionbar-on mit dem Hinweis, für on-seconds; danach verblasst die Zeile
   #                wie actionbar-off und es kommt nichts mehr
   # actionbar-on trägt den Hinweis, wie man den Cam-Modus beendet: mit der Taste (exit-key) oder /cam,
   # Text: actionbar-hint (bei exit-key: false actionbar-hint-command, nur /cam).
@@ -46,8 +48,8 @@ action-bar:
   # statt im Chat, etwa drei Sekunden lang, und der Abstand wartet so lange.
   display: distance
   # Wie lange zu Beginn actionbar-on mit dem Hinweis steht (bei distance, bevor der Abstand kommt, und bei start-only),
-  # in Ticks: 20 = 1 Sekunde, 0 = gleich der Abstand (bei start-only: gar nichts)
-  on-duration: 60
+  # in Sekunden, auch als Kommazahl mit Punkt, z. B. 2.5 (0 = gleich der Abstand, bei start-only: gar nichts)
+  on-seconds: 3
 
 # Cam-Modus
 camera-mode:
@@ -270,14 +272,11 @@ body:
   #   false = der Cam-Modus lässt die Leiste, wie sie ist
   locator-bar: true
 
-  # Wodurch sich der Körper verschieben lässt:
+  # Wodurch sich der Körper verschieben lässt - wird er verschoben, endet der Cam-Modus:
   #   fixed    = durch nichts, er steht fest
   #   normal   = durch Schwerkraft, Wasser und Kolben
   #   pushable = zusätzlich durch Spieler und Mobs   (nur bei type: mannequin oder visible: false, sonst gilt normal)
   movement-sensitivity: normal
-
-  # Erlaubte Bewegung in Blöcken, bevor der Cam-Modus endet
-  move-threshold: 0.05
 
   # Ob feindliche Mobs den Körper angreifen:
   #   vanilla = mit ihrer normalen Sichtweite (Zombie: 16 Blöcke)
@@ -290,6 +289,55 @@ body:
   # Reichweite in Blöcken für mob-target: custom (1 bis 64, so weit wie der weiteste Mob in Vanilla)
   mob-target-radius: 16.0
 
+# Alarm, wenn etwas dem Körper gefährlich wird: ein Ton (sounds.body-alarm) und eine Zeile in der Action-Bar
+# (Texte: body-alarm-mob, body-alarm-player). Jeder Mob und jeder Spieler löst ihn nur einmal aus, solange er bleibt.
+body-alarm:
+  # Mobs, die hinter dem Körper her sind. Das gibt es nur bei body.mob-target: vanilla oder custom,
+  # bei false greift kein Mob den Körper an, und es kommt kein Alarm.
+  mobs: true
+  # Andere Spieler, die dem Körper näher kommen als so viele Blöcke, z. B. 10 (0 = kein Alarm, höchstens 64).
+  # Nicht die im Cam-Modus, keine Zuschauer und keine, die der Spieler nicht sehen kann, z. B. durch Vanish.
+  player-radius: 0.0
+  # Sekunden zwischen zwei Alarmen
+  cooldown: 5
+
+# Anstupsen: Ein anderer Spieler klickt den Körper mit der rechten Maustaste an. Der Spieler im Cam-Modus hört dann
+# sounds.nudge und liest in der Action-Bar, wer an seinem Körper wartet (Text: nudge-received); wer anstupst, liest in
+# seiner, dass es angekommen ist (nudge-sent). Spieler im Cam-Modus stupsen nicht an, und wer für den Spieler im
+# Cam-Modus unsichtbar ist (z. B. durch Vanish), auch nicht. Ein Klick mit links bleibt ein Treffer auf den Körper.
+nudge:
+  enabled: true
+  # Sekunden, bis derselbe Spieler im Cam-Modus wieder angestupst werden kann, von wem auch immer (mindestens 1)
+  cooldown: 5
+
+# Treffer auf den Körper an den Spieler weitergeben
+mirror-damage:
+  # Schaden für den Spieler:
+  #   mirror = wie der echte Treffer
+  #   custom = fester Wert (custom-damage-hearts)
+  #   false  = kein Schaden
+  damage-mode: mirror
+
+  # Schaden in Herzen für custom, plus Bonus durch Schärfe/Stärke (0 = gar kein Schaden)
+  custom-damage-hearts: 0.5
+
+  # Ob Rüstung, Schutz-Verzauberungen und Effekte den Schaden mindern:
+  #   true  = ja, wie bei einem echten Treffer
+  #   false = nein, voller Schaden wie ohne Rüstung
+  damage-counts-armor: true
+
+  # Abnutzung der Rüstung des Spielers (Haltbarkeit/Unbreaking senkt sie wie in Vanilla):
+  #   mirror = wie beim echten Treffer
+  #   custom = feste Punkte (custom-armor-damage)
+  #   false  = keine Abnutzung
+  damage-armor-mode: mirror
+
+  # Haltbarkeitspunkte pro Treffer für custom (0 = keine)
+  custom-armor-damage: 1
+
+  # Rückstoß für den Spieler, unabhängig vom Schaden
+  knockback: true
+
 # Fluggeschwindigkeit im Cam-Modus (1 = normal, wie im Kreativmodus)
 flight-speed:
   # Mit dem Mausrad ändern: hoch = schneller, runter = langsamer (wie im Zuschauermodus).
@@ -299,6 +347,10 @@ flight-speed:
   mouse-wheel: true
   # Geschwindigkeit beim Start, zwischen min und max
   start: 1.0
+  # Die Geschwindigkeit vom Mausrad merken: Der nächste Flug beginnt so schnell, wie der letzte aufgehört hat
+  # (zwischen min und max). false = jeder Flug beginnt mit start. Gemerkt wird nach storage (ganz oben): in
+  # plugins/CamFly/playerdata/stats/<UUID>.yml oder nur, bis der Spieler den Server verlässt.
+  remember: true
   # Langsamste und schnellste Geschwindigkeit (0.1 bis 5; schneller lädt die Welt nicht mehr rechtzeitig nach,
   # und die Wand von border-mode: barrier kommt nicht hinterher)
   min: 0.5
@@ -324,18 +376,6 @@ night-vision:
   # Geht im Cam-Modus (sofort) und davor (für den nächsten Flug). Wie lange die Wahl gilt, sagt storage (ganz oben):
   # für immer oder bis der Spieler den Server verlässt. Texte: nightvision-set, nightvision-set-memory, nightvision-reset.
   player-choice: true
-
-# Eigene Einstellungen der Spieler: was jeder für sich wählt, gilt auch für seine nächsten Flüge.
-# Die Nachtsicht von /cam nightvision (bei night-vision.player-choice: true), die Tageszeit von /cam time und das Wetter
-# von /cam weather werden immer gemerkt, bis der Spieler sie mit reset zurücksetzt - gewählt im Cam-Modus (gilt sofort)
-# oder davor (gilt ab dem nächsten Flug), im Menü wie mit dem Befehl. Die Fluggeschwindigkeit nach dem Schalter hier;
-# ist er aus, beginnt jeder Flug wieder mit flight-speed.start.
-# Gespeichert wird nach storage (ganz oben): in plugins/CamFly/playerdata/stats/<UUID>.yml oder nur, bis der Spieler den
-# Server verlässt.
-player-settings:
-  # Die Fluggeschwindigkeit vom Mausrad merken: Der nächste Flug beginnt so schnell, wie der letzte aufgehört hat
-  # (zwischen flight-speed.min und max)
-  flight-speed: true
 
 # Töne im Cam-Modus. Nur der Spieler selbst hört sie, sonst würden sie einen unsichtbaren Spieler verraten.
 #   sound   = der Name wie bei /playsound, z. B. block.beacon.activate, entity.player.levelup, block.note_block.pling
@@ -541,6 +581,26 @@ battery:
   # Einteilung der Bossbars in Abschnitte: 0 = keine, 6, 10, 12 oder 20
   bossbar-notches: 10
 
+# Warnung kurz vor dem Ende durch flight-limit (Zeitlimit oder Akku): ein Ton (sounds.end-warning)
+# und eine Zeile in der Action-Bar (Texte: end-warning-time-limit, end-warning-battery).
+# Wann afk-end warnt, steht dort unter warning-seconds.
+end-warning:
+  # Bei wie vielen Sekunden Rest gewarnt wird, z. B. [60, 30, 10] ([] = keine Warnung)
+  # Nur, wenn die Zeit dort hinunter läuft: Wer mit 20 Sekunden Akku startet, bekommt die 30 nicht mehr.
+  seconds: [30, 10]
+
+# Der Cam-Modus endet, wenn der Spieler eine Weile gar nichts tut: nicht fliegt, sich nicht umsieht und nicht
+# am Mausrad dreht. So steht kein Körper stundenlang herum, und der Akku läuft nicht leer, während niemand fliegt.
+# Beim Ende kommt afk-ended und der Ton sounds.end-forced.
+afk-end:
+  enabled: false
+  # Nach wie vielen Sekunden ohne etwas zu tun (mindestens 10)
+  seconds: 300
+  # Wie viele Sekunden vor dem Ende gewarnt wird (0 = keine Warnung, höchstens seconds - 1). Bei seconds: 300 und 60
+  # also nach 240 Sekunden ohne etwas zu tun. Gewarnt wird einmal, mit dem Ton sounds.end-warning und einer Zeile in
+  # der Action-Bar (Text: end-warning-afk); tut er danach etwas, beginnt es von vorn.
+  warning-seconds: 60
+
 # Wartezeit nach dem Ende des Cam-Modus, bis man ihn wieder starten darf - bei jedem flight-limit, auch bei false.
 # Ein Ende durch /cam reload zählt nicht. Gemerkt wird sie nach storage (ganz oben): in
 # plugins/CamFly/playerdata/stats/<UUID>.yml, dann läuft sie nach /cam reload und einem Neustart weiter - oder nur im
@@ -556,6 +616,26 @@ cooldown:
   bossbar-color: BLUE
   # Einteilung der Bossbar in Abschnitte: 0 = keine, 6, 10, 12 oder 20
   bossbar-notches: 0
+
+# Kein Cam-Modus direkt nach erlittenem Schaden (und mit nearby-radius nicht neben einem anderen Spieler)
+cam-safety:
+  # Wartezeit nach dem letzten Schaden in Sekunden (0 = keine)
+  delay: 5
+  # Auch nach ausgeteiltem Schaden warten (so lange wie delay), damit niemand mitten im Kampf in den Cam-Modus flüchtet.
+  # Pfeile, Dreizacke und andere Geschosse des Spielers zählen mit; Rüstungsständer und Mannequins zählen nie.
+  after-attack:
+    # Nach einem Treffer auf einen anderen Spieler (auch auf seinen Körper im Cam-Modus)
+    players: false
+    # Nach einem Treffer auf einen feindlichen Mob, z. B. Zombie, Skelett, Creeper, Piglin
+    mobs: false
+    # Nach einem Treffer auf etwas Friedliches: Tiere, Dorfbewohner, Golems und NPCs anderer Plugins (z. B. Citizens)
+    friendly: false
+  # Kampfsperre nach Nähe: kein Start, solange ein anderer Spieler näher ist als so viele Blöcke, z. B. 16
+  # (0 = keine Sperre, höchstens 64) - so flüchtet niemand in den Cam-Modus, wenn ein Gegner neben ihm steht, auch
+  # bevor der erste Schlag gefallen ist. Die Meldung sagt, von wem man wie weit weg muss und wie viele Blöcke noch
+  # fehlen (Text: cam-nearby-player). Es zählen keine Spieler im Cam-Modus, keine Zuschauer, keine NPCs anderer
+  # Plugins (z. B. Citizens) und keine, die der Spieler nicht sehen kann (z. B. durch Vanish).
+  nearby-radius: 0.0
 
 # Was ein Start des Cam-Modus kostet. Bezahlt wird erst, wenn sonst nichts mehr gegen den Start spricht.
 # Fehlt etwas, wird gar nichts genommen und der Spieler erfährt, was ihm fehlt.
@@ -577,6 +657,19 @@ start-cost:
   # Gezählt wird, was der Spieler in Hotbar, Inventar und Zweithand trägt, nicht die Rüstung. {} = keine Items
   items: {}
 
+# Wartezeit vor dem Start: Nach /cam beginnt der Cam-Modus erst nach seconds, wie ein Teleport mit Wartezeit
+# auf vielen Servern. So lange muss der Spieler stehen bleiben (umsehen darf er sich) und darf keinen Schaden
+# nehmen - so flüchtet niemand mitten aus einem Kampf in den Cam-Modus.
+# Die Action-Bar zählt die Sekunden herunter (Text: start-delay-countdown), jede mit dem Ton sounds.start-delay.
+# Abgebrochen wird der Start, wenn er sich bewegt (start-delay-moved), Schaden nimmt (start-delay-damaged) oder
+# /cam noch einmal eingibt (start-delay-cancelled). Wer im Wasser treibt oder fällt, bewegt sich auch.
+# Ob er starten darf (cam-ban, Wartezeit, Akku, cam-area, cam-safety ...), wird vorher und am Ende noch einmal
+# geprüft. start-cost wird vorher nur nachgesehen und erst bezahlt, wenn der Cam-Modus wirklich beginnt.
+start-delay:
+  enabled: false
+  # Wie lange, in Sekunden (1 bis 60)
+  seconds: 3
+
 # Partikel um den Spieler im Cam-Modus (er selbst sieht sie nicht, nur andere)
 camera-particles:
   # Welche Partikel, z. B. soul_fire_flame, flame, end_rod oder heart
@@ -589,9 +682,13 @@ camera-particles:
   # Wie weit die Partikel um den Punkt streuen, in Blöcken (0 = alle auf einem Punkt)
   spread: 0.0
 
-# Feuerschutz im Cam-Modus: Der Spieler brennt nicht
+# Feuer im Cam-Modus. Schaden nimmt der Spieler im Cam-Modus so oder so nicht, auch nicht durch Feuer und Lava, und am
+# Ende brennt er nur, wenn er schon beim Start brannte oder sein Körper im Feuer steht. Hier geht es nur darum, was zu
+# sehen ist.
 fireguard:
-  enabled: true
+  # Der Spieler brennt nicht, auch nicht in Lava oder Feuer (false = er brennt sichtbar: Flammen auf seinem Bildschirm
+  # und für andere an ihm, auch wenn er unsichtbar ist)
+  hide-burning: true
   # Feuer direkt um den Spieler für ihn ausblenden (1,5 Blöcke zur Seite, 2 nach oben, 1 nach unten)
   hide-fire: true
 
@@ -828,9 +925,9 @@ bedrock:
   glow-particle: end_rod
   # Folgen durch die Augen des Leaders (follow.guide-view) für Bedrock-Spieler:
   #   camera = die Kamera von Geyser, die dem Blick des Leaders flüssig folgt. Sie zeichnet keine Hände: die Items des
-  #            Leaders (follow.mirror-main-hand, -off-hand) stehen nur in der Hotbar des Folgers - neben dem Platz, den
-  #            er hält (Haupthand rechts daneben, zweite Hand dahinter). Hielte er sie, hielte sie sein unsichtbarer
-  #            Körper, und sie schwebten im Bild.
+  #            Leaders (follow.mirror-hands) stehen nur in der Hotbar des Folgers - neben dem Platz, den er hält
+  #            (Haupthand rechts daneben, zweite Hand dahinter). Hielte er sie, hielte sie sein unsichtbarer Körper, und
+  #            sie schwebten im Bild.
   #   turn   = der Folger wird jeden Tick dorthin gedreht, wohin der Leader schaut, und sieht aus seiner eigenen
   #            Kamera direkt hinter ihm. Die Items des Leaders hat er in der Hand wie auf Java, und sie drehen sich mit -
   #            das Umschauen kommt aber nur in 20 Schritten pro Sekunde und ruckelt.
@@ -983,19 +1080,14 @@ viewpoints:
     - desert_pyramid_map
     - abandoned_camp_map
     - warm_ocean_ruins_map
-  # Die Seite "Optionen" eines Punkts: Rechtsklick auf einen eigenen Punkt im Menü. Was der Besitzer dort darf, steht
-  # darunter. Löschen darf er immer - sonst käme er an seinem Limit (max-per-player) nie mehr an einen neuen Punkt;
-  # es fragt dort noch einmal nach.
+  # Die Seite "Optionen" eines Punkts: Rechtsklick auf einen eigenen Punkt im Menü. Dort kann der Besitzer ihn
+  # umbenennen (auch hier nur in einen Namen, den er noch nicht hat; Aufrufe, Likes und Teilen bleiben), ihm ein anderes
+  # Symbol geben (aus icons, wenn es mehr als eins gibt), ihn teilen oder öffentlich machen (mit sharing: true) und ihn
+  # löschen - das fragt dort noch einmal nach. Verschieben nur mit move unten.
   # Admins (camplugin.spotadmin) bekommen dieselbe Seite auf der Admin-Seite der Punkte, mit Rechtsklick (Linksklick
-  # bringt sie hin): Umbenennen, Symbol, Privat machen und Löschen dürfen sie dort immer - die Schalter unten gelten
-  # nur für die Besitzer. Der Besitzer erfährt, was ein Admin geändert hat.
+  # bringt sie hin): Umbenennen, Symbol, Privat machen und Löschen - move gilt nur für die Besitzer. Der Besitzer
+  # erfährt, was ein Admin geändert hat.
   options:
-    # Umbenennen - auch hier nur in einen Namen, den man noch nicht hat. Aufrufe, Likes und Teilen bleiben.
-    rename: true
-    # Ein anderes Symbol (aus icons).
-    icon: true
-    # Teilen oder öffentlich machen (die Seite, die früher der Rechtsklick öffnete). Nur mit sharing: true.
-    share: true
     # Den Punkt an die Stelle der Kamera verschieben, mit dem Blick und dem Aussehen (Zeit, Wetter, Nachtsicht) von
     # jetzt. Geht nur im Cam-Modus (Text: spot-move-cam-only). Name, Datum, Symbol, Aufrufe, Likes und Teilen bleiben.
     move: false
@@ -1142,12 +1234,11 @@ follow:
   #             Plugins, die Namen nur über Pakete setzen (z. B. TAB), sieht der Server nicht: dort above nehmen.
   #   above   = sein eigener Name bleibt, die Namen der Follower stehen darüber
   guide-name: replace
-  # Was die Follower eines Leaders ohne Cam-Modus von ihm sehen: seine Herzen, das Item in seiner Hand und das in
-  # seiner zweiten Hand. Setzt er einen Block, sinkt das Item bei ihnen kurz ab und kommt wieder hoch wie bei ihm,
-  # auch im Kreativmodus
+  # Was die Follower eines Leaders ohne Cam-Modus von ihm sehen: seine Herzen (mirror-health) und die Items in seinen
+  # beiden Händen (mirror-hands). Setzt er einen Block, sinkt das Item bei ihnen kurz ab und kommt wieder hoch wie bei
+  # ihm, auch im Kreativmodus
   mirror-health: true
-  mirror-main-hand: true
-  mirror-off-hand: true
+  mirror-hands: true
   # Ob sie alles von den Items in seinen Händen sehen: wie viele in einem Stapel sind (die Zahl in ihrer Hotbar und - im
   # Blick des Leaders - in dessen Hotbar), welche Verzauberungen sie haben (im Tooltip), wie abgenutzt sie sind (der
   # Balken unter dem Item, mit F3+H die Haltbarkeit im Tooltip) und die Namen, die er ihnen gegeben hat (z. B. am Amboss
@@ -1421,80 +1512,6 @@ cam-trail:
   # Nach wie vielen Tagen ein Flug gelöscht wird, gezählt ab seinem Ende (0 = nie, er bleibt für immer)
   keep-days: 30
 
-# Der Cam-Modus endet, wenn der Spieler eine Weile gar nichts tut: nicht fliegt, sich nicht umsieht und nicht
-# am Mausrad dreht. So steht kein Körper stundenlang herum, und der Akku läuft nicht leer, während niemand fliegt.
-# Beim Ende kommt afk-ended und der Ton sounds.end-forced.
-afk-end:
-  enabled: false
-  # Nach wie vielen Sekunden ohne etwas zu tun (mindestens 10)
-  seconds: 300
-  # Wann gewarnt wird: wenn so viel Prozent von seconds ohne etwas zu tun vergangen sind, 0 bis 99 (0 = keine Warnung).
-  # Bei seconds: 300 und 80 also nach 240 Sekunden, eine Minute vor dem Ende. Gewarnt wird einmal, mit dem Ton
-  # sounds.end-warning und einer Zeile in der Action-Bar (Text: end-warning-afk); tut er danach etwas, beginnt es von vorn.
-  warning-percent: 80
-
-# Warnung kurz vor dem Ende durch flight-limit (Zeitlimit oder Akku): ein Ton (sounds.end-warning)
-# und eine Zeile in der Action-Bar (Texte: end-warning-time-limit, end-warning-battery).
-# Wann afk-end warnt, steht dort unter warning-percent.
-end-warning:
-  # Bei wie vielen Sekunden Rest gewarnt wird, z. B. [60, 30, 10] ([] = keine Warnung)
-  # Nur, wenn die Zeit dort hinunter läuft: Wer mit 20 Sekunden Akku startet, bekommt die 30 nicht mehr.
-  seconds: [30, 10]
-
-# Alarm, wenn etwas dem Körper gefährlich wird: ein Ton (sounds.body-alarm) und eine Zeile in der Action-Bar
-# (Texte: body-alarm-mob, body-alarm-player). Jeder Mob und jeder Spieler löst ihn nur einmal aus, solange er bleibt.
-body-alarm:
-  # Mobs, die hinter dem Körper her sind. Das gibt es nur bei body.mob-target: vanilla oder custom,
-  # bei false greift kein Mob den Körper an, und es kommt kein Alarm.
-  mobs: true
-  # Andere Spieler, die dem Körper näher kommen als so viele Blöcke, z. B. 10 (0 = kein Alarm, höchstens 64).
-  # Nicht die im Cam-Modus, keine Zuschauer und keine, die der Spieler nicht sehen kann, z. B. durch Vanish.
-  player-radius: 0.0
-  # Sekunden zwischen zwei Alarmen
-  cooldown: 5
-
-# Anstupsen: Ein anderer Spieler klickt den Körper mit der rechten Maustaste an. Der Spieler im Cam-Modus hört dann
-# sounds.nudge und liest in der Action-Bar, wer an seinem Körper wartet (Text: nudge-received); wer anstupst, liest in
-# seiner, dass es angekommen ist (nudge-sent). Spieler im Cam-Modus stupsen nicht an, und wer für den Spieler im
-# Cam-Modus unsichtbar ist (z. B. durch Vanish), auch nicht. Ein Klick mit links bleibt ein Treffer auf den Körper.
-nudge:
-  enabled: true
-  # Sekunden, bis derselbe Spieler im Cam-Modus wieder angestupst werden kann, von wem auch immer (mindestens 1)
-  cooldown: 5
-
-# Wartezeit vor dem Start: Nach /cam beginnt der Cam-Modus erst nach seconds, wie ein Teleport mit Wartezeit
-# auf vielen Servern. So lange muss der Spieler stehen bleiben (umsehen darf er sich) und darf keinen Schaden
-# nehmen - so flüchtet niemand mitten aus einem Kampf in den Cam-Modus.
-# Die Action-Bar zählt die Sekunden herunter (Text: start-delay-countdown), jede mit dem Ton sounds.start-delay.
-# Abgebrochen wird der Start, wenn er sich bewegt (start-delay-moved), Schaden nimmt (start-delay-damaged) oder
-# /cam noch einmal eingibt (start-delay-cancelled). Wer im Wasser treibt oder fällt, bewegt sich auch.
-# Ob er starten darf (cam-ban, Wartezeit, Akku, cam-area, cam-safety ...), wird vorher und am Ende noch einmal
-# geprüft. start-cost wird vorher nur nachgesehen und erst bezahlt, wenn der Cam-Modus wirklich beginnt.
-start-delay:
-  enabled: false
-  # Wie lange, in Sekunden (1 bis 60)
-  seconds: 3
-
-# Kein Cam-Modus direkt nach erlittenem Schaden (und mit nearby-radius nicht neben einem anderen Spieler)
-cam-safety:
-  # Wartezeit nach dem letzten Schaden in Sekunden (0 = keine)
-  delay: 5
-  # Auch nach ausgeteiltem Schaden warten (so lange wie delay), damit niemand mitten im Kampf in den Cam-Modus flüchtet.
-  # Pfeile, Dreizacke und andere Geschosse des Spielers zählen mit; Rüstungsständer und Mannequins zählen nie.
-  after-attack:
-    # Nach einem Treffer auf einen anderen Spieler (auch auf seinen Körper im Cam-Modus)
-    players: false
-    # Nach einem Treffer auf einen feindlichen Mob, z. B. Zombie, Skelett, Creeper, Piglin
-    mobs: false
-    # Nach einem Treffer auf etwas Friedliches: Tiere, Dorfbewohner, Golems und NPCs anderer Plugins (z. B. Citizens)
-    friendly: false
-  # Kampfsperre nach Nähe: kein Start, solange ein anderer Spieler näher ist als so viele Blöcke, z. B. 16
-  # (0 = keine Sperre, höchstens 64) - so flüchtet niemand in den Cam-Modus, wenn ein Gegner neben ihm steht, auch
-  # bevor der erste Schlag gefallen ist. Die Meldung sagt, von wem man wie weit weg muss und wie viele Blöcke noch
-  # fehlen (Text: cam-nearby-player). Es zählen keine Spieler im Cam-Modus, keine Zuschauer, keine NPCs anderer
-  # Plugins (z. B. Citizens) und keine, die der Spieler nicht sehen kann (z. B. durch Vanish).
-  nearby-radius: 0.0
-
 # Wo der Cam-Modus erlaubt ist
 cam-area:
   # Wie streng:
@@ -1588,31 +1605,3 @@ cam-commands:
     - claim
     - plot claim
     - plot auto
-
-# Treffer auf den Körper an den Spieler weitergeben
-mirror-damage:
-  # Schaden für den Spieler:
-  #   mirror = wie der echte Treffer
-  #   custom = fester Wert (custom-damage-hearts)
-  #   false  = kein Schaden
-  damage-mode: mirror
-
-  # Schaden in Herzen für custom, plus Bonus durch Schärfe/Stärke (0 = gar kein Schaden)
-  custom-damage-hearts: 0.5
-
-  # Ob Rüstung, Schutz-Verzauberungen und Effekte den Schaden mindern:
-  #   true  = ja, wie bei einem echten Treffer
-  #   false = nein, voller Schaden wie ohne Rüstung
-  damage-counts-armor: true
-
-  # Abnutzung der Rüstung des Spielers (Haltbarkeit/Unbreaking senkt sie wie in Vanilla):
-  #   mirror = wie beim echten Treffer
-  #   custom = feste Punkte (custom-armor-damage)
-  #   false  = keine Abnutzung
-  damage-armor-mode: mirror
-
-  # Haltbarkeitspunkte pro Treffer für custom (0 = keine)
-  custom-armor-damage: 1
-
-  # Rückstoß für den Spieler, unabhängig vom Schaden
-  knockback: true

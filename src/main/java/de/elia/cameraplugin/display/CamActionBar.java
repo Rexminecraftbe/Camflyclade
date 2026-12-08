@@ -28,7 +28,7 @@ import java.util.UUID;
  *
  * <p>While camera mode runs it says either that camera mode is on, or - with
  * {@code display: distance} - how far away the body is and which way it lies.
- * The latter starts with the first for {@code on-duration} as well, so that the
+ * The latter starts with the first for {@code on-seconds} as well, so that the
  * player is told camera mode has started at all - and how to end it: with the
  * key of {@code exit-key} while it is on, and with {@code /cam}. With
  * {@code display: start-only} that start is all there is.</p>
@@ -141,7 +141,7 @@ public final class CamActionBar implements PluginPart {
                 long now = ticks;
                 ticks += interval;
                 if (startOnly && now > 0 && now + TEXT_INTERVAL > onTicks) {
-                    // The line sent last stands until on-duration is over,
+                    // The line sent last stands until on-seconds is over,
                     // and then the client lets it fade by itself.
                     this.cancel();
                     actionBarTasks.remove(player.getUniqueId(), this);
@@ -155,7 +155,7 @@ public final class CamActionBar implements PluginPart {
                     line = onLine(player);
                 } else if (onText && now < onTicks) {
                     // Sent again before the client lets it fade, as long as
-                    // on-duration asks for it.
+                    // on-seconds asks for it.
                     line = now % TEXT_INTERVAL == 0 ? onLine(player) : null;
                 } else {
                     String text = distanceLine(player);

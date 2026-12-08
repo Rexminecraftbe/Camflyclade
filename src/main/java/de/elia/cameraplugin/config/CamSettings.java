@@ -9,6 +9,7 @@ import de.elia.cameraplugin.command.CamCommandFilter;
 import de.elia.cameraplugin.command.CommandMode;
 import de.elia.cameraplugin.cost.StartCostSettings;
 import de.elia.cameraplugin.display.ActionBarSettings;
+import de.elia.cameraplugin.fire.CamFireGuard;
 import de.elia.cameraplugin.display.ParticleSettings;
 import de.elia.cameraplugin.list.ListAccess;
 import de.elia.cameraplugin.menu.MenuSettings;
@@ -108,6 +109,34 @@ public final class CamSettings {
 
 
 
+    /** Whether the speed a player last flew at is kept for his next flight. */
+    public static final String REMEMBER_FLIGHT_SPEED = "flight-speed.remember";
+
+    /**
+     * Where {@link #REMEMBER_FLIGHT_SPEED} stood before, the only switch of a
+     * section of its own. The update of the file moves it; only a file it
+     * could not change still has it there, and is read as it was written.
+     */
+    public static final String OLD_REMEMBER_FLIGHT_SPEED = "player-settings.flight-speed";
+
+    /** How many seconds before {@code afk-end} ends camera mode the warning comes. */
+    public static final String AFK_WARNING = "afk-end.warning-seconds";
+
+    /**
+     * What {@link #AFK_WARNING} was before: the warning after so much of
+     * {@code afk-end.seconds}, in percent, where the warning before the end of
+     * a time limit counts in seconds. The update of the file turns it into
+     * seconds; only a file it could not change still has it, and is read as
+     * it was written.
+     */
+    public static final String OLD_AFK_WARNING = "afk-end.warning-percent";
+
+    /** What {@link #OLD_AFK_WARNING} said without a value of its own. */
+    public static final int OLD_AFK_WARNING_DEFAULT = 80;
+
+    /** The longest {@code afk-end.seconds} out of the box, which a file without it has. */
+    public static final int AFK_END_DEFAULT = 300;
+
     /** The section of {@code /cam follow}. */
     public static final String FOLLOW_SECTION = "follow";
 
@@ -136,6 +165,8 @@ public final class CamSettings {
             // A storage of a section's own, apart from the one at the top, see SettingValues#storage.
             "player-settings.storage", "battery.storage", "resume-command.storage", "viewpoints.storage",
             "cam-trail.storage", "cooldown.storage", "time-limit.storage",
+            // The fifth tidying up: renamed and merged, still read in a file the update could not change.
+            CamFireGuard.OLD_SWITCH, OLD_REMEMBER_FLIGHT_SPEED, OLD_AFK_WARNING, ActionBarSettings.OLD_ON_DURATION,
             // The old names of keys that were moved or renamed, read as long as the new ones are missing.
             "time-limit.cooldowns-enabled", "time-limit.cooldown-seconds", "time-limit.show-bossbar-cooldown",
             "camera-mode.distance-warning-cooldown", "camera-mode.player_visibility_mode",
@@ -156,6 +187,9 @@ public final class CamSettings {
         keys.addAll(CamAreaRules.OLD_SWITCHES);
         for (String sound : SoundSettings.SOUNDS) {
             keys.add(SoundSettings.SECTION + "." + sound + "." + CamSound.OLD_SWITCH);
+        }
+        for (String hand : FollowSettings.OLD_HAND_SWITCHES) {
+            keys.add(FOLLOW_SECTION + "." + hand);
         }
         return Set.copyOf(keys);
     }
@@ -212,8 +246,8 @@ public final class CamSettings {
     private boolean afkEndEnabled;
     /** How long that while is, in seconds, {@code afk-end.seconds}. */
     private int afkEndSeconds;
-    /** After how much of that while the warning comes, in percent, 0 for none, {@code afk-end.warning-percent}. */
-    private int afkWarningPercent;
+    /** How many seconds before the end of that while the warning comes, 0 for none, {@code afk-end.warning-seconds}. */
+    private int afkWarningSeconds;
 
     /** Whether {@code /cam back} takes the camera back to its body, {@code back-command.enabled}. */
     private boolean backCommandEnabled;
@@ -224,8 +258,8 @@ public final class CamSettings {
 
     /** Where the settings players pick for themselves are kept, {@code storage}. */
     private StorageMode playerSettingsStorage;
-    /** Whether the speed he last flew at is kept, {@code player-settings.flight-speed}. */
-    private boolean playerSettingsFlightSpeed;
+    /** Whether the speed he last flew at is kept, {@code flight-speed.remember}. */
+    private boolean rememberFlightSpeed;
 
     /** Whether players far away are hidden from a camera player, {@code anti-scouting.enabled}. */
     private boolean antiScoutingEnabled;
@@ -381,7 +415,7 @@ public final class CamSettings {
         camBanEnabled = config.getBoolean("cam-ban.enabled", true);
         afkEndEnabled = config.getBoolean("afk-end.enabled", false);
         afkEndSeconds = config.getInt("afk-end.seconds", 300, MIN_AFK_SECONDS);
-        afkWarningPercent = config.getInt("afk-end.warning-percent", 80, 0, 99);
+        afkWarningSeconds = readAfkWarning(config, afkEndSeconds);
         backCommandEnabled = config.getBoolean("back-command.enabled", true);
         spots = new SpotSettings(config);
         follow = new FollowSettings(config, camTimeEnabled, camWeatherEnabled);
@@ -389,7 +423,7 @@ public final class CamSettings {
         webMap = new WebMapSettings(config, spots.sharing());
         resume = new ResumeSettings(config, camTimeEnabled, camWeatherEnabled, nightVisionPlayerChoice);
         playerSettingsStorage = SettingValues.storage(config, "player-settings.storage");
-        playerSettingsFlightSpeed = config.getBoolean("player-settings.flight-speed", true);
+        rememberFlightSpeed = config.getBoolean(config.renamed(REMEMBER_FLIGHT_SPEED, OLD_REMEMBER_FLIGHT_SPEED), true);
         antiScoutingEnabled = config.getBoolean("anti-scouting.enabled", false);
         antiScoutingRadius = config.getDouble("anti-scouting.radius", 32.0, 0.0, MAX_SCOUT_RADIUS);
         antiScoutingFrom = config.getChoice("anti-scouting.measured-from", "body", "body", "camera")
@@ -622,8 +656,37 @@ public final class CamSettings {
         return afkEndSeconds;
     }
 
-    public int getAfkWarningPercent() {
-        return afkWarningPercent;
+    /** How many seconds before the end of {@code afk-end} the warning comes, 0 for none. */
+    public int getAfkWarningSeconds() {
+        return afkWarningSeconds;
+    }
+
+    /**
+     * Reads {@code afk-end.warning-seconds}: at most a second short of
+     * {@code afk-end.seconds}, so that the warning comes after he stopped
+     * doing anything, not with it. A file that still has the percent of
+     * before is read as it was written.
+     */
+    private static int readAfkWarning(ConfigReader config, int afkSeconds) {
+        int most = afkSeconds - 1;
+        if (!config.isSet(AFK_WARNING) && config.isSet(OLD_AFK_WARNING)) {
+            return afkWarningBefore(afkSeconds, config.getInt(OLD_AFK_WARNING, OLD_AFK_WARNING_DEFAULT, 0, 99));
+        }
+        return config.getInt(AFK_WARNING, Math.min(60, most), 0, most);
+    }
+
+    /**
+     * The seconds before the end of {@code afk-end} at which the warning came
+     * after {@code percent} of {@code afkSeconds}, as {@code warning-percent}
+     * had it; 0 for none, as 0 percent was.
+     */
+    public static int afkWarningBefore(int afkSeconds, int percent) {
+        if (percent <= 0) {
+            return 0;
+        }
+        int seconds = Math.max(afkSeconds, MIN_AFK_SECONDS);
+        int warnedAfter = (int) ((long) seconds * Math.min(percent, 99) / 100L);
+        return Math.max(1, Math.min(seconds - 1, seconds - warnedAfter));
     }
 
     // ------------------------------------------------------------- back-command
@@ -638,8 +701,9 @@ public final class CamSettings {
         return playerSettingsStorage;
     }
 
-    public boolean isPlayerSettingsFlightSpeed() {
-        return playerSettingsFlightSpeed;
+    /** Whether the speed a player last flew at is kept for his next flight, {@code flight-speed.remember}. */
+    public boolean isFlightSpeedRemembered() {
+        return rememberFlightSpeed;
     }
 
     public boolean isAntiScoutingEnabled() {

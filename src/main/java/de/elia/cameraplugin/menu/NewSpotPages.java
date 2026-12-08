@@ -302,17 +302,15 @@ final class NewSpotPages {
         Material icon = CamSpots.iconOf(spot, Material.FILLED_MAP);
         menu.put(page, 4, item(icon, messages.getMessage("menu-spot").replace("{spot}", spot.name()), lore), NOTHING);
         List<RowButton> row = new ArrayList<>();
-        if (admin || settings.spots().optionRename()) {
-            row.add(new RowButton(item(Material.NAME_TAG, messages.getMessage("menu-spot-options-rename"),
-                    lines(messages.getMessage("menu-spot-options-rename-lore"))),
-                    click -> menu.act(player, () -> menu.questions.ask(player, "menu-spot-rename", typed -> {
-                        Spot renamed = admin ? moderation.rename(player, owner, ownerName, spot, typed)
-                                : spots.renameOwn(player, key, typed);
-                        openSpotOptions(player, owner, ownerName, renamed != null ? renamed.key() : key, admin,
-                                false);
-                    }, again, "{spot}", spot.name()))));
-        }
-        if ((admin || settings.spots().optionIcon()) && spots.icons().size() > 1) {
+        row.add(new RowButton(item(Material.NAME_TAG, messages.getMessage("menu-spot-options-rename"),
+                lines(messages.getMessage("menu-spot-options-rename-lore"))),
+                click -> menu.act(player, () -> menu.questions.ask(player, "menu-spot-rename", typed -> {
+                    Spot renamed = admin ? moderation.rename(player, owner, ownerName, spot, typed)
+                            : spots.renameOwn(player, key, typed);
+                    openSpotOptions(player, owner, ownerName, renamed != null ? renamed.key() : key, admin,
+                            false);
+                }, again, "{spot}", spot.name()))));
+        if (spots.icons().size() > 1) {
             // A frame, not the icon itself: that one is the spot on top.
             row.add(new RowButton(item(Material.ITEM_FRAME, messages.getMessage("menu-spot-options-icon"),
                     lines(messages.getMessage("menu-spot-options-icon-lore").replace("{icon}",
@@ -327,7 +325,7 @@ final class NewSpotPages {
                         again.run();
                     }, again))));
         }
-        if (!admin && settings.spots().optionShare()) {
+        if (!admin && settings.spots().sharing()) {
             row.add(new RowButton(item(Material.GLOBE_BANNER_PATTERN, messages.getMessage("menu-spot-options-share"),
                     lines(messages.getMessage("menu-spot-options-share-lore"))),
                     click -> menu.later(() -> menu.spotPages.openShare(player, key, 0))));

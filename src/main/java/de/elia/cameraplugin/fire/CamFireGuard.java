@@ -17,10 +17,28 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.util.*;
 
 /**
- * Simplified fire protection used for the camera mode. It hides nearby fire
- * blocks from the player and prevents burning while camera mode is active.
+ * Fire in camera mode, the section {@code fireguard}: the camera player does
+ * not burn, {@code hide-burning}, and the fire right around him is hidden from
+ * him, {@code hide-fire}. Each holds on its own.
+ *
+ * <p>Neither is about damage: whatever would hurt a camera player is turned
+ * away anyway, see {@link de.elia.cameraplugin.mirrordamage.DamageMirror#onPlayerDamage},
+ * and at the end he burns for as long as he did at the start, see
+ * {@code CameraMode}. A camera that burns only shows it: flames on his
+ * screen, and on him for everybody who sees him - also while he is invisible.</p>
  */
 public class CamFireGuard implements Listener, PluginPart {
+
+    /** Whether the camera player burns not, {@code fireguard.hide-burning}. */
+    public static final String HIDE_BURNING = "fireguard.hide-burning";
+
+    /**
+     * What {@link #HIDE_BURNING} was called before: the switch of the whole
+     * guard, which took the hiding of the fire around him with it. The update
+     * of the file renames it; only a file it could not change still has it,
+     * and is read as it was written.
+     */
+    public static final String OLD_SWITCH = "fireguard.enabled";
 
     /** How often the player is checked for fire on him and around him, in ticks. */
     private static final long TICK_INTERVAL = 10L;
@@ -41,8 +59,9 @@ public class CamFireGuard implements Listener, PluginPart {
     /** The tick of each camera mode, which the watching here runs on. */
     private final SessionTicker sessions;
 
-    // configuration values
-    private boolean enabled;
+    /** Whether the camera player burns not, {@code fireguard.hide-burning}. */
+    private boolean hideBurning;
+    /** Whether the fire right around him is hidden from him, {@code fireguard.hide-fire}. */
     private boolean hideFire;
 
     private final Map<UUID, SessionTask> tasks = new HashMap<>();
@@ -55,12 +74,17 @@ public class CamFireGuard implements Listener, PluginPart {
     }
 
     public void loadConfig(ConfigReader config) {
-        enabled = config.getBoolean("fireguard.enabled", true);
+        String burning = config.renamed(HIDE_BURNING, OLD_SWITCH);
+        hideBurning = config.getBoolean(burning, true);
         hideFire = config.getBoolean("fireguard.hide-fire", true);
+        // Under its old name the switch held the whole guard: off, no fire was hidden either.
+        if (burning.equals(OLD_SWITCH) && !hideBurning) {
+            hideFire = false;
+        }
     }
 
     public void startFor(Player player) {
-        if (!enabled || tasks.containsKey(player.getUniqueId())) return;
+        if ((!hideBurning && !hideFire) || tasks.containsKey(player.getUniqueId())) return;
 
         hiddenMap.put(player.getUniqueId(), new HashSet<>());
         SessionTask task = new SessionTask() {
@@ -73,7 +97,7 @@ public class CamFireGuard implements Listener, PluginPart {
                 if (hideFire) {
                     updateHiddenFire(player);
                 }
-                if (player.getFireTicks() > 0) {
+                if (hideBurning && player.getFireTicks() > 0) {
                     player.setFireTicks(0);
                 }
             }
@@ -136,7 +160,7 @@ public class CamFireGuard implements Listener, PluginPart {
     }
 
     private void hideFireForBlock(Block block) {
-        if (!enabled || !hideFire) return;
+        if (!hideFire) return;
         for (UUID id : tasks.keySet()) {
             Player p = plugin.getServer().getPlayer(id);
             if (p == null) continue;
@@ -174,7 +198,7 @@ public class CamFireGuard implements Listener, PluginPart {
     @EventHandler(ignoreCancelled = true)
     public void onEntityCombust(EntityCombustEvent event) {
         if (event.getEntity() instanceof Player player) {
-            if (tasks.containsKey(player.getUniqueId())) {
+            if (hideBurning && tasks.containsKey(player.getUniqueId())) {
                 event.setCancelled(true);
                 player.setFireTicks(0);
             }

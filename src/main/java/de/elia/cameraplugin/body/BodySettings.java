@@ -14,8 +14,16 @@ import java.util.Locale;
 public final class BodySettings {
 
     /**
-     * Smallest threshold that is accepted for {@code body.move-threshold}, in
-     * blocks. Anything below is raised to this value.
+     * How far the body may be moved, in blocks, before camera mode ends. A
+     * setting once, {@code body.move-threshold}, which nobody had reason to
+     * change; the update of the file takes it out.
+     */
+    private static final double MOVE_THRESHOLD = 0.05;
+
+    /**
+     * A distance too small to see, in blocks: a name, or an entity that is
+     * held at the body, that is off its spot by no more than this is left
+     * where it is.
      */
     public static final double MIN_MOVE_THRESHOLD = 0.01;
 
@@ -46,8 +54,6 @@ public final class BodySettings {
     private boolean bodyOnLocatorBar;
     private BodyType bodyType;
     private MovementSensitivity movementSensitivity;
-    /** {@code body.move-threshold} squared, so the square root can be skipped. */
-    private double moveThresholdSquared;
     /** Which range decides whether a mob notices the body. */
     private MobTargetMode mobTargetMode;
     /** The range of the mode {@code custom}, in blocks. */
@@ -78,8 +84,6 @@ public final class BodySettings {
                         MovementSensitivity.NORMAL.getConfigName(), MovementSensitivity.oldValues(),
                         MovementSensitivity.configNames()))
                 .forBody(bodyType.isMannequinBody(bodyVisible));
-        double moveThreshold = config.getDouble("body.move-threshold", 0.05, MIN_MOVE_THRESHOLD);
-        moveThresholdSquared = moveThreshold * moveThreshold;
         String mobTarget = config.getChoice("body.mob-target", "false", "vanilla", "custom", "false")
                 .toLowerCase(Locale.ROOT);
         mobTargetMode = switch (mobTarget) {
@@ -154,8 +158,9 @@ public final class BodySettings {
         return movementSensitivity;
     }
 
+    /** {@link #MOVE_THRESHOLD} squared, so the square root can be skipped. */
     public double moveThresholdSquared() {
-        return moveThresholdSquared;
+        return MOVE_THRESHOLD * MOVE_THRESHOLD;
     }
 
     public MobTargetMode mobTargetMode() {
