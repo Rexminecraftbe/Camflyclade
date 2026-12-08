@@ -191,6 +191,10 @@ public final class CamSettings {
         for (String hand : FollowSettings.OLD_HAND_SWITCHES) {
             keys.add(FOLLOW_SECTION + "." + hand);
         }
+        for (String guide : FollowSettings.OLD_GUIDE_SWITCHES) {
+            keys.add(FOLLOW_SECTION + "." + guide);
+        }
+        keys.addAll(ResumeSettings.OLD_LOOK_SWITCHES);
         return Set.copyOf(keys);
     }
 

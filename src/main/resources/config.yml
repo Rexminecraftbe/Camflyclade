@@ -948,18 +948,16 @@ back-command:
 # sich selbst eingestellt hatte, oder die eines Aussichtspunkts oder des Leaders, dem man folgte (nie die Zeit und das
 # Wetter der Welt). /cam resume (auch der Knopf im Menü) stellt sie wieder ein, wie ein Aussichtspunkt es tut: Sie
 # gelten statt der eigenen, bis die Kamera woanders hingesetzt wird oder man selbst etwas einstellt; was der Flug nicht
-# hatte, ist die eigene Einstellung. Welche davon, sagen time, weather und night-vision unten.
+# hatte, ist die eigene Einstellung. Ob überhaupt, sagt look unten.
 # Gemerkt wird das Ende nach storage (ganz oben): in plugins/CamFly/playerdata/stats/<UUID>.yml, oder nur im
 # Arbeitsspeicher, dann ist es nach einem Neustart weg.
 # Ton: sounds.spot, Texte: resume-...
 resume-command:
   enabled: true
-  # Ob /cam resume die Tageszeit des letzten Flugs wieder einstellt (nur mit cam-time.enabled)
-  time: true
-  # Ob es das Wetter des letzten Flugs wieder einstellt (nur mit cam-weather.enabled)
-  weather: true
-  # Ob es die Nachtsicht des letzten Flugs wieder einstellt (nur mit night-vision.player-choice)
-  night-vision: true
+  # Ob /cam resume Tageszeit, Wetter und Nachtsicht des letzten Flugs wieder einstellt - jedes nur, solange es selbst
+  # an ist: die Zeit mit cam-time.enabled, das Wetter mit cam-weather.enabled, die Nachtsicht mit
+  # night-vision.player-choice
+  look: true
 
 # Aussichtspunkte: Stellen mit Blickrichtung, an die die Kamera springt - für einen Bau, den man sich immer wieder von
 # derselben Stelle aus ansieht.
@@ -1180,7 +1178,7 @@ web-map:
 # ihren eigenen Frost.
 # Mit guide-view sieht ein Follower durch seine Augen: Die Herzen dort zeichnet das Spiel selbst - und den Hunger
 # dabei immer voll, den schickt das Spiel von niemandem an andere.
-# Tageszeit, Wetter und Nachtsicht (guide-time, guide-weather, guide-night-vision): Ein Follower sieht die des Leaders
+# Tageszeit, Wetter und Nachtsicht (guide-look): Ein Follower sieht die des Leaders
 # statt seiner eigenen - ist der Leader im Cam-Modus, die, die er dort hat (die er sich mit /cam time, /cam weather und
 # /cam nightvision eingestellt hat, oder die eines Aussichtspunkts, an dem er gerade ist); ist er nicht im Cam-Modus
 # (lead-without-cam), die Zeit und das Wetter der Welt und keine Nachtsicht - mehr sieht der Leader dann auch nicht.
@@ -1272,13 +1270,10 @@ follow:
   # (invite-cooldown-seconds) und wer nicht folgen darf. Für jeden gilt dasselbe wie bei einer einzelnen Einladung
   # (Texte: tour-invited-all, tour-invite-all-none)
   invite-all: true
-  # Ob ein Follower die Tageszeit des Leaders sieht statt seiner eigenen (siehe oben, nur mit cam-time.enabled)
-  guide-time: true
-  # Ob er das Wetter des Leaders sieht (nur mit cam-weather.enabled)
-  guide-weather: true
-  # Ob er die Nachtsicht des Leaders hat: die, die für den Leader im Cam-Modus gilt - seine eigene Wahl oder sonst
-  # night-vision.mode -, und keine, solange der Leader nicht im Cam-Modus ist
-  guide-night-vision: true
+  # Ob ein Follower Tageszeit, Wetter und Nachtsicht des Leaders hat statt seiner eigenen (siehe oben) - die Zeit nur
+  # mit cam-time.enabled, das Wetter nur mit cam-weather.enabled. Die Nachtsicht ist die, die für den Leader im
+  # Cam-Modus gilt - seine eigene Wahl oder sonst night-vision.mode -, und keine, solange er nicht im Cam-Modus ist
+  guide-look: true
 
 # /cam photo: der Foto-Modus, an und wieder aus, nur im Cam-Modus. Für Bilder und Videos der eigenen Bauten blendet er
 # nur für den Spieler selbst aus, was im Bild stört - alle anderen sehen weiter alles wie vorher, und an der Welt ändert

@@ -92,7 +92,7 @@ import java.util.UUID;
  * seen at his own camera again, with his own name.</p>
  *
  * <p>What a guest sees of the sky is the guide's: with
- * {@code follow.guide-time}, {@code -weather} and {@code -night-vision}, the
+ * {@code follow.guide-look}, the
  * time of day, the weather and the night vision the guide has in camera mode
  * stand in for his own, see {@link TourFollowing#takeLook}; while the guide leads out of
  * camera mode, the time and weather of the world and no night vision - the

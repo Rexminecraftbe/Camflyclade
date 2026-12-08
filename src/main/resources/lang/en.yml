@@ -574,7 +574,7 @@ messages:
   menu-nightvision-on: "always"
   menu-nightvision-reset: "server default ({mode})"
   # Under the buttons of the time, the weather and the night vision while the leader one follows shows his in their
-  # place (follow.guide-time, -weather, -night-vision): what one picks there holds once one stops following.
+  # place (follow.guide-look): what one picks there holds once one stops following.
   menu-own-later: "&6Following: you see the leader's.\n&6Yours applies afterwards."
   menu-off: "&c/cam menu is switched off."
   menu-offer: "&e{spot} &7({owner})"

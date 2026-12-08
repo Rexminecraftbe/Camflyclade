@@ -11,6 +11,7 @@ import de.elia.cameraplugin.display.ParticleSettings;
 import de.elia.cameraplugin.fire.CamFireGuard;
 import de.elia.cameraplugin.menu.AdminButton;
 import de.elia.cameraplugin.menu.MenuButton;
+import de.elia.cameraplugin.resume.ResumeSettings;
 import de.elia.cameraplugin.session.CameraModeSettings;
 import de.elia.cameraplugin.sound.CamSound;
 import de.elia.cameraplugin.sound.SoundSettings;
@@ -333,7 +334,7 @@ final class ConfigMigrations {
 
     /**
      * The fifth tidying up: names that say what a key does, one switch where
-     * two said one thing, the units of the rest of the file, and switches
+     * several said one thing, the units of the rest of the file, and switches
      * that only hid a button or that nobody had reason to change.
      */
     private static void plainer(ConfigUpdater file) {
@@ -350,21 +351,12 @@ final class ConfigMigrations {
         // The only switch of player-settings went to the speed it is about.
         // A storage of its own stays there, see SettingValues#storage.
         file.move(CamSettings.OLD_REMEMBER_FLIGHT_SPEED, CamSettings.REMEMBER_FLIGHT_SPEED);
-        // One switch for both hands of the leader. On only where both were:
-        // each shows something of what he holds, and the one switch shows both.
-        boolean anyHand = false;
-        boolean bothHands = true;
-        for (String hand : FollowSettings.OLD_HAND_SWITCHES) {
-            String path = CamSettings.FOLLOW_SECTION + "." + hand;
-            anyHand |= file.has(path);
-            bothHands &= !isFalse(file.value(path));
-        }
-        if (anyHand && !bothHands && !file.has(MIRROR_HANDS)) {
-            setOrAdd(file, MIRROR_HANDS, "false");
-        }
-        for (String hand : FollowSettings.OLD_HAND_SWITCHES) {
-            file.remove(CamSettings.FOLLOW_SECTION + "." + hand);
-        }
+        // One switch for both hands of the leader, and one each for the time
+        // of day, the weather and the night vision that /cam resume brings
+        // back and that a follower gets from the leader.
+        merge(file, inFollow(FollowSettings.OLD_HAND_SWITCHES), MIRROR_HANDS);
+        merge(file, inFollow(FollowSettings.OLD_GUIDE_SWITCHES), GUIDE_LOOK);
+        merge(file, ResumeSettings.OLD_LOOK_SWITCHES, ResumeSettings.LOOK);
         // The start line of the action bar in seconds like every other time, where it was in ticks.
         if (file.has(ActionBarSettings.OLD_ON_DURATION) && !file.has(ActionBarSettings.ON_SECONDS)) {
             String seconds = ticksToSeconds(file.value(ActionBarSettings.OLD_ON_DURATION));
@@ -386,6 +378,32 @@ final class ConfigMigrations {
                     String.valueOf(CamSettings.afkWarningBefore(seconds, Math.max(0, percent))));
         }
         file.remove(CamSettings.OLD_AFK_WARNING);
+    }
+
+    /**
+     * Puts one switch in the place of several that each showed a part of the
+     * same: on only where all of them were, as no part is shown that was
+     * off - which takes the parts that were on with it. Where the file has
+     * the new one already, the old ones only go.
+     */
+    private static void merge(ConfigUpdater file, List<String> oldSwitches, String newSwitch) {
+        boolean any = false;
+        boolean all = true;
+        for (String old : oldSwitches) {
+            any |= file.has(old);
+            all &= !isFalse(file.value(old));
+        }
+        if (any && !all && !file.has(newSwitch)) {
+            setOrAdd(file, newSwitch, "false");
+        }
+        for (String old : oldSwitches) {
+            file.remove(old);
+        }
+    }
+
+    /** The keys of the section {@code follow} with these names. */
+    private static List<String> inFollow(List<String> names) {
+        return names.stream().map(name -> CamSettings.FOLLOW_SECTION + "." + name).toList();
     }
 
     /**
@@ -547,6 +565,7 @@ final class ConfigMigrations {
 
     private static final String AFK_SECONDS = "afk-end.seconds";
     private static final String MIRROR_HANDS = "follow.mirror-hands";
+    private static final String GUIDE_LOOK = "follow.guide-look";
     private static final String NEARBY_RADIUS = "cam-safety.nearby-radius";
     private static final String PLAYER_RADIUS = "body-alarm.player-radius";
     private static final String MOB_TARGET = "body.mob-target";

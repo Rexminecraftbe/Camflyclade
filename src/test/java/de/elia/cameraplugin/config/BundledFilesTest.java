@@ -5,8 +5,10 @@ import de.elia.cameraplugin.display.ActionBarSettings;
 import de.elia.cameraplugin.fire.CamFireGuard;
 import de.elia.cameraplugin.menu.AdminButton;
 import de.elia.cameraplugin.menu.MenuButton;
+import de.elia.cameraplugin.resume.ResumeSettings;
 import de.elia.cameraplugin.session.CameraModeSettings;
 import de.elia.cameraplugin.sound.SoundSettings;
+import de.elia.cameraplugin.tour.FollowSettings;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
@@ -173,7 +175,8 @@ class BundledFilesTest {
         // The four switches of the items of the leader were all off, which the one that took their place is
         // anyway. Around them what the fifth tidying up writes anew.
         assertEquals(List.of("action-bar.on-seconds", "afk-end.warning-seconds", SettingValues.STORAGE,
-                "follow.mirror-hands", "follow.mirror-item-details"), result.added());
+                ResumeSettings.LOOK, "follow.mirror-hands", "follow.mirror-item-details", "follow.guide-look"),
+                result.added());
         assertTrue(result.removed().containsAll(List.of("crash-protection", "action-bar.off-duration",
                 "viewpoints.create-page", "viewpoints.options.enabled", "portals.forget-radius",
                 "cam-area.warning-cooldown", "time-limit.storage", "viewpoints.storage")), result.removed().toString());
@@ -266,8 +269,8 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(List.of("action-bar.on-seconds", "afk-end.warning-seconds", "follow.mirror-hands",
-                "follow.mirror-item-details"), result.added());
+        assertEquals(List.of("action-bar.on-seconds", "afk-end.warning-seconds", ResumeSettings.LOOK,
+                "follow.mirror-hands", "follow.mirror-item-details", "follow.guide-look"), result.added());
         assertTrue(result.removed().containsAll(List.of("exit-click-guard.seconds", "web-map.bluemap",
                 "web-map.dynmap", "web-map.squaremap", "bedrock.map-icons", "body.mob-target-heads", "menu.ban-shift-step",
                 "signal.levels", "camera-mode.max-distance-enabled", "camera-mode.name.color", "body.name.color",
@@ -765,7 +768,9 @@ class BundledFilesTest {
      * The config file as the jar had it before the fifth tidying up, which
      * gave {@code fireguard.enabled} a name that says what it does, moved the
      * one switch of {@code player-settings} to the flight speed, made one
-     * switch of the two hands of the leader, gave the start line of the action
+     * switch of the two hands of the leader and one each of the three for the
+     * time of day, the weather and the night vision of {@code /cam resume}
+     * and of the leader, gave the start line of the action
      * bar and the warning of {@code afk-end} in seconds, and fixed the
      * switches that only hid a button and the distance the body may be moved.
      */
@@ -774,7 +779,9 @@ class BundledFilesTest {
     /** What the fifth tidying up takes out of a file as the jar had it, in this order. */
     private static final List<String> FIFTH_TIDY_UP_REMOVED = List.of("viewpoints.options.rename",
             "viewpoints.options.icon", "viewpoints.options.share", "body.move-threshold", "follow.mirror-main-hand",
-            "follow.mirror-off-hand", "action-bar.on-duration", "afk-end.warning-percent");
+            "follow.mirror-off-hand", "follow.guide-time", "follow.guide-weather", "follow.guide-night-vision",
+            "resume-command.time", "resume-command.weather", "resume-command.night-vision", "action-bar.on-duration",
+            "afk-end.warning-percent");
 
     /** What it moves to another name or place, with the value as it was. */
     private static final Map<String, String> FIFTH_TIDY_UP_RENAMED = Map.of(
@@ -783,10 +790,10 @@ class BundledFilesTest {
 
     /**
      * What it writes in such a file under a new name, in this order: the two
-     * times in seconds, and the one switch of both hands.
+     * times in seconds, and the one switch each in place of several.
      */
     private static final List<String> FIFTH_TIDY_UP_ADDED = List.of("action-bar.on-seconds",
-            "afk-end.warning-seconds", "follow.mirror-hands");
+            "afk-end.warning-seconds", ResumeSettings.LOOK, "follow.mirror-hands", "follow.guide-look");
 
     /** What the third and the fifth tidying up rename in a file from before both. */
     private static Map<String, String> renamedInThirdAndFifth() {
@@ -866,6 +873,29 @@ class BundledFilesTest {
         assertFalse(actual.getBoolean("follow.mirror-hands", true));
         assertFalse(actual.contains("follow.mirror-main-hand"));
         assertFalse(actual.contains("follow.mirror-off-hand"));
+    }
+
+    @Test
+    void guideNightVisionOffIsTheWholeLookOfTheGuideOff() {
+        YamlConfiguration actual = afterFifthTidyUp("  guide-night-vision: true", "  guide-night-vision: false");
+
+        assertFalse(actual.getBoolean("follow.guide-look", true));
+        for (String old : FollowSettings.OLD_GUIDE_SWITCHES) {
+            assertFalse(actual.contains("follow." + old), old);
+        }
+        // /cam resume keeps its own.
+        assertTrue(actual.getBoolean(ResumeSettings.LOOK, false));
+    }
+
+    @Test
+    void resumeWithoutTheWeatherBringsNothingOfTheLookBack() {
+        YamlConfiguration actual = afterFifthTidyUp("  weather: true", "  weather: false");
+
+        assertFalse(actual.getBoolean(ResumeSettings.LOOK, true));
+        for (String old : ResumeSettings.OLD_LOOK_SWITCHES) {
+            assertFalse(actual.contains(old), old);
+        }
+        assertTrue(actual.getBoolean("follow.guide-look", false));
     }
 
     @Test

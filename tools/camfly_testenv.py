@@ -10731,11 +10731,10 @@ def alle_einladen_checks(env, bot):
 
 
 def fuehrung_himmel_checks(env, bot):
-    """follow.guide-time, -weather und -night-vision: Ein Follower sieht die
-    Tageszeit, das Wetter und die Nachtsicht seines Leaders statt seiner
-    eigenen.
+    """follow.guide-look: Ein Follower sieht die Tageszeit, das Wetter und die
+    Nachtsicht seines Leaders statt seiner eigenen.
 
-    Voreingestellt sind alle drei an - nachgesehen in der Datei, die das
+    Voreingestellt ist es an - nachgesehen in der Datei, die das
     Plugin mitbringt. Die Welt steht am Tag still (1000), ohne Regen. Der
     zweite Spieler hat sich im Cam-Modus Sonnenuntergang und Nachtsicht
     eingestellt. Folgt er dem Bot, der nicht im Cam-Modus ist, sieht er Tag
@@ -10750,8 +10749,7 @@ def fuehrung_himmel_checks(env, bot):
     dem Hinweis darauf. Stellt der Bot danach Mitternacht ein, sieht der Gast
     18000. Verlaesst er die Fuehrung, gelten seine eigenen, mit dem, was er
     beim Folgen eingestellt hat: 23000, das Wetter der Welt, keine Nachtsicht.
-    Mit guide-time, guide-weather und guide-night-vision: false sieht er auch
-    beim Folgen seine eigenen.
+    Mit guide-look: false sieht er auch beim Folgen seine eigenen.
     """
     def zeit(client):
         return client.call("sky").get("timeOfDay")
@@ -10783,9 +10781,8 @@ def fuehrung_himmel_checks(env, bot):
     zuschauer = BotClient(env, name=ZUSCHAUER_NAME)
     try:
         quelle = quelle_config(env)
-        FIND.test("Voreingestellt stehen follow.guide-time, guide-weather und guide-night-vision auf true da",
-                  all(re.search(rf"(?m)^\s+{schluessel}:\s*true\s*$", quelle) is not None
-                      for schluessel in ("guide-time", "guide-weather", "guide-night-vision")), "")
+        FIND.test("Voreingestellt steht follow.guide-look: true da",
+                  re.search(r"(?m)^\s+guide-look:\s*true\s*$", quelle) is not None, "")
         console(env, "weather clear", pause=0.5)
         console(env, "time set day", pause=1.0)
         zuschauer.start()
@@ -10857,12 +10854,11 @@ def fuehrung_himmel_checks(env, bot):
                   zeit(zuschauer) == 23000 and regen(zuschauer) == 0 and not nachtsicht(),
                   f"{zeit(zuschauer)} / {regen(zuschauer)}")
 
-        set_options(env, [("guide-time", "false", "follow"), ("guide-weather", "false", "follow"),
-                          ("guide-night-vision", "false", "follow")])
+        set_option(env, "guide-look", "false", "follow")
         cam_on(bot)
         zuschauer_cam_an(env, zuschauer, *gast)
-        if FIND.test("Er folgt dem Bot mit guide-...: false", folgen(warten=6.5), ""):
-            FIND.test("guide-time, -weather, -night-vision: false - er sieht beim Folgen seine eigenen (23000, kein "
+        if FIND.test("Er folgt dem Bot mit guide-look: false", folgen(warten=6.5), ""):
+            FIND.test("guide-look: false - er sieht beim Folgen seine eigenen (23000, kein "
                       "Regen, keine Nachtsicht) statt der des Bots (18000, Regen, Nachtsicht)",
                       zeit(zuschauer) == 23000 and regen(zuschauer) == 0 and not nachtsicht(),
                       f"{zeit(zuschauer)} / {regen(zuschauer)}")
@@ -10874,8 +10870,7 @@ def fuehrung_himmel_checks(env, bot):
                 zuschauer.stop()
             cam_off(bot)
             zuruecksetzen(bot)
-            set_options(env, [("guide-time", "true", "follow"), ("guide-weather", "true", "follow"),
-                              ("guide-night-vision", "true", "follow")])
+            set_option(env, "guide-look", "true", "follow")
             console(env, "weather clear", pause=0.3)
             console(env, "time set day", pause=0.3)
             hinstellen(bot, heim[0], heim[1], heim[2])
@@ -10989,17 +10984,16 @@ def weiter_checks(env, bot):
 
 
 def weiter_himmel_checks(env, bot):
-    """resume-command.time, .weather und .night-vision: /cam resume stellt die
-    Tageszeit, das Wetter und die Nachtsicht des letzten Flugs wieder ein.
+    """resume-command.look: /cam resume stellt die Tageszeit, das Wetter und
+    die Nachtsicht des letzten Flugs wieder ein.
 
-    Voreingestellt sind alle drei an - nachgesehen in der Datei, die das
+    Voreingestellt ist es an - nachgesehen in der Datei, die das
     Plugin mitbringt. Die Welt steht am Tag still (1000), ohne Regen. Der Bot
     fliegt mit sunset, Regen und Nachtsicht, und in seiner Datei steht das
     unter last-flight. Danach stellt er alles zurueck (Nachtsicht off), und
     /cam resume startet den Cam-Modus mit 12000, Regen und Nachtsicht.
     Gemerkt wird davon nichts: der naechste Flug mit /cam beginnt mit seinen
-    eigenen. Mit time, weather und night-vision: false bringt /cam resume
-    nichts davon zurueck.
+    eigenen. Mit look: false bringt /cam resume nichts davon zurueck.
     """
     def zeit():
         return bot.call("sky").get("timeOfDay")
@@ -11030,9 +11024,8 @@ def weiter_himmel_checks(env, bot):
             pause=0.5)
     try:
         quelle = quelle_config(env)
-        FIND.test("Voreingestellt stehen resume-command.time, weather und night-vision auf true da",
-                  re.search(r"(?m)^resume-command:\s*\n(?:\s+.*\n|\s*\n)*?\s+time:\s*true\s*\n(?:\s*#.*\n)*"
-                            r"\s+weather:\s*true\s*\n(?:\s*#.*\n)*\s+night-vision:\s*true\s*$", quelle) is not None,
+        FIND.test("Voreingestellt steht resume-command.look: true da",
+                  re.search(r"(?m)^resume-command:\s*\n(?:\s+.*\n|\s*\n)*?\s+look:\s*true\s*$", quelle) is not None,
                   "")
         console(env, "weather clear", pause=0.5)
         console(env, "time set day", pause=1.0)
@@ -11066,18 +11059,16 @@ def weiter_himmel_checks(env, bot):
         einstellen()
         bot.call("fly", wait=30, dy=3, timeout=15000)
         time.sleep(1.0)
-        set_options(env, [("time", "false", "resume-command"), ("weather", "false", "resume-command"),
-                          ("night-vision", "false", "resume-command")])
+        set_option(env, "look", "false", "resume-command")
         zuruecksetzen()
         zeilen = befehl(bot, "/cam resume", warten=3.0)
-        FIND.test("time, weather und night-vision: false - /cam resume bringt nichts davon zurueck",
+        FIND.test("look: false - /cam resume bringt weder Zeit noch Wetter noch Nachtsicht zurueck",
                   gesagt(zeilen, r"Back where your last flight ended") and zeit() == 1000 and regen() == 0
                   and not nachtsicht(), f"{zeige(zeilen)} / {zeit()} / {regen()}")
     finally:
         try:
             cam_off(bot)
-            set_options(env, [("time", "true", "resume-command"), ("weather", "true", "resume-command"),
-                              ("night-vision", "true", "resume-command")])
+            set_option(env, "look", "true", "resume-command")
             befehl(bot, "/cam time reset", warten=0.3)
             befehl(bot, "/cam weather reset", warten=0.3)
             befehl(bot, "/cam nightvision reset", warten=0.3)

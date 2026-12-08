@@ -22,6 +22,13 @@ public final class FollowSettings {
     public static final List<String> OLD_HAND_SWITCHES = List.of("mirror-main-hand", "mirror-off-hand");
 
     /**
+     * The three switches {@code follow.guide-look} took the place of, for the
+     * guide's time of day, weather and night vision. Merged and read the same
+     * way as {@link #OLD_HAND_SWITCHES}.
+     */
+    public static final List<String> OLD_GUIDE_SWITCHES = List.of("guide-time", "guide-weather", "guide-night-vision");
+
+    /**
      * The widest {@code follow.radius}: about as far as the server sends other
      * players to a client, and a guest is to be seen close by anyway.
      */
@@ -90,12 +97,11 @@ public final class FollowSettings {
     private boolean tourFineHold;
     /** Whether a guide may invite everybody he could invite at once, {@code follow.invite-all}. */
     private boolean tourInviteAll;
-    /** Whether the guests see the guide's time of day, {@code follow.guide-time}. */
-    private boolean tourGuideTime;
-    /** Whether the guests see the guide's weather, {@code follow.guide-weather}. */
-    private boolean tourGuideWeather;
-    /** Whether the guests have the guide's night vision, {@code follow.guide-night-vision}. */
-    private boolean tourGuideNightVision;
+    /**
+     * Whether the guests see the guide's time of day and weather and have his
+     * night vision, {@code follow.guide-look}.
+     */
+    private boolean tourGuideLook;
 
     /** {@code cam-time.enabled}, without which the leader's time is not shown either. */
     private final boolean camTimeEnabled;
@@ -141,9 +147,12 @@ public final class FollowSettings {
         tourMirrorItemDetails = config.getBoolean(follow + ".mirror-item-details", false);
         tourFineHold = config.getBoolean(follow + ".fine-hold", true);
         tourInviteAll = config.getBoolean(follow + ".invite-all", true);
-        tourGuideTime = config.getBoolean(follow + ".guide-time", true);
-        tourGuideWeather = config.getBoolean(follow + ".guide-weather", true);
-        tourGuideNightVision = config.getBoolean(follow + ".guide-night-vision", true);
+        tourGuideLook = config.getBoolean(follow + ".guide-look", true);
+        if (!config.isSet(follow + ".guide-look")) {
+            for (String old : OLD_GUIDE_SWITCHES) {
+                tourGuideLook &= config.getBoolean(follow + "." + old, true);
+            }
+        }
     }
 
     /** Whether {@code /cam follow} is there. */
@@ -264,23 +273,29 @@ public final class FollowSettings {
 
     /**
      * Whether the guests see the time of day of their guide: the one he
-     * sees in camera mode, the time of the world while he is out of it. Only
-     * while {@code cam-time} lets anybody have a time of his own.
+     * sees in camera mode, the time of the world while he is out of it. With
+     * {@code follow.guide-look}, and only while {@code cam-time} lets anybody
+     * have a time of his own.
      */
     public boolean guideTime() {
-        return tourGuideTime && camTimeEnabled;
+        return tourGuideLook && camTimeEnabled;
     }
 
-    /** Whether the guests see the weather of their guide, the way {@link #isTourGuideTime} has it. */
+    /**
+     * Whether the guests see the weather of their guide, the way
+     * {@link #guideTime()} has it: with {@code follow.guide-look}, while
+     * {@code cam-weather} is on.
+     */
     public boolean guideWeather() {
-        return tourGuideWeather && camWeatherEnabled;
+        return tourGuideLook && camWeatherEnabled;
     }
 
     /**
      * Whether the guests have the night vision of their guide: the mode that
-     * holds for him in camera mode, none while he is out of it.
+     * holds for him in camera mode, none while he is out of it. With
+     * {@code follow.guide-look}.
      */
     public boolean guideNightVision() {
-        return tourGuideNightVision;
+        return tourGuideLook;
     }
 }
