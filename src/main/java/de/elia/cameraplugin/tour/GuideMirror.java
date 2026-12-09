@@ -273,7 +273,8 @@ final class GuideMirror {
                 guest.getInventory().getItemInMainHand(), state.mainHand, mainHandMarked, refresh || mainHandAgain);
         state.offHand = mirror(guest, EquipmentSlot.OFF_HAND, settings.follow().mirrorHands(), hotbarOnly, offHand,
                 guest.getInventory().getItemInOffHand(), state.offHand, offHandMarked, refresh || offHandAgain);
-        state.head = mirror(guest, EquipmentSlot.HEAD, settings.follow().mirrorHead(), false,
+        // The rim of the item on his head - a carved pumpkin's - goes with his effects, as his frost does.
+        state.head = mirror(guest, EquipmentSlot.HEAD, settings.follow().mirrorEffects(), false,
                 guide.getInventory().getHelmet(), guest.getInventory().getHelmet(), state.head, false, refresh);
     }
 
@@ -763,8 +764,7 @@ final class GuideMirror {
      */
     boolean isOn() {
         FollowSettings follow = settings.follow();
-        return follow.mirrorHealth() || follow.mirrorHands()
-                || follow.mirrorHead() || follow.mirrorEffects()
+        return follow.mirrorHealth() || follow.mirrorHands() || follow.mirrorEffects()
                 || follow.mirrorExperience() || hides();
     }
 

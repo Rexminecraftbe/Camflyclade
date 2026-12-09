@@ -25,8 +25,15 @@ public final class SpotSettings {
      */
     private static final int MAX_VIEWPOINTS = 100;
 
-    /** The longest {@code viewpoints.views-cooldown-minutes} accepts: a day. */
-    private static final int MAX_VIEWS_COOLDOWN_MINUTES = 1440;
+    /** Whether the owner may move a spot on its page of options. */
+    public static final String MOVE = "viewpoints.move";
+
+    /**
+     * Where {@link #MOVE} stood before, the only switch left of the page of
+     * options. The update of the file moves it; only a file it could not
+     * change still has it there, and is read as it was written.
+     */
+    public static final String OLD_MOVE = "viewpoints.options.move";
 
     /**
      * What {@code viewpoints.icons} offers when the file lists nothing: the
@@ -62,14 +69,12 @@ public final class SpotSettings {
     private List<String> viewpointsIcons = DEFAULT_SPOT_ICONS;
     /**
      * Whether the owner may move a spot on its page of options,
-     * {@code viewpoints.options.move}. Renaming, another icon, sharing and
-     * deleting have no switch: renaming, the icon and sharing come on the page
-     * of a new spot all the same, and without deleting a player at his limit
-     * would never get a new spot again.
+     * {@code viewpoints.move}. Renaming, another icon, sharing and deleting
+     * have no switch: renaming, the icon and sharing come on the page of a new
+     * spot all the same, and without deleting a player at his limit would
+     * never get a new spot again.
      */
     private boolean spotOptionMove;
-    /** How long the same player at the same spot is no new view, {@code viewpoints.views-cooldown-minutes}. */
-    private int viewsCooldownMinutes;
 
     /**
      * Reads the section from the config file. What does not fit is replaced
@@ -86,8 +91,7 @@ public final class SpotSettings {
         viewpointsStartDistance = config.getDouble("viewpoints.start-distance", 16.0, 0.0, CamSettings.MAX_START_DISTANCE);
         viewpointsSetInCamOnly = config.getBoolean("viewpoints.set-in-cam-only", true);
         viewpointsIcons = readSpotIcons(config);
-        spotOptionMove = config.getBoolean("viewpoints.options.move", false);
-        viewsCooldownMinutes = config.getInt("viewpoints.views-cooldown-minutes", 10, 0, MAX_VIEWS_COOLDOWN_MINUTES);
+        spotOptionMove = config.getBoolean(config.renamed(MOVE, OLD_MOVE), false);
     }
 
     /**
@@ -164,7 +168,7 @@ public final class SpotSettings {
 
     /**
      * Whether the owner may move a spot there, to where his camera is,
-     * {@code viewpoints.options.move} - off unless switched on.
+     * {@code viewpoints.move} - off unless switched on.
      */
     public boolean optionMove() {
         return spotOptionMove;
@@ -177,13 +181,5 @@ public final class SpotSettings {
      */
     public double startDistance() {
         return viewpointsStartDistance;
-    }
-
-    /**
-     * How long, in minutes, the same player at the same spot does not count
-     * as a view again; 0 while every jump counts.
-     */
-    public int viewsCooldownMinutes() {
-        return viewsCooldownMinutes;
     }
 }

@@ -231,7 +231,6 @@ public class CamCommand implements CommandExecutor {
                     : !plugin.getStats().showsAnything();
             case "list" -> settings.getCamListAccess() == ListAccess.OFF;
             case "tp" -> settings.getCamListAccess() == ListAccess.OFF || !settings.isCamListTeleport();
-            case "ban", "unban", "banlist" -> !settings.isCamBanEnabled();
             case "trail" -> !settings.trail().enabled();
             default -> false;
         };

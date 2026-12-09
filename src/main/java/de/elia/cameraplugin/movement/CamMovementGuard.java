@@ -56,6 +56,16 @@ public final class CamMovementGuard implements Listener, PluginPart {
      */
     private static final int PORTAL_COOLDOWN_TICKS = 100;
 
+    /**
+     * How long a message at a border waits before it comes again, in
+     * seconds: at max-distance, cam-area, lava, water, powder snow and shut
+     * portals - with the sound of {@code sounds.border}. The border and the
+     * portal ask over and over, and the chat would fill up with the same
+     * line. A setting until the seventh tidying up,
+     * {@code camera-mode.warning-cooldown}, which nobody had reason to change.
+     */
+    private static final int WARNING_SECONDS = 3;
+
     private final CameraPlugin plugin;
     private final CamSettings settings;
     private final Messages messages;
@@ -165,7 +175,7 @@ public final class CamMovementGuard implements Listener, PluginPart {
 
     /**
      * Tells the player that he has reached the end of his leash, at most once
-     * every {@code camera-mode.warning-cooldown} seconds - the step is
+     * every {@value #WARNING_SECONDS} seconds - the step is
      * stopped over and over as long as he keeps walking against the border.
      *
      * @param key   the message: the one for a step that does not go through, or
@@ -174,7 +184,7 @@ public final class CamMovementGuard implements Listener, PluginPart {
      *              {@code {from}} names
      */
     private void warnDistanceLimit(Player player, String key, CameraData data, Location where) {
-        if (!mayWarn(distanceMessageCooldown, player, settings.cameraMode().warningCooldown())) {
+        if (!mayWarn(distanceMessageCooldown, player, WARNING_SECONDS)) {
             return;
         }
         settings.sounds().border().play(player);
@@ -335,7 +345,7 @@ public final class CamMovementGuard implements Listener, PluginPart {
      * is shut, or camera mode is not allowed in what lies behind it.
      *
      * <p>He keeps standing in the portal, which asks again and again, so the
-     * message waits {@code camera-mode.warning-cooldown} seconds before it is sent
+     * message waits {@value #WARNING_SECONDS} seconds before it is sent
      * a second time.</p>
      *
      * @param area the forbidden dimension behind the portal, or the biome or
@@ -343,7 +353,7 @@ public final class CamMovementGuard implements Listener, PluginPart {
      *             {@code null} when the portal is shut on its own
      */
     private void warnPortalShut(Player player, PortalKind kind, String area) {
-        if (!mayWarn(portalMessageCooldown, player, settings.cameraMode().warningCooldown())) {
+        if (!mayWarn(portalMessageCooldown, player, WARNING_SECONDS)) {
             return;
         }
         settings.sounds().border().play(player);
@@ -660,7 +670,7 @@ public final class CamMovementGuard implements Listener, PluginPart {
      * the mode.</p>
      *
      * <p>The warning waits as long as the one at the distance border,
-     * {@code camera-mode.warning-cooldown}: the step is stopped again
+     * {@value #WARNING_SECONDS} seconds: the step is stopped again
      * and again as long as the player keeps pushing against the edge.</p>
      */
     private boolean entersClosedMedium(Player player, Location from, Location to) {
@@ -674,10 +684,10 @@ public final class CamMovementGuard implements Listener, PluginPart {
 
     /**
      * Tells the player which of lava, water and powder snow keeps the camera
-     * out, at most once every {@code camera-mode.warning-cooldown} seconds.
+     * out, at most once every {@value #WARNING_SECONDS} seconds.
      */
     private void warnMedium(Player player, FlightMedium medium) {
-        if (mayWarn(mediumMessageCooldown, player, settings.cameraMode().warningCooldown())) {
+        if (mayWarn(mediumMessageCooldown, player, WARNING_SECONDS)) {
             settings.sounds().border().play(player);
             messages.sendMessage(player, medium.getFlightMessage());
         }
@@ -714,10 +724,10 @@ public final class CamMovementGuard implements Listener, PluginPart {
 
     /**
      * Tells the player which area camera mode is not allowed in, at most once
-     * every {@code camera-mode.warning-cooldown} seconds.
+     * every {@value #WARNING_SECONDS} seconds.
      */
     private void warnAreaLimit(Player player, String area) {
-        if (mayWarn(areaMessageCooldown, player, settings.cameraMode().warningCooldown())) {
+        if (mayWarn(areaMessageCooldown, player, WARNING_SECONDS)) {
             settings.sounds().border().play(player);
             messages.sendMessage(player, "cam-area-limit", "{area}", area);
         }

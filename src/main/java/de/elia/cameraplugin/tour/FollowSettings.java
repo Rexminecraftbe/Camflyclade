@@ -44,6 +44,14 @@ public final class FollowSettings {
     public static final String OLD_FROST_SWITCH = "mirror-frost";
 
     /**
+     * The switch of the item on the leader's head, whose rim - a carved
+     * pumpkin's, say - goes with his effects now, as his frost does,
+     * {@code follow.mirror-effects}. Folded and read the same way as
+     * {@link #OLD_SWING_SWITCH}.
+     */
+    public static final String OLD_HEAD_SWITCH = "mirror-head";
+
+    /**
      * The widest {@code follow.radius}: about as far as the server sends other
      * players to a client, and a guest is to be seen close by anyway.
      */
@@ -95,9 +103,10 @@ public final class FollowSettings {
      * his item swing when his does, {@code follow.mirror-hands}.
      */
     private boolean tourMirrorHands;
-    /** Whether they see the item on his head on theirs, {@code follow.mirror-head}. */
-    private boolean tourMirrorHead;
-    /** Whether they see his effects and his frost as theirs, {@code follow.mirror-effects}. */
+    /**
+     * Whether they see his effects, his frost and the item on his head as
+     * theirs, {@code follow.mirror-effects}.
+     */
     private boolean tourMirrorEffects;
     /** Whether they see his experience bar and level as theirs, {@code follow.mirror-experience}. */
     private boolean tourMirrorExperience;
@@ -109,8 +118,6 @@ public final class FollowSettings {
     private boolean tourMirrorItemDetails;
     /** Whether guests in the guide's view are held turned between the ticks too, {@code follow.fine-hold}. */
     private boolean tourFineHold;
-    /** Whether a guide may invite everybody he could invite at once, {@code follow.invite-all}. */
-    private boolean tourInviteAll;
     /**
      * Whether the guests see the guide's time of day and weather and have his
      * night vision, {@code follow.guide-look}.
@@ -154,13 +161,12 @@ public final class FollowSettings {
             }
         }
         tourMirrorHands &= config.getBoolean(follow + "." + OLD_SWING_SWITCH, true);
-        tourMirrorHead = config.getBoolean(follow + ".mirror-head", true);
         tourMirrorEffects = config.getBoolean(follow + ".mirror-effects", true);
         tourMirrorEffects &= config.getBoolean(follow + "." + OLD_FROST_SWITCH, true);
+        tourMirrorEffects &= config.getBoolean(follow + "." + OLD_HEAD_SWITCH, true);
         tourMirrorExperience = config.getBoolean(follow + ".mirror-experience", false);
         tourMirrorItemDetails = config.getBoolean(follow + ".mirror-item-details", false);
         tourFineHold = config.getBoolean(follow + ".fine-hold", true);
-        tourInviteAll = config.getBoolean(follow + ".invite-all", true);
         tourGuideLook = config.getBoolean(follow + ".guide-look", true);
         if (!config.isSet(follow + ".guide-look")) {
             for (String old : OLD_GUIDE_SWITCHES) {
@@ -239,12 +245,10 @@ public final class FollowSettings {
         return tourMirrorHands;
     }
 
-    /** Whether the guests see the item on the guide's head - a carved pumpkin, say - on theirs. */
-    public boolean mirrorHead() {
-        return tourMirrorHead;
-    }
-
-    /** Whether the guests see the guide's effects as theirs, and his frost. */
+    /**
+     * Whether the guests see the guide's effects as theirs, his frost, and the
+     * item on his head - a carved pumpkin, say - on theirs.
+     */
     public boolean mirrorEffects() {
         return tourMirrorEffects;
     }
@@ -271,11 +275,6 @@ public final class FollowSettings {
     /** Whether guests who see through the guide's eyes are held turned between the ticks too. */
     public boolean fineHold() {
         return tourFineHold;
-    }
-
-    /** Whether a guide may invite everybody he could invite at once, {@code /cam follow invite all}. */
-    public boolean inviteAll() {
-        return tourInviteAll;
     }
 
     /**

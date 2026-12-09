@@ -39,7 +39,7 @@ import java.util.logging.Level;
  * spot hears how often it was looked at - jumped to - and liked.
  * Only others count, and only with the views {@link SpotViews} counts: the
  * same player at the same spot is one view in
- * {@code viewpoints.views-cooldown-minutes} at most.
+ * {@value SpotViews#AGAIN_MINUTES} minutes at most.
  *
  * <p>Nothing of it is told straight away: it is collected, and told as how
  * many views and likes each of his spots got, so nobody can fill another's

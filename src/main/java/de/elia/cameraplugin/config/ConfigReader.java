@@ -88,6 +88,17 @@ public final class ConfigReader {
         return config.get(ConfigUpdater.VERSION_KEY) instanceof Number version ? version.intValue() : 0;
     }
 
+    /**
+     * Whether a file older than the {@code config-version} {@code since},
+     * which the update could not change, still has a number of at most 0
+     * here: for a value whose 0 meant "nothing" until that version and is no
+     * longer allowed, so that such a file keeps doing what it did.
+     */
+    public boolean oldZero(String path, int since) {
+        return fileVersion() < since && isSet(path)
+                && config.get(path) instanceof Number value && value.doubleValue() <= 0;
+    }
+
     // ------------------------------------------------------------ truth values
 
     public boolean getBoolean(String path, boolean def) {
@@ -140,6 +151,20 @@ public final class ConfigReader {
     public int getInt(String path, int def, int min) {
         int value = getInt(path, def);
         if (value < min) {
+            warnTooSmall(path, String.valueOf(value), String.valueOf(min));
+            return min;
+        }
+        return value;
+    }
+
+    /**
+     * Reads a whole number for which 0 says "off", such as
+     * {@code afk-end.seconds}: 0 stays as it is, any other number below
+     * {@code min} is raised to it.
+     */
+    public int getIntOrOff(String path, int def, int min) {
+        int value = getInt(path, def);
+        if (value != 0 && value < min) {
             warnTooSmall(path, String.valueOf(value), String.valueOf(min));
             return min;
         }

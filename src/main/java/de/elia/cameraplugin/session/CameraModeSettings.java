@@ -73,8 +73,6 @@ public final class CameraModeSettings {
     private double maxDistance;
     /** How max-distance holds the camera, {@code camera-mode.max-distance-mode}. */
     private DistanceMode distanceMode;
-    /** How long a message at a border waits before it comes again, in seconds, {@code camera-mode.warning-cooldown}. */
-    private int warningCooldown;
     /** What happens at the border of camera mode, {@code camera-mode.border-mode}. */
     private BorderMode borderMode;
     /** What the wall of the mode barrier is made of, {@code camera-mode.border-block}. */
@@ -146,9 +144,6 @@ public final class CameraModeSettings {
         if (!config.getBoolean(OLD_DISTANCE_SWITCH, true)) {
             distanceMode = DistanceMode.OFF;
         }
-        // Called distance-warning-cooldown before it counted for every border.
-        warningCooldown = config.getInt(config.renamed("camera-mode.warning-cooldown",
-                "camera-mode.distance-warning-cooldown"), 3, 0);
         String border = config.getChoice("camera-mode.border-mode", "barrier",
                 Map.of(OLD_BORDER_OFF, OLD_BORDER_OFF), "barrier", "push-back");
         borderMode = switch (border) {
@@ -240,14 +235,6 @@ public final class CameraModeSettings {
 
     public double maxDistance() {
         return maxDistance;
-    }
-
-    /**
-     * How long a message at a border waits before it is sent again, in
-     * seconds: max-distance, cam-area, lava, water, powder snow and portals.
-     */
-    public int warningCooldown() {
-        return warningCooldown;
     }
 
     /** A copy of the block the wall is made of, free to be changed by the caller. */

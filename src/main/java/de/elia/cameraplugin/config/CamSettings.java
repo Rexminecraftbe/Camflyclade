@@ -59,8 +59,9 @@ public final class CamSettings {
     private static final int MAX_LIGHT_LEVEL = 15;
 
     /**
-     * The shortest time {@code afk-end.seconds} accepts. Anything shorter
-     * would take camera mode off a player who only stops to look at
+     * The shortest time {@code afk-end.seconds} and
+     * {@code statistics.afk-seconds} accept, short of 0 for off. Anything
+     * shorter would take camera mode off a player who only stops to look at
      * something for a moment.
      */
     public static final int MIN_AFK_SECONDS = 10;
@@ -141,8 +142,21 @@ public final class CamSettings {
     /** What {@link #OLD_AFK_WARNING} said without a value of its own. */
     public static final int OLD_AFK_WARNING_DEFAULT = 80;
 
-    /** The longest {@code afk-end.seconds} out of the box, which a file without it has. */
+    /**
+     * How long {@code afk-end} waited out of the box while it had its switch,
+     * which a file switched on without seconds of its own has.
+     */
     public static final int AFK_END_DEFAULT = 300;
+
+    /** After how many seconds without doing anything camera mode ends, 0 for never. */
+    public static final String AFK_END_SECONDS = "afk-end.seconds";
+
+    /**
+     * The switch of {@code afk-end}, until {@code seconds: 0} said the same.
+     * The update of the file takes it out; only a file it could not change
+     * still has it, and is read as it was written.
+     */
+    public static final String OLD_AFK_END_SWITCH = "afk-end.enabled";
 
     /**
      * The {@code config-version} of the sixth tidying up, from which on two
@@ -156,20 +170,40 @@ public final class CamSettings {
     public static final int LEANER = 2;
 
     /**
+     * The {@code config-version} of the seventh tidying up, from which on
+     * {@code afk-end} and the time without doing anything in
+     * {@code statistics} are on as soon as their seconds are more than 0:
+     * their switches {@code afk-end.enabled} and
+     * {@code statistics.skip-afk-time} are gone - before, a file without the
+     * switch had them off.
+     */
+    public static final int SLIMMER = 3;
+
+    /**
      * Whether a section whose switch {@code enabled} went in the sixth tidying
-     * up is on, in a file the update could not change: as the switch says
-     * where the file still has it - the first of these paths it has - and
-     * without one as it was out of the box, off, in a file from before
-     * {@link #LEANER}. In a file from after it the value alone says it, and
-     * this is always on.
+     * up is on, in a file the update could not change, see
+     * {@link #oldSwitchOn(ConfigReader, int, String...)} with {@link #LEANER}.
      */
     public static boolean oldSwitchOn(ConfigReader config, String... paths) {
+        return oldSwitchOn(config, LEANER, paths);
+    }
+
+    /**
+     * Whether something whose switch went in a tidying up is on, in a file the
+     * update could not change: as the switch says where the file still has
+     * it - the first of these paths it has - and without one as it was out of
+     * the box, off, in a file from before {@code since}. In a file from after
+     * it the value alone says it, and this is always on.
+     *
+     * @param since the {@code config-version} of the tidying up that took the switch out
+     */
+    public static boolean oldSwitchOn(ConfigReader config, int since, String... paths) {
         for (String path : paths) {
             if (config.isSet(path)) {
                 return config.getBoolean(path, false);
             }
         }
-        return config.fileVersion() >= LEANER;
+        return config.fileVersion() >= since;
     }
 
     /** The section of {@code /cam follow}. */
@@ -206,7 +240,7 @@ public final class CamSettings {
             CamFireGuard.OLD_SWITCH, OLD_REMEMBER_FLIGHT_SPEED, OLD_AFK_WARNING, ActionBarSettings.OLD_ON_DURATION,
             // The old names of keys that were moved or renamed, read as long as the new ones are missing.
             TimeLimitSettings.OLDER_COOLDOWN_SWITCH, "time-limit.cooldown-seconds", "time-limit.show-bossbar-cooldown",
-            "camera-mode.distance-warning-cooldown", "camera-mode.player_visibility_mode",
+            "camera-mode.player_visibility_mode",
             "camera-mode.allow_invisibility_potion", "camera-mode.allow_lava_flight", "camera-mode.allow_water_flight",
             "camera-mode.allow_powder_snow_flight",
             // Keys that went in the second tidying up, still read in a file the update could not change -
@@ -234,6 +268,11 @@ public final class CamSettings {
         keys.addAll(ResumeSettings.OLD_LOOK_SWITCHES);
         // A storage of a section's own, which went in the sixth tidying up as well, see SettingValues#storage.
         keys.addAll(SettingValues.OWN_STORAGE);
+        // The seventh tidying up: switches for which a value of 0 says the same, the item on the head of
+        // the leader that goes with his effects, and the one option of a spot under its old name - still
+        // read in a file the update could not change.
+        keys.addAll(List.of(OLD_AFK_END_SWITCH, StatsSettings.OLD_SWITCH,
+                FOLLOW_SECTION + "." + FollowSettings.OLD_HEAD_SWITCH, SpotSettings.OLD_MOVE));
         return Set.copyOf(keys);
     }
 
@@ -279,12 +318,7 @@ public final class CamSettings {
     /** Whether the list offers to go to a camera or a body, {@code cam-list.teleport}. */
     private boolean camListTeleport;
 
-    /** Whether {@code /cam ban} keeps players out of camera mode, {@code cam-ban.enabled}. */
-    private boolean camBanEnabled;
-
-    /** Whether camera mode ends after a while without moving, {@code afk-end.enabled}. */
-    private boolean afkEndEnabled;
-    /** How long that while is, in seconds, {@code afk-end.seconds}. */
+    /** After how long without moving camera mode ends, in seconds, 0 for never, {@code afk-end.seconds}. */
     private int afkEndSeconds;
     /** How many seconds before the end of that while the warning comes, 0 for none, {@code afk-end.warning-seconds}. */
     private int afkWarningSeconds;
@@ -449,9 +483,7 @@ public final class CamSettings {
         sounds = new SoundSettings(config, messages);
         camListAccess = SettingValues.access(config, "cam-list.access");
         camListTeleport = config.getBoolean("cam-list.teleport", true);
-        camBanEnabled = config.getBoolean("cam-ban.enabled", true);
-        afkEndEnabled = config.getBoolean("afk-end.enabled", false);
-        afkEndSeconds = config.getInt("afk-end.seconds", 300, MIN_AFK_SECONDS);
+        afkEndSeconds = readAfkEnd(config);
         afkWarningSeconds = readAfkWarning(config, afkEndSeconds);
         backCommandEnabled = config.getBoolean("back-command.enabled", true);
         spots = new SpotSettings(config);
@@ -680,18 +712,35 @@ public final class CamSettings {
         return camListTeleport;
     }
 
-    // ------------------------------------------------------- cam-ban, afk-end
+    // ------------------------------------------------------------------ afk-end
 
-    public boolean isCamBanEnabled() {
-        return camBanEnabled;
-    }
-
+    /** Whether camera mode ends after a while without doing anything: {@code afk-end.seconds} more than 0. */
     public boolean isAfkEndEnabled() {
-        return afkEndEnabled;
+        return afkEndSeconds > 0;
     }
 
     public int getAfkEndSeconds() {
         return afkEndSeconds;
+    }
+
+    /**
+     * Reads {@code afk-end.seconds}: 0 for never, otherwise at least
+     * {@link #MIN_AFK_SECONDS}. A file the update could not change is read as
+     * it was written: with its switch {@code enabled} as that says - on
+     * without seconds of its own after {@link #AFK_END_DEFAULT} -, without
+     * one off in a file from before {@link #SLIMMER}.
+     */
+    private static int readAfkEnd(ConfigReader config) {
+        if (!oldSwitchOn(config, SLIMMER, OLD_AFK_END_SWITCH)) {
+            return 0;
+        }
+        if (config.isSet(OLD_AFK_END_SWITCH)) {
+            // Switched on it waited at least the shortest time, and 300 seconds without a number.
+            return config.isSet(AFK_END_SECONDS)
+                    ? config.getInt(AFK_END_SECONDS, AFK_END_DEFAULT, MIN_AFK_SECONDS)
+                    : AFK_END_DEFAULT;
+        }
+        return config.getIntOrOff(AFK_END_SECONDS, 0, MIN_AFK_SECONDS);
     }
 
     /** How many seconds before the end of {@code afk-end} the warning comes, 0 for none. */
@@ -706,10 +755,14 @@ public final class CamSettings {
      * before is read as it was written.
      */
     private static int readAfkWarning(ConfigReader config, int afkSeconds) {
-        int most = afkSeconds - 1;
         if (!config.isSet(AFK_WARNING) && config.isSet(OLD_AFK_WARNING)) {
             return afkWarningBefore(afkSeconds, config.getInt(OLD_AFK_WARNING, OLD_AFK_WARNING_DEFAULT, 0, 99));
         }
+        if (afkSeconds == 0) {
+            // Off: nothing to warn before, it is held against the seconds once there are some.
+            return config.getInt(AFK_WARNING, 60, 0);
+        }
+        int most = afkSeconds - 1;
         return config.getInt(AFK_WARNING, Math.min(60, most), 0, most);
     }
 

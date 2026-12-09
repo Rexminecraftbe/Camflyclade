@@ -99,8 +99,8 @@ import java.util.UUID;
  * guide sees no other. A guest may pick his own all the same: they are kept,
  * but he sees the guide's until the tour is over, and his own after it.</p>
  *
- * <p>With {@code follow.invite-all} a guide invites everybody he could invite
- * at once, {@code /cam follow invite all}, see {@link #inviteAll}.</p>
+ * <p>A guide invites everybody he could invite at once with
+ * {@code /cam follow invite all}, see {@link #inviteAll}.</p>
  *
  * <p>For his statistics, the way the guide takes the camera of a guest along
  * counts as flown - with the guide's view and without it alike, see
@@ -124,8 +124,8 @@ public final class CamTour implements Listener, PluginPart {
 
     /**
      * The word after {@code /cam follow invite} that invites everybody he
-     * could invite, see {@link #inviteAll}. A player of that name is invited
-     * with it only while {@code follow.invite-all} is off.
+     * could invite, see {@link #inviteAll}. A player of that name is not
+     * invited with it alone, only with everybody else.
      */
     public static final String ALL = "all";
 
@@ -627,8 +627,7 @@ public final class CamTour implements Listener, PluginPart {
             return;
         }
         String word = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
-        if (args.length == 2 && word.equals("invite") && args[1].equalsIgnoreCase(ALL)
-                && settings.follow().inviteAll()) {
+        if (args.length == 2 && word.equals("invite") && args[1].equalsIgnoreCase(ALL)) {
             inviteAll(player);
         } else if (args.length == 2 && word.equals("invite")) {
             invite(player, Bukkit.getPlayerExact(args[1]), args[1]);

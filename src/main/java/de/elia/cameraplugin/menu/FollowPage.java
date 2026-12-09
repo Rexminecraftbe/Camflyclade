@@ -50,8 +50,8 @@ final class FollowPage {
      * from taking part shows up all the same, with why he cannot be invited.
      * Is there nobody, the page says how close they would have to be. While
      * he has guests, the last row has the button that ends the tour, and
-     * while there is anybody to invite, with {@code follow.invite-all}, the
-     * beacon in its corner that invites all of them at once. A
+     * while there is anybody to invite, the beacon in its corner that
+     * invites all of them at once. A
      * restriction that keeps him from leading takes the place of the players
      * to invite, one that keeps him from taking part that of the button that
      * ends the tour - his own, or the one of everybody, which says that it
@@ -172,7 +172,7 @@ final class FollowPage {
         } else if (join != null) {
             menu.put(page, SLOT_TOUR_END, tourKept(TourBans.What.JOIN, join), NOTHING);
         }
-        if (settings.follow().inviteAll() && lead == null && tour.canLead(player)) {
+        if (lead == null && tour.canLead(player)) {
             inviteAllButton(player, page);
         }
         viewButton(player, page, SLOT_TOUR_VIEW);

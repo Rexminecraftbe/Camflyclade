@@ -1,5 +1,6 @@
 package de.elia.cameraplugin.mirrordamage;
 
+import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.ConfigReader;
 
 import java.util.Locale;
@@ -9,6 +10,25 @@ import java.util.Locale;
  * the body reaches the player, and how. See {@link de.elia.cameraplugin.config.CamSettings#mirrorDamage()}.
  */
 public final class MirrorDamageSettings {
+
+    /**
+     * The least hearts a hit in the damage mode "custom" may cost. Until the
+     * seventh tidying up 0 was allowed as well, which said the same as the
+     * mode "false"; the updater turns such a file into that mode.
+     */
+    public static final double MIN_CUSTOM_HEARTS = 0.1;
+
+    /**
+     * The least durability points a hit in the armour mode "custom" may cost,
+     * for the same reason as {@link #MIN_CUSTOM_HEARTS}.
+     */
+    public static final int MIN_CUSTOM_ARMOR_DAMAGE = 1;
+
+    /** Hearts per hit in the damage mode "custom". */
+    public static final String HEARTS = "mirror-damage.custom-damage-hearts";
+
+    /** Durability points per hit in the armour mode "custom". */
+    public static final String ARMOR_DAMAGE = "mirror-damage.custom-armor-damage";
 
     // Damage transfer settings
     private DamageMode damageMode;
@@ -41,7 +61,16 @@ public final class MirrorDamageSettings {
             case "false" -> DamageMode.OFF;
             default -> DamageMode.MIRROR;
         };
-        customDamageHearts = config.getDouble("mirror-damage.custom-damage-hearts", 0.5, 0.0);
+        // An old file the updater could not change keeps its 0, which said
+        // what the mode "false" says.
+        if (config.oldZero(HEARTS, CamSettings.SLIMMER)) {
+            customDamageHearts = 0.5;
+            if (damageMode == DamageMode.CUSTOM) {
+                damageMode = DamageMode.OFF;
+            }
+        } else {
+            customDamageHearts = config.getDouble(HEARTS, 0.5, MIN_CUSTOM_HEARTS);
+        }
         damageCountsArmor = config.getBoolean("mirror-damage.damage-counts-armor", true);
         String armorMode = config.getChoice("mirror-damage.damage-armor-mode", "mirror", "mirror", "custom", "false")
                 .toLowerCase(Locale.ROOT);
@@ -50,7 +79,14 @@ public final class MirrorDamageSettings {
             case "false" -> ArmorDamageMode.OFF;
             default -> ArmorDamageMode.MIRROR;
         };
-        customArmorDamage = config.getInt("mirror-damage.custom-armor-damage", 1, 0);
+        if (config.oldZero(ARMOR_DAMAGE, CamSettings.SLIMMER)) {
+            customArmorDamage = 1;
+            if (armorDamageMode == ArmorDamageMode.CUSTOM) {
+                armorDamageMode = ArmorDamageMode.OFF;
+            }
+        } else {
+            customArmorDamage = config.getInt(ARMOR_DAMAGE, 1, MIN_CUSTOM_ARMOR_DAMAGE);
+        }
     }
 
     public DamageMode damageMode() {

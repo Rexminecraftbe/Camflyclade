@@ -93,6 +93,47 @@ class ConfigReaderTest {
     }
 
     @Test
+    void switchThatWentInTheSeventhTidyUpIsOffWithoutItBeforeThat() {
+        String path = "afk-end.enabled";
+
+        assertFalse(CamSettings.oldSwitchOn(reader("config-version: 2\nafk-end:\n  seconds: 300\n"),
+                CamSettings.SLIMMER, path));
+        assertTrue(CamSettings.oldSwitchOn(reader("config-version: 2\nafk-end:\n  enabled: true\n"),
+                CamSettings.SLIMMER, path));
+        assertTrue(CamSettings.oldSwitchOn(reader("config-version: 3\nafk-end:\n  seconds: 300\n"),
+                CamSettings.SLIMMER, path));
+    }
+
+    @Test
+    void numberThatIsOffAt0KeepsItsLeastOtherwise() {
+        ConfigReader reader = reader("never: 0\nshort: 5\nlong: 30\nbelow: -4\n");
+
+        assertEquals(0, reader.getIntOrOff("never", 60, 10));
+        assertEquals(10, reader.getIntOrOff("short", 60, 10));
+        assertEquals(30, reader.getIntOrOff("long", 60, 10));
+        assertEquals(10, reader.getIntOrOff("below", 60, 10));
+        assertEquals(60, reader.getIntOrOff("missing", 60, 10));
+        assertEquals(0, reader.getIntOrOff("missing", 0, 10));
+        assertEquals(List.of("config-too-small short=5", "config-too-small below=-4"), notes(reader));
+    }
+
+    @Test
+    void zeroThatMeantNothingIsOnlyOneInAFileFromBefore() {
+        String path = "mirror-damage.custom-damage-hearts";
+
+        assertTrue(reader("config-version: 2\nmirror-damage:\n  custom-damage-hearts: 0\n")
+                .oldZero(path, CamSettings.SLIMMER));
+        assertTrue(reader("mirror-damage:\n  custom-damage-hearts: -1.5\n").oldZero(path, CamSettings.SLIMMER));
+        assertFalse(reader("config-version: 3\nmirror-damage:\n  custom-damage-hearts: 0\n")
+                .oldZero(path, CamSettings.SLIMMER));
+        assertFalse(reader("config-version: 2\nmirror-damage:\n  custom-damage-hearts: 0.5\n")
+                .oldZero(path, CamSettings.SLIMMER));
+        assertFalse(reader("config-version: 2\nmirror-damage:\n  custom-damage-hearts: none\n")
+                .oldZero(path, CamSettings.SLIMMER));
+        assertFalse(reader("config-version: 2\n").oldZero(path, CamSettings.SLIMMER));
+    }
+
+    @Test
     void valueOfTheWrongTypeIsReportedAndReplaced() {
         ConfigReader reader = reader("flag: sometimes\n");
 
