@@ -399,7 +399,7 @@ sounds:
     volume: 1.0
     pitch: 1.0
   # An der Grenze: max-distance, cam-area, gesperrte Lava, Wasser, Pulverschnee und gesperrte Portale.
-  # So oft wie die Meldung dazu (höchstens alle 3 Sekunden), auch wenn die Meldung selbst abgeschaltet ist.
+  # So oft wie die Meldung dazu (höchstens alle 5 Sekunden), auch wenn die Meldung selbst abgeschaltet ist.
   border:
     sound: block.note_block.bass
     volume: 1.0

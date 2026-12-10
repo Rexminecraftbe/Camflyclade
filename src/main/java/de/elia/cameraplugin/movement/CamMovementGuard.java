@@ -62,9 +62,10 @@ public final class CamMovementGuard implements Listener, PluginPart {
      * portals - with the sound of {@code sounds.border}. The border and the
      * portal ask over and over, and the chat would fill up with the same
      * line. A setting until the seventh tidying up,
-     * {@code camera-mode.warning-cooldown}, which nobody had reason to change.
+     * {@code camera-mode.warning-cooldown}, 3 by default; fixed since, and a
+     * little longer, so that pushing against the border repeats less.
      */
-    private static final int WARNING_SECONDS = 3;
+    private static final int WARNING_SECONDS = 5;
 
     private final CameraPlugin plugin;
     private final CamSettings settings;
