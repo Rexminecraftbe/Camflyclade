@@ -58,7 +58,6 @@ messages:
   ban-everybody-done: "&aEverybody is banned from cam mode {time}{reason}."
   ban-for: "for {time}"
   ban-for-good: "permanently"
-  ban-off: "&c/cam ban is switched off."
   ban-reason: " because: {reason}"
   ban-unknown-player: "&cUnknown player: {player}"
   ban-usage: "&eUse /cam ban <player|all> [time] [reason], /cam unban <player|all> or /cam banlist. Time e.g. 30m, 2h, 7d."
@@ -666,7 +665,7 @@ messages:
   menu-spot-name-again-form: "Another name for the new spot (max. 16 characters)"
   menu-spot-name-form: "Name of the new spot (max. 16 characters)"
   menu-spot-offered-lore: "&7Offered to: {players}"
-  # The options of a spot (viewpoints.options), a right-click on it: menu-spot-options-title ({spot}), on the admin
+  # The options of a spot, a right-click on it: menu-spot-options-title ({spot}), on the admin
   # page menu-spot-options-admin-title ({player}: its owner); on top the spot, under it what may be done with it.
   # menu-spot-options-icon-lore names the icon it has now ({icon}); -move-cam-only stands under -move out of cam
   # mode. -delete asks once more: -delete-keep takes its place, and -delete-confirm ({spot}) deletes it.
@@ -797,7 +796,7 @@ messages:
   menu-tour-invitation-lore: "&7Invites you to follow\n&aLeft-click: follow\n&cRight-click: decline"
   menu-tour-invitation-lore-bedrock: "&7Invites you to follow\n&eTap: follow or decline"
   menu-tour-invitations: "&eInvitations: {count}"
-  # The beacon that invites everybody to invite at once (follow.invite-all); {count} is how many it invites - not
+  # The beacon that invites everybody to invite at once (/cam follow invite all); {count} is how many it invites - not
   # those invited already, those invited a moment ago or those kept from following -, {start} follow.start-distance
   # and {radius} follow.radius: how close they have to be. -cam-only while follow.start-distance is 0.
   menu-tour-invite-all: "&aInvite everybody"
@@ -1007,7 +1006,7 @@ messages:
   spot-look-weather: "{weather}"
   spot-look-weather-clear: "clear sky"
   spot-look-weather-rain: "rain"
-  # spot-move-cam-only: a spot moves (its options, viewpoints.options.move) only in cam mode, to where the camera is.
+  # spot-move-cam-only: a spot moves (its options, viewpoints.move) only in cam mode, to where the camera is.
   spot-move-cam-only: "&cSpot &f{spot}&c moves only in cam mode, to where your camera is."
   spot-moved: "&aSpot &f{spot}&a moved here."
   # How {spot} names a spot of another player in the texts, {owner} being whose it is. No colour codes: it stands
@@ -1092,7 +1091,7 @@ messages:
   # signal.lost-seconds -, and the number would be about the same for all.
   stats-farthest: "&7Farthest from the body: &f{distance} blocks"
   # While he is in cam mode: how long the flight has been going on ({time}). The numbers under it count it already,
-  # as they will once it ends - in the menu they grow by the second. With statistics.skip-afk-time, {time} is all of
+  # as they will once it ends - in the menu they grow by the second. With statistics.afk-seconds, {time} is all of
   # it, and the time in the numbers stands still while he does nothing.
   stats-flying: "&aIn cam mode now: &f{time}"
   # In its place while the flight is shorter than statistics.min-seconds ({min}): ended now, it would not count, and
@@ -1124,8 +1123,8 @@ messages:
   # Between the groups of three digits in the numbers of /cam stats - the flights and the blocks -, so that 1234567
   # reads as 1,234,567: e.g. "." for 1.234.567, " " for 1 234 567, "" for none. The times are written as they are.
   stats-thousands-separator: ","
-  # How long he has been in cam mode over all flights. With statistics.skip-afk-time, time in which he did nothing is
-  # left out after statistics.afk-seconds - here, in stats-average and in stats-longest.
+  # How long he has been in cam mode over all flights. With statistics.afk-seconds, time in which he did nothing is
+  # left out after that many seconds - here, in stats-average and in stats-longest.
   stats-total-time: "&7Time in cam mode: &f{time}"
   stats-unknown-player: "&cUnknown player: {player}"
   stats-usage: "&eUse /cam stats, /cam stats reset [name] or /cam stats player <name>."
@@ -1156,11 +1155,11 @@ messages:
   # holds (follow.invitation-seconds). tour-invite-wait: he invited that player too short a time ago
   # (follow.invite-cooldown-seconds, the seconds left; once that player accepted, there is no wait). In these and in
   # tour-invited-all {time} is that many seconds with the word, "1 second" or "60 seconds", and {seconds} the number
-  # alone. /cam follow invite all (follow.invite-all): tour-invited-all
+  # alone. /cam follow invite all: tour-invited-all
   # says whom ({players}) and how many ({count}) it invited, tour-invite-all-none that there was nobody to invite -
   # those invited already, invited a moment ago or kept from following are left out -, and how close they have to
   # be ({start} follow.start-distance, {radius} follow.radius; tour-invite-all-none-cam-only while start-distance is
-  # 0), tour-invite-all-off that it is switched off. tour-view-guide and tour-view-free answer
+  # 0). tour-view-guide and tour-view-free answer
   # /cam follow view, tour-view-unavailable says that the leader's view does not work on the server
   # (follow.guide-view). tour-guide-spectator: a player out of cam mode (follow.lead-without-cam) can't lead in
   # spectator mode; tour-guide-cannot-lead: the leader can't lead any more when he is accepted (tour-guide-gone while
@@ -1202,7 +1201,6 @@ messages:
   tour-invitation: "&e{player} invites you to follow (expires in {time})."
   tour-invite-all-none: "&eNobody to invite: players must be within {start} blocks (in cam mode: {radius})."
   tour-invite-all-none-cam-only: "&eNobody to invite: players must be in cam mode within {radius} blocks."
-  tour-invite-all-off: "&cInviting everybody is switched off."
   tour-invite-wait: "&cYou can invite {player} again in {time}."
   tour-invited: "&aInvited {player} (expires in {time})."
   tour-invited-all: "&aInvited {count} players: {players} (expires in {time})."
@@ -1648,7 +1646,6 @@ message-settings:
   ban-done: true
   ban-everybody-changed: true
   ban-everybody-done: true
-  ban-off: true
   ban-unknown-player: true
   ban-usage: true
   banlist-empty: true
@@ -1946,7 +1943,6 @@ message-settings:
   tour-invitation: true
   tour-invite-all-none: true
   tour-invite-all-none-cam-only: true
-  tour-invite-all-off: true
   tour-invite-wait: true
   tour-invited: true
   tour-invited-all: true

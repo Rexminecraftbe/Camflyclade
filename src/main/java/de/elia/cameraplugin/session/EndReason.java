@@ -23,7 +23,7 @@ public enum EndReason {
     RELOAD(Kind.FORCED),
     /** Somebody ended it for him with {@code /cam stop}. */
     STOP(Kind.FORCED),
-    /** He, or everybody, was banned from camera mode with {@code /cam ban}, {@code cam-ban}. */
+    /** He, or everybody, was banned from camera mode with {@code /cam ban}. */
     BAN(Kind.FORCED),
     /** The camera stood still for too long, {@code afk-end}. */
     AFK(Kind.FORCED),

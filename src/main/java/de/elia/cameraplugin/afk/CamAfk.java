@@ -33,8 +33,8 @@ import java.util.UUID;
  * again only after he has done something in between.</p>
  *
  * <p>What he does is noted for the statistics as well, whether
- * {@code afk-end} is on or not: with {@code statistics.skip-afk-time}, time he
- * does nothing does not count there after {@code statistics.afk-seconds}, see
+ * {@code afk-end} is on or not: with {@code statistics.afk-seconds} more than
+ * 0, time he does nothing does not count there after so many seconds, see
  * {@link CameraData#noteActive}.</p>
  */
 public final class CamAfk implements Listener, PluginPart {

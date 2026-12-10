@@ -34,8 +34,8 @@ import java.util.concurrent.TimeUnit;
  * when all this is counted.
  * On a tour of {@code /cam follow}, the way the guide takes a guest along
  * counts as flown, see {@link de.elia.cameraplugin.tour.CamTour}. With
- * {@code statistics.skip-afk-time}, time in which he does nothing does not
- * count after {@code statistics.afk-seconds}, see {@link #countedSeconds}.
+ * {@code statistics.afk-seconds} more than 0, time in which he does nothing
+ * does not count after so many seconds, see {@link #countedSeconds}.
  *
  * <ul>
  *   <li>{@code /cam stats} - his own</li>
@@ -114,8 +114,8 @@ public final class CamStats {
 
     /**
      * How much of a camera mode counts for the time in the statistics, in
-     * whole seconds: all of it - or, with {@code statistics.skip-afk-time},
-     * all but the time he did nothing beyond {@code statistics.afk-seconds},
+     * whole seconds: all of it - or, with {@code statistics.afk-seconds} more
+     * than 0, all but the time he did nothing beyond so many seconds,
      * see {@link CameraData#idleMillis}.
      */
     private long countedSeconds(CameraData data) {
@@ -305,8 +305,8 @@ public final class CamStats {
      * numbers then, and for somebody who has no counted flight yet there are
      * none.</p>
      *
-     * <p>With {@code statistics.skip-afk-time}, the time in the numbers
-     * stands still while he does nothing beyond {@code statistics.afk-seconds},
+     * <p>With {@code statistics.afk-seconds} more than 0, the time in the
+     * numbers stands still while he does nothing beyond so many seconds,
      * and {@code stats-flying} goes on: it says how long camera mode has been
      * running.</p>
      *

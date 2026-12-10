@@ -2311,15 +2311,14 @@ def prepare_server_files(env):
     text, n = replace_option(text, "admin-access", "both", "menu")
     if n != 1:
         Log.warn("menu.admin-access nicht in der Konfiguration gefunden")
-    # /cam ban und /cam trail sind voreingestellt an. Die Abschnitte schalten
-    # sie fuer sich ein und pruefen dabei auch, was sie ausgeschaltet sagen;
-    # der Testserver startet sie deshalb aus, und cam-trail zeichnet nicht die
-    # Fluege aller anderen Abschnitte auf. Fluege eines frueheren Laufs -
-    # playerdata bleibt stehen - raeumt flugspur_checks selbst weg.
-    for abschnitt in ("cam-ban", "cam-trail"):
-        text, n = replace_option(text, "enabled", "false", abschnitt)
-        if n != 1:
-            Log.warn(f"{abschnitt}.enabled nicht in der Konfiguration gefunden")
+    # /cam trail ist voreingestellt an. Die Abschnitte schalten es fuer sich
+    # ein und pruefen dabei auch, was es ausgeschaltet sagt; der Testserver
+    # startet es deshalb aus, und cam-trail zeichnet nicht die Fluege aller
+    # anderen Abschnitte auf. Fluege eines frueheren Laufs - playerdata bleibt
+    # stehen - raeumt flugspur_checks selbst weg.
+    text, n = replace_option(text, "enabled", "false", "cam-trail")
+    if n != 1:
+        Log.warn("cam-trail.enabled nicht in der Konfiguration gefunden")
     # Ein Leader laedt denselben Spieler voreingestellt erst nach einer Minute
     # wieder ein. Die Abschnitte laden ihn immer wieder ein; nur
     # fuehrung_checks stellt die Wartezeit fuer sich ein und prueft sie.
@@ -6103,13 +6102,14 @@ def statistik_folgen_checks(env, bot):
 
 
 def statistik_afk_checks(env, bot):
-    """statistics.skip-afk-time: Zeit, in der jemand im Cam-Modus nichts tut,
-    zaehlt nach afk-seconds nicht mehr mit.
+    """statistics.afk-seconds: Zeit, in der jemand im Cam-Modus nichts tut,
+    zaehlt nach so vielen Sekunden nicht mehr mit.
 
-    Voreingestellt ist es aus, mit afk-seconds: 60 - nachgesehen in der
-    Datei, die das Plugin mitbringt. Aus zaehlt jede Sekunde: Steht der Bot
-    16 Sekunden still, sind es danach um die 16 in "Time in cam mode". Mit
-    skip-afk-time: true und afk-seconds: 10 steht er gut 20 Sekunden still:
+    Voreingestellt steht 0 da, ohne den Schalter skip-afk-time, den es bis
+    zum siebten Aufraeumen gab - nachgesehen in der Datei, die das Plugin
+    mitbringt. Mit 0 zaehlt jede Sekunde: Steht der Bot 16 Sekunden still,
+    sind es danach um die 16 in "Time in cam mode". Mit afk-seconds: 10
+    steht er gut 20 Sekunden still:
     Nach 14 und nach 21 Sekunden steht in /cam stats dieselbe Zeit, um die
     10 Sekunden, waehrend "In cam mode now" weiterlaeuft. Fliegt er
     danach ein Stueck, waechst sie wieder. Am Ende zaehlt der Flug ohne das
@@ -6135,20 +6135,20 @@ def statistik_afk_checks(env, bot):
     zeit_muster = r"Time in cam mode: (.+)$"
     try:
         cam_off(bot)
-        FIND.test("Voreingestellt steht statistics.skip-afk-time: false da, mit afk-seconds: 60",
-                  re.search(r"(?m)^\s*skip-afk-time:\s*false\s*\n(?:\s*#.*\n)*\s*afk-seconds:\s*60\s*$",
-                            quelle_config(env)) is not None, "")
+        FIND.test("Voreingestellt steht statistics.afk-seconds: 0 da, ohne skip-afk-time",
+                  re.search(r"(?m)^\s*afk-seconds:\s*0\s*$", quelle_config(env)) is not None
+                  and re.search(r"(?m)^\s*skip-afk-time:", quelle_config(env)) is None, "")
         befehl(bot, "/cam stats reset")
-        if FIND.test("Cam-Modus fuer die Statistik ohne skip-afk-time gestartet", cam_on(bot), ""):
+        if FIND.test("Cam-Modus fuer die Statistik mit afk-seconds: 0 gestartet", cam_on(bot), ""):
             time.sleep(16)
             cam_off(bot)
             z = befehl(bot, "/cam stats")
             zeit = sekunden(z, zeit_muster)
-            FIND.test("skip-afk-time: false - 16 Sekunden Stillstehen zaehlen ganz", 15 <= zeit <= 21, zeige(z))
+            FIND.test("afk-seconds: 0 - 16 Sekunden Stillstehen zaehlen ganz", 15 <= zeit <= 21, zeige(z))
 
-        set_options(env, [("skip-afk-time", "true", "statistics"), ("afk-seconds", "10", "statistics")])
+        set_option(env, "afk-seconds", "10", "statistics")
         befehl(bot, "/cam stats reset")
-        if FIND.test("Cam-Modus fuer skip-afk-time gestartet", cam_on(bot), ""):
+        if FIND.test("Cam-Modus fuer afk-seconds: 10 gestartet", cam_on(bot), ""):
             start = time.time()
             bis(start, 14)
             z1 = befehl(bot, "/cam stats")
@@ -6157,7 +6157,7 @@ def statistik_afk_checks(env, bot):
             t1, t2 = sekunden(z1, zeit_muster), sekunden(z2, zeit_muster)
             l1 = sekunden(z1, r"In cam mode now: (.+?)(?: \(|$)")
             l2 = sekunden(z2, r"In cam mode now: (.+?)(?: \(|$)")
-            FIND.test("skip-afk-time: nach afk-seconds ohne etwas zu tun waechst die Zeit nicht mehr - "
+            FIND.test("afk-seconds: 10 - danach ohne etwas zu tun waechst die Zeit nicht mehr - "
                       "\"In cam mode now\" laeuft weiter",
                       9 <= t1 <= 13 and t2 == t1 and l2 >= l1 + 5, f"{zeige(z1)} / {zeige(z2)}")
             for schritt in range(3):
@@ -6165,12 +6165,12 @@ def statistik_afk_checks(env, bot):
                 time.sleep(1.5)
             z3 = befehl(bot, "/cam stats")
             t3 = sekunden(z3, zeit_muster)
-            FIND.test("skip-afk-time: wer wieder etwas tut, dessen Zeit zaehlt weiter", t3 >= t2 + 3, zeige(z3))
+            FIND.test("afk-seconds: wer wieder etwas tut, dessen Zeit zaehlt weiter", t3 >= t2 + 3, zeige(z3))
             gesamt = time.time() - start
             cam_off(bot)
             z = befehl(bot, "/cam stats")
             zeit, laengste = sekunden(z, zeit_muster), sekunden(z, r"Longest flight: (.+)$")
-            FIND.test("skip-afk-time: am Ende zaehlt der Flug ohne das Stillstehen nach afk-seconds - in der Zeit "
+            FIND.test("afk-seconds: am Ende zaehlt der Flug ohne das Stillstehen nach den 10 Sekunden - in der Zeit "
                       "und im laengsten Flug",
                       12 <= zeit <= gesamt - 8 and laengste == zeit, f"{gesamt:.0f} s / {zeige(z)}")
 
@@ -6181,7 +6181,7 @@ def statistik_afk_checks(env, bot):
                   "statistics.afk-seconds is too small: 3. Using 10" in log, log.strip()[-200:] or "nichts im Log")
     finally:
         cam_off(bot)
-        set_options(env, [("skip-afk-time", "false", "statistics"), ("afk-seconds", "60", "statistics")])
+        set_option(env, "afk-seconds", "0", "statistics")
 
 
 def alte_absturzdatei_checks(env, bot):
@@ -6725,11 +6725,12 @@ def stopp_checks(env, bot):
 
 
 def bann_checks(env, bot):
-    """cam-ban: /cam ban, /cam unban und /cam banlist.
+    """/cam ban, /cam unban und /cam banlist.
 
-    Voreingestellt ist es an - nachgesehen in der ausgelieferten Datei -, der
-    Testserver startet es aus, und /cam ban sagt das. Eingeschaltet sperrt der
-    Bot (op) den zweiten Spieler fuer eine Stunde mit einem Grund: Dessen
+    Einen Schalter hat es nicht mehr - nachgesehen in der ausgelieferten
+    Datei, die keinen Abschnitt cam-ban hat -, nur das Recht camplugin.ban
+    zaehlt. Der Bot (op) sperrt den zweiten Spieler fuer eine Stunde mit
+    einem Grund: Dessen
     laufender Cam-Modus endet, er erfaehrt, wer es war, und ein neuer Start
     wird abgelehnt, mit der Zeit, die noch bleibt, und dem Grund. Die Sperre
     steht in playerdata/bans.yml und in /cam banlist und bleibt nach
@@ -6776,22 +6777,20 @@ def bann_checks(env, bot):
         return strip_colors(server_log(env)[vorher:])
 
     try:
-        FIND.test("Voreingestellt steht cam-ban.enabled: true da (der Testserver startet es aus)",
-                  re.search(r"(?m)^cam-ban:\s*\n(?:\s*#.*\n)*\s*enabled:\s*true\s*$", quelle_config(env)) is not None,
-                  "")
-        zeilen = befehl(bot, f"/cam ban {ZUSCHAUER_NAME}")
-        FIND.test("cam-ban.enabled: false - /cam ban ist abgeschaltet", gesagt(zeilen, r"/cam ban is switched off"),
-                  zeige(zeilen))
+        FIND.test("Die ausgelieferte Datei hat keinen Abschnitt cam-ban, nur das Recht camplugin.ban zaehlt",
+                  re.search(r"(?m)^cam-ban:", quelle_config(env)) is None, "")
 
         zuschauer.start()
         if not FIND.test("Zweiter Spieler fuer den Sperrtest kommt herein",
                          zuschauer.call("wait_spawn", wait=90, timeout=75000).get("spawned"), ""):
             return
         time.sleep(1.5)
+        # Sperren eines frueheren Laufs, den etwas vor dem Aufraeumen
+        # abgebrochen hat, gelten - ohne Schalter - sonst weiter.
         for datei in (sperren, alte_sperren):
             if datei.exists():
                 datei.unlink()
-        set_option(env, "enabled", "true", "cam-ban")
+        neu_laden(env)
         if not FIND.test("Der zweite Spieler ist fuer den Sperrtest im Cam-Modus", kamera_an(), ""):
             return
 
@@ -6812,14 +6811,14 @@ def bann_checks(env, bot):
                   gesagt(zeilen, rf"You are banned from cam mode {stunde} because: Testgrund\.")
                   and not gesagt(zeilen, r"[Cc]am mode activated"), zeige(zeilen))
         text = sperren.read_text(encoding="utf-8") if sperren.exists() else ""
-        FIND.test("cam-ban: die Sperre steht in playerdata/bans.yml",
+        FIND.test("/cam ban: die Sperre steht in playerdata/bans.yml",
                   f"name: {ZUSCHAUER_NAME}" in text and "Testgrund" in text, text[-300:] or "keine Datei")
         zeilen = befehl(bot, "/cam banlist")
         FIND.test("/cam banlist nennt ihn, wie lange noch, von wem und warum",
                   gesagt(zeilen, rf"{ZUSCHAUER_NAME}: {stunde}, by {BOT_NAME} \(Testgrund\)"), zeige(zeilen))
         console(env, "cam reload", pause=2)
         zeilen = befehl(zuschauer, "/cam")
-        FIND.test("cam-ban: nach /cam reload ist er immer noch gesperrt",
+        FIND.test("/cam ban: nach /cam reload ist er immer noch gesperrt",
                   gesagt(zeilen, r"You are banned from cam mode"), zeige(zeilen))
         datum = r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}"
         since = zuschauer.mark()
@@ -6959,7 +6958,7 @@ def bann_checks(env, bot):
             for datei in (sperren, alte_sperren):
                 if datei.exists():
                     datei.unlink()
-            set_option(env, "enabled", "false", "cam-ban")
+            neu_laden(env)
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Sperrtest: {exc}")
@@ -7107,8 +7106,10 @@ def angriff_checks(env, bot):
 def afk_checks(env, bot):
     """afk-end: Der Cam-Modus endet, wenn der Spieler eine Weile nichts tut.
 
-    Voreingestellt ist es aus und warnt 60 Sekunden vor dem Ende - nachgesehen
-    in der ausgelieferten Datei. Mit seconds: 12 und warning-seconds: 6 steht der
+    Voreingestellt ist es aus - seconds: 0, ohne den Schalter enabled, den es
+    bis zum siebten Aufraeumen gab - und warnt 60 Sekunden vor dem Ende,
+    nachgesehen in der ausgelieferten Datei. Mit seconds: 12 und
+    warning-seconds: 6 steht der
     Bot im Cam-Modus still: Nach etwa sechs Sekunden kommt "You are not
     cam mode ends in 6 seconds" mit dem Ton von sounds.end-warning,
     nach zwoelf endet der Cam-Modus mit "inactive for 12 seconds" und
@@ -7120,12 +7121,12 @@ def afk_checks(env, bot):
     try:
         cam_off(bot)
         text = ausgeliefert(env)
-        FIND.test("Voreingestellt steht afk-end.enabled: false da",
-                  re.search(r"(?m)^afk-end:\s*\n\s*enabled:\s*false\s*$", text) is not None, "")
+        FIND.test("Voreingestellt steht afk-end.seconds: 0 da, ohne afk-end.enabled",
+                  re.search(r"(?m)^afk-end:\s*\n(?:\s*#.*\n)*\s*seconds:\s*0\s*$", text) is not None
+                  and re.search(r"(?m)^afk-end:\s*\n(?:\s*#.*\n)*\s*enabled:", text) is None, "")
         FIND.test("Voreingestellt steht afk-end.warning-seconds: 60 da",
                   re.search(r"(?m)^\s*warning-seconds:\s*60\s*$", text) is not None, "")
-        set_options(env, [("enabled", "true", "afk-end"), ("seconds", "12", "afk-end"),
-                          ("warning-seconds", "6", "afk-end")])
+        set_options(env, [("seconds", "12", "afk-end"), ("warning-seconds", "6", "afk-end")])
         seit = toene_marke(bot)
         since = bot.mark()
         if not FIND.test("Cam-Modus fuer afk-end gestartet", cam_on(bot), ""):
@@ -7168,8 +7169,7 @@ def afk_checks(env, bot):
                   "afk-end.seconds is too small: 3. Using 10" in log, log.strip()[-200:] or "nichts im Log")
     finally:
         cam_off(bot)
-        set_options(env, [("enabled", "false", "afk-end"), ("seconds", "300", "afk-end"),
-                          ("warning-seconds", "60", "afk-end")])
+        set_options(env, [("seconds", "0", "afk-end"), ("warning-seconds", "60", "afk-end")])
 
 
 def startverzoegerung_checks(env, bot):
@@ -7800,28 +7800,6 @@ def spots_loeschen(bot, *namen):
         bot.chat(f"/cam spot delete {name}")
         time.sleep(0.3)
     time.sleep(0.5)
-
-
-def spot_option(env, key, value):
-    """Einen Wert unter viewpoints.options in der config.yml des Testservers
-    setzen und neu laden. set_option sucht nur in einem Abschnitt der
-    obersten Ebene, und enabled steht unter viewpoints zweimal."""
-    datei = env.server / "plugins" / "CamFly" / "config.yml"
-    text = datei.read_text(encoding="utf-8")
-    kopf = re.search(r"(?m)^viewpoints:.*\n(?:(?:[ \t].*|)\n)*?  options:.*\n", text)
-    if kopf is None:
-        FIND.problem("viewpoints.options steht nicht in der config.yml des Testservers")
-        return
-    rest = text[kopf.end():]
-    # Der Abschnitt reicht bis zur naechsten Zeile, die weniger als vier Leerzeichen eingerueckt ist.
-    ende = re.search(r"(?m)^(?!    |\s*$)", rest)
-    schnitt = ende.start() if ende else len(rest)
-    block, n = re.subn(rf"(?m)^(    {re.escape(key)}:\s*).*$", rf"\g<1>{value}", rest[:schnitt])
-    if n != 1:
-        FIND.problem(f"viewpoints.options.{key} steht {n} Mal in der config.yml des Testservers")
-        return
-    datei.write_text(text[:kopf.end()] + block + rest[schnitt:], encoding="utf-8")
-    neu_laden(env)
 
 
 def aussichtspunkt_checks(env, bot):
@@ -9394,7 +9372,7 @@ def fuehrung_checks(env, bot):
                   gesagt(zeilen, rf"{ZUSCHAUER_NAME} is too far away"), zeige(zeilen))
         console(env, f"tp {ZUSCHAUER_NAME} {gast[0]} {y} {z}", pause=1.0)
         tabs = tab(bot, "/cam follow invite ")
-        # Dazu all, das alle auf einmal einlaedt (follow.invite-all).
+        # Dazu all, das alle auf einmal einlaedt (/cam follow invite all).
         FIND.test("Tab nach /cam follow invite: der Spieler daneben, auch ohne Cam-Modus, und all",
                   sorted(tabs) == sorted([ZUSCHAUER_NAME, "all"]), str(tabs))
         # Wie ein echter Client im Flug: die Geschwindigkeit des Servers, ohne Schwerkraft.
@@ -9902,14 +9880,16 @@ def fuehrung_ohne_cam_checks(env, bot):
     dritter = BotClient(env, name=DRITTER_NAME)
     try:
         quelle = quelle_config(env)
-        FIND.test("Voreingestellt stehen lead-without-cam: true, guide-name: replace, vier mirror-... und "
-                  "fine-hold auf true, mirror-experience und mirror-item-details auf false da",
+        FIND.test("Voreingestellt stehen lead-without-cam: true, guide-name: replace, drei mirror-... und "
+                  "fine-hold auf true, mirror-experience und mirror-item-details auf false da - mirror-head "
+                  "nicht mehr, der Kopf gehoert zu mirror-effects",
                   all(re.search(rf"(?m)^\s+{schluessel}:\s*{wert}\s*$", quelle) is not None
                       for schluessel, wert in (("lead-without-cam", "true"), ("guide-name", "replace"),
                                                ("mirror-health", "true"), ("mirror-hands", "true"),
-                                               ("mirror-head", "true"), ("mirror-effects", "true"),
+                                               ("mirror-effects", "true"),
                                                ("mirror-experience", "false"),
-                                               ("mirror-item-details", "false"), ("fine-hold", "true"))), "")
+                                               ("mirror-item-details", "false"), ("fine-hold", "true")))
+                  and re.search(r"(?m)^\s+mirror-head:", quelle) is None, "")
         zuschauer.start()
         dritter.start()
         if not FIND.test("Zweiter und dritter Spieler fuer die Fuehrung ohne Cam-Modus kommen herein",
@@ -10231,7 +10211,7 @@ def fuehrung_ohne_cam_checks(env, bot):
         ausruestung = zuschauer.call("own_equipment").get("count", 0)
         console(env, f"item replace entity {BOT_NAME} armor.head with minecraft:carved_pumpkin", pause=1.5)
         kopf = [p for p in zuschauer.call("own_equipment", since=ausruestung).get("packets", []) if p.get("slot") == 5]
-        FIND.test("mirror-head: setzt der Bot einen geschnitzten Kuerbis auf, bekommt der Gast ihn als eigenen Helm "
+        FIND.test("mirror-effects: setzt der Bot einen geschnitzten Kuerbis auf, bekommt der Gast ihn als eigenen Helm "
                   "(den Kuerbis-Rand)", bool(kopf) and kopf[-1].get("count", 0) > 0, str(kopf[-3:]))
         ausruestung = zuschauer.call("own_equipment").get("count", 0)
         console(env, f"item replace entity {BOT_NAME} armor.head with minecraft:air", pause=1.5)
@@ -10565,12 +10545,13 @@ def herzen_folgen_checks(env, bot):
 
 
 def alle_einladen_checks(env, bot):
-    """follow.invite-all: /cam follow invite all und der Knopf mit der Glocke
-    auf der Seite der Fuehrung laden alle auf einmal ein, die der Leader
-    gerade einladen koennte.
+    """/cam follow invite all und der Knopf mit der Glocke auf der Seite der
+    Fuehrung laden alle auf einmal ein, die der Leader gerade einladen
+    koennte.
 
-    Voreingestellt ist es an - nachgesehen in der Datei, die das Plugin
-    mitbringt. Der Bot ist im Cam-Modus, der zweite und der dritte Spieler
+    Einen Schalter hat es seit dem siebten Aufraeumen nicht mehr -
+    nachgesehen in der Datei, die das Plugin mitbringt, die follow.invite-all
+    nicht mehr hat. Der Bot ist im Cam-Modus, der zweite und der dritte Spieler
     stehen ohne Cam-Modus vier Bloecke neben ihm (start-distance 16). Die
     Tab-Vervollstaendigung bietet nach /cam follow invite auch all an, und auf
     der Seite der Fuehrung steht unten rechts (53) der Knopf "Invite
@@ -10584,9 +10565,7 @@ def alle_einladen_checks(env, bot):
     60 wartet der Bot danach beim dritten, der nicht angenommen hat - den
     zweiten, der angenommen hat, laedt er nach dem Ende seines Folgens gleich
     wieder ein. Ist die Fuehrung voll
-    (max-guests: 1), sagt /cam follow invite all das. Mit invite-all: false
-    gibt es den Knopf nicht, all wird nicht angeboten und ist ein Name wie
-    jeder andere.
+    (max-guests: 1), sagt /cam follow invite all das.
     """
     def tab(client, text):
         return client.call("tab", text=text).get("matches", [])
@@ -10619,8 +10598,8 @@ def alle_einladen_checks(env, bot):
     zuschauer = BotClient(env, name=ZUSCHAUER_NAME)
     dritter = BotClient(env, name=DRITTER_NAME)
     try:
-        FIND.test("Voreingestellt steht follow.invite-all: true da",
-                  re.search(r"(?m)^\s+invite-all:\s*true\s*$", quelle_config(env)) is not None, "")
+        FIND.test("Die ausgelieferte Datei hat follow.invite-all nicht mehr, alle einladen geht immer",
+                  re.search(r"(?m)^\s+invite-all:", quelle_config(env)) is None, "")
         zuschauer.start()
         dritter.start()
         if not FIND.test("Zweiter und dritter Spieler fuer das Einladen aller kommen herein",
@@ -10693,16 +10672,6 @@ def alle_einladen_checks(env, bot):
         FIND.test("max-guests: 1 - die Fuehrung ist voll, /cam follow invite all sagt das",
                   gesagt(zeilen, r"Follower limit reached \(1\)"), zeige(zeilen))
         cam_off(zuschauer)
-
-        set_options(env, [("max-guests", "5", "follow"), ("invite-all", "false", "follow")])
-        cam_on(bot)
-        tabs = tab(bot, "/cam follow invite ")
-        zeilen = befehl(bot, "/cam follow invite all")
-        text = knopf()
-        bot.call("close_window", wait=10)
-        FIND.test("invite-all: false - kein Knopf, all wird nicht angeboten und ist ein Name wie jeder andere",
-                  "all" not in tabs and gesagt(zeilen, r"all is not online")
-                  and "Invite everybody" not in text, f"{tabs} / {zeige(zeilen)} / {text}")
     finally:
         try:
             for client in (zuschauer, dritter):
@@ -10711,8 +10680,7 @@ def alle_einladen_checks(env, bot):
                     client.stop()
             bot.call("close_window", wait=10)
             cam_off(bot)
-            set_options(env, [("max-guests", "5", "follow"), ("invite-all", "true", "follow"),
-                              ("invite-cooldown-seconds", "0", "follow")])
+            set_options(env, [("max-guests", "5", "follow"), ("invite-cooldown-seconds", "0", "follow")])
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Test des Einladens aller: {exc}")
@@ -11238,8 +11206,8 @@ def menue_checks(env, bot):
     Beenden, das mit dem Recht camplugin.stop immer geht) und die Statistik
     anderer, Flugspuren nicht, solange sie aus sind. Die Liste
     zeigt den Bot im Cam-Modus, zum Hinteleportieren. Mit admin-access: menu
-    verweist /cam list auf das Menue, die Konsole darf es weiter. Mit
-    cam-ban an steht auf der Seite der Spieler unten in der
+    verweist /cam list auf das Menue, die Konsole darf es weiter. Auf der
+    Seite der Spieler steht unten in der
     Mitte (49) Everybody mit einem im Cam-Modus, vorn in der Liste der Bot;
     ein Klick darauf bietet Beenden und Sperren an. Beenden beendet den Cam-Modus aller.
     Sperren steht auf fuer immer; Tage, Stunden und Minuten - alle mit der
@@ -11511,7 +11479,6 @@ def menue_checks(env, bot):
         FIND.test("admin-access: menu - /cam list verweist auf das Menue, die Konsole darf es weiter",
                   gesagt(zeilen, r"Use /cam menu for that") and "Nobody is in cam mode" in log
                   and "list" not in tab("/cam "), f"{zeige(zeilen)} / {log.strip()[-200:]}")
-        set_option(env, "enabled", "true", "cam-ban")
         cam_on(bot)
         menue()
         klick(23)
@@ -11617,7 +11584,7 @@ def menue_checks(env, bot):
                   and "Ban" in item_text(knopf.get("15"))
                   and not (knopf.get("15") or {}).get("glint"), f"{zeige(zeilen)} / {item_text(knopf.get('15'))}")
         bot.call("close_window", wait=10)
-        set_options(env, [("enabled", "false", "cam-ban"), ("admin-access", "both", "menu"), ("enabled", "true", "cam-trail"),
+        set_options(env, [("admin-access", "both", "menu"), ("enabled", "true", "cam-trail"),
                           ("show-min-seconds", "60", "cam-trail")])
 
         # Zwei Fluege vom selben Platz, dann ein Stueck daneben.
@@ -11841,7 +11808,7 @@ def menue_checks(env, bot):
                 datei.write_text(original, encoding="utf-8")
             # Wie der Testserver es fuer alle anderen Abschnitte hat.
             set_options(env, [("access", "both", "menu"), ("admin-access", "both", "menu"),
-                              ("enabled", "false", "cam-ban"), ("enabled", "false", "cam-trail"),
+                              ("enabled", "false", "cam-trail"),
                               ("show-mode", "dynamic", "cam-trail"), ("show-min-seconds", "10", "cam-trail")])
             console(env, "cam unban all", pause=0.5)
             spots_loeschen(bot, "Menue")
@@ -12852,12 +12819,13 @@ def spotmoderation_checks(env, bot):
 
 
 def spotoptionen_checks(env, bot):
-    """viewpoints.icons und -options: wie ein Punkt im Menue entsteht,
-    welches Symbol er hat und was seine Optionen koennen.
+    """viewpoints.icons und move: wie ein Punkt im Menue entsteht, welches
+    Symbol er hat und was seine Optionen koennen.
 
-    Voreingestellt stehen die Symbole mit filled_map und map vorn, options
-    mit rename, icon und share an und move aus - Loeschen hat keinen Schalter
-    mehr -, nachgesehen in der Datei, die das Plugin mitbringt.
+    Voreingestellt stehen die Symbole mit filled_map und map vorn und
+    viewpoints.move aus - einen Abschnitt options gibt es nicht mehr:
+    Umbenennen, Symbol, Teilen und Loeschen haben keinen Schalter -,
+    nachgesehen in der Datei, die das Plugin mitbringt.
 
     Ein neuer Punkt: das Buch fragt nach dem Namen. Einen, den er schon hat,
     fragt der Chat gleich noch einmal ab - die naechste Zeile ist der naechste
@@ -12882,12 +12850,13 @@ def spotoptionen_checks(env, bot):
     geht nicht; in einen neuen schon - die Aufrufe bleiben, und der
     oeffentliche steht unter dem neuen Namen in shared-spots.yml, der alte
     nicht mehr. Das Symbol wechselt zur Karte, die Datei sagt filled_map.
-    Mit options.move: true steht "Move here" da: ohne Cam-Modus mit "Only in
+    Mit viewpoints.move: true (hiess bis zum siebten Aufraeumen
+    options.move) steht "Move here" da: ohne Cam-Modus mit "Only in
     cam mode" darunter, und ein Klick sagt, dass es nur dort geht - der Punkt
     bleibt -; im Cam-Modus wandert er an die Stelle der Kamera und behaelt
     sein Symbol. Delete und gleich Keep it lassen ihn stehen. Umbenennen,
     Symbol und Loeschen haben keinen eigenen Schalter und stehen auch mit
-    options.move: false da.
+    move: false da.
 
     Auf der Admin-Seite der Punkte steht unter einem Punkt des Bots Linksklick
     hin, Rechtsklick Optionen; seine Optionen fuer Admins haben Umbenennen,
@@ -12954,13 +12923,11 @@ def spotoptionen_checks(env, bot):
         time.sleep(1.5)
         cam_off(zuschauer)
         quelle = quelle_config(env)
-        FIND.test("Voreingestellt stehen viewpoints.icons mit filled_map und map vorn, options "
-                  "mit rename, icon und share an und move aus, ohne delete",
+        FIND.test("Voreingestellt stehen viewpoints.icons mit filled_map und map vorn und viewpoints.move aus, "
+                  "ohne den Abschnitt options",
                   re.search(r"(?m)^  icons:\s*\n\s*- filled_map\s*\n\s*- map\s*\n", quelle) is not None
-                  and re.search(r"(?m)^  options:\s*\n(?:\s*#.*\n)*"
-                                r"\s*rename:\s*true\s*\n(?:\s*#.*\n)*\s*icon:\s*true\s*\n(?:\s*#.*\n)*"
-                                r"\s*share:\s*true\s*\n(?:\s*#.*\n)*"
-                                r"\s*move:\s*false\s*$", quelle) is not None, "")
+                  and re.search(r"(?m)^  move:\s*false\s*$", quelle) is not None
+                  and re.search(r"(?m)^  options:", quelle) is None, "")
         spots_loeschen(bot, *namen_der_punkte)
         hinstellen(bot, x, y, z)
         befehl(bot, "/cam spot set Optalt")
@@ -13124,11 +13091,11 @@ def spotoptionen_checks(env, bot):
                   f"{zeige(zeilen)} / {titel(f)} / {item(f, 4).get('name')}")
         bot.call("close_window", wait=10)
 
-        spot_option(env, "move", "true")
+        set_option(env, "move", "true", "viewpoints")
         vorher = abschnitt("optdrei")
         f = optionen("Optdrei")
         verschieben = platz_mit(f, "Move here")
-        FIND.test("options.move: true - Move here steht da, ohne Cam-Modus mit \"Only in cam mode\" darunter",
+        FIND.test("viewpoints.move: true - Move here steht da, ohne Cam-Modus mit \"Only in cam mode\" darunter",
                   verschieben is not None and "Only in cam mode" in item_text(item(f, verschieben)),
                   str(knoepfe(f)))
         seit = bot.mark()
@@ -13158,7 +13125,7 @@ def spotoptionen_checks(env, bot):
                       and "Options: Optdrei" in titel(fenster()), f"{zeige(zeilen)} / {teil[:200]} / {kamera}")
             bot.call("close_window", wait=10)
             cam_off(bot)
-        spot_option(env, "move", "false")
+        set_option(env, "move", "false", "viewpoints")
 
         f = optionen("Optdrei")
         loeschen = platz_mit(f, "Delete")
@@ -13171,7 +13138,7 @@ def spotoptionen_checks(env, bot):
                   and abschnitt("optdrei") != "", str(knoepfe(f)))
         bot.call("close_window", wait=10)
         f = optionen("Optdrei")
-        FIND.test("options.move: false - Move here fehlt, Umbenennen, Symbol und Loeschen stehen da",
+        FIND.test("viewpoints.move: false - Move here fehlt, Umbenennen, Symbol und Loeschen stehen da",
                   "Options: Optdrei" in titel(f) and platz_mit(f, "Move here") is None
                   and platz_mit(f, "Rename") is not None and platz_mit(f, "Change icon") is not None
                   and platz_mit(f, "Delete") is not None, str(knoepfe(f)))
@@ -13221,7 +13188,7 @@ def spotoptionen_checks(env, bot):
                 zuschauer.stop()
             bot.call("close_window", wait=10)
             cam_off(bot)
-            spot_option(env, "move", "false")
+            set_option(env, "move", "false", "viewpoints")
             spots_loeschen(bot, *namen_der_punkte)
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
@@ -14356,7 +14323,7 @@ def konfig_ergaenzen_checks(env, bot):
     def wie_mitgeliefert(text):
         """Die Teile, die fehlen werden, so, wie die mitgelieferte sie hat:
         Die Abschnitte davor koennen einen Wert anders gelassen haben."""
-        for schluessel in ("max-distance", "warning-cooldown"):
+        for schluessel in ("max-distance", "glowing-outline"):
             zeile = re.search(rf"(?m)^  {schluessel}: .*$", mitgeliefert).group(0)
             text = re.sub(rf"(?m)^  {schluessel}: .*$", lambda _: zeile, text)
         block = re.search(afk_abschnitt, mitgeliefert).group(0)
@@ -14373,8 +14340,8 @@ def konfig_ergaenzen_checks(env, bot):
         eigen = config_vorher.replace("language: en\n", "# mein eigener Kommentar\nlanguage: en\n", 1)
         eigen, n1 = replace_option(eigen, "border-radius", "7", "camera-mode")
         gekuerzt, n2 = re.subn(r"(?m)^  max-distance: .*\n", "", eigen)
-        gekuerzt, n3 = re.subn(r"(?m)^  # Sekunden zwischen zwei Warnungen an einer Grenze.*\n(?:  #.*\n)*"
-                               r"  warning-cooldown: .*\n\n", "", gekuerzt)
+        gekuerzt, n3 = re.subn(r"(?m)^  # Leuchtender Umriss, damit andere.*\n(?:  #.*\n)*"
+                               r"  glowing-outline: .*\n\n", "", gekuerzt)
         gekuerzt, n4 = re.subn(afk_abschnitt, "", gekuerzt)
         FIND.test("Testdatei: drei Stellen entfernt, zwei eigene Aenderungen",
                   "# mein eigener Kommentar" in eigen and (n1, n2, n3, n4) == (1, 1, 1, 1), f"{n1} {n2} {n3} {n4}")
@@ -14390,7 +14357,7 @@ def konfig_ergaenzen_checks(env, bot):
                   "" if nachher == wie_mitgeliefert(eigen) else diff_kurz(wie_mitgeliefert(eigen), nachher))
         FIND.test("config.yml: die Konsole nennt sie, den ganzen Abschnitt als einen",
                   "config.yml lacked 3 entries, now added with their default values: "
-                  "camera-mode.max-distance, camera-mode.warning-cooldown, afk-end." in log,
+                  "camera-mode.max-distance, camera-mode.glowing-outline, afk-end." in log,
                   log.strip()[-400:])
         FIND.test("config.yml: die Datei davor liegt als config.yml.bak daneben",
                   config_bak.is_file() and config_bak.read_text(encoding="utf-8") == gekuerzt, "")

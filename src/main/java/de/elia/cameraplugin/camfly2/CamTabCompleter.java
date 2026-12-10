@@ -227,8 +227,7 @@ public class CamTabCompleter implements TabCompleter {
             };
             List<String> names = new ArrayList<>();
             // Everybody at once, while there is anybody to invite that way.
-            if (args[1].equalsIgnoreCase("invite") && plugin.getSettings().follow().inviteAll()
-                    && !tour.invitable(own).isEmpty()) {
+            if (args[1].equalsIgnoreCase("invite") && !tour.invitable(own).isEmpty()) {
                 names.add(CamTour.ALL);
             }
             for (Player other : whom) {

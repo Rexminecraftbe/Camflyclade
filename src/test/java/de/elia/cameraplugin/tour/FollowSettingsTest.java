@@ -92,4 +92,14 @@ class FollowSettingsTest {
         assertTrue(both.mirrorHands());
         assertTrue(both.mirrorEffects());
     }
+
+    @Test
+    void headOffOfAnOlderFileIsTheEffectsOff() throws InvalidConfigurationException {
+        FollowSettings head = read("follow:\n  mirror-effects: true\n  mirror-head: false\n");
+        FollowSettings on = read("follow:\n  mirror-head: true\n");
+
+        assertFalse(head.mirrorEffects());
+        assertTrue(head.mirrorHands());
+        assertTrue(on.mirrorEffects());
+    }
 }

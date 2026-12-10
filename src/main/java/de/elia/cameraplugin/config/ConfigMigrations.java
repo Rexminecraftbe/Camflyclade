@@ -12,11 +12,14 @@ import de.elia.cameraplugin.display.ParticleSettings;
 import de.elia.cameraplugin.fire.CamFireGuard;
 import de.elia.cameraplugin.menu.AdminButton;
 import de.elia.cameraplugin.menu.MenuButton;
+import de.elia.cameraplugin.mirrordamage.MirrorDamageSettings;
 import de.elia.cameraplugin.resume.ResumeSettings;
 import de.elia.cameraplugin.session.CameraModeSettings;
 import de.elia.cameraplugin.sound.CamSound;
 import de.elia.cameraplugin.sound.SoundSettings;
+import de.elia.cameraplugin.spot.SpotSettings;
 import de.elia.cameraplugin.start.CamSafetySettings;
+import de.elia.cameraplugin.stats.StatsSettings;
 import de.elia.cameraplugin.timelimit.TimeLimitSettings;
 import de.elia.cameraplugin.tour.FollowSettings;
 import org.bukkit.Bukkit;
@@ -91,7 +94,9 @@ final class ConfigMigrations {
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, file -> oneWayEach(file, passable)),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::plainer),
             new ConfigUpdater.Migration(CamSettings.LEANER, ConfigMigrations::leanerValues),
-            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::leaner));
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::leaner),
+            new ConfigUpdater.Migration(CamSettings.SLIMMER, ConfigMigrations::slimmerValues),
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::slimmer));
     }
 
     /**
@@ -124,8 +129,8 @@ final class ConfigMigrations {
         file.move("camera-mode.allow_lava_flight", "camera-mode.allow-lava-flight");
         file.move("camera-mode.allow_water_flight", "camera-mode.allow-water-flight");
         file.move("camera-mode.allow_powder_snow_flight", "camera-mode.allow-powder-snow-flight");
-        // One wait between the messages at every border, where there were three.
-        file.move("camera-mode.distance-warning-cooldown", "camera-mode.warning-cooldown");
+        // One wait between the messages at every border, where there were
+        // three - fixed in the code since the seventh tidying up, see slimmer.
         file.remove("cam-area.warning-cooldown");
         file.remove("portals.warning-cooldown");
         // Numbers became words.
@@ -365,8 +370,11 @@ final class ConfigMigrations {
         file.remove(ActionBarSettings.OLD_ON_DURATION);
         // The warning of afk-end in seconds before the end, like that of
         // end-warning, where it was a percent of afk-end.seconds. A file with
-        // afk-end.seconds but without the percent warned at 80 percent.
-        if ((file.has(CamSettings.OLD_AFK_WARNING) || file.has(AFK_SECONDS)) && !file.has(CamSettings.AFK_WARNING)) {
+        // afk-end.seconds but without the percent warned at 80 percent - one
+        // with 0 seconds has it off since the seventh tidying up, see
+        // slimmer, and gets the default.
+        boolean afkOn = file.has(AFK_SECONDS) && !atMostZero(file.value(AFK_SECONDS));
+        if ((file.has(CamSettings.OLD_AFK_WARNING) || afkOn) && !file.has(CamSettings.AFK_WARNING)) {
             int seconds = wholeNumber(file.value(AFK_SECONDS), CamSettings.AFK_END_DEFAULT);
             int percent = wholeNumber(file.value(CamSettings.OLD_AFK_WARNING), CamSettings.OLD_AFK_WARNING_DEFAULT);
             setOrAdd(file, CamSettings.AFK_WARNING,
@@ -447,6 +455,80 @@ final class ConfigMigrations {
         fold(file, CamSettings.FOLLOW_SECTION + "." + FollowSettings.OLD_SWING_SWITCH, MIRROR_HANDS);
         fold(file, CamSettings.FOLLOW_SECTION + "." + FollowSettings.OLD_FROST_SWITCH, MIRROR_EFFECTS);
         oneStorage(file);
+    }
+
+    /**
+     * What means something else since the seventh tidying up, for a file from
+     * before it, {@link CamSettings#SLIMMER}. A file without the switch of
+     * {@code afk-end} or of the AFK time of {@code statistics} had it off, as
+     * the switch was out of the box - since the switch is gone its value
+     * alone says it, and says off with 0. And 0 hearts or durability points
+     * a hit in the way "custom" took nothing, which the way {@code false}
+     * says - 0 is no longer allowed there.
+     */
+    private static void slimmerValues(ConfigUpdater file) {
+        if (!file.has(CamSettings.OLD_AFK_END_SWITCH)) {
+            setOrAdd(file, AFK_SECONDS, "0");
+        }
+        if (!file.has(StatsSettings.OLD_SWITCH)) {
+            setOrAdd(file, StatsSettings.AFK_SECONDS, "0");
+        }
+        nothingInsteadOfZero(file, MirrorDamageSettings.HEARTS, "mirror-damage.damage-mode", "0.5");
+        nothingInsteadOfZero(file, MirrorDamageSettings.ARMOR_DAMAGE, "mirror-damage.damage-armor-mode",
+                String.valueOf(MirrorDamageSettings.MIN_CUSTOM_ARMOR_DAMAGE));
+    }
+
+    /**
+     * The seventh tidying up: a value of 0 where a switch {@code enabled} or
+     * {@code skip-afk-time} said the same, the item on the leader's head with
+     * his effects, the one option of a spot straight under
+     * {@code viewpoints}, and what nobody had reason to change fixed in the
+     * code - with the switch of {@code /cam ban}, which its right says.
+     */
+    private static void slimmer(ConfigUpdater file) {
+        for (String gone : FIXED_IN_SEVENTH) {
+            file.remove(gone);
+        }
+        // The end of AFK players off is 0 seconds of it. On, it keeps its
+        // seconds, or gets the ones it had without them.
+        zeroForOff(file, CamSettings.OLD_AFK_END_SWITCH, AFK_SECONDS, CamSettings.AFK_END_DEFAULT);
+        // AFK time that counts in the statistics is 0 seconds before it is left out.
+        zeroForOff(file, StatsSettings.OLD_SWITCH, StatsSettings.AFK_SECONDS, StatsSettings.OLD_AFK_SECONDS_DEFAULT);
+        // The item on the leader's head goes with his effects: on only where
+        // both were, as nothing is shown that was off.
+        fold(file, CamSettings.FOLLOW_SECTION + "." + FollowSettings.OLD_HEAD_SWITCH, MIRROR_EFFECTS);
+        // The only option left under viewpoints.options went up a level.
+        file.move(SpotSettings.OLD_MOVE, SpotSettings.MOVE);
+    }
+
+    /**
+     * Takes a switch out whose off says a number of 0 now: off, the number is
+     * 0; on, it keeps its number, gets {@code otherwise} without one, and the
+     * least that was allowed where it was 0 or less.
+     */
+    private static void zeroForOff(ConfigUpdater file, String oldSwitch, String seconds, int otherwise) {
+        String on = file.value(oldSwitch);
+        if (isFalse(on)) {
+            setOrAdd(file, seconds, "0");
+        } else if (isTrue(on) && !file.has(seconds)) {
+            file.add(seconds, String.valueOf(otherwise));
+        } else if (isTrue(on) && atMostZero(file.value(seconds))) {
+            setOrAdd(file, seconds, String.valueOf(CamSettings.MIN_AFK_SECONDS));
+        }
+        file.remove(oldSwitch);
+    }
+
+    /**
+     * Where a hit in the way "custom" took 0 or less, the way says
+     * {@code false} - nothing - and the number gets one that is allowed.
+     */
+    private static void nothingInsteadOfZero(ConfigUpdater file, String amount, String mode, String allowed) {
+        if (atMostZero(file.value(amount))) {
+            if ("custom".equalsIgnoreCase(file.value(mode))) {
+                setOrAdd(file, mode, "false");
+            }
+            setOrAdd(file, amount, allowed);
+        }
     }
 
     /** Writes a start that costs nothing: no experience, no money, no items. */
@@ -612,9 +694,11 @@ final class ConfigMigrations {
      * menu that went with {@code viewpoints.create-page} and
      * {@code viewpoints.options.enabled}, and their switch - the note of
      * {@code signal.levels}, and the page of options with nothing on it,
-     * which there is no more since deleting a spot has no switch - and the
-     * note that {@code /cam stop} is switched off, which it cannot be since
-     * the sixth tidying up.
+     * which there is no more since deleting a spot has no switch - the note
+     * that {@code /cam stop} is switched off, which it cannot be since the
+     * sixth tidying up, and the ones that {@code /cam ban} and
+     * {@code /cam follow invite all} are, which they cannot be since the
+     * seventh.
      */
     static final List<ConfigUpdater.Migration> LANGUAGE = List.of(
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, file -> {
@@ -637,6 +721,11 @@ final class ConfigMigrations {
                 // /cam stop has no switch any more, only its right.
                 file.remove("messages.stop-off");
                 file.remove("message-settings.stop-off");
+                // Nor /cam ban and /cam follow all since the seventh.
+                for (String text : List.of("ban-off", "tour-invite-all-off")) {
+                    file.remove("messages." + text);
+                    file.remove("message-settings." + text);
+                }
             }));
 
     /** What is no setting any more. */
@@ -695,7 +784,19 @@ final class ConfigMigrations {
     private static final List<String> FIXED_IN_SIXTH = List.of("stop-command.enabled",
             "time-limit.bossbar-notches", "battery.bossbar-notches", "cooldown.bossbar-notches");
 
-    private static final String AFK_SECONDS = "afk-end.seconds";
+    /**
+     * What is no setting any more since the seventh tidying up, fixed in the
+     * code: the wait between the messages at a border - and its name of
+     * before the first tidying up -, the switch of
+     * {@code /cam follow invite all}, which a leader always has now - it
+     * invites no one he could not invite one by one -, and the switch of
+     * {@code /cam ban}, which its right {@code camplugin.ban} says alone, like
+     * that of {@code /cam stop}.
+     */
+    private static final List<String> FIXED_IN_SEVENTH = List.of("camera-mode.warning-cooldown",
+            "camera-mode.distance-warning-cooldown", "follow.invite-all", "cam-ban.enabled");
+
+    private static final String AFK_SECONDS = CamSettings.AFK_END_SECONDS;
     private static final String COOLDOWN_SECONDS = "cooldown.seconds";
     private static final String START_DELAY_SECONDS = "start-delay.seconds";
     private static final String START_COST_ITEMS = "start-cost.items";

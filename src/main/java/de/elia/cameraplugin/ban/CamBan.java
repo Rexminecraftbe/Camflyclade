@@ -2,7 +2,6 @@ package de.elia.cameraplugin.ban;
 
 import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.camfly2.PluginPart;
-import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.session.EndReason;
 import de.elia.cameraplugin.stats.CamStats;
@@ -23,8 +22,10 @@ import java.util.UUID;
 /**
  * {@code /cam ban}, {@code /cam unban} and {@code /cam banlist}: keeps single
  * players out of camera mode, or everybody at once - during an event, say.
- * The section {@code cam-ban}; the bans themselves are kept by
- * {@link BanList}.
+ * Whoever has {@value #PERMISSION} may use them, and the console; the bans
+ * themselves are kept by {@link BanList}. Until the seventh tidying up the
+ * section {@code cam-ban} had a switch of its own as well, which the right
+ * says alone - as with {@code /cam stop}.
  *
  * <ul>
  *   <li>{@code /cam ban <player> [time] [reason]} - one player, for good or
@@ -58,25 +59,21 @@ public final class CamBan implements PluginPart {
     private static final String ALL = "all";
 
     private final CameraPlugin plugin;
-    private final CamSettings settings;
     private final Messages messages;
     private final BanList bans;
 
     public CamBan(CameraPlugin plugin, BanList bans) {
         this.plugin = plugin;
-        this.settings = plugin.getSettings();
         this.messages = plugin.getMessages();
         this.bans = bans;
     }
 
     /**
-     * Whether this sender may ban and unban: while {@code cam-ban.enabled} is
-     * on, a player with the right of the commands, and the console, which is
-     * the server.
+     * Whether this sender may ban and unban: a player with the right of the
+     * commands, and the console, which is the server.
      */
     public boolean mayUse(CommandSender sender) {
-        return settings.isCamBanEnabled()
-                && (!(sender instanceof Player player) || player.hasPermission(PERMISSION));
+        return !(sender instanceof Player player) || player.hasPermission(PERMISSION);
     }
 
     /**
@@ -88,9 +85,6 @@ public final class CamBan implements PluginPart {
      *         long still
      */
     public boolean checkStart(Player player) {
-        if (!settings.isCamBanEnabled()) {
-            return true;
-        }
         long now = System.currentTimeMillis();
         BanList.Ban ban = bans.get(player.getUniqueId());
         if (ban != null) {
@@ -298,15 +292,8 @@ public final class CamBan implements PluginPart {
         bans.load();
     }
 
-    /**
-     * Whether the sender may use the commands, and if not, tells him why:
-     * switched off, or not his right.
-     */
+    /** Whether the sender may use the commands, and if not, tells him that it is not his right. */
     private boolean checkUse(CommandSender sender) {
-        if (!settings.isCamBanEnabled()) {
-            messages.sendConfiguredMessage(sender, "ban-off");
-            return false;
-        }
         if (!mayUse(sender)) {
             messages.sendConfiguredMessage(sender, "no-permission");
             return false;

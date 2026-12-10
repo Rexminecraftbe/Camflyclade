@@ -83,7 +83,7 @@ public class CameraData {
      * When he last did something - flew, looked round, turned the mouse
      * wheel, or followed a tour -, as {@link System#currentTimeMillis()}
      * counts, see {@link de.elia.cameraplugin.afk.CamAfk}. For
-     * {@code statistics.skip-afk-time}.
+     * {@code statistics.afk-seconds}.
      */
     private long lastActive = startedAt;
     /**

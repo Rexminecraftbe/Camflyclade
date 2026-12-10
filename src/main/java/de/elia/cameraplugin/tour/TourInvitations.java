@@ -172,10 +172,6 @@ final class TourInvitations {
      * that there was nobody, and how close they would have to be.
      */
     void inviteAll(Player guide) {
-        if (!settings.follow().inviteAll()) {
-            messages.sendConfiguredMessage(guide, "tour-invite-all-off");
-            return;
-        }
         if (!checkGuide(guide)) {
             return;
         }
