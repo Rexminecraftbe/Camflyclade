@@ -8990,13 +8990,12 @@ def gaestebuch_checks(env, bot):
 
     Voreingestellt ist es an, mit guestbook-interval-minutes: 10 -
     nachgesehen in der Datei, die das Plugin mitbringt; der Test stellt
-    guestbook-interval-minutes auf 1. Der Bot macht den Punkt "Buch"
-    oeffentlich. Springt der zweite Spieler zweimal hin, liked ihn, nimmt das
-    Like zurueck und liked ihn wieder, liest der Bot davon nichts sofort,
-    sondern mit der naechsten Minute ein einziges Mal "Guestbook: last 1
-    minutes" und "- Buch: 1 views, 1 likes" - derselbe Spieler zaehlt am
-    selben Punkt nur einmal in 10 Minuten, der eigene Sprung des Bots gar
-    nicht.
+    views-cooldown-minutes auf 0 und guestbook-interval-minutes auf 1. Der Bot
+    macht den Punkt "Buch" oeffentlich. Springt der zweite Spieler zweimal
+    hin, liked ihn, nimmt das Like zurueck und liked ihn wieder, liest der
+    Bot davon nichts sofort, sondern mit der naechsten Minute ein einziges
+    Mal "Guestbook: last 1 minutes" und
+    "- Buch: 2 views, 1 likes" - der eigene Sprung des Bots zaehlt nicht.
 
     Im Menue steht auf der Seite der Punkte unten auf Platz 47, links neben
     den Reitern, die Glocke wie der Knopf zum Sortieren: "Guestbook: on",
@@ -9069,7 +9068,8 @@ def gaestebuch_checks(env, bot):
 
         # Die Uhr des Gaestebuchs startet mit dem Neuladen: Alles hier
         # geschieht in ihrer ersten Minute.
-        set_option(env, "guestbook-interval-minutes", "1", "viewpoints")
+        set_options(env, [("views-cooldown-minutes", "0", "viewpoints"),
+                          ("guestbook-interval-minutes", "1", "viewpoints")])
         seit = bot.mark()
         dort = befehl(zuschauer, f"/cam spot {label}", warten=3.0)
         befehl(zuschauer, f"/cam spot {label}", warten=3.0)
@@ -9085,11 +9085,11 @@ def gaestebuch_checks(env, bot):
         um = time.time()
         time.sleep(1.0)
         hier = zeilen_seit(bot, seit)
-        FIND.test("Mit der naechsten Minute liest er es einmal: ein Aufruf und ein Like - der zweite Sprung "
-                  "desselben Spielers in 10 Minuten, das zurueckgenommene Like und sein eigener Sprung zaehlen nicht",
+        FIND.test("Mit der naechsten Minute liest er es einmal: zwei Aufrufe und ein Like - das zurueckgenommene "
+                  "und sein eigener Sprung zaehlen nicht",
                   sum(1 for zeile in hier if "Guestbook" in zeile) == 1
                   and gesagt(hier, r"Guestbook: last 1 minutes")
-                  and gesagt(hier, r"- Buch: 1 views, 1 likes"), zeige(hier))
+                  and gesagt(hier, r"- Buch: 2 views, 1 likes"), zeige(hier))
 
         knopf = punkte(bot)
         glocke = knopf.get("47") or {}
@@ -9187,7 +9187,7 @@ def gaestebuch_checks(env, bot):
             einschraenkungen_weg(env, "spot-bans.yml")
             # Die Glocken beider wieder auf an: Das Neuladen liest die Datei neu.
             gaestebuch_weg(env)
-            set_options(env, [("guestbook", "true", "viewpoints"),
+            set_options(env, [("guestbook", "true", "viewpoints"), ("views-cooldown-minutes", "10", "viewpoints"),
                               ("guestbook-interval-minutes", "10", "viewpoints")])
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
@@ -12108,10 +12108,9 @@ def spotreiter_checks(env, bot):
     der Naehe: der Bot selbst, der zweite Spieler neben ihm, der dritte weit
     weg.
 
-    Derselbe Spieler zaehlt am selben Punkt hoechstens einmal in 10 Minuten,
-    fest seit dem siebten Aufraeumen - die ausgelieferte Datei hat
-    viewpoints.views-cooldown-minutes nicht mehr: springt der Bot zweimal
-    gleich hintereinander zu Beta, zaehlt das einmal.
+    viewpoints.views-cooldown-minutes steht voreingestellt auf 10: springt
+    der Bot zweimal gleich hintereinander zu Beta, zaehlt das einmal; mit 0
+    zaehlt jeder Sprung.
     """
     def fenster(client):
         return client.call("window_slots", wait=10)
@@ -12457,13 +12456,20 @@ def spotreiter_checks(env, bot):
                   item_text(fenster(bot).get("slots", {}).get("53")))
         bot.call("close_window", wait=10)
 
-        FIND.test("Die ausgelieferte Datei hat viewpoints.views-cooldown-minutes nicht mehr (10 Minuten, fest)",
-                  re.search(r"(?m)^\s*views-cooldown-minutes:", ausgeliefert(env)) is None, "")
+        FIND.test("Voreingestellt steht viewpoints.views-cooldown-minutes: 10 da",
+                  re.search(r"(?m)^\s*views-cooldown-minutes:\s*10\s*$", ausgeliefert(env)) is not None, "")
         hinstellen(bot, x, y, z)
         befehl(bot, "/cam spot Beta", warten=2.5)
         befehl(bot, "/cam spot Beta", warten=1.0)
         einmal = aufrufe("Beta")
-        FIND.test("Aufrufe: zweimal gleich hintereinander zaehlt einmal", einmal == 1, str(einmal))
+        set_option(env, "views-cooldown-minutes", "0", "viewpoints")
+        hinstellen(bot, x, y, z)
+        befehl(bot, "/cam spot Beta", warten=2.5)
+        befehl(bot, "/cam spot Beta", warten=1.0)
+        jeder = aufrufe("Beta")
+        set_option(env, "views-cooldown-minutes", "10", "viewpoints")
+        FIND.test("views-cooldown-minutes: 10 - zweimal gleich hintereinander zaehlt einmal; mit 0 zaehlt jeder Sprung",
+                  einmal == 1 and jeder == 3, f"{einmal} / {jeder}")
     finally:
         try:
             for client in (zuschauer, bot):

@@ -11,7 +11,6 @@ import de.elia.cameraplugin.spot.Spot;
 import de.elia.cameraplugin.spot.SpotBans;
 import de.elia.cameraplugin.spot.SpotGuestbook;
 import de.elia.cameraplugin.spot.SpotModeration;
-import de.elia.cameraplugin.spot.SpotViews;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -414,8 +413,8 @@ final class SpotPages {
 
     /**
      * Where a spot of this owner is, since when, and how often it was looked
-     * at, as lines under it - with how often one player counts, see
-     * {@link #viewsLore}.
+     * at, as lines under it - with how often one player counts, while
+     * {@code viewpoints.views-cooldown-minutes} holds him back.
      */
     List<String> spotLore(UUID owner, Spot spot) {
         List<String> lore = new ArrayList<>(lines(place(messages.getMessage("menu-spot-lore"), spot)));
@@ -432,13 +431,17 @@ final class SpotPages {
 
     /**
      * How often a spot was looked at, as lines under it - with how often one
-     * player counts: once in {@value SpotViews#AGAIN_MINUTES} minutes.
+     * player counts, while {@code viewpoints.views-cooldown-minutes} holds him
+     * back.
      */
     List<String> viewsLore(long views) {
         List<String> lore = new ArrayList<>(lines(messages.getMessage("menu-spot-views")
                 .replace("{views}", String.valueOf(views))));
-        lore.addAll(lines(messages.getMessage("menu-spot-views-hint")
-                .replace("{minutes}", String.valueOf(SpotViews.AGAIN_MINUTES))));
+        int minutes = settings.spots().viewsCooldownMinutes();
+        if (minutes > 0) {
+            lore.addAll(lines(messages.getMessage("menu-spot-views-hint")
+                    .replace("{minutes}", String.valueOf(minutes))));
+        }
         return lore;
     }
 

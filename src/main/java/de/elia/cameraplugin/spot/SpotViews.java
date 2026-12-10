@@ -26,8 +26,8 @@ import java.util.logging.Level;
 /**
  * How often each spot was looked at, its views: every jump to it, by
  * anybody - its owner as well. The same player at the same spot
- * counts once in {@value #AGAIN_MINUTES} minutes at most, so that jumping
- * back and forth does not drive the number up.
+ * counts once in {@code viewpoints.views-cooldown-minutes} at most, so that
+ * jumping back and forth does not drive the number up.
  *
  * <p>The views are kept by owner and spot, not with the spot: a spot of an
  * owner who is offline is looked at as well, and his own file is read only
@@ -46,15 +46,6 @@ public final class SpotViews implements PluginPart {
 
     /** The file of the views, in that folder. */
     private static final String FILE = "spot-views.yml";
-
-    /**
-     * How long the same player at the same spot does not count as a view
-     * again, in minutes. Long enough that jumping back and forth does not
-     * drive the number up, short enough that a player who comes back later
-     * counts again. A setting until the seventh tidying up, which nobody had
-     * reason to change.
-     */
-    public static final int AGAIN_MINUTES = 10;
 
     /** What stands at the top of the file, for whoever finds it and wonders. */
     private static final List<String> HEADER = List.of(
@@ -91,20 +82,23 @@ public final class SpotViews implements PluginPart {
 
     /**
      * A player looked at a spot: jumped there. It counts unless
-     * he did the same less than {@value #AGAIN_MINUTES} minutes ago.
+     * he did the same less than {@code viewpoints.views-cooldown-minutes}
+     * ago.
      *
      * @return whether it counted
      */
     public boolean count(UUID owner, String key, UUID viewer) {
         long now = System.currentTimeMillis();
-        long again = TimeUnit.MINUTES.toMillis(AGAIN_MINUTES);
+        long again = TimeUnit.MINUTES.toMillis(settings.spots().viewsCooldownMinutes());
         String who = owner + "/" + key + "/" + viewer;
         Long last = lastCounted.get(who);
         if (last != null && now - last < again) {
             return false;
         }
         lastCounted.values().removeIf(at -> now - at >= again);
-        lastCounted.put(who, now);
+        if (again > 0L) {
+            lastCounted.put(who, now);
+        }
         views.computeIfAbsent(owner, id -> new LinkedHashMap<>()).merge(key, 1L, Long::sum);
         save();
         return true;

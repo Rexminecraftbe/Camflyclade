@@ -1290,7 +1290,7 @@ class BundledFilesTest {
 
     /** What the seventh tidying up takes out of a file as the jar had it, in this order. */
     private static final List<String> SEVENTH_TIDY_UP_REMOVED = List.of("camera-mode.warning-cooldown",
-            "viewpoints.views-cooldown-minutes", "follow.invite-all", "cam-ban.enabled",
+            "follow.invite-all", "cam-ban.enabled",
             CamSettings.OLD_AFK_END_SWITCH, StatsSettings.OLD_SWITCH, "follow." + FollowSettings.OLD_HEAD_SWITCH);
 
     /** What it moves to another place, with the value as it was. */
@@ -1450,7 +1450,7 @@ class BundledFilesTest {
     }
 
     @Test
-    void banSwitchedOffGoesWithItsSectionAndTheWaitsWhateverTheyWere() {
+    void banSwitchedOffGoesWithItsSectionAndTheWaitAtTheBordersWhateverItWas() {
         YamlConfiguration actual = afterSeventhTidyUp("  enabled: true\n\n# /cam trail", "  enabled: false\n\n# /cam trail",
                 "  warning-cooldown: 3", "  warning-cooldown: 8",
                 "  views-cooldown-minutes: 10", "  views-cooldown-minutes: 0",
@@ -1458,8 +1458,9 @@ class BundledFilesTest {
 
         assertFalse(actual.contains("cam-ban"));
         assertFalse(actual.contains("camera-mode.warning-cooldown"));
-        assertFalse(actual.contains("viewpoints.views-cooldown-minutes"));
         assertFalse(actual.contains("follow.invite-all"));
+        // The wait before the same visitor counts again stays a setting, with what the file says.
+        assertEquals(0, actual.getInt("viewpoints.views-cooldown-minutes", -1));
     }
 
     @Test

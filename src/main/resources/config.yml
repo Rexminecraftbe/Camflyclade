@@ -1002,9 +1002,8 @@ resume-command:
 # nicht in gesperrte Lava, Wasser oder Pulverschnee und nicht in einen Block, der dort inzwischen steht. Sonst sagt
 # eine Meldung, warum nicht. Wie bei /cam back zählt der Sprung nicht als geflogen, und /cam trail hat dort eine Lücke.
 # Aufrufe: Jeder Sprung zu einem Punkt zählt als Aufruf - von jedem, auch vom Besitzer, derselbe Spieler am selben
-# Punkt höchstens einmal in 10 Minuten, so treibt Hin- und Herspringen die Zahl nicht hoch. Das Menü zeigt sie unter
-# jedem Punkt und sortiert auf allen drei Reitern danach (die meisten zuerst). Verschoben behält ein Punkt seine
-# Aufrufe, gelöscht sind sie weg.
+# Punkt höchstens einmal in views-cooldown-minutes. Das Menü zeigt sie unter jedem Punkt und sortiert auf allen drei
+# Reitern danach (die meisten zuerst). Verschoben behält ein Punkt seine Aufrufe, gelöscht sind sie weg.
 viewpoints:
   enabled: true
   # Wie nah man einem Punkt sein muss, um ohne Cam-Modus hinzuspringen, in Blöcken (0 bis 128, 0 = nur im
@@ -1024,8 +1023,11 @@ viewpoints:
   # Besitzer einen geteilten Punkt um, wandert er für alle mit, löscht er ihn, ist er auch für alle weg. Mit false gibt es nur private
   # Punkte - auch im Menü nur den Reiter der eigenen.
   sharing: true
+  # Wie lange derselbe Spieler am selben Punkt nicht noch einmal als Aufruf zählt, in Minuten (0 bis 1440, 0 = jeder
+  # Sprung zählt). So treibt Hin- und Herspringen die Zahl nicht hoch.
+  views-cooldown-minutes: 10
   # Das Gästebuch: Wer einen Punkt hat, erfährt, wie oft er angesehen (hingesprungen) und geliked wurde -
-  # nur andere zählen, und nur so oft, wie es als Aufruf zählt (einmal in 10 Minuten). Nichts davon kommt sofort: Es
+  # nur andere zählen, und nur so oft, wie es als Aufruf zählt (views-cooldown-minutes). Nichts davon kommt sofort: Es
   # wird gesammelt und als Zahl je Punkt erzählt (Text: spot-guestbook-entry), so kann niemand einem anderen mit
   # Springen oder Liken und Entliken den Chat füllen - ein Like, das bis dahin zurückgenommen wurde, zählt nicht. Jeder
   # stellt mit der Glocke im Menü ein (unten auf den Seiten der Punkte, links neben den Reitern; Linksklick die nächste
@@ -1112,7 +1114,7 @@ web-map:
   # Wie viele Likes ein öffentlicher Punkt mindestens haben muss, um auf die Karte zu kommen (0 = alle)
   min-likes: 0
   # Wie viele Aufrufe er mindestens haben muss (0 = alle). Aufrufe sind die Sprünge dorthin, wie das Menü sie unter
-  # jedem Punkt zählt (derselbe Spieler einmal in 10 Minuten). Gilt zusammen mit min-likes: Er braucht beides.
+  # jedem Punkt zählt (viewpoints.views-cooldown-minutes). Gilt zusammen mit min-likes: Er braucht beides.
   min-views: 0
   # Die Adresse der Karte an einem Punkt, für einen Knopf [Map] hinter jedem öffentlichen Punkt in /cam spot list
   # (Text: spot-button-map). {world} ist der Name der Welt, {x} {y} {z} der Ort. Wie sie aussieht, hängt an der Karte

@@ -25,6 +25,9 @@ public final class SpotSettings {
      */
     private static final int MAX_VIEWPOINTS = 100;
 
+    /** The longest {@code viewpoints.views-cooldown-minutes} accepts: a day. */
+    private static final int MAX_VIEWS_COOLDOWN_MINUTES = 1440;
+
     /** Whether the owner may move a spot on its page of options. */
     public static final String MOVE = "viewpoints.move";
 
@@ -75,6 +78,8 @@ public final class SpotSettings {
      * never get a new spot again.
      */
     private boolean spotOptionMove;
+    /** How long the same player at the same spot is no new view, {@code viewpoints.views-cooldown-minutes}. */
+    private int viewsCooldownMinutes;
 
     /**
      * Reads the section from the config file. What does not fit is replaced
@@ -92,6 +97,7 @@ public final class SpotSettings {
         viewpointsSetInCamOnly = config.getBoolean("viewpoints.set-in-cam-only", true);
         viewpointsIcons = readSpotIcons(config);
         spotOptionMove = config.getBoolean(config.renamed(MOVE, OLD_MOVE), false);
+        viewsCooldownMinutes = config.getInt("viewpoints.views-cooldown-minutes", 10, 0, MAX_VIEWS_COOLDOWN_MINUTES);
     }
 
     /**
@@ -181,5 +187,13 @@ public final class SpotSettings {
      */
     public double startDistance() {
         return viewpointsStartDistance;
+    }
+
+    /**
+     * How long, in minutes, the same player at the same spot does not count
+     * as a view again; 0 while every jump counts.
+     */
+    public int viewsCooldownMinutes() {
+        return viewsCooldownMinutes;
     }
 }

@@ -787,15 +787,14 @@ final class ConfigMigrations {
     /**
      * What is no setting any more since the seventh tidying up, fixed in the
      * code: the wait between the messages at a border - and its name of
-     * before the first tidying up -, the wait before a spot counts the same
-     * visitor again, the switch of {@code /cam follow invite all}, which a
-     * leader always has now - it invites no one he could not invite one by
-     * one -, and the switch of {@code /cam ban}, which its right
-     * {@code camplugin.ban} says alone, like that of {@code /cam stop}.
+     * before the first tidying up -, the switch of
+     * {@code /cam follow invite all}, which a leader always has now - it
+     * invites no one he could not invite one by one -, and the switch of
+     * {@code /cam ban}, which its right {@code camplugin.ban} says alone, like
+     * that of {@code /cam stop}.
      */
     private static final List<String> FIXED_IN_SEVENTH = List.of("camera-mode.warning-cooldown",
-            "camera-mode.distance-warning-cooldown", "viewpoints.views-cooldown-minutes", "follow.invite-all",
-            "cam-ban.enabled");
+            "camera-mode.distance-warning-cooldown", "follow.invite-all", "cam-ban.enabled");
 
     private static final String AFK_SECONDS = CamSettings.AFK_END_SECONDS;
     private static final String COOLDOWN_SECONDS = "cooldown.seconds";

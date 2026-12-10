@@ -242,8 +242,8 @@ messages:
   # own is public ({likes}).
   # menu-spot-reach-lore stands under every spot that can be jumped to: how close one has to be to jump there.
   # menu-spot-views: how often the spot was looked at ({views}): every jump, by anybody, the same
-  # player at the same spot once in 10 minutes at most, which menu-spot-views-hint can say under
-  # it ({minutes}; empty, as it is here, for nothing). menu-guestbook is the bell on the pages of the spots that sets
+  # player at the same spot once in viewpoints.views-cooldown-minutes at most, which menu-spot-views-hint can say under
+  # it ({minutes}; empty, as it is here, for nothing, and never at 0, when every jump counts). menu-guestbook is the bell on the pages of the spots that sets
   # how the guestbook (viewpoints.guestbook) tells him of his spots, {mode} being menu-guestbook-on, -login or -off;
   # under it every way, the one he set as menu-guestbook-option-current, the others as menu-guestbook-option, then
   # menu-guestbook-interval - how often "on" tells him while he plays ({minutes},
