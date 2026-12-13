@@ -56,7 +56,7 @@ import java.util.logging.Level;
  * <p>Where it is kept follows {@code storage}, like
  * {@link SpotViews}: in one file for everybody,
  * {@code playerdata/spot-guestbook.yml}, written after every change; or in
- * memory only, which {@code /cam reload} and a restart forget.</p>
+ * memory only, until a restart - {@code /cam reload} keeps it.</p>
  */
 public final class SpotGuestbook implements Listener, PluginPart {
 
@@ -104,6 +104,8 @@ public final class SpotGuestbook implements Listener, PluginPart {
     private final Set<UUID> joining = new HashSet<>();
     /** Tells the owners online what came, every {@code viewpoints.guestbook-interval-minutes}. */
     private BukkitTask updates;
+    /** Whether what {@link #modes} and {@link #news} hold is that of {@code storage: memory}, see {@link #load}. */
+    private boolean heldInMemory;
 
     /** What happened to one spot since its owner was last told. */
     private static final class News {
@@ -330,14 +332,19 @@ public final class SpotGuestbook implements Listener, PluginPart {
     }
 
     /**
-     * At the start and after a reload: the guestbook of the file, or nothing
-     * on {@code storage: memory} - and the clock of the updates, which starts
-     * anew.
+     * At the start and after a reload: the guestbook of the file - or on
+     * {@code storage: memory} the one in memory, which a reload keeps, and
+     * nothing at the start or after the file said file -, and the clock of
+     * the updates, which starts anew.
      */
     @Override
     public void load() {
-        modes.clear();
-        news.clear();
+        boolean memory = !inFile();
+        if (!memory || !heldInMemory) {
+            modes.clear();
+            news.clear();
+        }
+        heldInMemory = memory;
         joining.clear();
         if (updates != null) {
             updates.cancel();
@@ -347,7 +354,7 @@ public final class SpotGuestbook implements Listener, PluginPart {
             long every = settings.spots().guestbookIntervalMinutes() * MINUTE;
             updates = Bukkit.getScheduler().runTaskTimer(plugin, this::tellUpdates, every, every);
         }
-        if (!inFile() || !Files.exists(file())) {
+        if (memory || !Files.exists(file())) {
             return;
         }
         YamlConfiguration file = new YamlConfiguration();

@@ -1,6 +1,7 @@
 package de.elia.cameraplugin.photo;
 
 import de.elia.cameraplugin.config.ConfigReader;
+import de.elia.cameraplugin.config.SettingValues;
 
 /**
  * The section {@code photo-mode} of the config file, for {@code /cam photo}:
@@ -24,7 +25,7 @@ public final class PhotoSettings {
      * and noted in the reader, see {@link ConfigReader#getWarnings()}.
      */
     public PhotoSettings(ConfigReader config) {
-        photoModeEnabled = config.getBoolean("photo-mode.enabled", true);
+        photoModeEnabled = SettingValues.menuFeature(config, "photo-mode.enabled");
         photoHidePlayers = config.getBoolean("photo-mode.hide-players", true);
         photoHideBodies = config.getBoolean("photo-mode.hide-bodies", true);
         photoHideMobs = config.getBoolean("photo-mode.hide-mobs", true);

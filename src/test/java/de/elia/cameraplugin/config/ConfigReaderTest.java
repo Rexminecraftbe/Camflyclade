@@ -1,5 +1,6 @@
 package de.elia.cameraplugin.config;
 
+import de.elia.cameraplugin.list.ListAccess;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -54,6 +55,32 @@ class ConfigReaderTest {
         assertEquals("false", reader.getChoice("false-value", "always", old, "false", "start", "always"));
         assertEquals("always", reader.getChoice("unknown", "always", old, "false", "start", "always"));
         assertEquals(List.of("config-unknown-value unknown=7"), notes(reader));
+    }
+
+    @Test
+    void accessFalseOfBeforeTheEighthTidyUpCountsAsForWhoHasTheRight() {
+        ConfigReader reader = reader("cam-list:\n  access: false\nstatistics:\n  view-others: all\n"
+                + "other:\n  access: admin\n");
+
+        assertEquals(ListAccess.ADMIN, SettingValues.access(reader, "cam-list.access"));
+        assertEquals(ListAccess.ALL, SettingValues.access(reader, "statistics.view-others"));
+        assertEquals(ListAccess.ADMIN, SettingValues.access(reader, "other.access"));
+        assertEquals(List.of(), notes(reader));
+    }
+
+    @Test
+    void menuFalseOfBeforeTheEighthTidyUpSwitchesOffEachOfWhatItOffered() {
+        ConfigReader off = reader("menu:\n  access: false\nphoto-mode:\n  enabled: true\n");
+        ConfigReader command = reader("menu:\n  access: command\nphoto-mode:\n  enabled: true\n");
+        ConfigReader own = reader("menu:\n  access: both\nphoto-mode:\n  enabled: false\n");
+
+        for (String feature : SettingValues.MENU_FEATURES) {
+            assertFalse(SettingValues.menuFeature(off, feature), feature);
+            assertTrue(SettingValues.menuFeature(command, feature), feature);
+        }
+        assertFalse(SettingValues.menuFeature(own, "photo-mode.enabled"));
+        assertTrue(SettingValues.menuFeature(own, "follow.enabled"));
+        assertEquals(List.of(), notes(off));
     }
 
     @Test

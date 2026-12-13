@@ -172,6 +172,18 @@ public final class CamResume implements PluginPart {
                 settings.resume().nightVision() ? look.nightVision() : null);
     }
 
+    /**
+     * After a reload: on {@code storage: memory} every flight stays, only a
+     * restart forgets them. On {@code file} nothing is kept in memory, and
+     * what was, before the file said file, is of no use any more.
+     */
+    @Override
+    public void onReload() {
+        if (inFile()) {
+            inMemory.clear();
+        }
+    }
+
     /** Forgets every flight kept in memory, when the plugin is switched off. */
     @Override
     public void onDisable() {

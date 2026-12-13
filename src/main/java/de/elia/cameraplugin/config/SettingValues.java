@@ -10,6 +10,7 @@ import org.bukkit.block.data.MultipleFacing;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Values that several sections of the config file have, read the same way
@@ -145,13 +146,46 @@ public final class SettingValues {
         return value != null && value.trim().equalsIgnoreCase("memory");
     }
 
-    /** Reads who may use something, the values admin, all and false. */
+    /**
+     * Reads who may use something, the values admin and all. The value false
+     * of before the eighth tidying up - no player - counts as admin, as the
+     * update of the file writes it: whom nobody gives the right, nobody has.
+     */
     public static ListAccess access(ConfigReader config, String path) {
-        String access = config.getChoice(path, "admin", "admin", "all", "false").toLowerCase(Locale.ROOT);
-        return switch (access) {
-            case "all" -> ListAccess.ALL;
-            case "false" -> ListAccess.OFF;
-            default -> ListAccess.ADMIN;
-        };
+        String access = config.getChoice(path, "admin", OLD_ACCESS_VALUES, "admin", "all");
+        return "all".equals(access) ? ListAccess.ALL : ListAccess.ADMIN;
+    }
+
+    /** The old value of {@link #access} and what it counts as now. */
+    public static final Map<String, String> OLD_ACCESS_VALUES = Map.of("false", "admin");
+
+    /** How the players get at back, spot, photo and the rest, the menu or the commands. */
+    public static final String MENU_ACCESS = "menu.access";
+
+    /**
+     * The switches of what {@link #MENU_ACCESS} offers the players, each of
+     * which it switched off with the value false until the eighth tidying up.
+     * The own statistics of {@code /cam stats} have none: they are shown
+     * since, as the battery and the cooldown are.
+     */
+    public static final List<String> MENU_FEATURES = List.of("back-command.enabled", "resume-command.enabled",
+            "viewpoints.enabled", "follow.enabled", "photo-mode.enabled", "cam-time.enabled", "cam-weather.enabled",
+            "night-vision.player-choice");
+
+    /**
+     * Whether something {@link #MENU_ACCESS} offers the players is switched
+     * on, one of {@link #MENU_FEATURES}: as its switch says - and off,
+     * whatever that says, in a file that has {@code menu.access: false},
+     * which switched all of them off until the eighth tidying up. The update
+     * of the file writes that into each switch; only a file it could not
+     * change still has it, and is read as it was written.
+     */
+    public static boolean menuFeature(ConfigReader config, String path) {
+        return config.getBoolean(path, true) && !oldMenuOff(config);
+    }
+
+    /** Whether the file has {@code menu.access: false}, see {@link #menuFeature}. */
+    public static boolean oldMenuOff(ConfigReader config) {
+        return "false".equalsIgnoreCase(config.getString(MENU_ACCESS, "menu"));
     }
 }

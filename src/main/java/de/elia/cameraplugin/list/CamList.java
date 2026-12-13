@@ -60,7 +60,6 @@ public final class CamList {
         return switch (settings.getCamListAccess()) {
             case ADMIN -> player.hasPermission(PERMISSION);
             case ALL -> player.hasPermission("camplugin.use");
-            case OFF -> false;
         };
     }
 

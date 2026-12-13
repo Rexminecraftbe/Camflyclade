@@ -12,9 +12,10 @@ public enum StorageMode {
      */
     FILE,
     /**
-     * {@code memory}: only while the plugin runs. {@code /cam reload} and a
-     * restart of the server forget it - every cooldown is over and every
-     * battery full.
+     * {@code memory}: only while the plugin runs, the same for everything -
+     * it outlasts {@code /cam reload} and the leaving of a player, a restart
+     * of the server forgets it: every cooldown is over and every battery
+     * full.
      */
     MEMORY
 }

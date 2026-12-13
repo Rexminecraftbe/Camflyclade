@@ -37,7 +37,7 @@ import java.util.logging.Level;
  * <p>Where they are kept follows {@code storage}, like
  * {@link SharedSpots}: in one file for everybody,
  * {@code playerdata/spot-views.yml}, written after every view that counts;
- * or in memory only, which {@code /cam reload} and a restart forget.</p>
+ * or in memory only, until a restart - {@code /cam reload} keeps them.</p>
  */
 public final class SpotViews implements PluginPart {
 
@@ -59,6 +59,8 @@ public final class SpotViews implements PluginPart {
     private final Map<UUID, Map<String, Long>> views = new LinkedHashMap<>();
     /** When a player last counted at a spot, by owner, spot and player; never written. */
     private final Map<String, Long> lastCounted = new HashMap<>();
+    /** Whether what {@link #views} holds is that of {@code storage: memory}, see {@link #load}. */
+    private boolean heldInMemory;
 
     public SpotViews(JavaPlugin plugin, ConsoleLog log, CamSettings settings) {
         this.plugin = plugin;
@@ -145,12 +147,22 @@ public final class SpotViews implements PluginPart {
         save();
     }
 
-    /** At the start and after a reload: the views of the file, or none on {@code storage: memory}. */
+    /**
+     * At the start and after a reload: the views of the file - or on
+     * {@code storage: memory} those in memory, which a reload keeps with the
+     * moments they counted, and none at the start or after the file said
+     * file.
+     */
     @Override
     public void load() {
+        boolean memory = !inFile();
+        if (memory && heldInMemory) {
+            return;
+        }
+        heldInMemory = memory;
         views.clear();
         lastCounted.clear();
-        if (!inFile() || !Files.exists(file())) {
+        if (memory || !Files.exists(file())) {
             return;
         }
         YamlConfiguration file = new YamlConfiguration();

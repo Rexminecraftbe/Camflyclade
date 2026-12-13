@@ -25,14 +25,15 @@ import java.util.UUID;
  *
  * <p>Where they are kept is {@code storage}, or a {@code storage} of their
  * own under {@code player-settings}: in the file of the player, where they
- * outlast his leaving and a restart, or in memory until he leaves the
- * server.</p>
+ * outlast his leaving and a restart, or in memory until a restart - like
+ * everything else of {@code storage: memory}, they outlast his leaving and
+ * {@code /cam reload}.</p>
  */
 public final class CamPreferences implements PluginPart {
 
     private final CamSettings settings;
     private final PlayerStore store;
-    /** What each player picked, on {@code storage: memory}, until he leaves. */
+    /** What each player picked, on {@code storage: memory}, until a restart. */
     private final Map<UUID, Picked> inMemory = new HashMap<>();
 
     /** What one player picked, on {@code storage: memory}; {@code null} for nothing. */
@@ -52,7 +53,7 @@ public final class CamPreferences implements PluginPart {
         return settings.getPlayerSettingsStorage() == StorageMode.FILE;
     }
 
-    /** Whether what he picks stays after he left the server, for the messages that tell him. */
+    /** Whether what he picks outlasts a restart, for the messages that tell him. */
     public boolean keepsForGood() {
         return inFile();
     }
@@ -160,9 +161,17 @@ public final class CamPreferences implements PluginPart {
         }
     }
 
-    /** Forgets what a player who left the server picked, on {@code storage: memory}. His file keeps its own. */
-    public void forget(UUID playerId) {
-        inMemory.remove(playerId);
+    /**
+     * After a reload: on {@code storage: memory} what everybody picked stays,
+     * as it does after he left - only a restart forgets it. On {@code file}
+     * nothing is kept in memory, and what was, before the file said file, is
+     * of no use any more.
+     */
+    @Override
+    public void onReload() {
+        if (inFile()) {
+            inMemory.clear();
+        }
     }
 
     @Override

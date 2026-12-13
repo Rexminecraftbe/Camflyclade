@@ -38,8 +38,7 @@ import java.util.logging.Level;
  * <p>Where the shares are kept follows {@code storage}: in one file
  * for everybody, {@code playerdata/shared-spots.yml}, written after every
  * change and read at the start and with {@code /cam reload}; or in memory
- * only, which {@code /cam reload} and a restart forget, like the spots
- * themselves.</p>
+ * only, until a restart, like the spots themselves.</p>
  */
 public final class SharedSpots implements PluginPart {
 
@@ -62,6 +61,8 @@ public final class SharedSpots implements PluginPart {
     private final Map<UUID, Map<String, Share>> shares = new LinkedHashMap<>();
     /** Hears about every change, for the web maps, see {@link #onChange}. */
     private Runnable onChange = () -> { };
+    /** Whether what {@link #shares} holds is that of {@code storage: memory}, see {@link #load}. */
+    private boolean heldInMemory;
 
     public SharedSpots(JavaPlugin plugin, ConsoleLog log, CamSettings settings) {
         this.plugin = plugin;
@@ -336,14 +337,21 @@ public final class SharedSpots implements PluginPart {
     }
 
     /**
-     * At the start and after a reload: the shares of the file, or none on
-     * {@code storage: memory}.
+     * At the start and after a reload: the shares of the file - or on
+     * {@code storage: memory} those in memory, which a reload keeps with the
+     * spots, and none at the start or after the file said file.
      */
     @Override
     public void load() {
+        boolean memory = !inFile();
+        if (memory && heldInMemory) {
+            onChange.run();
+            return;
+        }
+        heldInMemory = memory;
         shares.clear();
         onChange.run();
-        if (!inFile() || !Files.exists(file())) {
+        if (memory || !Files.exists(file())) {
             return;
         }
         YamlConfiguration file = new YamlConfiguration();

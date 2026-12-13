@@ -50,7 +50,7 @@ public final class ResumeSettings {
         this.camTimeEnabled = camTimeEnabled;
         this.camWeatherEnabled = camWeatherEnabled;
         this.nightVisionPlayerChoice = nightVisionPlayerChoice;
-        resumeEnabled = config.getBoolean("resume-command.enabled", true);
+        resumeEnabled = SettingValues.menuFeature(config, "resume-command.enabled");
         resumeStorage = SettingValues.storage(config);
         resumeLook = config.getBoolean(LOOK, true);
         if (!config.isSet(LOOK)) {

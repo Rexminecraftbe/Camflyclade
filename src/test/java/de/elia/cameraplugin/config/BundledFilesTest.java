@@ -6,6 +6,7 @@ import de.elia.cameraplugin.display.ActionBarSettings;
 import de.elia.cameraplugin.fire.CamFireGuard;
 import de.elia.cameraplugin.menu.AdminButton;
 import de.elia.cameraplugin.menu.MenuButton;
+import de.elia.cameraplugin.menu.MenuSettings;
 import de.elia.cameraplugin.mirrordamage.MirrorDamageSettings;
 import de.elia.cameraplugin.resume.ResumeSettings;
 import de.elia.cameraplugin.session.CameraModeSettings;
@@ -390,6 +391,7 @@ class BundledFilesTest {
         removed.addAll(FIFTH_TIDY_UP_REMOVED);
         removed.addAll(SIXTH_TIDY_UP_REMOVED);
         removed.addAll(SEVENTH_TIDY_UP_REMOVED);
+        removed.addAll(EIGHTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
         assertEquals(renamedSinceThird(), result.renamed());
         // The border of the file out of the box is one that holds: nothing about it changes. What does are
@@ -593,6 +595,7 @@ class BundledFilesTest {
         removed.addAll(FIFTH_TIDY_UP_REMOVED);
         removed.addAll(SIXTH_TIDY_UP_REMOVED);
         removed.addAll(SEVENTH_TIDY_UP_REMOVED);
+        removed.addAll(EIGHTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
         assertEquals(renamedSinceFifth(), result.renamed());
         assertEquals(valuesSinceFourth(), result.values());
@@ -835,6 +838,7 @@ class BundledFilesTest {
         List<String> removed = new ArrayList<>(FIFTH_TIDY_UP_REMOVED);
         removed.addAll(SIXTH_TIDY_UP_REMOVED);
         removed.addAll(SEVENTH_TIDY_UP_REMOVED);
+        removed.addAll(EIGHTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
         assertEquals(renamedSinceFifth(), result.renamed());
         // The sixth and the seventh tidying up run on it as well.
@@ -1081,6 +1085,7 @@ class BundledFilesTest {
         assertEquals(List.of(), result.added());
         List<String> removed = new ArrayList<>(SIXTH_TIDY_UP_REMOVED);
         removed.addAll(SEVENTH_TIDY_UP_REMOVED);
+        removed.addAll(EIGHTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
         // The seventh tidying up runs on it as well.
         assertEquals(SEVENTH_TIDY_UP_RENAMED, result.renamed());
@@ -1314,7 +1319,9 @@ class BundledFilesTest {
 
         assertNull(result.failure());
         assertEquals(List.of(), result.added());
-        assertEquals(SEVENTH_TIDY_UP_REMOVED, result.removed());
+        List<String> removed = new ArrayList<>(SEVENTH_TIDY_UP_REMOVED);
+        removed.addAll(EIGHTH_TIDY_UP_REMOVED);
+        assertEquals(removed, result.removed());
         assertEquals(SEVENTH_TIDY_UP_RENAMED, result.renamed());
         assertEquals(SEVENTH_TIDY_UP_VALUES, result.values());
         // Every default of before is the default of now, and the version is the new one.
@@ -1488,6 +1495,145 @@ class BundledFilesTest {
     /** The config file from before the seventh tidying up with these lines changed, after the update. */
     private static YamlConfiguration afterSeventhTidyUp(String... replacements) {
         return BuiltIn.yaml(updated(BEFORE_SEVENTH_TIDY_UP, replacements).text());
+    }
+
+    /**
+     * The config file as the jar had it before the eighth tidying up, in
+     * which the buttons of {@code /cam list} had a switch of their own beside
+     * the right {@code camplugin.teleport}, and {@code menu.access},
+     * {@code menu.admin-access}, {@code cam-list.access} and
+     * {@code statistics.view-others} a value {@code false} each, for what the
+     * switches of the things themselves and the rights say as well.
+     */
+    private static final String BEFORE_EIGHTH_TIDY_UP = "config-before-eighth-tidy-up.yml";
+
+    /** What the eighth tidying up takes out of a file as the jar had it. */
+    private static final List<String> EIGHTH_TIDY_UP_REMOVED = List.of("cam-list.teleport");
+
+    @Test
+    void fileFromBeforeTheEighthTidyUpSaysWhatTheNewOneSays() {
+        String text = BuiltIn.text(BuiltIn.CONFIG);
+
+        ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_EIGHTH_TIDY_UP), text,
+                CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
+
+        assertNull(result.failure());
+        assertEquals(List.of(), result.added());
+        assertEquals(EIGHTH_TIDY_UP_REMOVED, result.removed());
+        assertEquals(Map.of(), result.renamed());
+        assertEquals(Map.of(), result.values());
+        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+        assertEquals(expected.getKeys(true), actual.getKeys(true));
+        for (String path : expected.getKeys(true)) {
+            if (!expected.isConfigurationSection(path)) {
+                assertEquals(expected.get(path), actual.get(path), path);
+            }
+        }
+        assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
+                .changed());
+    }
+
+    @Test
+    void buttonsOfTheListSwitchedOffGoAsWell() {
+        ConfigUpdater.Result result = updated(BEFORE_EIGHTH_TIDY_UP, "  teleport: true", "  teleport: false");
+
+        assertEquals(EIGHTH_TIDY_UP_REMOVED, result.removed());
+        assertFalse(BuiltIn.yaml(result.text()).contains("cam-list.teleport"));
+    }
+
+    @Test
+    void menuOffIsTheCommandsWithEachOfItsThingsSwitchedOff() {
+        ConfigUpdater.Result result = updated(BEFORE_EIGHTH_TIDY_UP, "  access: menu", "  access: false");
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+
+        // /cam menu stays off, and so does every one of the things it had
+        // switched off, as a command and in the menu.
+        assertEquals("command", actual.getString(SettingValues.MENU_ACCESS));
+        Map<String, List<String>> values = new LinkedHashMap<>();
+        for (String feature : SettingValues.MENU_FEATURES) {
+            assertFalse(actual.getBoolean(feature, true), feature);
+            values.put(feature, List.of("true", "false"));
+        }
+        values.put(SettingValues.MENU_ACCESS, List.of("false", "command"));
+        assertEquals(values, result.values());
+        assertEquals("menu", actual.getString(MenuSettings.ADMIN_ACCESS));
+    }
+
+    @Test
+    void menuOffKeepsWhatWasSwitchedOffAlready() {
+        YamlConfiguration actual = afterEighthTidyUp("  access: menu", "  access: false",
+                "  player-choice: true", "  player-choice: false");
+
+        assertFalse(actual.getBoolean("night-vision.player-choice", true));
+        assertFalse(actual.getBoolean("photo-mode.enabled", true));
+    }
+
+    @Test
+    void adminPageOffIsTheMenuForWhoHasTheRights() {
+        YamlConfiguration actual = afterEighthTidyUp("  admin-access: menu", "  admin-access: false");
+
+        assertEquals("menu", actual.getString(MenuSettings.ADMIN_ACCESS));
+        assertEquals("menu", actual.getString(SettingValues.MENU_ACCESS));
+        for (String feature : SettingValues.MENU_FEATURES) {
+            assertTrue(actual.getBoolean(feature, false), feature);
+        }
+    }
+
+    @Test
+    void listAndStatisticsOfOthersForNobodyAreForWhoHasTheirRight() {
+        ConfigUpdater.Result result = updated(BEFORE_EIGHTH_TIDY_UP, "  access: admin", "  access: false",
+                "  view-others: admin", "  view-others: false");
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+
+        assertEquals("admin", actual.getString(CamSettings.CAM_LIST_ACCESS));
+        assertEquals("admin", actual.getString(StatsSettings.VIEW_OTHERS));
+        assertEquals(Map.of(CamSettings.CAM_LIST_ACCESS, List.of("false", "admin"),
+                StatsSettings.VIEW_OTHERS, List.of("false", "admin")), result.values());
+    }
+
+    @Test
+    void valuesOfNowStayAsTheyAre() {
+        ConfigUpdater.Result result = updated(BEFORE_EIGHTH_TIDY_UP, "  access: menu", "  access: both",
+                "  admin-access: menu", "  admin-access: command", "  access: admin", "  access: all",
+                "  view-others: admin", "  view-others: all");
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+
+        assertEquals(Map.of(), result.values());
+        assertEquals("both", actual.getString(SettingValues.MENU_ACCESS));
+        assertEquals("command", actual.getString(MenuSettings.ADMIN_ACCESS));
+        assertEquals("all", actual.getString(CamSettings.CAM_LIST_ACCESS));
+        assertEquals("all", actual.getString(StatsSettings.VIEW_OTHERS));
+    }
+
+    @Test
+    void languageFileSaysTheTextsOfMemoryAnewOnlyAsTheyWereOutOfTheBox() {
+        String text = BuiltIn.text(BuiltIn.LANGUAGE);
+        String ownWeather = "  weather-set-memory: \"&aCam weather: {weather} (until I restart).\"";
+        String before = text
+                .replace("{mode} (until the server restarts).", "{mode} (until you log out).")
+                .replace("{time} (only you see it, until the server restarts).",
+                        "{time} (only you see it, until you log out).")
+                .replace("  weather-set-memory: \"&aCam weather: {weather} (only you see it, until the server "
+                        + "restarts).\"", ownWeather);
+        assertEquals(2, before.split("until you log out", -1).length - 1, "the test no longer finds its lines");
+        assertEquals(1, before.split(java.util.regex.Pattern.quote(ownWeather), -1).length - 1,
+                "the test no longer finds its line");
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.LANGUAGE);
+
+        assertNull(result.failure());
+        assertEquals(Set.of("messages.nightvision-set-memory", "messages.time-set-memory"),
+                result.values().keySet());
+        assertEquals(before.replace("{mode} (until you log out).", "{mode} (until the server restarts).")
+                .replace("{time} (only you see it, until you log out).",
+                        "{time} (only you see it, until the server restarts)."), result.text());
+        assertFalse(ConfigUpdater.update(result.text(), text, Set.of(), ConfigMigrations.LANGUAGE).changed());
+    }
+
+    /** The config file from before the eighth tidying up with these lines changed, after the update. */
+    private static YamlConfiguration afterEighthTidyUp(String... replacements) {
+        return BuiltIn.yaml(updated(BEFORE_EIGHTH_TIDY_UP, replacements).text());
     }
 
     @Test

@@ -37,8 +37,8 @@ mvn -B test -Dtest=ConfigUpdaterTest       # nur eine Klasse
 | Test                 | Was er prüft |
 |----------------------|--------------|
 | `ConfigUpdaterTest`  | Was der Config-Updater in eine Datei schreibt und wohin, was er stehen lässt, Umbenennungen, Versionen, Zeilenenden - und was er herausnimmt, in einen anderen Abschnitt verschiebt oder mit neuem Wert schreibt, samt Leerzeilen und Kommentar. |
-| `BundledFilesTest`   | Die mitgelieferte `config.yml` und `lang/en.yml`: Der Updater versteht sie, und **jeder** Schlüssel der `config.yml` (aus der `en.yml` eine Auswahl) kommt mit seinem Kommentar zurück, wenn er fehlt, ohne dass sich ein Wert ändert. Dazu eine Datei aus der Zeit von `/cam tour` und die `config.yml` von vor dem Aufräumen (`src/test/resources/config-before-tidy-up.yml`): mit ihren Standardwerten sagt sie danach genau, was die neue sagt, und eigene Werte bleiben - unter neuem Namen, im Abschnitt `cooldown`, als Wort statt Zahl. Ebenso die `config.yml` von vor dem zweiten Aufräumen (`config-before-fewer-switches.yml`): `max-distance-enabled: false` wird `max-distance-mode: false`, ein abgeschalteter Ton `volume: 0`, eine eigene Farbe eines Namens bleibt, die voreingestellte geht, die vier `follow.mirror-...` der Items werden `mirror-item-details` (an nur, wenn alle vier an waren), und was fest eingebaut ist, geht. Und die `config.yml` von vor dem dritten Aufräumen (`config-before-third-tidy-up.yml`): `allow-invisibility-potion` heißt `invisible` (auch aus der Form mit Unterstrichen), `cam-list.stop` und `viewpoints.options.delete` gehen, und `border-mode: false` oder `border-radius: 0` werden `push-back` mit `max-distance-mode: false` und `cam-area.level: start` - ein Signal oder ein `level`, das im Flug ohnehin nicht hält, bleibt, und fehlt der Abschnitt `cam-area`, kommt er ganz, mit `level: start`. Und die `config.yml` von vor dem fünften Aufräumen (`config-before-fifth-tidy-up.yml`): `fireguard.enabled` heißt `hide-burning` (aus nimmt auch `hide-fire` mit), `player-settings.flight-speed` wird `flight-speed.remember`, `mirror-main-hand` und `mirror-off-hand` werden `mirror-hands` (an nur, wenn beide an waren), `action-bar.on-duration` kommt in Sekunden als `on-seconds` (50 Ticks sind 2.5), `afk-end.warning-percent` als `warning-seconds` vor dem Ende (80 % von 300 sind 60), `resume-command.time`, `weather` und `night-vision` werden `resume-command.look` und `follow.guide-time`, `-weather` und `-night-vision` werden `follow.guide-look` (an nur, wenn alle drei an waren), und `viewpoints.options.rename`, `icon`, `share` und `body.move-threshold` gehen. Und die `config.yml` von vor dem sechsten Aufräumen (`config-before-sixth-tidy-up.yml`, `config-version: 1`): `action-bar.enabled: false` wird `display: false`, ein `display: false` von vorher `start-only` (in einer Datei mit `config-version: 2` bleibt es `false`), `cooldown.enabled` und `start-delay.enabled` aus werden `seconds: 0` (an bleiben die Sekunden, `start-delay` ohne Zahl 3), fehlt einer älteren Datei der Schalter, war er aus, `start-cost.enabled: false` wird `xp: 0`, `money: 0.0` und `items: {}`, `follow.mirror-swing: false` wird `mirror-hands: false`, `mirror-frost: false` `mirror-effects: false`, ein eigenes `storage` eines Abschnitts geht (sagte eins `file`, steht ganz oben `file`; sagten alle ohne eins ganz oben `memory`, steht dort `memory`), und `stop-command.enabled` und die `bossbar-notches` gehen - `name.shadow`, `name.scale` und `border-block-water`, `-lava` und `-powder-snow` bleiben, wie sie stehen. Dazu verliert die `en.yml` den Text `stop-off`. Und die `config.yml` von vor dem siebten Aufräumen (`config-before-seventh-tidy-up.yml`, `config-version: 2`): `afk-end.enabled` und `statistics.skip-afk-time` aus werden `seconds: 0` und `afk-seconds: 0` (an bleiben die Sekunden, ohne Zahl 300 und 60, 0 wird 10), fehlt einer älteren Datei der Schalter, war er aus, `follow.mirror-head: false` wird `mirror-effects: false`, `viewpoints.options.move` wird `viewpoints.move`, `custom-damage-hearts: 0` und `custom-armor-damage: 0` unter `custom` werden `damage-mode: false` und `damage-armor-mode: false` (in einer Datei mit `config-version: 3` meldet der Reader die 0 und hebt sie an), und `camera-mode.warning-cooldown`, `follow.invite-all` und `cam-ban.enabled` gehen - `viewpoints.views-cooldown-minutes` bleibt, wie es steht. Dazu verliert die `en.yml` die Texte `ban-off` und `tour-invite-all-off`. |
-| `ConfigReaderTest`   | Wie Werte gelesen, begrenzt und ersetzt werden, welche Hinweise dabei entstehen, und dass jeder Hinweis seinen Text in der `en.yml` hat. Alte Werte einer Auswahl (Zahlen, `false`) zählen ohne Hinweis als ihr neuer Name, ein eigenes `storage` eines Abschnitts einer älteren Datei hält auf der Platte, was es dort hielt, eine Datei ohne `config-version` zählt als Version 0, und ein Schalter `enabled`, der im sechsten Aufräumen ging, war in einer Datei von davor ohne ihn aus - ebenso `afk-end.enabled` in einer Datei von vor dem siebten. `getIntOrOff` lässt 0 stehen und hebt alles andere auf das Mindeste, und eine 0, die bis zum siebten Aufräumen „nichts“ hieß, zählt nur in einer Datei von davor als solche. |
+| `BundledFilesTest`   | Die mitgelieferte `config.yml` und `lang/en.yml`: Der Updater versteht sie, und **jeder** Schlüssel der `config.yml` (aus der `en.yml` eine Auswahl) kommt mit seinem Kommentar zurück, wenn er fehlt, ohne dass sich ein Wert ändert. Dazu eine Datei aus der Zeit von `/cam tour` und die `config.yml` von vor dem Aufräumen (`src/test/resources/config-before-tidy-up.yml`): mit ihren Standardwerten sagt sie danach genau, was die neue sagt, und eigene Werte bleiben - unter neuem Namen, im Abschnitt `cooldown`, als Wort statt Zahl. Ebenso die `config.yml` von vor dem zweiten Aufräumen (`config-before-fewer-switches.yml`): `max-distance-enabled: false` wird `max-distance-mode: false`, ein abgeschalteter Ton `volume: 0`, eine eigene Farbe eines Namens bleibt, die voreingestellte geht, die vier `follow.mirror-...` der Items werden `mirror-item-details` (an nur, wenn alle vier an waren), und was fest eingebaut ist, geht. Und die `config.yml` von vor dem dritten Aufräumen (`config-before-third-tidy-up.yml`): `allow-invisibility-potion` heißt `invisible` (auch aus der Form mit Unterstrichen), `cam-list.stop` und `viewpoints.options.delete` gehen, und `border-mode: false` oder `border-radius: 0` werden `push-back` mit `max-distance-mode: false` und `cam-area.level: start` - ein Signal oder ein `level`, das im Flug ohnehin nicht hält, bleibt, und fehlt der Abschnitt `cam-area`, kommt er ganz, mit `level: start`. Und die `config.yml` von vor dem fünften Aufräumen (`config-before-fifth-tidy-up.yml`): `fireguard.enabled` heißt `hide-burning` (aus nimmt auch `hide-fire` mit), `player-settings.flight-speed` wird `flight-speed.remember`, `mirror-main-hand` und `mirror-off-hand` werden `mirror-hands` (an nur, wenn beide an waren), `action-bar.on-duration` kommt in Sekunden als `on-seconds` (50 Ticks sind 2.5), `afk-end.warning-percent` als `warning-seconds` vor dem Ende (80 % von 300 sind 60), `resume-command.time`, `weather` und `night-vision` werden `resume-command.look` und `follow.guide-time`, `-weather` und `-night-vision` werden `follow.guide-look` (an nur, wenn alle drei an waren), und `viewpoints.options.rename`, `icon`, `share` und `body.move-threshold` gehen. Und die `config.yml` von vor dem sechsten Aufräumen (`config-before-sixth-tidy-up.yml`, `config-version: 1`): `action-bar.enabled: false` wird `display: false`, ein `display: false` von vorher `start-only` (in einer Datei mit `config-version: 2` bleibt es `false`), `cooldown.enabled` und `start-delay.enabled` aus werden `seconds: 0` (an bleiben die Sekunden, `start-delay` ohne Zahl 3), fehlt einer älteren Datei der Schalter, war er aus, `start-cost.enabled: false` wird `xp: 0`, `money: 0.0` und `items: {}`, `follow.mirror-swing: false` wird `mirror-hands: false`, `mirror-frost: false` `mirror-effects: false`, ein eigenes `storage` eines Abschnitts geht (sagte eins `file`, steht ganz oben `file`; sagten alle ohne eins ganz oben `memory`, steht dort `memory`), und `stop-command.enabled` und die `bossbar-notches` gehen - `name.shadow`, `name.scale` und `border-block-water`, `-lava` und `-powder-snow` bleiben, wie sie stehen. Dazu verliert die `en.yml` den Text `stop-off`. Und die `config.yml` von vor dem siebten Aufräumen (`config-before-seventh-tidy-up.yml`, `config-version: 2`): `afk-end.enabled` und `statistics.skip-afk-time` aus werden `seconds: 0` und `afk-seconds: 0` (an bleiben die Sekunden, ohne Zahl 300 und 60, 0 wird 10), fehlt einer älteren Datei der Schalter, war er aus, `follow.mirror-head: false` wird `mirror-effects: false`, `viewpoints.options.move` wird `viewpoints.move`, `custom-damage-hearts: 0` und `custom-armor-damage: 0` unter `custom` werden `damage-mode: false` und `damage-armor-mode: false` (in einer Datei mit `config-version: 3` meldet der Reader die 0 und hebt sie an), und `camera-mode.warning-cooldown`, `follow.invite-all` und `cam-ban.enabled` gehen - `viewpoints.views-cooldown-minutes` bleibt, wie es steht. Dazu verliert die `en.yml` die Texte `ban-off` und `tour-invite-all-off`. Und die `config.yml` von vor dem achten Aufräumen (`config-before-eighth-tidy-up.yml`): `cam-list.teleport` geht (an oder aus - die Knöpfe hängen nur noch am Recht), `menu.access: false` wird `command`, und `back-command`, `resume-command`, `viewpoints`, `follow`, `photo-mode`, `cam-time` und `cam-weather` bekommen `enabled: false`, `night-vision` `player-choice: false`; `menu.admin-access: false` wird `menu`, `cam-list.access: false` und `statistics.view-others: false` werden `admin` - Werte von heute bleiben, wie sie stehen. Dazu sagen `nightvision-set-memory`, `time-set-memory` und `weather-set-memory` „until the server restarts“, wo sie noch standen, wie das Plugin sie mitbrachte - ein eigener Text bleibt. |
+| `ConfigReaderTest`   | Wie Werte gelesen, begrenzt und ersetzt werden, welche Hinweise dabei entstehen, und dass jeder Hinweis seinen Text in der `en.yml` hat. Alte Werte einer Auswahl (Zahlen, `false`) zählen ohne Hinweis als ihr neuer Name, ein eigenes `storage` eines Abschnitts einer älteren Datei hält auf der Platte, was es dort hielt, eine Datei ohne `config-version` zählt als Version 0, und ein Schalter `enabled`, der im sechsten Aufräumen ging, war in einer Datei von davor ohne ihn aus - ebenso `afk-end.enabled` in einer Datei von vor dem siebten. `getIntOrOff` lässt 0 stehen und hebt alles andere auf das Mindeste, und eine 0, die bis zum siebten Aufräumen „nichts“ hieß, zählt nur in einer Datei von davor als solche. Ein `false` von vor dem achten Aufräumen zählt ohne Hinweis: bei `cam-list.access` als `admin`, bei `menu.access` schaltet es jeden Teil aus, den das Menü anbot. |
 | `YamlOutlineTest`    | Welche Zeilen zu welchem Schlüssel gehören und bei welchen Dateien der Updater lieber nichts anfasst. |
 | `MessageKeysTest`    | Jeder Text, den der Code mit festem Schlüssel aus `Messages` holt, steht in der `en.yml` - ein Tippfehler im Schlüssel fiele sonst nie auf, die Meldung bliebe nur leer. |
 | `SignalPathTest`     | Die Stärke des Funksignals und welche Blöcke zwischen Körper und Kamera es durchquert, in einer Testwelt. |
@@ -53,7 +53,7 @@ mvn -B test -Dtest=ConfigUpdaterTest       # nur eine Klasse
 | `TrailSettingsTest`  | `cam-trail.flights`, `storage` und `keep-days`: in Dateien ohne Grenze und 0 = alle, im Arbeitsspeicher höchstens 20, was nicht geht, wird mit einem Hinweis ersetzt. Dazu `show-seconds` für `fixed` und die vier Zeiten von `dynamic`: voreingestellt bis 50 Blöcke 10 Sekunden, ab 1500 fünf Minuten, und das Längste nie kürzer als das Kürzeste. |
 | `NameDisplayTest`    | Die Farbe der Namen über Körper und Kamera: der Farbcode vorn im Text, ohne einen gelb (Körper) oder weiß (Kamera), die Zeilen der Follower in der Farbe von `player.name-format`, und ein `color`, das eine ältere Datei noch hat, geht vor. |
 | `OreSettingsTest`    | `hide-ores.max-y`: eine Höhe, oder `false` für jede Höhe - auch ein `off` ohne Anführungszeichen, das YAML als `false` liest. |
-| `StatsSettingsTest`  | `statistics.afk-seconds`: 0 zählt jede Sekunde, sonst mindestens 10 - und eine Datei, die der Updater nicht ändern konnte, mit ihrem Schalter `skip-afk-time` so, wie er dasteht (ohne ihn in einer Datei von vor dem siebten Aufräumen aus). |
+| `StatsSettingsTest`  | `statistics.afk-seconds`: 0 zählt jede Sekunde, sonst mindestens 10 - und eine Datei, die der Updater nicht ändern konnte, mit ihrem Schalter `skip-afk-time` so, wie er dasteht (ohne ihn in einer Datei von vor dem siebten Aufräumen aus). Ein `view-others: false` von vor dem achten zählt als `admin`. |
 | `MirrorDamageSettingsTest` | `custom-damage-hearts` und `custom-armor-damage` unter `custom`: eine 0 wird gemeldet und auf 0.1 und 1 gehoben - nur in einer Datei von vor dem siebten Aufräumen, die der Updater nicht ändern konnte, heißt sie weiter „kein Schaden“. |
 | `TourTrailTest`      | Der Weg, dem die Kameras der Gäste beim Folgen zwei Ticks hinter dem Leiter nachfliegen (`TourTrail`): verlorene, doppelte und gesprungene Schritte, Anhalten, ein Weltwechsel. |
 
@@ -1474,7 +1474,9 @@ einzutragen.
   Laufs die anderen Abschnitte aussperrt.
 * **`storage` gibt es nur einmal, ganz oben, voreingestellt `file`.** Ein
   Abschnitt, der `memory` prüft, stellt es dort für sich um und danach
-  zurück. `flugspur` löscht `playerdata/trails` vorher und nachher: Sonst
+  zurück. Was im Arbeitsspeicher liegt, übersteht `/cam reload` und das Ab-
+  und Anmelden, erst ein Neustart vergisst es - das Zurückstellen auf `file`
+  wirft es aber weg, so findet kein anderer Abschnitt etwas davon. `flugspur` löscht `playerdata/trails` vorher und nachher: Sonst
   kämen die Flüge eines früheren Laufs - `playerdata` bleibt stehen - wieder.
 * **Voreingestellt gehen `spot`, `photo`, `time` und die anderen nur über das
   Menü** (`menu.access: menu`), ebenso `list`, `stop`, `ban`, `trail` und die
@@ -1833,7 +1835,7 @@ Abstand zum Körper, die Zahlen stehen in der Datei unter
 `playerdata/stats/` · ein unbekannter Name wird gemeldet, ein unbekanntes
 Wort nach `stats` sagt, wie es geht, die Konsole darf jeden ansehen ·
 `view-others: admin` lässt ohne op nur den eigenen Namen zu, `all` auch
-andere, `false` auch mit op niemanden · `/cam stats reset` setzt die eigene
+andere, und ein `false` aus einer alten Datei wird `admin` · `/cam stats reset` setzt die eigene
 auf null · `/cam stats reset <Name>` setzt die eines anderen auf null, von
 der Konsole auch, während er abgemeldet ist, und online erfährt er, wer es
 war · ein unbekannter Name wird gemeldet, ohne op
@@ -1863,8 +1865,8 @@ bevor er trifft, mit Ton · mit `mob-target: false` kein Alarm · ein Spieler
 nahe am Körper löst voreingestellt keinen aus (`player-radius: 0`), mit
 `player-radius: 10` schon ·
 hinter der Zeile von `/cam list` stehen die Klicks auf `/cam tp <Name>
-camera` und `body`, ohne `camplugin.teleport` und mit `teleport: false` nicht
-· `/cam tp ... body` stellt neben den Körper, nicht hinein · zur Kamera geht
+camera` und `body`, ohne `camplugin.teleport` nicht - einen Schalter
+`cam-list.teleport` gibt es nicht mehr · `/cam tp ... body` stellt neben den Körper, nicht hinein · zur Kamera geht
 es im Überlebensmodus nicht, im Kreativmodus steht der Spieler danach bei
 ihr in der Luft · der Cam-Modus des anderen läuft dabei weiter ·
 voreingestellt ist `start-delay` aus, mit `seconds: 0` und ohne einen Schalter ·
@@ -1903,8 +1905,8 @@ dem Reload nur den letzten stehen · mit `statistics.enabled: false` schlägt
 `/cam` kein `stats` mehr vor und `/cam stats` weder `reset` noch `player`, mit
 `flight-limit: battery` steht es für den Akku wieder da, ohne `reset` ·
 nach `/cam stats reset` stehen die Spieler online da, ohne op keiner ·
-`cam-list.access: false` nimmt `list` aus den Vorschlägen, und `/cam list` ist
-für Spieler aus, die Konsole darf es weiter ·
+ohne op (`camplugin.list`) fehlt `list` bei `cam-list.access: admin` in den
+Vorschlägen, und `/cam list` ist für ihn aus, die Konsole darf es immer ·
 voreingestellt ist `viewpoints` an, mit 10 Punkten und `storage: file` ·
 `/cam spot set` merkt sich die Stelle mit der Blickrichtung, als Kamera und zu
 Fuß, und `/cam spot <Name>` setzt die Kamera dorthin, groß und klein egal, mit
@@ -1917,8 +1919,9 @@ springt sie nicht, die Meldung sagt warum · ein falscher Name, ein Wort des
 Befehls, ein unbekannter Punkt und ein voller Platz werden abgewiesen, ein
 Name, den es gibt, wandert trotzdem, und gelöscht ist gelöscht · die
 Tab-Vervollständigung bietet `set`, `delete`, `list` und die Namen an · mit
-`storage: memory` steht nichts in der Datei, und nach dem Reload ist der Punkt
-weg · voreingestellt ist `photo-mode` an und blendet Spieler und Körper aus ·
+`storage: memory` steht nichts in der Datei, nach dem Reload ist der Punkt
+noch da, und zurück auf `file` ist er weg und die Punkte aus der Datei wieder
+da · voreingestellt ist `photo-mode` an und blendet Spieler und Körper aus ·
 `/cam photo` nimmt dem Bot den zweiten Spieler und den eigenen Körper mit Namen
 aus dem Bild, der zweite Spieler sieht den Körper weiter, und sein Anstupsen
 kommt trotzdem an · ein neuer Kamera-Spieler und sein Körper bleiben
@@ -1936,7 +1939,7 @@ beiden, vorgeschlagen werden sie nur im Cam-Modus · voreingestellt ist
 `night-vision.player-choice` an · `/cam nightvision on` gibt auch am Tag
 Nachtsicht, `off` nimmt sie auch um Mitternacht, allein schaltet es wieder an,
 `reset` gibt `dark` zurück · vor dem Cam-Modus gewählt, gilt es für den
-nächsten Flug und den danach, nach dem Ab- und Anmelden ist es vergessen · mit
+nächsten Flug und den danach · mit
 `player-choice: false` ist der Befehl aus, und eine Wahl von vorher gilt nicht ·
 voreingestellt ist die Sperre durch Nähe aus, mit `cam-safety.nearby-radius: 0.0` und
 ohne `nearby-players` · mit `nearby-radius: 16` startet `/cam` mit einem Spieler drei Blöcke daneben nicht, die
@@ -1946,7 +1949,9 @@ Cam-Modus zählt nicht, mit `cam-safety.delay: 0` bleibt die Sperre durch Nähe,
 `nearby-radius: 0` nimmt sie weg · die eigene Nachtsicht gilt voreingestellt
 (`storage: file`) auch nach dem Ab- und Anmelden und steht in
 der Datei des Bots unter `settings`, mit `storage: memory` ganz oben sagt die Meldung,
-dass sie bis zum Verlassen gilt, und danach ist sie vergessen ·
+dass sie bis zum Neustart gilt, und nach dem Ab- und Anmelden und `/cam reload`
+gilt sie weiter, zurück auf `file` gilt wieder die Datei · ebenso Zeit und
+Wetter ·
 voreingestellt steht ganz oben `storage: file` und `flight-speed.remember:
 true` da, ein Abschnitt `player-settings` nicht mehr (der Testserver schaltet
 `remember` für alle anderen Abschnitte ab) · mit `remember: true`
@@ -1974,8 +1979,8 @@ wo der letzte Flug aufhörte, und schaut dorthin, mit `sounds.spot` und der
 Zeile in der Action-Bar, im Cam-Modus springt sie gleich zurück, und das Ende
 steht in der Datei unter `last-flight` · mit `max-distance: 2` und mit einem
 Stein an der Stelle startet der Cam-Modus dafür nicht, die Meldung sagt warum
-· mit `enabled: false` ist der Befehl aus, mit `storage: memory` ist nach dem
-Reload kein Flug da · voreingestellt ist `anti-scouting` aus, mit `radius:
+· mit `enabled: false` ist der Befehl aus, mit `storage: memory` fängt es leer
+an, und ein Flug von dann ist nach dem Reload noch da · voreingestellt ist `anti-scouting` aus, mit `radius:
 32.0` und `measured-from: body` · eingeschaltet mit `radius: 6` sieht der
 zweite Spieler im Cam-Modus den Bot zehn Blöcke weit nicht, drei Blöcke
 daneben schon, mit der Kamera neben dem Bot unter `body` nicht und unter
@@ -2012,7 +2017,9 @@ Knopf unten rechts löscht alle Flüge des Bots erst nach einer Rückfrage,
 „Save a spot
 here“ fragt im Chat nach dem Namen, ein Linksklick springt zum Punkt, ein
 Klick mit Umschalt löscht ihn · `access: menu` lässt nur das Menü, `command`
-nur die Befehle, `false` keins von beiden, `/cam` selbst aber schon ·
+nur die Befehle · ein `access: false` aus einer alten Datei schreibt der
+Updater als `command` mit jedem Schalter einzeln aus (`photo-mode.enabled:
+false` ...), dann geht keins von beiden, `/cam` selbst aber schon ·
 voreingestellt steht `bedrock` ohne `apply-to` und ohne `chat-commands` da, und der Java-Bot
 merkt davon nichts - die Action-Bar nennt die Taste, hinter den Knöpfen im Chat
 steht kein Befehl, unter einem Punkt im Menü stehen die Klicks · mit
