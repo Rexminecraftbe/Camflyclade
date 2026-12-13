@@ -6599,7 +6599,7 @@ def knoepfe_checks(env, bot):
             if zuschauer.proc is not None:
                 zuschauer.stop()
             console(env, f"op {BOT_NAME}", pause=1.0)
-            set_options(env, [("access", "admin", "cam-list"), ("teleport", "true", "cam-list")])
+            set_option(env, "access", "admin", "cam-list")
             hinstellen(bot, heim[0], heim[1], heim[2])
             bot.chat(f"/gamemode {modus}")
             time.sleep(0.5)
