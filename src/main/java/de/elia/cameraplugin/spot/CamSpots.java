@@ -54,8 +54,8 @@ import java.util.UUID;
  * body.</p>
  *
  * <p>Where they are kept is {@code storage}: in the file of the
- * player, or in memory only, which {@code /cam reload} and a restart
- * forget.</p>
+ * player, or in memory only, until a restart - {@code /cam reload} keeps
+ * them.</p>
  *
  * <p>This class keeps the spots themselves and every public method. Sharing
  * them is up to {@link SpotSharing}, the list in the chat to {@link SpotList},
@@ -812,10 +812,16 @@ public final class CamSpots implements PluginPart {
         return Math.max(1L, (long) Math.ceil(distance - reach));
     }
 
-    /** After a reload: on {@code storage: memory} every spot is forgotten. */
+    /**
+     * After a reload: on {@code storage: memory} every spot stays, only a
+     * restart forgets them. On {@code file} nothing is kept in memory, and
+     * what was, before the file said file, is of no use any more.
+     */
     @Override
     public void onReload() {
-        inMemory.clear();
+        if (inFile()) {
+            inMemory.clear();
+        }
     }
 
     // ------------------------------------------------------------ the admin page

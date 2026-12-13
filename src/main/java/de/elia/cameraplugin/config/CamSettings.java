@@ -120,6 +120,9 @@ public final class CamSettings {
     /** Whether the speed a player last flew at is kept for his next flight. */
     public static final String REMEMBER_FLIGHT_SPEED = "flight-speed.remember";
 
+    /** Who may use {@code /cam list}. */
+    public static final String CAM_LIST_ACCESS = "cam-list.access";
+
     /**
      * Where {@link #REMEMBER_FLIGHT_SPEED} stood before, the only switch of a
      * section of its own. The update of the file moves it; only a file it
@@ -315,8 +318,6 @@ public final class CamSettings {
 
     /** Who may use {@code /cam list}, {@code cam-list.access}. */
     private ListAccess camListAccess;
-    /** Whether the list offers to go to a camera or a body, {@code cam-list.teleport}. */
-    private boolean camListTeleport;
 
     /** After how long without moving camera mode ends, in seconds, 0 for never, {@code afk-end.seconds}. */
     private int afkEndSeconds;
@@ -462,8 +463,8 @@ public final class CamSettings {
      */
     public void load(ConfigReader config) {
         // First: /cam follow and /cam resume show the time and the weather only where these let them.
-        camTimeEnabled = config.getBoolean("cam-time.enabled", true);
-        camWeatherEnabled = config.getBoolean("cam-weather.enabled", true);
+        camTimeEnabled = SettingValues.menuFeature(config, "cam-time.enabled");
+        camWeatherEnabled = SettingValues.menuFeature(config, "cam-weather.enabled");
         cameraMode = new CameraModeSettings(config, messages, plugin);
         signal = new SignalSettings(config, messages);
         cameraHeadEnabled = config.getBoolean("camera-head.enabled", false);
@@ -479,13 +480,12 @@ public final class CamSettings {
             default -> NightVisionMode.DARK;
         };
         nightVisionLightLevel = config.getInt("night-vision.light-level", 7, 0, MAX_LIGHT_LEVEL);
-        nightVisionPlayerChoice = config.getBoolean("night-vision.player-choice", true);
+        nightVisionPlayerChoice = SettingValues.menuFeature(config, "night-vision.player-choice");
         sounds = new SoundSettings(config, messages);
-        camListAccess = SettingValues.access(config, "cam-list.access");
-        camListTeleport = config.getBoolean("cam-list.teleport", true);
+        camListAccess = SettingValues.access(config, CAM_LIST_ACCESS);
         afkEndSeconds = readAfkEnd(config);
         afkWarningSeconds = readAfkWarning(config, afkEndSeconds);
-        backCommandEnabled = config.getBoolean("back-command.enabled", true);
+        backCommandEnabled = SettingValues.menuFeature(config, "back-command.enabled");
         spots = new SpotSettings(config);
         follow = new FollowSettings(config, camTimeEnabled, camWeatherEnabled);
         hideOres = new OreSettings(config, messages);
@@ -706,10 +706,6 @@ public final class CamSettings {
 
     public ListAccess getCamListAccess() {
         return camListAccess;
-    }
-
-    public boolean isCamListTeleport() {
-        return camListTeleport;
     }
 
     // ------------------------------------------------------------------ afk-end

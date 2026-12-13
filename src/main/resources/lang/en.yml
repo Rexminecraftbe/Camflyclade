@@ -119,7 +119,7 @@ messages:
   cam-command-blocked: "&cYou can't use /{command} in cam mode."
   cam-effect-start: "&cYou can't start cam mode with {effect}."
   cam-falling-start: "&cYou can't start cam mode while falling."
-  # The buttons behind each line of /cam list, see cam-list.teleport and /cam stop, and what hovering over them says.
+  # The buttons behind each line of /cam list, see camplugin.teleport and /cam stop, and what hovering over them says.
   cam-list-body: "&a[Body]"
   cam-list-body-hover: "&7Teleport to {player}'s body"
   cam-list-camera: "&b[Camera]"
@@ -176,6 +176,7 @@ messages:
   config-expected-number: "&cWrong value for {path}: '{value}'. Expected a number. Using {used} instead."
   config-expected-text: "&cWrong value for {path}: '{value}'. Expected text. Using {used} instead."
   config-expected-whole-number: "&cWrong value for {path}: '{value}'. Expected a whole number. Using {used} instead."
+  config-menu-off: "&c{path}: {value} needs /cam menu, which {other} switches off. Using {used} instead."
   config-out-of-range: "&cValue for {path} is out of range: {value}. Using {used} instead."
   config-syntax-extra-colon: 'there is one ":" too many here, or the value belongs in quotes'
   config-syntax-indentation: "the indentation here does not match the lines above"
@@ -266,8 +267,8 @@ messages:
   # menu-tour-candidate-restricted- and -disabled-lore under a player he cannot invite for that;
   # menu-tour-candidate-invited-lore under one whose invitation still holds ({expires}, the seconds it still does),
   # -wait-lore under one he may not invite again yet (follow.invite-cooldown-seconds, {seconds} left).
-  # menu-only is what the commands say under menu.access or menu.admin-access: menu, menu-features-off under false and
-  # when what the command is for is switched off in config.yml. menu-spot-name asks for the name of a new spot in the chat,
+  # menu-only is what the commands say under menu.access or menu.admin-access: menu, menu-features-off instead when
+  # what the command is for is switched off in config.yml. menu-spot-name asks for the name of a new spot in the chat,
   # menu-admin-ban-reason-question why a player is banned ({player}), {cancel} being the word that calls either off,
   # with menu-answer-cancelled. Under menu-stats and the heads of menu-admin-stats stand the lines of /cam stats;
   # menu-admin-cam-lore and -away stand under the heads of who is in cam mode, like cam-list-entry. On the page of a
@@ -825,14 +826,14 @@ messages:
   menu-weather-reset: "the world's"
   # /cam nightvision (night-vision.player-choice): {mode} in nightvision-set and nightvision-reset is
   # nightvision-always, nightvision-never or nightvision-dark. nightvision-set with storage: file,
-  # nightvision-set-memory with memory.
+  # nightvision-set-memory with memory, which keeps it until the server restarts.
   nightvision-always: "always"
   nightvision-dark: "in the dark"
   nightvision-never: "never"
   nightvision-off: "&c/cam nightvision is switched off."
   nightvision-reset: "&aNight vision in cam mode: server default ({mode})."
   nightvision-set: "&aNight vision in cam mode: {mode}."
-  nightvision-set-memory: "&aNight vision in cam mode: {mode} (until you log out)."
+  nightvision-set-memory: "&aNight vision in cam mode: {mode} (until the server restarts)."
   nightvision-usage: "&eUse /cam nightvision on, off, dark or reset."
   no-permission: "&cYou don't have permission."
   no-player: "&cOnly players can use this."
@@ -1139,11 +1140,11 @@ messages:
   time-limit-expired: "&cCam mode ended: time is up."
   # /cam time (cam-time) and /cam weather (cam-weather), in cam mode and before it, for the next flights: {time} and
   # {weather} as the player typed them. time-set and weather-set with storage: file, time-set-memory
-  # and weather-set-memory with memory.
+  # and weather-set-memory with memory, which keeps them until the server restarts.
   time-off: "&c/cam time is switched off."
   time-reset: "&aCam time: the world's again."
   time-set: "&aCam time: {time} (only you see it)."
-  time-set-memory: "&aCam time: {time} (only you see it, until you log out)."
+  time-set-memory: "&aCam time: {time} (only you see it, until the server restarts)."
   time-usage: "&eUse /cam time day, noon, sunset, night, midnight, sunrise, 0 to 23999 (ticks) or reset."
   # /cam follow (follow; the keys keep the name it had before, tour): {player} is the other one - the leader, a follower
   # or whom he invites -, {blocks} by how much he stands further than follow.start-distance from the leader out of cam
@@ -1298,16 +1299,15 @@ messages:
   weather-off: "&c/cam weather is switched off."
   weather-reset: "&aCam weather: the world's again."
   weather-set: "&aCam weather: {weather} (only you see it)."
-  weather-set-memory: "&aCam weather: {weather} (only you see it, until you log out)."
+  weather-set-memory: "&aCam weather: {weather} (only you see it, until the server restarts)."
   weather-usage: "&eUse /cam weather clear, rain or reset."
   # The public spots on the web map (web-map): web-map-layer names the layer of the spots on the page of the map,
   # web-map-label the pin of a spot, plain text. A click on a pin shows web-map-detail, as HTML: {spot}, {owner},
   # {likes}, {views}, {x} {y} {z} and {world} - where the pin stands, so left out here -, with {look} being
   # web-map-detail-look while the spot shows a look of its own ({look} as in spot-saved-look), and {jump} how to get
   # there in the game: web-map-jump-command with {command}, the command that jumps there, while menu.access lets the
-  # commands through, web-map-jump-menu while only the menu goes, nothing while neither does. An & is a colour code
-  # here as everywhere and is left out, so write no HTML entities like &amp; - the names in it are written safe for
-  # HTML by the plugin.
+  # commands through, else web-map-jump-menu. An & is a colour code here as everywhere and is left out, so write no
+  # HTML entities like &amp; - the names in it are written safe for HTML by the plugin.
   web-map-detail: "<b>{spot}</b> by {owner}<br>{likes} likes, {views} views{look}{jump}"
   web-map-detail-look: "<br>Shows: {look}"
   web-map-jump-command: "<br>In game: <code>{command}</code>"

@@ -7,8 +7,8 @@ package de.elia.cameraplugin.menu;
  * {@code stats} -, the values of {@code menu.access}; and how admins get at
  * theirs - {@code list}, {@code stats player}, {@code stop}, {@code ban},
  * {@code unban}, {@code banlist}, {@code trail} and {@code tp} -, the values of
- * {@code menu.admin-access}: both, menu, command and false. The console is
- * held to neither.
+ * {@code menu.admin-access}: both, menu and command. The console is held to
+ * neither. What is switched off is said by its own switch, or by its right.
  */
 public enum MenuAccess {
     /** {@code both}: through {@code /cam menu} and through the commands. */
@@ -16,9 +16,7 @@ public enum MenuAccess {
     /** {@code menu}: through {@code /cam menu} alone; the commands send him there. */
     MENU,
     /** {@code command}: through the commands alone; there is no {@code /cam menu}. */
-    COMMAND,
-    /** {@code false}: neither - camera mode itself, on and off, and nothing besides. */
-    OFF;
+    COMMAND;
 
     /** Whether {@code /cam menu} opens. */
     public boolean allowsMenu() {

@@ -1,7 +1,6 @@
 package de.elia.cameraplugin.list;
 
 import de.elia.cameraplugin.camfly2.CameraPlugin;
-import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
@@ -17,7 +16,9 @@ import org.bukkit.util.BoundingBox;
 /**
  * {@code /cam tp <player> camera|body}: takes whoever looks after the server
  * to a camera or to the body it belongs to. The buttons behind each line of
- * {@code /cam list} run it, see {@code cam-list.teleport}.
+ * {@code /cam list} run it. Whoever may see the list and has
+ * {@link #PERMISSION} may use it - the right alone says it, as it does for
+ * {@code /cam stop} and {@code /cam ban}.
  *
  * <p>Both go as camera mode's own teleport, which ends nobody's camera mode:
  * a teleport landing right at a camera would otherwise end that camera mode
@@ -47,24 +48,21 @@ public final class CamListTeleport {
     private static final BlockFace[] SIDES = {BlockFace.SOUTH, BlockFace.WEST, BlockFace.NORTH, BlockFace.EAST};
 
     private final CameraPlugin plugin;
-    private final CamSettings settings;
     private final Messages messages;
     private final CameraPlayers cameraPlayers;
 
     public CamListTeleport(CameraPlugin plugin) {
         this.plugin = plugin;
-        this.settings = plugin.getSettings();
         this.messages = plugin.getMessages();
         this.cameraPlayers = plugin.getCameraPlayers();
     }
 
     /**
      * Whether this sender may go to cameras and bodies: a player who may see
-     * the list and has the right of the command, while {@code cam-list.teleport}
-     * is on. The console goes nowhere.
+     * the list and has the right of the command. The console goes nowhere.
      */
     public boolean mayUse(CommandSender sender) {
-        return sender instanceof Player player && settings.isCamListTeleport()
+        return sender instanceof Player player
                 && plugin.getCamList().mayUse(player) && player.hasPermission(PERMISSION);
     }
 

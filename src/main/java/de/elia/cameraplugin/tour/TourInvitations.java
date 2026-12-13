@@ -280,8 +280,7 @@ final class TourInvitations {
      * Tells a player that he is invited, and for how many seconds, with the
      * buttons to accept and to turn it down - or, on Bedrock while only the
      * menu goes, that he answers there. On Bedrock, with
-     * {@code bedrock.invitation-forms}, a window asks him as well - while
-     * there are buttons at all.
+     * {@code bedrock.invitation-forms}, a window asks him as well.
      */
     private void tellInvited(Player other, Player guide, int seconds) {
         if (!messages.isMessageEnabled("tour-invitation")) {
@@ -291,7 +290,7 @@ final class TourInvitations {
         String text = messages.getMessage("tour-invitation").replace("{player}", name)
                 .replace("{seconds}", String.valueOf(seconds)).replace("{time}", CamTimeLimit.formatSeconds(seconds));
         List<BaseComponent> line = new ArrayList<>(Arrays.asList(TextComponent.fromLegacyText(text)));
-        if (answerable() && plugin.getBedrock().answersInMenu(other)) {
+        if (plugin.getBedrock().answersInMenu(other)) {
             // He cannot click them, and typing is not what the menu is for.
             line.addAll(plugin.getBedrock().menuHint());
         } else {
@@ -299,7 +298,7 @@ final class TourInvitations {
             line.addAll(button(other, "tour-button-decline", name, "/cam follow decline " + name));
         }
         other.spigot().sendMessage(line.toArray(new BaseComponent[0]));
-        if (answerable() && plugin.getBedrock().invitationForms(other)) {
+        if (plugin.getBedrock().invitationForms(other)) {
             UUID guideId = guide.getUniqueId();
             plugin.getBedrock().forms().question(other, messages.getMessage("bedrock-form-follow-title"), text,
                     messages.getMessage("bedrock-form-follow-accept"),
@@ -316,15 +315,6 @@ final class TourInvitations {
     }
 
     /**
-     * Whether an invitation can be answered: through the commands or the
-     * menu. The buttons run the command either way, as an answer to the
-     * invitation needs no menu.
-     */
-    private boolean answerable() {
-        return settings.menu().access().allowsMenu() || settings.menu().access().allowsCommands();
-    }
-
-    /**
      * One button behind the invitation, running its command - also while
      * only the menu goes, as an answer to the invitation needs no menu -,
      * with the text of the same name with {@code -hover} after it on hovering,
@@ -332,7 +322,7 @@ final class TourInvitations {
      * {@link de.elia.cameraplugin.bedrock.BedrockPlayers#chatButton}.
      */
     private List<BaseComponent> button(Player to, String key, String guide, String command) {
-        if (!answerable() || !messages.isMessageEnabled(key)) {
+        if (!messages.isMessageEnabled(key)) {
             return List.of();
         }
         String text = messages.getMessage(key).replace("{player}", guide);

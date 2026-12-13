@@ -20,8 +20,9 @@ language: en
 # flight-speed.remember), die Wartezeiten (cooldown), den Ladestand des Akkus (battery), das Ende des letzten Flugs
 # (resume-command), die Aussichtspunkte mit Teilen, Aufrufen und Gästebuch (viewpoints) und die Flugspuren (cam-trail):
 #   file   = auf der Platte, in plugins/CamFly/playerdata - es bleibt nach dem Verlassen, /cam reload und einem Neustart
-#   memory = nur im Arbeitsspeicher - die Einstellungen bis der Spieler den Server verlässt, die Flugspuren bis zum
-#            Neustart, alles andere bis /cam reload oder zum Neustart
+#   memory = nur im Arbeitsspeicher, alles gleich lange: bis zum Neustart - das Verlassen und /cam reload übersteht es
+# Ein Wechsel mit /cam reload nimmt nichts mit: memory fängt leer an, und zu file hin ist weg, was nur im
+# Arbeitsspeicher war - außer den Flugspuren, die dann in Dateien kommen.
 storage: file
 
 # Anzeige in der Action-Bar
@@ -342,7 +343,7 @@ flight-speed:
   start: 1.0
   # Die Geschwindigkeit vom Mausrad merken: Der nächste Flug beginnt so schnell, wie der letzte aufgehört hat
   # (zwischen min und max). false = jeder Flug beginnt mit start. Gemerkt wird nach storage (ganz oben): in
-  # plugins/CamFly/playerdata/stats/<UUID>.yml oder nur, bis der Spieler den Server verlässt.
+  # plugins/CamFly/playerdata/stats/<UUID>.yml oder nur bis zum Neustart.
   remember: true
   # Langsamste und schnellste Geschwindigkeit (0.1 bis 5; schneller lädt die Welt nicht mehr rechtzeitig nach,
   # und die Wand von border-mode: barrier kommt nicht hinterher)
@@ -367,7 +368,7 @@ night-vision:
   #   /cam nightvision reset            = wieder wie mode
   #   /cam nightvision                  = an oder aus: aus, wenn gerade on oder dark gilt, sonst an
   # Geht im Cam-Modus (sofort) und davor (für den nächsten Flug). Wie lange die Wahl gilt, sagt storage (ganz oben):
-  # für immer oder bis der Spieler den Server verlässt. Texte: nightvision-set, nightvision-set-memory, nightvision-reset.
+  # für immer oder bis zum Neustart. Texte: nightvision-set, nightvision-set-memory, nightvision-reset.
   player-choice: true
 
 # Töne im Cam-Modus. Nur der Spieler selbst hört sie, sonst würden sie einen unsichtbaren Spieler verraten.
@@ -479,21 +480,19 @@ sounds:
 # Benutzen dürfen es die Konsole und wer das Recht camplugin.ban hat (Operatoren haben es) - wer das Recht niemandem
 # gibt, hat es aus.
 #
-# /cam list: wer gerade im Cam-Modus ist, wie lange schon und wie weit von seinem Körper
+# /cam list: wer gerade im Cam-Modus ist, wie lange schon und wie weit von seinem Körper.
+# Hinter jedem Eintrag zwei Knöpfe: [Camera] teleportiert zur Kamera, [Body] neben den Körper
+# (Texte: cam-list-camera und cam-list-body in der Sprachdatei). Ein Klick schickt /cam tp <Name> camera|body.
+# Nur für Spieler, die die Liste sehen dürfen und das Recht camplugin.teleport haben (Operatoren haben es) - wer das
+# Recht niemandem gibt, hat es aus. Wer selbst im Cam-Modus ist, beendet ihn dabei. Zur Kamera kommt nur, wer fliegen
+# kann (Kreativ- oder Zuschauermodus, oder /fly), sonst fiele er herunter. Der Cam-Modus des anderen läuft weiter.
+# Ein dritter Knopf [Stop] beendet den Cam-Modus des Spielers (Text: cam-list-stop, ein Klick schickt
+# /cam stop <Name>) - für jeden, der /cam stop benutzen darf (Recht camplugin.stop).
 cam-list:
   # Wer den Befehl benutzen darf (die Konsole immer):
-  #   admin = Operatoren und wer das Recht camplugin.list hat
+  #   admin = wer das Recht camplugin.list hat - Operatoren von selbst, ein Rechte-Plugin kann es ihnen auch nehmen
   #   all   = jeder, der /cam benutzen darf
-  #   false = kein Spieler
   access: admin
-  # Hinter jedem Eintrag zwei Knöpfe: [Camera] teleportiert zur Kamera, [Body] neben den Körper
-  # (Texte: cam-list-camera und cam-list-body in der Sprachdatei). Ein Klick schickt /cam tp <Name> camera|body.
-  # Nur für Spieler, die die Liste sehen dürfen und das Recht camplugin.teleport haben (Operatoren haben es).
-  # Wer selbst im Cam-Modus ist, beendet ihn dabei. Zur Kamera kommt nur, wer fliegen kann
-  # (Kreativ- oder Zuschauermodus, oder /fly), sonst fiele er herunter. Der Cam-Modus des anderen läuft weiter.
-  # Ein dritter Knopf [Stop] beendet den Cam-Modus des Spielers (Text: cam-list-stop, ein Klick schickt
-  # /cam stop <Name>) - für jeden, der /cam stop benutzen darf (Recht camplugin.stop).
-  teleport: true
 
 # Statistik: wie oft jemand im Cam-Modus war, wie lange und wie weit die Kamera insgesamt geflogen ist, beides im
 # Schnitt pro Flug (eine Zeile), der längste Flug und die längste Strecke in einem Flug, wie weit die Kamera höchstens
@@ -525,9 +524,9 @@ cam-list:
 statistics:
   enabled: true
   # Wer die Statistik anderer mit /cam stats player <Name> sehen darf (die Konsole immer):
-  #   admin = Operatoren und wer das Recht camplugin.stats.others hat
+  #   admin = wer das Recht camplugin.stats.others hat - Operatoren von selbst, ein Rechte-Plugin kann es ihnen auch
+  #           nehmen
   #   all   = jeder, der /cam benutzen darf
-  #   false = kein Spieler
   view-others: admin
   # So viele Sekunden muss ein Cam-Modus mindestens laufen, damit er zählt (0 = jeder zählt). Ein kürzerer - aus
   # Versehen gestartet, oder der Körper wurde gleich getroffen - zählte sonst als Flug und drückte den Schnitt.
@@ -570,7 +569,7 @@ time-limit:
 
 # Akku (bei flight-limit: battery): Im Cam-Modus läuft er leer, außerhalb lädt er sich wieder auf.
 # Ist er leer, endet der Cam-Modus. Zu sehen ist der Ladestand mit /cam stats. Gemerkt wird er nach storage (ganz oben) -
-# bei memory sind nach /cam reload oder einem Neustart alle Akkus wieder voll.
+# bei memory sind nach einem Neustart alle Akkus wieder voll.
 battery:
   # Ein voller Akku, in Sekunden Flug
   capacity: 300
@@ -611,7 +610,8 @@ afk-end:
 # Wartezeit nach dem Ende des Cam-Modus, bis man ihn wieder starten darf - bei jedem flight-limit, auch bei false.
 # Ein Ende durch /cam reload zählt nicht. Gemerkt wird sie nach storage (ganz oben): in
 # plugins/CamFly/playerdata/stats/<UUID>.yml, dann läuft sie nach /cam reload und einem Neustart weiter - oder nur im
-# Arbeitsspeicher, dann ist sie nach /cam reload oder einem Neustart vorbei. Texte: cooldown-text, cooldown-available.
+# Arbeitsspeicher, dann läuft sie nach /cam reload weiter und ist nach einem Neustart vorbei. Texte: cooldown-text,
+# cooldown-available.
 cooldown:
   # Wie lange, in Sekunden, z. B. 120 (0 = keine Wartezeit)
   seconds: 0
@@ -723,15 +723,17 @@ menu:
   #             nennt statt des Befehls den Weg durchs Menü.
   #   both    = über das Menü und über die Befehle
   #   command = nur über die Befehle, /cam menu ist aus
-  #   false   = gar nicht, weder über das Menü noch über die Befehle (Text: menu-features-off) - nur /cam selbst,
-  #             an und aus
-  # /cam selbst (an und aus) geht immer.
+  # /cam selbst (an und aus) geht immer. Ganz aus ist jedes davon mit seinem eigenen Schalter in dieser Datei, z. B.
+  # back-command.enabled: false - dann sagt der Befehl, dass es aus ist (Text: menu-features-off), und im Menü fehlt
+  # sein Knopf.
   access: menu
   # Wie Admins an list, stats player, stats reset <Name>, stop, ban, unban, banlist, trail und tp kommen - dieselben
-  # Werte wie bei access.
-  # Die Rechte dafür (camplugin.list, camplugin.stop ...) brauchen sie so oder so, und was in dieser Datei aus ist
-  # (z. B. cam-trail.enabled: false), fehlt auch im Menü. /cam reload geht immer als Befehl, und die Konsole darf alles,
-  # sie hat ja kein Menü. Beim Sperren über das Menü fragt der Chat nach dem Grund (abbrechen mit cancel).
+  # Werte wie bei access. Ihre Seite ist eine Seite von /cam menu: Mit access: command gibt es sie nicht, menu gilt
+  # dann als command, und /cam reload sagt es.
+  # Die Rechte dafür (camplugin.list, camplugin.stop ...) brauchen sie so oder so - wer etwas davon nicht haben soll,
+  # bekommt sein Recht nicht -, und was in dieser Datei aus ist (z. B. cam-trail.enabled: false), fehlt auch im Menü.
+  # /cam reload geht immer als Befehl, und die Konsole darf alles, sie hat ja kein Menü. Beim Sperren über das Menü
+  # fragt der Chat nach dem Grund (abbrechen mit cancel).
   admin-access: menu
   # Die Knöpfe der ersten Seite des Menüs (drei Reihen zu je neun Plätzen):
   #   item = was der Knopf zeigt: ein Item wie bei /give (z. B. clock, ender_pearl, minecraft:compass), dazu
@@ -1017,7 +1019,7 @@ viewpoints:
   # einen neuen Punkt im Menü zeigt, wie viele man hat und wie viele noch gehen (ohne Limit nur, wie viele man hat).
   # Gemerkt werden die Punkte nach storage (ganz oben): in plugins/CamFly/playerdata/stats/<UUID>.yml, die geteilten
   # zusätzlich in plugins/CamFly/playerdata/shared-spots.yml, die Aufrufe in plugins/CamFly/playerdata/spot-views.yml -
-  # oder nur im Arbeitsspeicher, dann sind sie nach /cam reload oder einem Neustart weg, auch das Teilen und die Aufrufe.
+  # oder nur im Arbeitsspeicher, dann sind sie nach einem Neustart weg, auch das Teilen und die Aufrufe.
   max-per-player: 10
   # Ob Spieler ihre Punkte öffentlich machen und anderen anbieten dürfen (/cam spot share). Verschiebt oder benennt der
   # Besitzer einen geteilten Punkt um, wandert er für alle mit, löscht er ihn, ist er auch für alle weg. Mit false gibt es nur private
@@ -1297,8 +1299,8 @@ photo-mode:
 #   /cam time reset                                              = wieder die Zeit der Welt
 # Die Zeit steht still. Nur der Spieler selbst sieht sie, und nur im Cam-Modus; die Welt läuft mit ihrer eigenen Zeit
 # weiter. Geht im Cam-Modus (sofort) und davor (für den nächsten Flug). Gemerkt wird sie wie die Nachtsicht, für jeden
-# Flug bis /cam time reset - wie lange, sagt storage (ganz oben): für immer oder bis der Spieler den Server
-# verlässt. Mit dem Ende des Cam-Modus sieht er wieder, was er vorher sah. Texte: time-set, time-set-memory, time-reset.
+# Flug bis /cam time reset - wie lange, sagt storage (ganz oben): für immer oder bis zum Neustart. Mit dem Ende des
+# Cam-Modus sieht er wieder, was er vorher sah. Texte: time-set, time-set-memory, time-reset.
 cam-time:
   enabled: true
 

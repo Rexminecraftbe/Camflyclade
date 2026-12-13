@@ -86,7 +86,7 @@ public final class SpotSettings {
      * and noted in the reader, see {@link ConfigReader#getWarnings()}.
      */
     public SpotSettings(ConfigReader config) {
-        viewpointsEnabled = config.getBoolean("viewpoints.enabled", true);
+        viewpointsEnabled = SettingValues.menuFeature(config, "viewpoints.enabled");
         viewpointsMax = config.getInt("viewpoints.max-per-player", 10, 0, MAX_VIEWPOINTS);
         viewpointsStorage = SettingValues.storage(config);
         viewpointsSharing = config.getBoolean("viewpoints.sharing", true);

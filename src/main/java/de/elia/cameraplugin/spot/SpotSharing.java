@@ -309,8 +309,7 @@ final class SpotSharing {
      * lets it through -, so a click answers right away; on Bedrock, where
      * nothing in the chat can be clicked, the line says then that he answers
      * in the menu. On Bedrock, with
-     * {@code bedrock.invitation-forms}, a window asks him as well - while
-     * there are buttons at all.
+     * {@code bedrock.invitation-forms}, a window asks him as well.
      */
     private void tellOffered(Player other, Share share) {
         if (!messages.isMessageEnabled("spot-offered-to-you")) {
@@ -320,11 +319,10 @@ final class SpotSharing {
                 .replace("{owner}", share.getOwnerName())
                 .replace("{spot}", share.getSpot().name());
         List<BaseComponent> line = new ArrayList<>(Arrays.asList(TextComponent.fromLegacyText(text)));
-        boolean answerable = settings.menu().access().allowsMenu() || settings.menu().access().allowsCommands();
-        if (answerable && plugin.getBedrock().answersInMenu(other)) {
+        if (plugin.getBedrock().answersInMenu(other)) {
             // He cannot click them, and typing is not what the menu is for.
             line.addAll(plugin.getBedrock().menuHint());
-        } else if (answerable) {
+        } else {
             // The hover names the spot as the line does; only the click
             // takes the command's Owner:spot.
             line.addAll(list.button(other, "spot-button-accept", shown(share),
@@ -333,7 +331,7 @@ final class SpotSharing {
                     new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/cam spot decline " + share.label())));
         }
         other.spigot().sendMessage(line.toArray(new BaseComponent[0]));
-        if (answerable && plugin.getBedrock().invitationForms(other)) {
+        if (plugin.getBedrock().invitationForms(other)) {
             plugin.getBedrock().forms().question(other, messages.getMessage("bedrock-form-spot-offer-title"), text,
                     messages.getMessage("bedrock-form-spot-offer-accept"),
                     messages.getMessage("bedrock-form-spot-offer-decline"), yes -> {

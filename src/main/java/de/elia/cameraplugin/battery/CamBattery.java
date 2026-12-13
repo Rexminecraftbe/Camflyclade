@@ -27,7 +27,7 @@ import java.util.UUID;
  *
  * <p>Nothing counts while a player is not flying. His record holds the charge
  * and the moment it was worked out - or, on {@code storage: memory}, a map
- * here that {@code /cam reload} and a restart empty -, and whatever has come
+ * here that only a restart empties -, and whatever has come
  * back since is worked out from the time that has passed whenever somebody
  * asks. Only the bossbar runs a task, once a second: in flight with what is
  * left, and with {@code show-bossbar-charging} after the flight until the
@@ -321,8 +321,10 @@ public final class CamBattery implements PluginPart {
     }
 
     /**
-     * After a reload: on {@code storage: memory} every battery is full again,
-     * on {@code file} each holds what it held. Whoever has one that is not
+     * After a reload every battery holds what it held, on {@code storage:
+     * memory} as on {@code file} - only a restart fills those in memory up
+     * again. On {@code file} nothing is kept in memory, and what was, before
+     * the file said file, is of no use any more. Whoever has one that is not
      * full sees it charging the way the config file now says - a bossbar
      * that is up already goes and comes back in its new colour and notches.
      */
@@ -332,7 +334,9 @@ public final class CamBattery implements PluginPart {
             charging.remove();
         }
         chargingBars.clear();
-        inMemory.clear();
+        if (settings.battery().storage() == StorageMode.FILE) {
+            inMemory.clear();
+        }
         for (Player player : Bukkit.getOnlinePlayers()) {
             startCharging(player);
         }

@@ -4067,6 +4067,21 @@ def set_option(env, key, value, section=None):
     set_options(env, [(key, value, section)])
 
 
+def server_option(env, key, section):
+    """Der Wert eines Schluessels im Abschnitt section der config.yml des
+    Testservers, wie sie gerade auf der Platte steht - nach einem Reload
+    also so, wie der Updater sie geschrieben hat. None, wo er nicht steht."""
+    text = ausgeliefert(env)
+    head = re.search(rf"(?m)^{re.escape(section)}:.*$", text)
+    if head is None:
+        return None
+    rest = text[head.end():]
+    nxt = re.search(r"(?m)^\S", rest)
+    block = rest[:nxt.start()] if nxt else rest
+    m = re.search(rf"(?m)^\s+{re.escape(key)}:\s*(\S*)\s*$", block)
+    return m.group(1) if m else None
+
+
 # Die beiden Koerpertypen, body.type: armorstand ist ein Ruestungsstaender mit
 # einem unsichtbaren Mannequin darin, mannequin ein Mannequin allein.
 KOERPERTYPEN = ("armorstand", "mannequin")
@@ -4597,8 +4612,9 @@ def liste_checks(env, bot):
     """/cam list und wer es benutzen darf, cam-list.access.
 
     admin heisst: wer camplugin.list hat, und das haben Operatoren von
-    selbst. all heisst: jeder, der /cam benutzen darf, false: kein Spieler.
-    Die Konsole darf immer. Geprueft wird mit dem Bot einmal mit und einmal
+    selbst. all heisst: jeder, der /cam benutzen darf. Die Konsole darf
+    immer. false gibt es seit dem achten Aufraeumen nicht mehr: Der Updater
+    macht aus einem false einer alten Datei admin. Geprueft wird mit dem Bot einmal mit und einmal
     ohne op; das op bekommt er am Ende in jedem Fall zurueck.
     """
     def liste():
@@ -4627,7 +4643,9 @@ def liste_checks(env, bot):
 
         set_option(env, "access", "false", "cam-list")
         z = liste()
-        FIND.test("cam-list.access: false sperrt auch einen Operator", gesagt(z, r"permission"), zeige(z))
+        FIND.test("cam-list.access: false aus einer alten Datei wird admin - ein Operator darf weiter",
+                  gesagt(z, r"Nobody is in cam mode") and server_option(env, "access", "cam-list") == "admin",
+                  f"{zeige(z)} / access: {server_option(env, 'access', 'cam-list')}")
 
         set_option(env, "access", "admin", "cam-list")
         console(env, f"deop {BOT_NAME}", pause=1.5)
@@ -5835,7 +5853,10 @@ def statistik_checks(env, bot):
         console(env, f"op {BOT_NAME}", pause=1.5)
         set_option(env, "view-others", "false", "statistics")
         z = befehl(bot, "/cam stats player NiemandHier")
-        FIND.test("view-others: false - auch mit op niemand", gesagt(z, r"permission"), zeige(z))
+        FIND.test("view-others: false aus einer alten Datei wird admin - mit op darf er andere ansehen",
+                  gesagt(z, r"Unknown player: NiemandHier")
+                  and server_option(env, "view-others", "statistics") == "admin",
+                  f"{zeige(z)} / view-others: {server_option(env, 'view-others', 'statistics')}")
         set_option(env, "view-others", "admin", "statistics")
 
         z = befehl(bot, "/cam stats reset")
@@ -6484,14 +6505,16 @@ def alarm_checks(env, bot):
 
 
 def knoepfe_checks(env, bot):
-    """cam-list.teleport: die Knoepfe [Camera] und [Body] hinter jeder Zeile
-    von /cam list, und /cam tp, das sie schicken.
+    """Die Knoepfe [Camera] und [Body] hinter jeder Zeile von /cam list, und
+    /cam tp, das sie schicken. Einen Schalter cam-list.teleport gibt es seit
+    dem achten Aufraeumen nicht mehr - nachgesehen in der ausgelieferten
+    Datei -, sie haengen nur am Recht camplugin.teleport.
 
     Im Cam-Modus ist ein zweiter Spieler. In der Liste des Bots - op, also mit
     camplugin.teleport - stehen hinter seiner Zeile zwei Klicks auf
     "/cam tp <Name> camera" und "... body"; nachgesehen im Paket, denn der
     Text der Zeile hat keinen Klick mehr. Ohne op, mit access: all, sieht der
-    Bot die Liste ohne Knoepfe, ebenso mit teleport: false. /cam tp ... body
+    Bot die Liste ohne Knoepfe. /cam tp ... body
     setzt den Bot neben den Koerper, nicht hinein. Zur Kamera kommt er im
     Ueberlebensmodus nicht, er fiele herunter; im Kreativmodus steht er
     danach genau bei ihr in der Luft. Der Cam-Modus des anderen laeuft dabei
@@ -6530,8 +6553,10 @@ def knoepfe_checks(env, bot):
         time.sleep(1.5)
         if not FIND.test("Der zweite Spieler ist im Cam-Modus", kamera_an(), ""):
             return
+        FIND.test("cam-list hat keinen Schalter teleport mehr",
+                  re.search(r"(?m)^  teleport:", quelle_config(env)) is None, "")
         pakete = pakete_seit_liste()
-        FIND.test("cam-list.teleport: hinter der Zeile stehen die Knoepfe zur Kamera und zum Koerper",
+        FIND.test("/cam list: hinter der Zeile stehen die Knoepfe zur Kamera und zum Koerper",
                   f"/cam tp {ZUSCHAUER_NAME} camera" in pakete and f"/cam tp {ZUSCHAUER_NAME} body" in pakete,
                   pakete[-300:] or "kein Paket")
 
@@ -6539,16 +6564,10 @@ def knoepfe_checks(env, bot):
         console(env, f"deop {BOT_NAME}", pause=1.5)
         kamera_an()
         pakete = pakete_seit_liste()
-        FIND.test("cam-list.teleport: ohne camplugin.teleport die Liste ohne Knoepfe",
+        FIND.test("/cam list: ohne camplugin.teleport die Liste ohne Knoepfe",
                   ZUSCHAUER_NAME in pakete and "/cam tp" not in pakete, pakete[-300:] or "kein Paket")
         console(env, f"op {BOT_NAME}", pause=1.5)
-
-        set_options(env, [("access", "admin", "cam-list"), ("teleport", "false", "cam-list")])
-        kamera_an()
-        pakete = pakete_seit_liste()
-        FIND.test("cam-list.teleport: false - die Liste ohne Knoepfe",
-                  ZUSCHAUER_NAME in pakete and "/cam tp" not in pakete, pakete[-300:] or "kein Paket")
-        set_option(env, "teleport", "true", "cam-list")
+        set_option(env, "access", "admin", "cam-list")
 
         if not kamera_an():
             return
@@ -6580,7 +6599,7 @@ def knoepfe_checks(env, bot):
             if zuschauer.proc is not None:
                 zuschauer.stop()
             console(env, f"op {BOT_NAME}", pause=1.0)
-            set_options(env, [("access", "admin", "cam-list"), ("teleport", "true", "cam-list")])
+            set_option(env, "access", "admin", "cam-list")
             hinstellen(bot, heim[0], heim[1], heim[2])
             bot.chat(f"/gamemode {modus}")
             time.sleep(0.5)
@@ -7742,8 +7761,8 @@ def vorschlag_checks(env, bot):
     stats heraus, und nach /cam stats kommt
     weder reset noch player - mit flight-limit: battery zeigt /cam stats aber
     den Akku und steht wieder da, mit player und ohne reset.
-    cam-list.access: false nimmt list heraus, und /cam list ist fuer Spieler
-    aus; die Konsole darf es weiter.
+    Ohne op (camplugin.list) steht list bei cam-list.access: admin nicht da,
+    und /cam list ist fuer ihn aus; die Konsole darf es immer.
     """
     def tab(text):
         return bot.call("tab", text=text).get("matches", [])
@@ -7774,16 +7793,17 @@ def vorschlag_checks(env, bot):
         FIND.test("statistics aus, flight-limit: battery - stats steht fuer den Akku wieder da, ohne reset",
                   "stats" in jetzt and "player" in worte and "reset" not in worte, f"{jetzt} / {worte}")
 
-        set_options(env, [("flight-limit", "false"), ("enabled", "true", "statistics"),
-                          ("access", "false", "cam-list")])
+        set_options(env, [("flight-limit", "false"), ("enabled", "true", "statistics")])
+        console(env, f"deop {BOT_NAME}", pause=1.5)
         jetzt = tab("/cam ")
         z = befehl(bot, "/cam list")
+        console(env, f"op {BOT_NAME}", pause=1.5)
         vorher = len(server_log(env))
         console(env, "cam list", pause=1.5)
         log = strip_colors(server_log(env)[vorher:])
-        FIND.test("cam-list.access: false - list wird nicht vorgeschlagen und ist fuer Spieler aus",
+        FIND.test("cam-list.access: admin - ohne op wird list nicht vorgeschlagen und ist aus",
                   "list" not in jetzt and "stats" in jetzt and gesagt(z, r"permission"), f"{jetzt} / {zeige(z)}")
-        FIND.test("cam-list.access: false - die Konsole darf /cam list weiter",
+        FIND.test("cam-list.access: admin - die Konsole darf /cam list immer",
                   "Nobody is in cam mode" in log, log.strip()[-200:] or "nichts im Log")
     finally:
         console(env, f"op {BOT_NAME}", pause=1.5)
@@ -7837,8 +7857,9 @@ def aussichtspunkt_checks(env, bot):
     "list", ein Wort des Befehls, springt ueber den Knopf als Besitzer:list.
     In der Datei steht bei jedem Punkt, wann er entstand. Die Tab-Vervollstaendigung bietet nach
     /cam spot set, delete, list und die Namen an, nach /cam spot delete die
-    Namen. Mit storage: memory steht der Punkt nicht in der Datei, und nach
-    /cam reload ist er weg.
+    Namen. Mit storage: memory steht der Punkt nicht in der Datei, nach
+    /cam reload ist er noch da - bis zum Neustart -, und zurueck auf file
+    ist er weg, und die Punkte aus der Datei sind wieder da.
     """
     def tab(text):
         return bot.call("tab", text=text).get("matches", [])
@@ -8066,11 +8087,12 @@ def aussichtspunkt_checks(env, bot):
                   gesagt(zeilen, r"Spot Mem saved\.") and re.search(r"name:\s*Mem", text) is None, zeige(zeilen))
         console(env, "cam reload", pause=2)
         zeilen = befehl(bot, "/cam spot list")
-        FIND.test("storage: memory - nach /cam reload ist der Punkt weg", gesagt(zeilen, r"No spots yet"),
-                  zeige(zeilen))
+        FIND.test("storage: memory - nach /cam reload ist der Punkt noch da, und nur er",
+                  gesagt(zeilen, r"- Mem: ") and not gesagt(zeilen, r"- Weit: "), zeige(zeilen))
         set_option(env, "storage", "file")
         zeilen = befehl(bot, "/cam spot list")
-        FIND.test("storage: file - der Punkt aus der Datei ist wieder da", gesagt(zeilen, r"- Weit: "), zeige(zeilen))
+        FIND.test("storage: file - der Punkt aus der Datei ist wieder da, der aus dem Arbeitsspeicher weg",
+                  gesagt(zeilen, r"- Weit: ") and not gesagt(zeilen, r"- Mem: "), zeige(zeilen))
     finally:
         try:
             cam_off(bot)
@@ -8463,8 +8485,7 @@ def zeit_wetter_checks(env, bot):
 def nachtsicht_wahl_checks(env, bot):
     """night-vision.player-choice: /cam nightvision, die Nachtsicht, die jeder
     Spieler fuer sich selbst einstellt - mit storage: file in seiner Datei,
-    mit storage: memory in einem eigenen Abschnitt player-settings, bis er den
-    Server verlaesst.
+    mit storage: memory im Arbeitsspeicher, bis zum Neustart.
 
     Voreingestellt ist es an - nachgesehen in der ausgelieferten Datei. mode
     bleibt dark: am hellen Tag keine Nachtsicht, um Mitternacht schon. on
@@ -8473,8 +8494,9 @@ def nachtsicht_wahl_checks(env, bot):
     Cam-Modus gewaehlt, gilt es fuer den naechsten Flug und auch fuer den
     danach; voreingestellt (storage: file) auch nach dem Ab- und Anmelden, und
     es steht in der Datei des Bots unter settings. Mit storage: memory sagt
-    die Meldung, dass es bis zum Verlassen gilt, und nach dem Ab- und Anmelden
-    ist es vergessen. Mit player-choice: false sagt der Befehl, dass er aus
+    die Meldung, dass es bis zum Neustart gilt, und nach dem Ab- und Anmelden
+    und /cam reload gilt es weiter; zurueck auf file gilt wieder, was in der
+    Datei steht. Mit player-choice: false sagt der Befehl, dass er aus
     ist, und eine Wahl von vorher gilt nicht mehr.
     """
     def hat():
@@ -8546,19 +8568,28 @@ def nachtsicht_wahl_checks(env, bot):
                   re.search(r"(?m)^settings:\s*\n(?:\s+.*\n)*?\s+night-vision:\s*'?on'?\s*$", text) is not None,
                   text[-300:] or "keine Datei")
 
+        # In der Datei steht danach wieder dark, im Arbeitsspeicher kommt on:
+        # so ist zu sehen, woher die Wahl kommt.
+        befehl(bot, "/cam nightvision reset")
         set_option(env, "storage", "memory")
         zeilen = befehl(bot, "/cam nightvision off")
         befehl(bot, "/cam nightvision on")
-        FIND.test("storage: memory - die Meldung sagt, dass es bis zum Verlassen gilt",
-                  gesagt(zeilen, r"Night vision in cam mode: never \(until you log out\)"),
+        FIND.test("storage: memory - die Meldung sagt, dass es bis zum Neustart gilt",
+                  gesagt(zeilen, r"Night vision in cam mode: never \(until the server restarts\)"),
                   zeige(zeilen))
         if FIND.test("Neu angemeldet fuer die eigene Nachtsicht im Speicher", neu_anmelden(bot), ""):
+            console(env, "cam reload", pause=2)
             cam_on(bot)
             time.sleep(1.0)
-            FIND.test("storage: memory - nach dem Ab- und Anmelden ist die Wahl vergessen: am Tag wieder ohne",
-                      not hat(), "")
+            FIND.test("storage: memory - nach dem Ab- und Anmelden und /cam reload gilt die Wahl weiter: am Tag mit",
+                      hat(), "")
             cam_off(bot)
         set_option(env, "storage", "file")
+        cam_on(bot)
+        time.sleep(1.0)
+        FIND.test("storage: file - die Wahl aus dem Arbeitsspeicher ist weg, es gilt die Datei: am Tag ohne",
+                  not hat(), "")
+        cam_off(bot)
         befehl(bot, "/cam nightvision reset")
 
         befehl(bot, "/cam nightvision on")
@@ -8598,8 +8629,9 @@ def einstellungen_checks(env, bot):
     nach dem Ab- und Anmelden, und in der Datei des Bots steht time: 12000 und
     weather: rain unter settings. Ohne Cam-Modus gewaehlt gilt es ebenso ab
     dem naechsten Flug, und reset nimmt beides auch fuer den naechsten Flug
-    zurueck. Mit storage: memory sagt die Meldung, dass es bis zum Verlassen
-    gilt, und nach dem Ab- und Anmelden ist es vergessen.
+    zurueck. Mit storage: memory sagt die Meldung, dass es bis zum Neustart
+    gilt, und nach dem Ab- und Anmelden und /cam reload gilt es weiter;
+    zurueck auf file gilt wieder, was in der Datei steht.
     """
     def tempo():
         return bot.server_data("abilities.flySpeed")
@@ -8711,15 +8743,26 @@ def einstellungen_checks(env, bot):
         set_option(env, "storage", "memory")
         zeilen = befehl(bot, "/cam time sunset")
         wetter = befehl(bot, "/cam weather rain")
-        FIND.test("storage: memory - die Meldungen sagen, dass es bis zum Verlassen gilt",
-                  gesagt(zeilen, r"Cam time: sunset \(only you see it, until you log out\)")
-                  and gesagt(wetter, r"Cam weather: rain \(only you see it, until you log out\)"), f"{zeige(zeilen)} / {zeige(wetter)}")
+        FIND.test("storage: memory - die Meldungen sagen, dass es bis zum Neustart gilt",
+                  gesagt(zeilen, r"Cam time: sunset \(only you see it, until the server restarts\)")
+                  and gesagt(wetter, r"Cam weather: rain \(only you see it, until the server restarts\)"),
+                  f"{zeige(zeilen)} / {zeige(wetter)}")
         if FIND.test("Neu angemeldet fuer Zeit und Wetter im Speicher", neu_anmelden(bot), ""):
+            console(env, "cam reload", pause=2)
             cam_on(bot)
             time.sleep(6.5)
-            FIND.test("storage: memory - nach dem Ab- und Anmelden ist es vergessen: Tag ohne Regen",
-                      zeit() == 1000 and regen() == 0, f"{zeit()} / {regen()}")
+            FIND.test("storage: memory - nach dem Ab- und Anmelden und /cam reload gilt es weiter: "
+                      "Sonnenuntergang und Regen",
+                      zeit() == 12000 and regen() > 0.99, f"{zeit()} / {regen()}")
             cam_off(bot)
+        # In der Datei steht seit dem reset oben nichts mehr.
+        set_option(env, "storage", "file")
+        cam_on(bot)
+        time.sleep(6.5)
+        FIND.test("storage: file - Zeit und Wetter aus dem Arbeitsspeicher sind weg, es gilt die Datei: "
+                  "Tag ohne Regen",
+                  zeit() == 1000 and regen() == 0, f"{zeit()} / {regen()}")
+        cam_off(bot)
     finally:
         try:
             cam_off(bot)
@@ -10847,8 +10890,9 @@ def weiter_checks(env, bot):
     max-distance: 2 ist es zu weit, und mit einem Stein an der Stelle ist sie
     verstellt - beide Male mit der Meldung, warum, und ohne dass der
     Cam-Modus startet. Die Tab-Vervollstaendigung bietet resume an. Mit
-    enabled: false ist der Befehl aus, und mit storage: memory ist nach
-    /cam reload kein Flug da.
+    enabled: false ist der Befehl aus. Mit storage: memory faengt es leer an
+    - der Flug aus der Datei zaehlt nicht -, und ein Flug von dann ist nach
+    /cam reload noch da: Der Arbeitsspeicher haelt bis zum Neustart.
     """
     def tab(text):
         return bot.call("tab", text=text).get("matches", [])
@@ -10925,8 +10969,18 @@ def weiter_checks(env, bot):
                   gesagt(zeilen, r"/cam resume is switched off") and "resume" not in tab("/cam "), zeige(zeilen))
         set_options(env, [("enabled", "true", "resume-command"), ("storage", "memory")])
         zeilen = befehl(bot, "/cam resume")
-        FIND.test("storage: memory - nach /cam reload ist kein Flug da", gesagt(zeilen, r"No flight to resume yet"),
-                  zeige(zeilen))
+        FIND.test("storage: memory - faengt leer an: der Flug aus der Datei zaehlt nicht",
+                  gesagt(zeilen, r"No flight to resume yet"), zeige(zeilen))
+        hinstellen(bot, x, y, z)
+        if FIND.test("Cam-Modus fuer /cam resume im Arbeitsspeicher gestartet", cam_on(bot), ""):
+            bot.call("fly", wait=30, dy=3, timeout=15000)
+            time.sleep(1.0)
+            cam_off(bot)
+            console(env, "cam reload", pause=2)
+            zeilen = befehl(bot, "/cam resume", warten=2.5)
+            FIND.test("storage: memory - nach /cam reload ist der Flug von eben noch da",
+                      gesagt(zeilen, r"Back where your last flight ended"), zeige(zeilen))
+            cam_off(bot)
     finally:
         try:
             cam_off(bot)
@@ -11252,8 +11306,10 @@ def menue_checks(env, bot):
     spot accept), der Sprung /cam spot Besitzer:Name nicht. Ist photo-mode
     aus, sagt /cam photo, dass es aus ist,
     statt aufs Menue zu verweisen. access: command laesst nur die Befehle,
-    /cam menu ist aus. Mit
-    false geht keins von beiden, /cam selbst aber schon.
+    /cam menu ist aus - dann gilt admin-access: menu als command, /cam list
+    geht als Befehl, und der Reload sagt warum. Ein access: false aus einer
+    alten Datei schreibt der Updater als command, mit jedem Schalter aus und
+    admin-access: command; dann geht keins von beiden, /cam selbst aber schon.
     """
     def fenster():
         return bot.call("window_slots", wait=10)
@@ -11793,13 +11849,34 @@ def menue_checks(env, bot):
         FIND.test("access: command - /cam menu ist aus, /cam spot geht",
                   gesagt(zeilen, r"/cam menu is switched off") and gesagt(spots, r"No spots yet")
                   and "menu" not in tab("/cam "), f"{zeige(zeilen)} / {zeige(spots)}")
+        # Die Seite der Admins ist eine Seite von /cam menu: Ohne das Menue
+        # gilt admin-access: menu als command, und der Reload sagt es.
+        vorher = len(server_log(env))
+        set_option(env, "admin-access", "menu", "menu")
+        log = re.sub(r"\x1b\[[0-9;]*m", "", strip_colors(server_log(env)[vorher:]))
+        zeilen = befehl(bot, "/cam list")
+        FIND.test("access: command mit admin-access: menu - /cam list geht als Befehl, und der Reload sagt warum",
+                  gesagt(zeilen, r"Nobody is in cam mode") and not gesagt(zeilen, r"Use /cam menu")
+                  and "menu.admin-access: menu needs /cam menu, which menu.access: command switches off" in log,
+                  f"{zeige(zeilen)} / {log.strip()[-300:] or 'nichts im Log'}")
+        # access: false gibt es seit dem achten Aufraeumen nicht mehr. Der
+        # Updater macht daraus command und schaltet alles einzeln aus, was es
+        # abschaltete; das finally stellt die Datei von hier wieder her.
+        original = datei.read_text(encoding="utf-8")
         set_option(env, "access", "false", "menu")
         zeilen = befehl(bot, "/cam menu")
         foto = befehl(bot, "/cam photo")
-        FIND.test("access: false - weder das Menue noch /cam photo",
-                  gesagt(zeilen, r"/cam menu is switched off") and gesagt(foto, r"That is switched off"),
+        FIND.test("access: false aus einer alten Datei - weder das Menue noch /cam photo",
+                  gesagt(zeilen, r"/cam menu is switched off") and gesagt(foto, r"switched off"),
                   f"{zeige(zeilen)} / {zeige(foto)}")
-        FIND.test("access: false - /cam selbst geht weiter", cam_on(bot) and cam_off(bot), "")
+        FIND.test("access: false aus einer alten Datei - der Updater schreibt access: command, "
+                  "photo-mode.enabled: false und fuer die Admins admin-access: command",
+                  server_option(env, "access", "menu") == "command"
+                  and server_option(env, "enabled", "photo-mode") == "false"
+                  and server_option(env, "admin-access", "menu") == "command",
+                  f"{server_option(env, 'access', 'menu')} / {server_option(env, 'enabled', 'photo-mode')} / "
+                  f"{server_option(env, 'admin-access', 'menu')}")
+        FIND.test("access: false aus einer alten Datei - /cam selbst geht weiter", cam_on(bot) and cam_off(bot), "")
     finally:
         try:
             bot.call("close_window", wait=10)
@@ -14042,8 +14119,9 @@ def wartezeit_checks(env, bot):
     cooldown.started. Voreingestellt liegt sie dort (storage: file): Ein
     /cam reload laesst sie weiterlaufen, ebenso das Neuanmelden, und die
     Bossbar ist danach wieder da. Mit show-bossbar: false gibt es keine. Mit
-    storage: memory zaehlt die Datei nicht, und ein /cam reload vergisst, was
-    im Speicher liegt. Mit 3 Sekunden ist sie bald vorbei: "Cam mode
+    storage: memory zaehlt die Datei nicht, und auch dann laesst ein
+    /cam reload sie weiterlaufen - erst ein Neustart vergisst, was im
+    Arbeitsspeicher liegt. Mit 3 Sekunden ist sie bald vorbei: "Cam mode
     available again", und die Bossbar verschwindet.
     """
     try:
@@ -14092,11 +14170,13 @@ def wartezeit_checks(env, bot):
         FIND.test("cooldown mit storage: memory - nach dem Ende wartet er wie sonst",
                   gesagt(z, r"Cam mode again in \d"), zeige(z))
         console(env, "cam reload", pause=2)
-        an = cam_on(bot)
-        FIND.test("cooldown mit storage: memory - /cam reload vergisst die Wartezeit", an, "")
-        cam_off(bot)
+        z = befehl(bot, "/cam")
+        FIND.test("cooldown mit storage: memory - nach /cam reload laeuft die Wartezeit weiter",
+                  gesagt(z, r"Cam mode again in \d") and not gesagt(z, r"[Cc]am mode activated"), zeige(z))
 
         set_option(env, "seconds", "3", "cooldown")
+        # Die Wartezeit von eben zaehlt jetzt mit 3 Sekunden und ist gleich um.
+        time.sleep(3.5)
         cam_on(bot)
         since = bot.mark()
         cam_off(bot)
@@ -14118,7 +14198,8 @@ def akku_speicher_checks(env, bot):
     nicht: Nach dem Flug ist er leer. Voreingestellt liegt der Ladestand in
     der Datei (storage: file), nach /cam reload ist er also immer noch leer.
     Mit storage: memory zaehlt die Datei nicht, der Akku ist voll; ist er
-    wieder leer, macht ihn ein /cam reload wieder voll. Damit er zu Beginn
+    wieder leer, bleibt er es auch nach /cam reload - voll macht ihn dann erst
+    ein Neustart. Damit er zu Beginn
     voll ist, laedt er vorher 100 Sekunden in der Sekunde. Ein Start braucht
     nur eine Sekunde: Was nach den beiden ersten Fluegen uebrig ist, rechnet
     das Plugin ab dem Ende des zweiten mit dem neuen, langsamen Laden weiter,
@@ -14158,8 +14239,9 @@ def akku_speicher_checks(env, bot):
         FIND.test("battery mit storage: memory - leer ist er auch im Speicher leer",
                   gesagt(z, r"Battery too low: 0 seconds"), zeige(z))
         console(env, "cam reload", pause=2)
-        an = cam_on(bot)
-        FIND.test("battery mit storage: memory - nach /cam reload ist der Akku wieder voll", an, "")
+        z = befehl(bot, "/cam")
+        FIND.test("battery mit storage: memory - nach /cam reload ist der Akku immer noch leer",
+                  gesagt(z, r"Battery too low: 0 seconds") and not gesagt(z, r"[Cc]am mode activated"), zeige(z))
     finally:
         cam_off(bot)
         set_options(env, [("flight-limit", "false"), ("capacity", "300", "battery"),

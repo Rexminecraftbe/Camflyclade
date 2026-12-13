@@ -4,7 +4,6 @@ import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.log.ConsoleLog;
-import de.elia.cameraplugin.menu.MenuAccess;
 import de.elia.cameraplugin.spot.CamSpots;
 import de.elia.cameraplugin.spot.Share;
 import de.elia.cameraplugin.spot.Spot;
@@ -244,15 +243,12 @@ public final class CamWebMap implements Listener {
 
     /**
      * How to get there in the game, {@code {jump}}: the command while
-     * {@code menu.access} lets the commands through, the way through the menu
-     * while only the menu goes, nothing while neither does.
+     * {@code menu.access} lets the commands through, else the way through the
+     * menu.
      */
     private String jump(Share share, CamSpots spots) {
-        MenuAccess access = settings.menu().access();
-        if (access.allowsCommands()) {
-            return text("web-map-jump-command", share, spots);
-        }
-        return access.allowsMenu() ? text("web-map-jump-menu", share, spots) : "";
+        return text(settings.menu().access().allowsCommands() ? "web-map-jump-command" : "web-map-jump-menu",
+                share, spots);
     }
 
     /** A part of {@code web-map-detail}, filled in. */

@@ -2,6 +2,7 @@ package de.elia.cameraplugin.tour;
 
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.ConfigReader;
+import de.elia.cameraplugin.config.SettingValues;
 
 import java.util.List;
 
@@ -139,7 +140,7 @@ public final class FollowSettings {
         // The section of /cam follow, which was called tour before: an older
         // file is read as it was written.
         String follow = config.renamed(CamSettings.FOLLOW_SECTION, CamSettings.OLD_FOLLOW_SECTION);
-        tourEnabled = config.getBoolean(follow + ".enabled", true);
+        tourEnabled = SettingValues.menuFeature(config, follow + ".enabled");
         tourRadius = config.getDouble(follow + ".radius", 16.0, 1.0, MAX_TOUR_RADIUS);
         tourOutOfReachSeconds = config.getInt(follow + ".out-of-reach-seconds", 5, 1,
                 MAX_TOUR_OUT_OF_REACH_SECONDS);

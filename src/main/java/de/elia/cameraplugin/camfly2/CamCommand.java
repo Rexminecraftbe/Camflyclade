@@ -3,7 +3,6 @@ package de.elia.cameraplugin.camfly2;
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.list.CamList;
-import de.elia.cameraplugin.list.ListAccess;
 import de.elia.cameraplugin.menu.MenuAccess;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -186,13 +185,12 @@ public class CamCommand implements CommandExecutor {
         } else {
             return true;
         }
-        if (access.allowsCommands() || (access.allowsMenu() && fromOutsideTheMenu(args))) {
+        if (access.allowsCommands() || fromOutsideTheMenu(args)) {
             return true;
         }
-        // What the config file switches off is not in the menu either: sent
-        // there, he would look for a button that is not there.
-        messages.sendConfiguredMessage(player, access.allowsMenu() && !switchedOff(args)
-                ? "menu-only" : "menu-features-off");
+        // Only the menu goes. What the config file switches off is not in the
+        // menu either: sent there, he would look for a button that is not there.
+        messages.sendConfiguredMessage(player, switchedOff(args) ? "menu-features-off" : "menu-only");
         return false;
     }
 
@@ -229,8 +227,6 @@ public class CamCommand implements CommandExecutor {
             case "nightvision" -> !settings.isNightVisionPlayerChoice();
             case "stats" -> isAdminCommand(args) ? !settings.statistics().enabled()
                     : !plugin.getStats().showsAnything();
-            case "list" -> settings.getCamListAccess() == ListAccess.OFF;
-            case "tp" -> settings.getCamListAccess() == ListAccess.OFF || !settings.isCamListTeleport();
             case "trail" -> !settings.trail().enabled();
             default -> false;
         };

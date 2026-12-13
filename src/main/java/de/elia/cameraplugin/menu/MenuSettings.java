@@ -2,9 +2,9 @@ package de.elia.cameraplugin.menu;
 
 import de.elia.cameraplugin.config.ConfigReader;
 import de.elia.cameraplugin.config.Messages;
+import de.elia.cameraplugin.config.SettingValues;
 
 import java.util.EnumMap;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -31,19 +31,63 @@ public final class MenuSettings {
      * and noted in the reader, see {@link ConfigReader#getWarnings()}.
      */
     public MenuSettings(ConfigReader config, Messages messages) {
-        menuAccess = readMenuAccess(config, "menu.access");
-        adminAccess = readMenuAccess(config, "menu.admin-access");
+        menuAccess = readPlayerAccess(config);
+        adminAccess = readAdminAccess(config, menuAccess);
         readButtons(config, messages, "menu.buttons", MenuButton.values(), menuIcons, menuSlots);
         readButtons(config, messages, "menu.admin-buttons", AdminButton.values(), adminIcons, adminSlots);
     }
 
-    /** Reads how something is got at, the values menu, both, command and false. */
-    private static MenuAccess readMenuAccess(ConfigReader config, String path) {
-        String access = config.getChoice(path, "menu", "menu", "both", "command", "false").toLowerCase(Locale.ROOT);
+    /** How admins get at list, stop, ban, trail and the rest. */
+    public static final String ADMIN_ACCESS = "menu.admin-access";
+
+    /**
+     * What the value false of {@code menu.access} counts as since the eighth
+     * tidying up, when it switched off everything the players get at there:
+     * command - there was no {@code /cam menu} either -, with the switch of
+     * each of them off, see {@link SettingValues#menuFeature}.
+     */
+    public static final Map<String, String> OLD_ACCESS_OFF = Map.of("false", "command");
+
+    /**
+     * What the value false of {@code menu.admin-access} counts as since the
+     * eighth tidying up: the default, as the rights say who gets at it.
+     */
+    public static final Map<String, String> OLD_ADMIN_ACCESS_OFF = Map.of("false", "menu");
+
+    /** Reads how the players get at back, spot, photo and the rest, {@code menu.access}. */
+    static MenuAccess readPlayerAccess(ConfigReader config) {
+        return readMenuAccess(config, SettingValues.MENU_ACCESS, OLD_ACCESS_OFF);
+    }
+
+    /**
+     * Reads how admins get at list, stop, ban and the rest,
+     * {@code menu.admin-access}. Their page is a page of {@code /cam menu}:
+     * while {@code menu.access: command} switches that off, menu would send
+     * them to a menu that does not open. Their commands go instead, and the
+     * reader notes it.
+     *
+     * @param players how the players get at theirs, {@link #readPlayerAccess}
+     */
+    static MenuAccess readAdminAccess(ConfigReader config, MenuAccess players) {
+        MenuAccess admins = readMenuAccess(config, ADMIN_ACCESS, OLD_ADMIN_ACCESS_OFF);
+        if (admins == MenuAccess.MENU && !players.allowsMenu()) {
+            config.warnMenuOff(ADMIN_ACCESS, config.getString(ADMIN_ACCESS, "menu"),
+                    SettingValues.MENU_ACCESS + ": command", "command");
+            return MenuAccess.COMMAND;
+        }
+        return admins;
+    }
+
+    /**
+     * Reads how something is got at, the values menu, both and command - and
+     * false of before the eighth tidying up as {@code oldOff} says, the way
+     * the update of the file writes it.
+     */
+    private static MenuAccess readMenuAccess(ConfigReader config, String path, Map<String, String> oldOff) {
+        String access = config.getChoice(path, "menu", oldOff, "menu", "both", "command");
         return switch (access) {
             case "both" -> MenuAccess.BOTH;
             case "command" -> MenuAccess.COMMAND;
-            case "false" -> MenuAccess.OFF;
             default -> MenuAccess.MENU;
         };
     }

@@ -15,6 +15,9 @@ public final class StatsSettings {
     /** After how many seconds without doing anything time stops counting, 0 for never. */
     public static final String AFK_SECONDS = "statistics.afk-seconds";
 
+    /** Who may look at the statistics of others, {@code statistics.view-others}. */
+    public static final String VIEW_OTHERS = "statistics.view-others";
+
     /**
      * The switch that left time without doing anything out, until
      * {@code afk-seconds: 0} said that every second counts. The update of the
@@ -44,7 +47,7 @@ public final class StatsSettings {
      */
     public StatsSettings(ConfigReader config) {
         statsEnabled = config.getBoolean("statistics.enabled", true);
-        statsViewOthers = SettingValues.access(config, "statistics.view-others");
+        statsViewOthers = SettingValues.access(config, VIEW_OTHERS);
         statsMinSeconds = config.getInt("statistics.min-seconds", 5, 0);
         statsAfkSeconds = readAfkSeconds(config);
     }

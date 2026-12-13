@@ -306,9 +306,11 @@ public final class CamTimeLimit implements PluginPart {
     }
 
     /**
-     * After a reload: on {@code storage: memory} every cooldown is forgotten,
-     * on {@code file} they all go on. Whoever has one left sees it again the
-     * way the config file now says.
+     * After a reload every cooldown goes on, on {@code storage: memory} as on
+     * {@code file} - only a restart forgets those in memory. On {@code file}
+     * nothing is kept in memory, and what was, before the file said file, is
+     * of no use any more. Whoever has one left sees it again the way the
+     * config file now says.
      */
     @Override
     public void onReload() {
@@ -316,7 +318,9 @@ public final class CamTimeLimit implements PluginPart {
             watch.remove();
         }
         cooldownWatches.clear();
-        cooldownsInMemory.clear();
+        if (settings.timeLimit().cooldownStorage() == StorageMode.FILE) {
+            cooldownsInMemory.clear();
+        }
         for (Player player : Bukkit.getOnlinePlayers()) {
             watch(player);
         }

@@ -12,6 +12,7 @@ import de.elia.cameraplugin.display.ParticleSettings;
 import de.elia.cameraplugin.fire.CamFireGuard;
 import de.elia.cameraplugin.menu.AdminButton;
 import de.elia.cameraplugin.menu.MenuButton;
+import de.elia.cameraplugin.menu.MenuSettings;
 import de.elia.cameraplugin.mirrordamage.MirrorDamageSettings;
 import de.elia.cameraplugin.resume.ResumeSettings;
 import de.elia.cameraplugin.session.CameraModeSettings;
@@ -28,6 +29,7 @@ import org.bukkit.block.data.BlockData;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Predicate;
 
 /**
@@ -96,7 +98,8 @@ final class ConfigMigrations {
             new ConfigUpdater.Migration(CamSettings.LEANER, ConfigMigrations::leanerValues),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::leaner),
             new ConfigUpdater.Migration(CamSettings.SLIMMER, ConfigMigrations::slimmerValues),
-            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::slimmer));
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::slimmer),
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::eachItsOwnWay));
     }
 
     /**
@@ -502,6 +505,48 @@ final class ConfigMigrations {
     }
 
     /**
+     * The eighth tidying up: one way to switch off each thing. What the
+     * players get at through the menu has a switch of its own, which
+     * {@code menu.access: false} said for all of them at once; and who of the
+     * admins gets at {@code /cam list}, {@code /cam tp}, the statistics of
+     * others and the rest, the rights say - which {@code false} of
+     * {@code menu.admin-access}, {@code cam-list.access} and
+     * {@code statistics.view-others}, and {@code cam-list.teleport}, said for
+     * every player at once.
+     */
+    private static void eachItsOwnWay(ConfigUpdater file) {
+        for (String gone : FIXED_IN_EIGHTH) {
+            file.remove(gone);
+        }
+        // Everything menu.access offers the players off is the switch of each
+        // of them off - and there was no /cam menu either, as there is none
+        // with command.
+        boolean menuOff = isFalse(file.value(SettingValues.MENU_ACCESS));
+        if (menuOff) {
+            for (String feature : SettingValues.MENU_FEATURES) {
+                setOrAdd(file, feature, "false");
+            }
+        }
+        file.renameValue(SettingValues.MENU_ACCESS, value -> MenuSettings.OLD_ACCESS_OFF.get(lower(value)));
+        String admins = file.value(MenuSettings.ADMIN_ACCESS);
+        if (menuOff && (admins == null || isFalse(admins) || admins.equalsIgnoreCase("menu"))) {
+            // Without /cam menu the admins had no way in by the menu either:
+            // their commands, as the reader takes menu without a menu.
+            setOrAdd(file, MenuSettings.ADMIN_ACCESS, "command");
+        } else {
+            // No player for the admins is whom nobody gives the right.
+            file.renameValue(MenuSettings.ADMIN_ACCESS,
+                    value -> MenuSettings.OLD_ADMIN_ACCESS_OFF.get(lower(value)));
+        }
+        file.renameValue(CamSettings.CAM_LIST_ACCESS, value -> SettingValues.OLD_ACCESS_VALUES.get(lower(value)));
+        file.renameValue(StatsSettings.VIEW_OTHERS, value -> SettingValues.OLD_ACCESS_VALUES.get(lower(value)));
+    }
+
+    private static String lower(String value) {
+        return value.toLowerCase(Locale.ROOT);
+    }
+
+    /**
      * Takes a switch out whose off says a number of 0 now: off, the number is
      * 0; on, it keeps its number, gets {@code otherwise} without one, and the
      * least that was allowed where it was 0 or less.
@@ -690,6 +735,19 @@ final class ConfigMigrations {
     }
 
     /**
+     * The texts that said what a player picks is kept until he leaves, on
+     * {@code storage: memory}, each with what it said out of the box until
+     * the eighth tidying up and what it says since.
+     */
+    private static final Map<String, List<String>> UNTIL_RESTART = Map.of(
+            "nightvision-set-memory", List.of("&aNight vision in cam mode: {mode} (until you log out).",
+                    "&aNight vision in cam mode: {mode} (until the server restarts)."),
+            "time-set-memory", List.of("&aCam time: {time} (only you see it, until you log out).",
+                    "&aCam time: {time} (only you see it, until the server restarts)."),
+            "weather-set-memory", List.of("&aCam weather: {weather} (only you see it, until you log out).",
+                    "&aCam weather: {weather} (only you see it, until the server restarts)."));
+
+    /**
      * The changes of {@code lang/en.yml}: the texts of the ways of the spot
      * menu that went with {@code viewpoints.create-page} and
      * {@code viewpoints.options.enabled}, and their switch - the note of
@@ -698,7 +756,9 @@ final class ConfigMigrations {
      * that {@code /cam stop} is switched off, which it cannot be since the
      * sixth tidying up, and the ones that {@code /cam ban} and
      * {@code /cam follow invite all} are, which they cannot be since the
-     * seventh.
+     * seventh - and the texts that said what a player picks is kept until he
+     * leaves, which {@code storage: memory} keeps until a restart since the
+     * eighth.
      */
     static final List<ConfigUpdater.Migration> LANGUAGE = List.of(
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, file -> {
@@ -725,6 +785,14 @@ final class ConfigMigrations {
                 for (String text : List.of("ban-off", "tour-invite-all-off")) {
                     file.remove("messages." + text);
                     file.remove("message-settings." + text);
+                }
+                // Since the eighth storage: memory keeps what a player picks
+                // until a restart, not only until he leaves: a text that
+                // still says so as it did out of the box says it anew. One
+                // of his own stays.
+                for (Map.Entry<String, List<String>> text : UNTIL_RESTART.entrySet()) {
+                    file.renameValue("messages." + text.getKey(), value -> value.equals(text.getValue().get(0))
+                            ? "\"" + text.getValue().get(1) + "\"" : null);
                 }
             }));
 
@@ -795,6 +863,13 @@ final class ConfigMigrations {
      */
     private static final List<String> FIXED_IN_SEVENTH = List.of("camera-mode.warning-cooldown",
             "camera-mode.distance-warning-cooldown", "follow.invite-all", "cam-ban.enabled");
+
+    /**
+     * What is no setting any more since the eighth tidying up: the switch of
+     * {@code /cam tp}, which its right {@code camplugin.teleport} says alone,
+     * like those of {@code /cam stop} and {@code /cam ban}.
+     */
+    private static final List<String> FIXED_IN_EIGHTH = List.of("cam-list.teleport");
 
     private static final String AFK_SECONDS = CamSettings.AFK_END_SECONDS;
     private static final String COOLDOWN_SECONDS = "cooldown.seconds";

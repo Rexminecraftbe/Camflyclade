@@ -154,7 +154,6 @@ public final class CamStats {
         return switch (settings.statistics().viewOthers()) {
             case ADMIN -> player.hasPermission(PERMISSION_OTHERS);
             case ALL -> player.hasPermission("camplugin.use");
-            case OFF -> false;
         };
     }
 
