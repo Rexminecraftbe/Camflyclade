@@ -45,6 +45,7 @@ public final class ConfigReader {
     private static final String UNKNOWN_KEY = "config-unknown-key";
     private static final String ENTRY_IN_BOTH_LISTS = "config-entry-in-both-lists";
     private static final String SLOT_TAKEN = "config-slot-taken";
+    private static final String MENU_OFF = "config-menu-off";
     private static final String TOO_SMALL = "config-too-small";
     private static final String TOO_LARGE = "config-too-large";
     private static final String OUT_OF_RANGE = "config-out-of-range";
@@ -554,6 +555,22 @@ public final class ConfigReader {
      */
     public void warnSlotTaken(String path, Object value, String other, Object used) {
         warnings.add(ConfigIssue.of(SLOT_TAKEN)
+                .with("path", path)
+                .with("value", value)
+                .with("other", other)
+                .with("used", used));
+    }
+
+    /**
+     * Notes a value that needs {@code /cam menu} while another setting
+     * switches it off, such as {@code menu.admin-access: menu} with
+     * {@code menu.access: command}.
+     *
+     * @param other the setting that switches the menu off, with its value
+     * @param used  what is used instead
+     */
+    public void warnMenuOff(String path, Object value, String other, Object used) {
+        warnings.add(ConfigIssue.of(MENU_OFF)
                 .with("path", path)
                 .with("value", value)
                 .with("other", other)

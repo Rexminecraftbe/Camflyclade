@@ -728,7 +728,8 @@ menu:
   # sein Knopf.
   access: menu
   # Wie Admins an list, stats player, stats reset <Name>, stop, ban, unban, banlist, trail und tp kommen - dieselben
-  # Werte wie bei access.
+  # Werte wie bei access. Ihre Seite ist eine Seite von /cam menu: Mit access: command gibt es sie nicht, menu gilt
+  # dann als command, und /cam reload sagt es.
   # Die Rechte dafür (camplugin.list, camplugin.stop ...) brauchen sie so oder so - wer etwas davon nicht haben soll,
   # bekommt sein Recht nicht -, und was in dieser Datei aus ist (z. B. cam-trail.enabled: false), fehlt auch im Menü.
   # /cam reload geht immer als Befehl, und die Konsole darf alles, sie hat ja kein Menü. Beim Sperren über das Menü

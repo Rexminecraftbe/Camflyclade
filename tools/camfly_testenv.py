@@ -11306,8 +11306,10 @@ def menue_checks(env, bot):
     spot accept), der Sprung /cam spot Besitzer:Name nicht. Ist photo-mode
     aus, sagt /cam photo, dass es aus ist,
     statt aufs Menue zu verweisen. access: command laesst nur die Befehle,
-    /cam menu ist aus. Mit
-    false geht keins von beiden, /cam selbst aber schon.
+    /cam menu ist aus - dann gilt admin-access: menu als command, /cam list
+    geht als Befehl, und der Reload sagt warum. Ein access: false aus einer
+    alten Datei schreibt der Updater als command, mit jedem Schalter aus und
+    admin-access: command; dann geht keins von beiden, /cam selbst aber schon.
     """
     def fenster():
         return bot.call("window_slots", wait=10)
@@ -11847,6 +11849,16 @@ def menue_checks(env, bot):
         FIND.test("access: command - /cam menu ist aus, /cam spot geht",
                   gesagt(zeilen, r"/cam menu is switched off") and gesagt(spots, r"No spots yet")
                   and "menu" not in tab("/cam "), f"{zeige(zeilen)} / {zeige(spots)}")
+        # Die Seite der Admins ist eine Seite von /cam menu: Ohne das Menue
+        # gilt admin-access: menu als command, und der Reload sagt es.
+        vorher = len(server_log(env))
+        set_option(env, "admin-access", "menu", "menu")
+        log = re.sub(r"\x1b\[[0-9;]*m", "", strip_colors(server_log(env)[vorher:]))
+        zeilen = befehl(bot, "/cam list")
+        FIND.test("access: command mit admin-access: menu - /cam list geht als Befehl, und der Reload sagt warum",
+                  gesagt(zeilen, r"Nobody is in cam mode") and not gesagt(zeilen, r"Use /cam menu")
+                  and "menu.admin-access: menu needs /cam menu, which menu.access: command switches off" in log,
+                  f"{zeige(zeilen)} / {log.strip()[-300:] or 'nichts im Log'}")
         # access: false gibt es seit dem achten Aufraeumen nicht mehr. Der
         # Updater macht daraus command und schaltet alles einzeln aus, was es
         # abschaltete; das finally stellt die Datei von hier wieder her.
@@ -11857,11 +11869,13 @@ def menue_checks(env, bot):
         FIND.test("access: false aus einer alten Datei - weder das Menue noch /cam photo",
                   gesagt(zeilen, r"/cam menu is switched off") and gesagt(foto, r"switched off"),
                   f"{zeige(zeilen)} / {zeige(foto)}")
-        FIND.test("access: false aus einer alten Datei - der Updater schreibt access: command und "
-                  "photo-mode.enabled: false",
+        FIND.test("access: false aus einer alten Datei - der Updater schreibt access: command, "
+                  "photo-mode.enabled: false und fuer die Admins admin-access: command",
                   server_option(env, "access", "menu") == "command"
-                  and server_option(env, "enabled", "photo-mode") == "false",
-                  f"{server_option(env, 'access', 'menu')} / {server_option(env, 'enabled', 'photo-mode')}")
+                  and server_option(env, "enabled", "photo-mode") == "false"
+                  and server_option(env, "admin-access", "menu") == "command",
+                  f"{server_option(env, 'access', 'menu')} / {server_option(env, 'enabled', 'photo-mode')} / "
+                  f"{server_option(env, 'admin-access', 'menu')}")
         FIND.test("access: false aus einer alten Datei - /cam selbst geht weiter", cam_on(bot) and cam_off(bot), "")
     finally:
         try:

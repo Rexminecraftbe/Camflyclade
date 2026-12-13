@@ -521,14 +521,23 @@ final class ConfigMigrations {
         // Everything menu.access offers the players off is the switch of each
         // of them off - and there was no /cam menu either, as there is none
         // with command.
-        if (isFalse(file.value(SettingValues.MENU_ACCESS))) {
+        boolean menuOff = isFalse(file.value(SettingValues.MENU_ACCESS));
+        if (menuOff) {
             for (String feature : SettingValues.MENU_FEATURES) {
                 setOrAdd(file, feature, "false");
             }
         }
         file.renameValue(SettingValues.MENU_ACCESS, value -> MenuSettings.OLD_ACCESS_OFF.get(lower(value)));
-        // No player for the admins is whom nobody gives the right.
-        file.renameValue(MenuSettings.ADMIN_ACCESS, value -> MenuSettings.OLD_ADMIN_ACCESS_OFF.get(lower(value)));
+        String admins = file.value(MenuSettings.ADMIN_ACCESS);
+        if (menuOff && (admins == null || isFalse(admins) || admins.equalsIgnoreCase("menu"))) {
+            // Without /cam menu the admins had no way in by the menu either:
+            // their commands, as the reader takes menu without a menu.
+            setOrAdd(file, MenuSettings.ADMIN_ACCESS, "command");
+        } else {
+            // No player for the admins is whom nobody gives the right.
+            file.renameValue(MenuSettings.ADMIN_ACCESS,
+                    value -> MenuSettings.OLD_ADMIN_ACCESS_OFF.get(lower(value)));
+        }
         file.renameValue(CamSettings.CAM_LIST_ACCESS, value -> SettingValues.OLD_ACCESS_VALUES.get(lower(value)));
         file.renameValue(StatsSettings.VIEW_OTHERS, value -> SettingValues.OLD_ACCESS_VALUES.get(lower(value)));
     }

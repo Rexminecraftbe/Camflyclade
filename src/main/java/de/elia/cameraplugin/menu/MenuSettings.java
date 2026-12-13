@@ -31,8 +31,8 @@ public final class MenuSettings {
      * and noted in the reader, see {@link ConfigReader#getWarnings()}.
      */
     public MenuSettings(ConfigReader config, Messages messages) {
-        menuAccess = readMenuAccess(config, SettingValues.MENU_ACCESS, OLD_ACCESS_OFF);
-        adminAccess = readMenuAccess(config, ADMIN_ACCESS, OLD_ADMIN_ACCESS_OFF);
+        menuAccess = readPlayerAccess(config);
+        adminAccess = readAdminAccess(config, menuAccess);
         readButtons(config, messages, "menu.buttons", MenuButton.values(), menuIcons, menuSlots);
         readButtons(config, messages, "menu.admin-buttons", AdminButton.values(), adminIcons, adminSlots);
     }
@@ -53,6 +53,30 @@ public final class MenuSettings {
      * eighth tidying up: the default, as the rights say who gets at it.
      */
     public static final Map<String, String> OLD_ADMIN_ACCESS_OFF = Map.of("false", "menu");
+
+    /** Reads how the players get at back, spot, photo and the rest, {@code menu.access}. */
+    static MenuAccess readPlayerAccess(ConfigReader config) {
+        return readMenuAccess(config, SettingValues.MENU_ACCESS, OLD_ACCESS_OFF);
+    }
+
+    /**
+     * Reads how admins get at list, stop, ban and the rest,
+     * {@code menu.admin-access}. Their page is a page of {@code /cam menu}:
+     * while {@code menu.access: command} switches that off, menu would send
+     * them to a menu that does not open. Their commands go instead, and the
+     * reader notes it.
+     *
+     * @param players how the players get at theirs, {@link #readPlayerAccess}
+     */
+    static MenuAccess readAdminAccess(ConfigReader config, MenuAccess players) {
+        MenuAccess admins = readMenuAccess(config, ADMIN_ACCESS, OLD_ADMIN_ACCESS_OFF);
+        if (admins == MenuAccess.MENU && !players.allowsMenu()) {
+            config.warnMenuOff(ADMIN_ACCESS, config.getString(ADMIN_ACCESS, "menu"),
+                    SettingValues.MENU_ACCESS + ": command", "command");
+            return MenuAccess.COMMAND;
+        }
+        return admins;
+    }
 
     /**
      * Reads how something is got at, the values menu, both and command - and

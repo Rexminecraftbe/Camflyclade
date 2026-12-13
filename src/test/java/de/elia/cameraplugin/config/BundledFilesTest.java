@@ -1556,8 +1556,26 @@ class BundledFilesTest {
             values.put(feature, List.of("true", "false"));
         }
         values.put(SettingValues.MENU_ACCESS, List.of("false", "command"));
+        // And the admins, whom menu sent to a menu that did not open, get at theirs as commands.
+        values.put(MenuSettings.ADMIN_ACCESS, List.of("menu", "command"));
         assertEquals(values, result.values());
-        assertEquals("menu", actual.getString(MenuSettings.ADMIN_ACCESS));
+        assertEquals("command", actual.getString(MenuSettings.ADMIN_ACCESS));
+    }
+
+    @Test
+    void menuOffAndTheAdminPageOffAreTheCommandsForTheAdmins() {
+        YamlConfiguration actual = afterEighthTidyUp("  access: menu", "  access: false",
+                "  admin-access: menu", "  admin-access: false");
+
+        assertEquals("command", actual.getString(MenuSettings.ADMIN_ACCESS));
+    }
+
+    @Test
+    void menuOffLeavesTheAdminsTheirCommandsAsTheyHadThem() {
+        YamlConfiguration actual = afterEighthTidyUp("  access: menu", "  access: false",
+                "  admin-access: menu", "  admin-access: both");
+
+        assertEquals("both", actual.getString(MenuSettings.ADMIN_ACCESS));
     }
 
     @Test
