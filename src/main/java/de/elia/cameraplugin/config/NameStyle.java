@@ -2,8 +2,6 @@ package de.elia.cameraplugin.config;
 
 import org.bukkit.ChatColor;
 
-import java.util.Locale;
-
 /**
  * How a name the plugin puts up looks: the switches that stand under
  * {@code body.name} for the name over the body and under
@@ -42,37 +40,12 @@ public record NameStyle(ChatColor color, ChatColor defaultColor, boolean through
      */
     public static NameStyle read(ConfigReader config, String path, ChatColor defaultColor) {
         return new NameStyle(
-                config.isSet(path + "." + OLD_COLOR) ? readColor(config, path + "." + OLD_COLOR, defaultColor) : null,
+                config.isSet(path + "." + OLD_COLOR) ? config.getChatColor(path + "." + OLD_COLOR, defaultColor) : null,
                 defaultColor,
                 config.getBoolean(path + ".through-walls", false),
                 config.getDouble(path + ".view-distance", 64.0, 1.0),
                 config.getBoolean(path + ".background", true),
                 config.getBoolean(path + ".shadow", false),
                 config.getDouble(path + ".scale", 1.0, 0.1, 10.0));
-    }
-
-    /**
-     * Reads a colour: one of the sixteen colours of the chat, by the name the
-     * game gives it, e.g. {@code yellow} or {@code dark_green}. Capitals and
-     * spaces do not count. Formatting such as bold is no colour and is turned
-     * away with the rest.
-     */
-    private static ChatColor readColor(ConfigReader config, String path, ChatColor defaultColor) {
-        String fallback = defaultColor.name().toLowerCase(Locale.ROOT);
-        String raw = config.getString(path, fallback);
-        String name = raw.trim().toUpperCase(Locale.ROOT).replace(' ', '_');
-        for (ChatColor color : ChatColor.values()) {
-            if (color.isColor() && color.name().equals(name)) {
-                return color;
-            }
-        }
-        StringBuilder allowed = new StringBuilder();
-        for (ChatColor color : ChatColor.values()) {
-            if (color.isColor()) {
-                allowed.append(allowed.length() == 0 ? "" : ", ").append(color.name().toLowerCase(Locale.ROOT));
-            }
-        }
-        config.warnUnknownValue(path, raw, allowed.toString(), fallback);
-        return defaultColor;
     }
 }

@@ -156,6 +156,7 @@ messages:
   cant-fly-in-powder-snow: "&cYou can't fly into powder snow."
   cant-fly-in-water: "&cYou can't fly into water."
   config-allowed-blocks: "any block, e.g. barrier or glass"
+  config-allowed-glow-particles: "outline, false or a particle without extra data, e.g. end_rod or glow"
   config-allowed-head-texture: "a skin of textures.minecraft.net: its address, the hash at its end or a Base64 value"
   config-allowed-height: "a height, e.g. 15 or -32, or false"
   config-allowed-menu-items: "any item, e.g. clock or ender_pearl, or camera_head or night_vision_potion"

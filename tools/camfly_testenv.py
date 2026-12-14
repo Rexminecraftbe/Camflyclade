@@ -2547,10 +2547,13 @@ for (const name of ['sound_effect', 'entity_sound_effect']) {
   bot._client.on(name, (packet) => sounds.push({ t: Date.now(), text: soundText(packet) }));
 }
 // Die Partikel, die beim Bot ankommen: wo und ob mit dem Flag fuer die
-// Sichtweite, das sie auch von weit weg zeigt. Fuer /cam trail.
+// Sichtweite, das sie auch von weit weg zeigt. Fuer /cam trail. Dazu der
+// ungelesene Rest des Pakets als Hex - die Nummer des Partikels und seine
+// Daten, bei Staub die Farbe -, fuer den Umriss von bedrock.glow-particle.
 const particleLog = [];
 bot._client.on('world_particles', (packet) => particleLog.push(
-  { t: Date.now(), pos: [packet.x, packet.y, packet.z], far: !!packet.longDistance }));
+  { t: Date.now(), pos: [packet.x, packet.y, packet.z], far: !!packet.longDistance,
+    data: packet.rest ? Buffer.from(packet.rest).toString('hex') : '' }));
 // Die Entitaeten, die der Server diesem Client schickt (Paket spawn_entity),
 // mit ihrer Nummer und der Stelle, an die sie kommen. Fuer die
 // Erfahrungskugeln, die CamOrbGuard neben einem Kamera-Spieler jeden Tick
@@ -7329,7 +7332,8 @@ def partikel_marke(bot):
 
 
 def partikel_seit(bot, seit):
-    """Die Partikel seit der Marke: Ort und ob mit dem Flag fuer die Sichtweite."""
+    """Die Partikel seit der Marke: Ort, ob mit dem Flag fuer die Sichtweite,
+    und Nummer und Daten des Partikels als Hex."""
     return bot.call("particles", since=seit).get("particles", [])
 
 
@@ -16695,9 +16699,9 @@ def nbt_lesen(pfad):
     return wert(art)
 
 
-def namensschild(env):
-    """Wie der Server das Namensschild der Kamera-Spieler fuehrt: die Option
-    NameTagVisibility des Teams cam_no_push, oder None, wenn es kein Team gibt.
+def cam_team(env):
+    """Das Team cam_no_push, wie der Server es fuehrt, oder None, wenn es
+    keins gibt.
 
     Gelesen aus scoreboard.dat, nach einem save-all. Den Client zu fragen
     geht nicht: mineflayer liest das Team-Paket von 26.2 mit den Daten von
@@ -16711,9 +16715,25 @@ def namensschild(env):
     teams = nbt_lesen(pfad).get("data", {}).get("Teams", [])
     for team in teams:
         if team.get("Name") == "cam_no_push":
-            # Den Standardwert schreibt der Server nicht mit hinein.
-            return team.get("NameTagVisibility", "always")
+            return team
     return None
+
+
+def namensschild(env):
+    """Wie der Server das Namensschild der Kamera-Spieler fuehrt: die Option
+    NameTagVisibility des Teams cam_no_push, oder None, wenn es kein Team gibt."""
+    team = cam_team(env)
+    # Den Standardwert schreibt der Server nicht mit hinein.
+    return None if team is None else team.get("NameTagVisibility", "always")
+
+
+def umrissfarbe(env):
+    """Die Farbe des Teams cam_no_push, die der Client dem Leuchtumriss seiner
+    Mitglieder gibt (camera-mode.outline-color), oder None, wenn es kein Team
+    gibt. Ein Team ohne Farbe sagt "reset"."""
+    team = cam_team(env)
+    # Auch hier fehlt der Standardwert, keine Farbe, in der Datei.
+    return None if team is None else team.get("TeamColor", "reset")
 
 
 def spielername_checks(env, bot):
@@ -21237,6 +21257,11 @@ def team_checks(env, bot):
     hoechstens einem Team - das Spiel nahm ihn also aus dem, in dem er war,
     einem von /team oder einem Plugin fuer Raenge und Farben, und am Ende
     stand er in gar keinem mehr.
+
+    Die Farbe dieses Teams gibt der Client seinem Leuchtumriss:
+    camera-mode.outline-color, voreingestellt aqua. Ohne Umriss
+    (glowing-outline: false) hat das Team keine Farbe - sie staende sonst nur
+    an seinem Namen in der Tab-Liste.
     """
     if not FIND.test("Cam-Modus ist vor dem Test des Teams aus", cam_off(bot), ""):
         return
@@ -21249,6 +21274,9 @@ def team_checks(env, bot):
         if not FIND.test("/cam startet fuer den Test des Teams", cam_on(bot), ""):
             return
         FIND.test("Im Cam-Modus steht er im Team des Cam-Modus", ist_im_team(bot, "cam_no_push"), "")
+        farbe = umrissfarbe(env)
+        FIND.test("Das Team des Cam-Modus hat die Farbe des Umrisses (outline-color: aqua)",
+                  farbe == "aqua", str(farbe))
         cam_off(bot)
         FIND.test("Nach dem Cam-Modus steht er wieder in seinem Team", ist_im_team(bot, team), "")
 
@@ -21258,9 +21286,22 @@ def team_checks(env, bot):
             console(env, f"team remove {team}", pause=0.5)
             FIND.test("Ist sein Team inzwischen weg, endet der Cam-Modus trotzdem",
                       cam_off(bot) and not ist_im_team(bot, "cam_no_push"), "")
+
+        # Eine andere Farbe des Umrisses, und keine ohne Umriss.
+        set_options(env, [("outline-color", "red", "camera-mode")])
+        if FIND.test("/cam startet mit outline-color: red", cam_on(bot), ""):
+            farbe = umrissfarbe(env)
+            FIND.test("outline-color: red faerbt das Team des Cam-Modus rot", farbe == "red", str(farbe))
+            cam_off(bot)
+        set_options(env, [("glowing-outline", "false", "camera-mode")])
+        if FIND.test("/cam startet mit glowing-outline: false", cam_on(bot), ""):
+            farbe = umrissfarbe(env)
+            FIND.test("Ohne Umriss hat das Team des Cam-Modus keine Farbe", farbe == "reset", str(farbe))
+            cam_off(bot)
     finally:
         cam_off(bot)
         console(env, f"team remove {team}", pause=0.3)
+        set_options(env, [("outline-color", "aqua", "camera-mode"), ("glowing-outline", "true", "camera-mode")])
 
 
 # ---------------------------------------------------------------------------
@@ -22089,12 +22130,16 @@ def umgebung_checks(env, bot):
 # Paper laesst den Punkt im Namen zu, gerade fuer Floodgate.
 BEDROCK_NAME = ".CamFlyBedrock"
 
+# Die Daten eines Staubs in aqua (0x55FFFF) der Groesse 1.0, wie sie im
+# Partikelpaket hinter der Nummer des Partikels stehen.
+STAUB_AQUA = "0055ffff3f800000"
+
 
 def bedrock_checks(env, bot):
     """bedrock: Was Bedrock-Spieler bekommen, wo Bedrock etwas nicht kann.
 
     Voreingestellt steht name-prefix ".", menu: mixed, invitation-forms,
-    glow-particle: end_rod und follow-view: camera da - nachgesehen in der
+    glow-particle: outline und follow-view: camera da - nachgesehen in der
     Datei, die das Plugin mitbringt. apply-to steht nicht darin: zum
     Ausprobieren, ohne Eintrag bedrock, wie mirror-damage.debug; die Befehle
     hinter den Knoepfen im Chat (bis chat-commands) sind fest an. Fenster von
@@ -22195,12 +22240,12 @@ def bedrock_checks(env, bot):
     punkt = BotClient(env, name=BEDROCK_NAME)
     try:
         FIND.test("Voreingestellt steht bedrock mit name-prefix \".\", menu: mixed, "
-                  "invitation-forms, glow-particle: end_rod und follow-view: camera da, ohne apply-to "
+                  "invitation-forms, glow-particle: outline und follow-view: camera da, ohne apply-to "
                   "und chat-commands",
                   re.search(r"(?m)^bedrock:\s*\n(?:\s*#.*\n)*\s*name-prefix:\s*\"\.\"\s*\n"
                             r"(?:\s*#.*\n)*\s*menu:\s*mixed\s*\n"
                             r"(?:\s*#.*\n)*\s*invitation-forms:\s*true\s*\n"
-                            r"(?:\s*#.*\n)*\s*glow-particle:\s*end_rod\s*\n"
+                            r"(?:\s*#.*\n)*\s*glow-particle:\s*outline\s*\n"
                             r"(?:\s*#.*\n)*\s*follow-view:\s*camera\s*$", quelle_config(env)) is not None
                   and re.search(r"(?m)^\s*(apply-to|chat-commands):", quelle_config(env)) is None, "")
         spots_loeschen(bot, "Grundstein")
@@ -22397,7 +22442,7 @@ def bedrock_checks(env, bot):
             time.sleep(2.0)
             if da is None:
                 return []
-            return [p["pos"] for p in partikel_seit(bot, marke)
+            return [p for p in partikel_seit(bot, marke)
                     if abs(abs(p["pos"][0] - da[0]) - 0.3) < 0.05 and abs(abs(p["pos"][2] - da[2]) - 0.3) < 0.05
                     and da[1] - 0.05 <= p["pos"][1] <= da[1] + 1.9]
 
@@ -22407,6 +22452,11 @@ def bedrock_checks(env, bot):
         gefunden = ecken()
         FIND.test("apply-to: all - der Bot sieht den Umriss der leuchtenden Kamera als Partikel an ihren Kanten",
                   len(gefunden) >= 8, f"{len(gefunden)} Partikel an den Kanten")
+        # glow-particle: outline - Staub in der Farbe von outline-color, aqua:
+        # 0x55FFFF als Zahl mit vier Bytes, danach die Groesse 1.0 als float.
+        daten = sorted({p.get("data", "") for p in gefunden})
+        FIND.test("glow-particle: outline - die Partikel an den Kanten sind Staub in der Farbe des Umrisses (aqua)",
+                  bool(gefunden) and all(STAUB_AQUA in d for d in daten), ", ".join(daten) or "keine")
         seit = zuschauer.mark()
         befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
         dort = zeilen_seit(zuschauer, seit)
@@ -23237,7 +23287,7 @@ ABSCHNITTE = [
     Abschnitt("bedrock", bedrock_checks,
               "bedrock menu display/CamActionBar spot/CamSpots spot/SpotList spot/SpotSharing tour/CamTour "
               "tour/TourInvitations tour/TourFollowing "
-              "tour/TourGuestEvents list/CamList trail/CamTrail"),
+              "tour/TourGuestEvents list/CamList trail/CamTrail display/ChatColorRgb"),
     Abschnitt("spotreiter", spotreiter_checks, "menu spot"),
     Abschnitt("spotmoderation", spotmoderation_checks,
               "menu spot/SpotModeration spot/SpotBans spot/CamSpots spot/SpotSharing spot/SpotOwners"),
@@ -23314,7 +23364,7 @@ ABSCHNITTE = [
     Abschnitt("fundsachen", fundsachen_checks, "inventory session/CameraMode"),
     Abschnitt("kugeln", kugeln_checks, "orb mob/MobTargeting inventory/CamInventoryGuard"),
     Abschnitt("zerschlagen", zerschlagen_checks, "interaction session/CamGameMode"),
-    Abschnitt("team", team_checks, "scoreboard/NoCollisionTeam session/CameraMode"),
+    Abschnitt("team", team_checks, "scoreboard/NoCollisionTeam session/CameraMode session/CameraModeSettings"),
     Abschnitt("ortungsleiste", ortungsleiste_checks, "locator body/BodySpawner session/CameraMode",
               koerpertypen=True),
     Abschnitt("toeten", toeten_checks, "mirrordamage/DamageMirror session/SessionListener"),
@@ -23691,7 +23741,7 @@ DAUER_VORGABE = {
     "grenze": 140, "portale": 318, "fuehrung_nether": 82, "unbewacht": 177, "liegengeblieben": 40,
     "teleport": 108, "rueckweg": 21, "befehle_im_cam": 30, "koerper_weg": 37, "effekt_weg": 13,
     "feuerhieb": 23, "modusinventar": 25, "spawnen": 102, "fortschritt": 72, "fundsachen": 46,
-    "zerschlagen": 72, "team": 15, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
+    "zerschlagen": 72, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
     "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 59, "fuehrung_kette": 41, "umgebung": 23,
     "abschalten": 61, "absturz": 129,
 }

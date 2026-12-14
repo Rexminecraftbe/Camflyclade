@@ -98,6 +98,13 @@ class NoEffectNotesTest {
     }
 
     @Test
+    void colourOfTheOutlineWithoutAnOutlineHasNoEffect() {
+        assertEquals(List.of("config-no-effect camera-mode.outline-color: red | camera-mode.glowing-outline: false"),
+                notes("camera-mode.glowing-outline", false, "camera-mode.outline-color", "red"));
+        assertEquals(List.of(), notes("camera-mode.glowing-outline", "sight", "camera-mode.outline-color", "red"));
+    }
+
+    @Test
     void oneValueOfASettingHasNoEffectWhereAnotherHas() {
         assertEquals(List.of("config-no-effect body.movement-sensitivity: pushable | body.type: armorstand, "
                         + "body.visible: true"),

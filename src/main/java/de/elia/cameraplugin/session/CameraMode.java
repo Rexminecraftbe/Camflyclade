@@ -229,8 +229,7 @@ public final class CameraMode {
         ItemStack[] heldForMode = switchGameMode(player, null, GameMode.CREATIVE);
         player.setAllowFlight(true);
         player.setFlying(true);
-        if (settings.cameraMode().glowMode() != GlowMode.OFF
-                && settings.cameraMode().visibilityMode() != VisibilityMode.NONE) {
+        if (settings.cameraMode().showsOutline()) {
             // Before the outline goes on, here or in startSightGlow: the
             // world keeps it on him over a crash, see GlowMark.
             plugin.getGlowMark().mark(player, originalGlowing);
