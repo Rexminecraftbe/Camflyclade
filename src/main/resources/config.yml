@@ -1155,8 +1155,10 @@ web-map:
   # an) - ohne das hier sähe er dort so lange wie offline aus. Statt dessen bekommt er auf einer eigenen Ebene (Text:
   # web-map-players-layer) einen Punkt mit seinem Namen, auf BlueMap mit seinem Kopf:
   #   body   = wo sein Körper steht (Text: web-map-player-body) - da, wo er für die Karte vorher auch war
-  #   camera = wo seine Kamera fliegt (Text: web-map-player-camera). Die Karte holt sich die Punkte nur alle paar
-  #            Sekunden (BlueMap etwa alle 10), der Punkt springt also hinterher.
+  #   camera = wo seine Kamera fliegt (Text: web-map-player-camera). CamFly setzt den Punkt jede Sekunde neu, die
+  #            Karte im Browser holt ihn sich aber nur so oft, wie sie eingestellt ist - der Punkt springt hinterher.
+  #            Dynmap: alle 2 Sekunden (updaterate: 2000 in ihrer configuration.txt, 1000 = jede Sekunde),
+  #            squaremap: alle 5 (map.markers.update-interval-seconds in ihrer config.yml), BlueMap: fest alle 10.
   #   false  = kein Punkt, die Karte zeigt ihn, wie sie es selbst tut
   # Keinen Punkt bekommt, wen niemand sehen soll: bei body ein unsichtbarer Körper (body.visible: false), bei camera
   # eine Kamera, die nicht alle sehen (camera-mode.player-visibility: cam oder false). Ebenso, wen die Karte schon vor

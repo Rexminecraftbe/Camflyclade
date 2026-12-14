@@ -23207,7 +23207,7 @@ def webkarte_spieler_checks(env, bot):
 
     Mit cam-players: camera steht der Punkt "CamFlyTester's Cam" an der
     Kamera, auf der Mitte ihres Blocks, und folgt ihr nach der naechsten
-    Runde (zwei Sekunden); Dynmap nimmt das Icon camera. body.visible: false
+    Runde (eine Sekunde); Dynmap nimmt das Icon camera. body.visible: false
     aendert daran nichts. Mit camera-mode.player-visibility: cam gibt es keinen
     Punkt, versteckt ist der Spieler trotzdem. Mit cam-players: body und
     body.visible: false ebenso. Wer vor dem Cam-Modus unsichtbar war, bekommt
@@ -23324,7 +23324,7 @@ def webkarte_spieler_checks(env, bot):
                   bool(p["dynmap"]) and "icon=camera" in p["dynmap"][0]
                   and bool(p["squaremap"]) and "icon=camfly-players_camera 16x16" in p["squaremap"][0],
                   zeige_alle(karten))
-        console(env, f"tp {BOT_NAME} {x - 15} {y + 4} {z}", pause=2.5)
+        console(env, f"tp {BOT_NAME} {x - 15} {y + 4} {z}", pause=1.5)
         karten = alle()
         p = punkte(karten)
         da = ort(p["bluemap"][0]) if p["bluemap"] else None

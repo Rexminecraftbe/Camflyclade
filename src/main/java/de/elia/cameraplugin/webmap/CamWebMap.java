@@ -65,8 +65,9 @@ import java.util.logging.Level;
  * for as long as camera mode runs, whatever the map itself is set to, so it
  * is never there twice, and never where the setting says it is not to be,
  * see {@link MapLink#hidePlayers}. The pins follow camera mode every
- * {@value #PLAYER_ROUND_TICKS} ticks; BlueMap itself fetches its markers
- * from the server only every ten seconds or so.</p>
+ * {@value #PLAYER_ROUND_TICKS} ticks, a second; the browser fetches them
+ * only as often as the map is set to - Dynmap every two seconds, squaremap
+ * every five, BlueMap every ten, and that one cannot be changed.</p>
  *
  * <p>A map that starts later than the plugin, or anew, gets everything as
  * soon as it is there. The plugin is not built against any of the maps, see
@@ -81,7 +82,7 @@ public final class CamWebMap implements Listener {
     static final long ROUND_SECONDS = 30L;
 
     /** How often the pins of the players in camera mode are brought up to date, in ticks. */
-    static final long PLAYER_ROUND_TICKS = 40L;
+    static final long PLAYER_ROUND_TICKS = 20L;
 
     /** What the layers of the plugin are called inside each map. */
     private static final String LAYER_ID = "camfly-spots";
