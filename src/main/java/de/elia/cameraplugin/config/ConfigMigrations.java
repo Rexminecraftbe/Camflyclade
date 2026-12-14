@@ -28,8 +28,10 @@ import de.elia.cameraplugin.timelimit.TimeLimitSettings;
 import de.elia.cameraplugin.tour.FollowSettings;
 import org.bukkit.Bukkit;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.boss.BarColor;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -113,7 +115,8 @@ final class ConfigMigrations {
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::slimmer),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::eachItsOwnWay),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::oneAfkTime),
-            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::ownPicture));
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::ownPicture),
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::smallBossbarColors));
     }
 
     /**
@@ -614,6 +617,23 @@ final class ConfigMigrations {
     private static void ownPicture(ConfigUpdater file) {
         for (String gone : FIXED_IN_TENTH) {
             file.remove(gone);
+        }
+    }
+
+    /** The colours of the bossbars, see {@link #smallBossbarColors}. */
+    private static final List<String> BOSSBAR_COLORS = List.of("time-limit.bossbar-color", "battery.bossbar-color",
+            "cooldown.bossbar-color");
+
+    /**
+     * The colours of the bossbars in small letters, as the file writes every
+     * other value: {@code BLUE} is {@code blue} now. Read they are either way.
+     * A value that is no colour of a bossbar stays as it is, for the reader
+     * to report.
+     */
+    private static void smallBossbarColors(ConfigUpdater file) {
+        for (String path : BOSSBAR_COLORS) {
+            file.renameValue(path, value -> Arrays.stream(BarColor.values())
+                    .anyMatch(color -> color.name().equalsIgnoreCase(value)) ? lower(value) : null);
         }
     }
 

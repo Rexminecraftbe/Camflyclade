@@ -57,6 +57,29 @@ class BundledFilesTest {
      */
     private static final String HEAD_TEXTURE = "camera-head.texture";
 
+    /**
+     * The colour of the outline, which came after the tenth tidying up: every
+     * file from before gets it, in front of the texture of the camera head.
+     */
+    private static final String OUTLINE_COLOR = "camera-mode.outline-color";
+
+    /**
+     * The colours of the bossbars as the jar had them until the colour of the
+     * outline came, in capitals, and as every file has them since: in small
+     * letters.
+     */
+    private static final Map<String, List<String>> SMALL_BOSSBAR_COLORS = Map.of(
+            "time-limit.bossbar-color", List.of("BLUE", "blue"),
+            "battery.bossbar-color", List.of("GREEN", "green"),
+            "cooldown.bossbar-color", List.of("BLUE", "blue"));
+
+    /** These values and the colours of the bossbars in small letters, see {@link #SMALL_BOSSBAR_COLORS}. */
+    private static Map<String, List<String>> withSmallBossbarColors(Map<String, List<String>> values) {
+        Map<String, List<String>> all = new LinkedHashMap<>(values);
+        all.putAll(SMALL_BOSSBAR_COLORS);
+        return all;
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {BuiltIn.CONFIG, BuiltIn.LANGUAGE})
     void builtInFileIsReadableAndItsLayoutUnderstood(String file) {
@@ -189,9 +212,9 @@ class BundledFilesTest {
         assertNull(result.failure());
         // The four switches of the items of the leader were all off, which the one that took their place is
         // anyway. Around them what the fifth tidying up writes anew.
-        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, SettingValues.STORAGE, HEAD_TEXTURE,
-                ResumeSettings.LOOK, "follow.mirror-hands", "follow.mirror-item-details", "follow.leader-look"),
-                result.added());
+        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, SettingValues.STORAGE, OUTLINE_COLOR,
+                HEAD_TEXTURE, ResumeSettings.LOOK, "follow.mirror-hands", "follow.mirror-item-details",
+                "follow.leader-look"), result.added());
         assertTrue(result.removed().containsAll(List.of("crash-protection", "action-bar.off-duration",
                 "viewpoints.create-page", "viewpoints.options.enabled", "portals.forget-radius",
                 "cam-area.warning-cooldown", "time-limit.storage", "viewpoints.storage")), result.removed().toString());
@@ -264,8 +287,9 @@ class BundledFilesTest {
         assertFalse(actual.contains(TimeLimitSettings.OLD_COOLDOWN_SWITCH));
         assertFalse(actual.contains(TimeLimitSettings.OLDER_COOLDOWN_SWITCH));
         assertEquals(30, actual.getInt("cooldown.seconds"));
-        assertEquals("RED", actual.getString("time-limit.bossbar-color"));
-        assertEquals("RED", actual.getString("cooldown.bossbar-color"));
+        // In small letters, like the colours of the bossbars since the colour of the outline.
+        assertEquals("red", actual.getString("time-limit.bossbar-color"));
+        assertEquals("red", actual.getString("cooldown.bossbar-color"));
         assertEquals("start", actual.getString("cam-area.level"));
         // One storage for everything: the other sections kept theirs on the disk, and so it stays there.
         assertEquals("file", actual.getString("storage"));
@@ -289,8 +313,9 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, HEAD_TEXTURE, ResumeSettings.LOOK,
-                "follow.mirror-hands", "follow.mirror-item-details", "follow.leader-look"), result.added());
+        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, OUTLINE_COLOR, HEAD_TEXTURE,
+                ResumeSettings.LOOK, "follow.mirror-hands", "follow.mirror-item-details", "follow.leader-look"),
+                result.added());
         assertTrue(result.removed().containsAll(List.of("exit-click-guard.seconds", "web-map.bluemap",
                 "web-map.dynmap", "web-map.squaremap", "bedrock.map-icons", "body.mob-target-heads", "menu.ban-shift-step",
                 "signal.levels", "camera-mode.max-distance-enabled", "camera-mode.name.color", "body.name.color",
@@ -823,11 +848,13 @@ class BundledFilesTest {
      * one of the look of the leader under the name of the tenth tidying up.
      * The warning of the AFK end in seconds comes with the section of the
      * ninth tidying up, which is written whole, see
-     * {@link #NINTH_TIDY_UP_ADDED}; the texture of the camera head of the
-     * tenth stands between them, where the file has it.
+     * {@link #NINTH_TIDY_UP_ADDED}; the colour of the outline and the
+     * texture of the camera head of the tenth stand between them, where the
+     * file has them.
      */
     private static final List<String> FIFTH_TIDY_UP_ADDED = List.of("action-bar.on-seconds",
-            AfkSettings.SECTION, HEAD_TEXTURE, ResumeSettings.LOOK, "follow.mirror-hands", "follow.leader-look");
+            AfkSettings.SECTION, OUTLINE_COLOR, HEAD_TEXTURE, ResumeSettings.LOOK, "follow.mirror-hands",
+            "follow.leader-look");
 
     /**
      * What the fifth, the seventh and the tenth tidying up rename in a file
@@ -1093,7 +1120,7 @@ class BundledFilesTest {
      * {@link #NINTH_TIDY_UP_REMOVED_OFF}.
      */
     private static Map<String, List<String>> valuesSinceSixth() {
-        return new LinkedHashMap<>(SIXTH_TIDY_UP_VALUES);
+        return withSmallBossbarColors(SIXTH_TIDY_UP_VALUES);
     }
 
     /** What the fourth, the sixth and the seventh tidying up write in a file from before all of them. */
@@ -1352,7 +1379,7 @@ class BundledFilesTest {
         renamed.put(AfkSettings.OLD_WARNING, AfkSettings.WARNING);
         renamed.putAll(TENTH_TIDY_UP_RENAMED);
         assertEquals(renamed, result.renamed());
-        assertEquals(Map.of(), result.values());
+        assertEquals(SMALL_BOSSBAR_COLORS, result.values());
         // Every default of before is the default of now, and the version is the new one.
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -1553,7 +1580,7 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(TENTH_TIDY_UP_ADDED, result.added());
+        assertEquals(sinceTenthAdded(), result.added());
         List<String> removed = new ArrayList<>(EIGHTH_TIDY_UP_REMOVED);
         removed.addAll(NINTH_TIDY_UP_REMOVED);
         removed.addAll(TENTH_TIDY_UP_REMOVED);
@@ -1561,7 +1588,7 @@ class BundledFilesTest {
         Map<String, String> renamed = new LinkedHashMap<>(NINTH_TIDY_UP_RENAMED);
         renamed.putAll(TENTH_TIDY_UP_RENAMED);
         assertEquals(renamed, result.renamed());
-        assertEquals(Map.of(), result.values());
+        assertEquals(SMALL_BOSSBAR_COLORS, result.values());
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
@@ -1601,7 +1628,7 @@ class BundledFilesTest {
         values.put(SettingValues.MENU_ACCESS, List.of("false", "command"));
         // And the admins, whom menu sent to a menu that did not open, get at theirs as commands.
         values.put(MenuSettings.ADMIN_ACCESS, List.of("menu", "command"));
-        assertEquals(values, result.values());
+        assertEquals(withSmallBossbarColors(values), result.values());
         assertEquals("command", actual.getString(MenuSettings.ADMIN_ACCESS));
     }
 
@@ -1649,8 +1676,8 @@ class BundledFilesTest {
 
         assertEquals("admin", actual.getString(CamSettings.CAM_LIST_ACCESS));
         assertEquals("admin", actual.getString(StatsSettings.VIEW_OTHERS));
-        assertEquals(Map.of(CamSettings.CAM_LIST_ACCESS, List.of("false", "admin"),
-                StatsSettings.VIEW_OTHERS, List.of("false", "admin")), result.values());
+        assertEquals(withSmallBossbarColors(Map.of(CamSettings.CAM_LIST_ACCESS, List.of("false", "admin"),
+                StatsSettings.VIEW_OTHERS, List.of("false", "admin"))), result.values());
     }
 
     @Test
@@ -1660,7 +1687,8 @@ class BundledFilesTest {
                 "  view-others: admin", "  view-others: all");
         YamlConfiguration actual = BuiltIn.yaml(result.text());
 
-        assertEquals(Map.of(), result.values());
+        // Only the colours of the bossbars get small letters.
+        assertEquals(SMALL_BOSSBAR_COLORS, result.values());
         assertEquals("both", actual.getString(SettingValues.MENU_ACCESS));
         assertEquals("command", actual.getString(MenuSettings.ADMIN_ACCESS));
         assertEquals("all", actual.getString(CamSettings.CAM_LIST_ACCESS));
@@ -1690,10 +1718,13 @@ class BundledFilesTest {
      */
     private static final List<String> NINTH_TIDY_UP_ADDED = List.of(AfkSettings.SECTION);
 
-    /** What the ninth and the tenth tidying up write in such a file, in the order of the file. */
+    /**
+     * What the ninth and the tenth tidying up and the colour of the outline
+     * write in such a file, in the order of the file.
+     */
     private static List<String> sinceNinthAdded() {
         List<String> added = new ArrayList<>(NINTH_TIDY_UP_ADDED);
-        added.addAll(TENTH_TIDY_UP_ADDED);
+        added.addAll(sinceTenthAdded());
         return added;
     }
 
@@ -1714,14 +1745,14 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(TENTH_TIDY_UP_ADDED, result.added());
+        assertEquals(sinceTenthAdded(), result.added());
         List<String> removed = new ArrayList<>(NINTH_TIDY_UP_REMOVED);
         removed.addAll(TENTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
         Map<String, String> renamed = new LinkedHashMap<>(NINTH_TIDY_UP_RENAMED);
         renamed.putAll(TENTH_TIDY_UP_RENAMED);
         assertEquals(renamed, result.renamed());
-        assertEquals(Map.of(), result.values());
+        assertEquals(SMALL_BOSSBAR_COLORS, result.values());
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
@@ -1793,6 +1824,13 @@ class BundledFilesTest {
     /** What the tenth tidying up writes in a file as the jar had it: the texture of the camera head. */
     private static final List<String> TENTH_TIDY_UP_ADDED = List.of(HEAD_TEXTURE);
 
+    /** What the tenth tidying up and the colour of the outline write in such a file, in the order of the file. */
+    private static List<String> sinceTenthAdded() {
+        List<String> added = new ArrayList<>(List.of(OUTLINE_COLOR));
+        added.addAll(TENTH_TIDY_UP_ADDED);
+        return added;
+    }
+
     /** What it takes out: what photo mode hides, and the ores of the cave biomes alone. */
     private static final List<String> TENTH_TIDY_UP_REMOVED = Stream.concat(PhotoSettings.OLD_KEYS.stream(),
             OreSettings.OLD_KEYS.stream()).toList();
@@ -1813,10 +1851,10 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(TENTH_TIDY_UP_ADDED, result.added());
+        assertEquals(sinceTenthAdded(), result.added());
         assertEquals(TENTH_TIDY_UP_REMOVED, result.removed());
         assertEquals(TENTH_TIDY_UP_RENAMED, result.renamed());
-        assertEquals(Map.of(), result.values());
+        assertEquals(SMALL_BOSSBAR_COLORS, result.values());
         // Every default of before is the default of now.
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -1915,6 +1953,46 @@ class BundledFilesTest {
     /** The config file from before the eighth tidying up with these lines changed, after the update. */
     private static YamlConfiguration afterEighthTidyUp(String... replacements) {
         return BuiltIn.yaml(updated(BEFORE_EIGHTH_TIDY_UP, replacements).text());
+    }
+
+    /**
+     * The config file as the jar had it before the colour of the outline came
+     * and the colours of the bossbars were written in small letters: what
+     * every server has until its first start with this one.
+     */
+    private static final String BEFORE_OUTLINE_COLOR = "config-before-outline-color.yml";
+
+    @Test
+    void fileFromBeforeTheOutlineColorGetsItAndTheBossbarColorsInSmallLetters() {
+        String text = BuiltIn.text(BuiltIn.CONFIG);
+
+        ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_OUTLINE_COLOR), text,
+                CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
+
+        assertNull(result.failure());
+        assertEquals(List.of(OUTLINE_COLOR), result.added());
+        assertEquals(List.of(), result.removed());
+        assertEquals(Map.of(), result.renamed());
+        assertEquals(SMALL_BOSSBAR_COLORS, result.values());
+        // The file of the jar, comments and all: the colour of the outline comes with its comment, and the
+        // colours of the bossbars with the comments that name them in small letters.
+        assertEquals(text, result.text());
+    }
+
+    @Test
+    void bossbarColorOfTheOwnerKeepsItsColourInSmallLetters() {
+        ConfigUpdater.Result result = updated(BEFORE_OUTLINE_COLOR, "  bossbar-color: GREEN", "  bossbar-color: Red");
+
+        assertEquals(List.of("Red", "red"), result.values().get("battery.bossbar-color"));
+        assertEquals("red", BuiltIn.yaml(result.text()).getString("battery.bossbar-color"));
+    }
+
+    @Test
+    void bossbarColorThatIsNoColourIsLeftForTheReaderToReport() {
+        ConfigUpdater.Result result = updated(BEFORE_OUTLINE_COLOR, "  bossbar-color: GREEN", "  bossbar-color: GRUEN");
+
+        assertFalse(result.values().containsKey("battery.bossbar-color"));
+        assertEquals("GRUEN", BuiltIn.yaml(result.text()).getString("battery.bossbar-color"));
     }
 
     @Test

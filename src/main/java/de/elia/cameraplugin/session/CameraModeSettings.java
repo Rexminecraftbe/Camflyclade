@@ -99,6 +99,8 @@ public final class CameraModeSettings {
     /** Whether the camera player has the effect of invisibility, {@code camera-mode.invisible}. */
     private boolean invisible;
     private GlowMode glowMode;
+    /** The colour of the outline, {@code camera-mode.outline-color}. */
+    private ChatColor outlineColor;
     /** Whether the camera player carries a name of the plugin, {@code camera-mode.name-visible}. */
     private boolean playerNameVisible;
     /** How that name keeps to him, {@code camera-mode.name-mode}. */
@@ -190,6 +192,7 @@ public final class CameraModeSettings {
             case "sight" -> GlowMode.SIGHT;
             default -> GlowMode.ALWAYS;
         };
+        outlineColor = config.getChatColor("camera-mode.outline-color", ChatColor.AQUA);
         playerNameVisible = config.getBoolean("camera-mode.name-visible", true);
         playerNameMode = NameMode.byName(config.getChoice("camera-mode.name-mode", NameMode.FOLLOW.getConfigName(),
                 NameMode.oldValues(), NameMode.configNames()));
@@ -290,6 +293,24 @@ public final class CameraModeSettings {
 
     public GlowMode glowMode() {
         return glowMode;
+    }
+
+    /**
+     * Whether anybody sees an outline around the camera player: with
+     * {@code glowing-outline} on, and not in mode NONE, where nobody is meant
+     * to see him at all.
+     */
+    public boolean showsOutline() {
+        return glowMode != GlowMode.OFF && playerVisibilityMode != VisibilityMode.NONE;
+    }
+
+    /**
+     * The colour of the outline, {@code camera-mode.outline-color}: one of the
+     * sixteen colours of the chat, as the game takes it from the colour of
+     * the team, see {@code NoCollisionTeam}.
+     */
+    public ChatColor outlineColor() {
+        return outlineColor;
     }
 
     /**

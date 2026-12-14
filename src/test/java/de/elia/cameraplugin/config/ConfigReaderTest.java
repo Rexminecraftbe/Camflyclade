@@ -1,6 +1,7 @@
 package de.elia.cameraplugin.config;
 
 import de.elia.cameraplugin.list.ListAccess;
+import org.bukkit.ChatColor;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -257,7 +258,29 @@ class ConfigReaderTest {
 
         assertEquals(Color.GREEN, reader.getEnum("known", Color.class, Color.RED));
         assertEquals(Color.RED, reader.getEnum("unknown", Color.class, Color.RED));
-        assertEquals("RED, GREEN", reader.getWarnings().getFirst().format("{allowed}"));
+        // In small letters, as the file writes them.
+        assertEquals("red, green", reader.getWarnings().getFirst().format("{allowed}"));
+        assertEquals("red", reader.getWarnings().getFirst().format("{used}"));
+    }
+
+    @Test
+    void chatColorIgnoresCaseAndSpacesAndTurnsAwayFormatting() {
+        ConfigReader reader = reader("""
+                small: dark_aqua
+                spaced: Light Purple
+                bold: bold
+                none: rot
+                """);
+
+        assertEquals(ChatColor.DARK_AQUA, reader.getChatColor("small", ChatColor.AQUA));
+        assertEquals(ChatColor.LIGHT_PURPLE, reader.getChatColor("spaced", ChatColor.AQUA));
+        assertEquals(ChatColor.AQUA, reader.getChatColor("missing", ChatColor.AQUA));
+        assertEquals(ChatColor.AQUA, reader.getChatColor("bold", ChatColor.AQUA));
+        assertEquals(ChatColor.AQUA, reader.getChatColor("none", ChatColor.AQUA));
+        assertEquals(List.of("config-unknown-value bold=bold", "config-unknown-value none=rot"), notes(reader));
+        String allowed = reader.getWarnings().getFirst().format("{allowed}");
+        assertTrue(allowed.startsWith("black, dark_blue, ") && allowed.endsWith(", yellow, white"), allowed);
+        assertEquals("aqua", reader.getWarnings().getFirst().format("{used}"));
     }
 
     @Test

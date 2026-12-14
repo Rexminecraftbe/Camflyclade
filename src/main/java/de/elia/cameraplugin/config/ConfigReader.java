@@ -1,5 +1,6 @@
 package de.elia.cameraplugin.config;
 
+import org.bukkit.ChatColor;
 import org.bukkit.configuration.Configuration;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -451,17 +452,45 @@ public final class ConfigReader {
         return names;
     }
 
-    /** Reads the name of an enum constant, ignoring case. */
+    /**
+     * Reads the name of an enum constant, ignoring case. The note on a value
+     * that is none of them names them in small letters, the way the file
+     * writes them.
+     */
     public <T extends Enum<T>> T getEnum(String path, Class<T> type, T def) {
-        String value = getString(path, def.name());
+        String value = getString(path, lower(def));
         try {
             return Enum.valueOf(type, value.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException ex) {
             String allowed = String.join(", ",
-                    Arrays.stream(type.getEnumConstants()).map(Enum::name).toList());
-            warnUnknownValue(path, value, allowed, def.name());
+                    Arrays.stream(type.getEnumConstants()).map(ConfigReader::lower).toList());
+            warnUnknownValue(path, value, allowed, lower(def));
             return def;
         }
+    }
+
+    /**
+     * Reads a colour: one of the sixteen colours of the chat, by the name the
+     * game gives it, e.g. {@code yellow} or {@code dark_green}. Capitals and
+     * spaces do not count. Formatting such as bold is no colour and is turned
+     * away with the rest.
+     */
+    public ChatColor getChatColor(String path, ChatColor def) {
+        String raw = getString(path, lower(def));
+        String name = raw.trim().toUpperCase(Locale.ROOT).replace(' ', '_');
+        for (ChatColor color : ChatColor.values()) {
+            if (color.isColor() && color.name().equals(name)) {
+                return color;
+            }
+        }
+        String allowed = String.join(", ",
+                Arrays.stream(ChatColor.values()).filter(ChatColor::isColor).map(ConfigReader::lower).toList());
+        warnUnknownValue(path, raw, allowed, lower(def));
+        return def;
+    }
+
+    private static String lower(Enum<?> constant) {
+        return constant.name().toLowerCase(Locale.ROOT);
     }
 
     // -------------------------------------------------------------------- keys

@@ -127,6 +127,7 @@ public final class NoEffectNotes {
         // Nobody sees the player in camera mode at all.
         whenEvenOff(off("camera-mode.player-visibility"), "camera-mode.invisible");
         when(off("camera-mode.player-visibility"), "camera-mode.glowing-outline");
+        when(off("camera-mode.glowing-outline").or(off("camera-mode.player-visibility")), "camera-mode.outline-color");
         when(off("camera-mode.name-visible"), "camera-mode.name-mode", "camera-mode.name");
 
         // The body.

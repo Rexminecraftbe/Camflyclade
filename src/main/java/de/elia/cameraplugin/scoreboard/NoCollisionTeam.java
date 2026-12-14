@@ -6,6 +6,7 @@ import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.visibility.VisibilityMode;
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
@@ -20,6 +21,8 @@ import java.util.UUID;
  * The teams that keep camera mode out of everybody's way: {@code cam_no_push},
  * in which camera players walk through everybody else and nobody pushes them
  * around, and {@code cam_body}, in which nobody pushes their bodies either.
+ * The colour of {@code cam_no_push} is the colour of the glowing outline of
+ * the camera players, see {@link #outlineColor()}.
  */
 public final class NoCollisionTeam implements PluginPart {
 
@@ -73,7 +76,19 @@ public final class NoCollisionTeam implements PluginPart {
         // CamNameTag. His name tag would stand there a second time.
         team.setOption(Team.Option.NAME_TAG_VISIBILITY,
                 settings.cameraMode().showsName() ? Team.OptionStatus.NEVER : Team.OptionStatus.ALWAYS);
+        team.setColor(outlineColor());
         return team;
+    }
+
+    /**
+     * The colour of the team, which the client gives the glowing outline of
+     * its members: that of {@code camera-mode.outline-color} - as long as
+     * there is an outline. The colour of a team is on the names of its
+     * members as well, in the tab list and in messages of the game, and
+     * without an outline it would only be that.
+     */
+    private ChatColor outlineColor() {
+        return settings.cameraMode().showsOutline() ? settings.cameraMode().outlineColor() : ChatColor.RESET;
     }
 
     /** Deletes both teams with all their entries, if they exist. */
