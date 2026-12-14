@@ -580,6 +580,12 @@ einzutragen.
   die zurück, die gerade zu sehen sind. Ihre Einteilung steht dort unter
   `dividers`, als Nummer und nicht als Zahl der Abschnitte: 0 keine, 1
   sechs, 2 zehn, 3 zwölf, 4 zwanzig - so steht es im Paket.
+* **Den Titel eines Fensters gibt `window_slots` als Text**, ohne Farben,
+  die Namen und Zeilen der Items dagegen als Textbausteine (`item_text`).
+  Seit mineflayer 4.39.1 ist der Titel eine `ChatMessage`, davor war er der
+  Textbaustein aus dem Paket; als JSON stand von der `ChatMessage` nur ihr
+  Innenleben da, in dem `item_text` nichts fand. `npm install` holt
+  mineflayer in der neuesten Fassung, ohne feste Version.
 * **Vier Tests melden den Bot ab und wieder an**: der Akku, der dazwischen
   die Datei des Bots unter `playerdata/stats/` löscht - solange er online
   ist, hält das Plugin sie im Speicher -, der Akku noch einmal für die
