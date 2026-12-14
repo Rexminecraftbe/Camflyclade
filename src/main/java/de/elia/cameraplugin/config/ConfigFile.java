@@ -390,29 +390,49 @@ public final class ConfigFile {
      * reports success while the server quietly runs on default values.
      */
     public void reportConfigWarnings(List<ConfigIssue> warnings, Player initiator) {
-        List<String> texts = new ArrayList<>(warnings.size());
-        for (ConfigIssue warning : warnings) {
-            texts.add(warning.format(messages.configMessage(warning.getMessageKey())));
+        // The command reports success right after this, so the block needs a
+        // headline of its own to not be mistaken for a clean reload.
+        report(warnings, initiator, "config-errors", "config-error-header", "config-error-header-single",
+                "config-error-more");
+    }
+
+    /**
+     * Writes the settings that have no effect, see {@link NoEffectNotes}, into
+     * the console and, after a reload, into the chat of the player who
+     * started it, the way {@link #reportConfigWarnings} does with the values
+     * that did not fit.
+     */
+    public void reportConfigNotes(List<ConfigIssue> notes, Player initiator) {
+        report(notes, initiator, "config-notes", "config-note-header", "config-note-header-single",
+                "config-note-more");
+    }
+
+    /**
+     * The console gets every line; the chat, if its switch {@code toggle} is
+     * on, a headline with the number and at most {@link #MAX_CHAT_WARNINGS}
+     * of them.
+     */
+    private void report(List<ConfigIssue> issues, Player initiator, String toggle, String header,
+                        String headerSingle, String more) {
+        List<String> texts = new ArrayList<>(issues.size());
+        for (ConfigIssue issue : issues) {
+            texts.add(issue.format(messages.configMessage(issue.getMessageKey())));
         }
         for (String text : texts) {
             // The console has no use for colour codes, only for the sentence.
             log.log(Level.WARNING, ChatColor.stripColor(text));
         }
-        if (initiator == null || texts.isEmpty() || !messages.isMessageEnabled("config-errors")) {
+        if (initiator == null || texts.isEmpty() || !messages.isMessageEnabled(toggle)) {
             return;
         }
-        // The command reports success right after this, so the block needs a
-        // headline of its own to not be mistaken for a clean reload.
-        String header = texts.size() == 1
-                ? messages.configMessage("config-error-header-single")
-                : messages.configMessage("config-error-header");
-        initiator.sendMessage(header.replace("{count}", String.valueOf(texts.size())));
+        String headline = texts.size() == 1 ? messages.configMessage(headerSingle) : messages.configMessage(header);
+        initiator.sendMessage(headline.replace("{count}", String.valueOf(texts.size())));
         int shown = Math.min(texts.size(), MAX_CHAT_WARNINGS);
         for (int i = 0; i < shown; i++) {
             initiator.sendMessage(texts.get(i));
         }
         if (texts.size() > shown) {
-            initiator.sendMessage(messages.configMessage("config-error-more")
+            initiator.sendMessage(messages.configMessage(more)
                     .replace("{count}", String.valueOf(texts.size() - shown)));
         }
     }

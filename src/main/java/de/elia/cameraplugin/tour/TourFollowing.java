@@ -303,8 +303,8 @@ final class TourFollowing {
         countWay(data, at, behind, pace);
         // He watches what the guide shows him, even while his own keys do
         // nothing - and through the guide's eyes his client sends no steps:
-        // no time without doing anything, for statistics.afk-seconds.
-        data.noteActive(now, settings.statistics().afkMillis());
+        // no time without doing anything, for afk.seconds.
+        data.noteActive(now, settings.afk().millis());
         updateView(guide, guest, state);
         return null;
     }

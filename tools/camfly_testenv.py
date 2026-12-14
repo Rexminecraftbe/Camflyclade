@@ -6123,19 +6123,20 @@ def statistik_folgen_checks(env, bot):
 
 
 def statistik_afk_checks(env, bot):
-    """statistics.afk-seconds: Zeit, in der jemand im Cam-Modus nichts tut,
-    zaehlt nach so vielen Sekunden nicht mehr mit.
+    """afk.seconds: Zeit, in der jemand im Cam-Modus nichts tut, zaehlt nach
+    so vielen Sekunden nicht mehr mit - auch mit afk.end: false.
 
     Voreingestellt steht 0 da, ohne den Schalter skip-afk-time, den es bis
-    zum siebten Aufraeumen gab - nachgesehen in der Datei, die das Plugin
-    mitbringt. Mit 0 zaehlt jede Sekunde: Steht der Bot 16 Sekunden still,
-    sind es danach um die 16 in "Time in cam mode". Mit afk-seconds: 10
+    zum siebten Aufraeumen gab, und ohne statistics.afk-seconds, das bis zum
+    neunten eine Zeit fuer sich war - nachgesehen in der Datei, die das
+    Plugin mitbringt. Mit 0 zaehlt jede Sekunde: Steht der Bot 16 Sekunden
+    still, sind es danach um die 16 in "Time in cam mode". Mit seconds: 10
     steht er gut 20 Sekunden still:
     Nach 14 und nach 21 Sekunden steht in /cam stats dieselbe Zeit, um die
     10 Sekunden, waehrend "In cam mode now" weiterlaeuft. Fliegt er
     danach ein Stueck, waechst sie wieder. Am Ende zaehlt der Flug ohne das
     Stillstehen nach den 10 Sekunden, in der Zeit und im laengsten Flug.
-    Weniger als 10 Sekunden afk-seconds werden gemeldet und auf 10 gehoben.
+    Weniger als 10 Sekunden werden gemeldet und auf 10 gehoben.
     """
     def sekunden(zeilen, muster):
         for z in zeilen:
@@ -6156,20 +6157,21 @@ def statistik_afk_checks(env, bot):
     zeit_muster = r"Time in cam mode: (.+)$"
     try:
         cam_off(bot)
-        FIND.test("Voreingestellt steht statistics.afk-seconds: 0 da, ohne skip-afk-time",
-                  re.search(r"(?m)^\s*afk-seconds:\s*0\s*$", quelle_config(env)) is not None
-                  and re.search(r"(?m)^\s*skip-afk-time:", quelle_config(env)) is None, "")
+        FIND.test("Voreingestellt steht afk.seconds: 0 da, ohne skip-afk-time und statistics.afk-seconds",
+                  re.search(r"(?m)^afk:\s*\n(?:\s*#.*\n)*\s*seconds:\s*0\s*$", quelle_config(env)) is not None
+                  and re.search(r"(?m)^\s*skip-afk-time:", quelle_config(env)) is None
+                  and re.search(r"(?m)^\s*afk-seconds:", quelle_config(env)) is None, "")
         befehl(bot, "/cam stats reset")
-        if FIND.test("Cam-Modus fuer die Statistik mit afk-seconds: 0 gestartet", cam_on(bot), ""):
+        if FIND.test("Cam-Modus fuer die Statistik mit afk.seconds: 0 gestartet", cam_on(bot), ""):
             time.sleep(16)
             cam_off(bot)
             z = befehl(bot, "/cam stats")
             zeit = sekunden(z, zeit_muster)
-            FIND.test("afk-seconds: 0 - 16 Sekunden Stillstehen zaehlen ganz", 15 <= zeit <= 21, zeige(z))
+            FIND.test("afk.seconds: 0 - 16 Sekunden Stillstehen zaehlen ganz", 15 <= zeit <= 21, zeige(z))
 
-        set_option(env, "afk-seconds", "10", "statistics")
+        set_option(env, "seconds", "10", "afk")
         befehl(bot, "/cam stats reset")
-        if FIND.test("Cam-Modus fuer afk-seconds: 10 gestartet", cam_on(bot), ""):
+        if FIND.test("Cam-Modus fuer afk.seconds: 10 gestartet", cam_on(bot), ""):
             start = time.time()
             bis(start, 14)
             z1 = befehl(bot, "/cam stats")
@@ -6178,7 +6180,7 @@ def statistik_afk_checks(env, bot):
             t1, t2 = sekunden(z1, zeit_muster), sekunden(z2, zeit_muster)
             l1 = sekunden(z1, r"In cam mode now: (.+?)(?: \(|$)")
             l2 = sekunden(z2, r"In cam mode now: (.+?)(?: \(|$)")
-            FIND.test("afk-seconds: 10 - danach ohne etwas zu tun waechst die Zeit nicht mehr - "
+            FIND.test("afk.seconds: 10 - danach ohne etwas zu tun waechst die Zeit nicht mehr - "
                       "\"In cam mode now\" laeuft weiter",
                       9 <= t1 <= 13 and t2 == t1 and l2 >= l1 + 5, f"{zeige(z1)} / {zeige(z2)}")
             for schritt in range(3):
@@ -6186,23 +6188,23 @@ def statistik_afk_checks(env, bot):
                 time.sleep(1.5)
             z3 = befehl(bot, "/cam stats")
             t3 = sekunden(z3, zeit_muster)
-            FIND.test("afk-seconds: wer wieder etwas tut, dessen Zeit zaehlt weiter", t3 >= t2 + 3, zeige(z3))
+            FIND.test("afk.seconds: wer wieder etwas tut, dessen Zeit zaehlt weiter", t3 >= t2 + 3, zeige(z3))
             gesamt = time.time() - start
             cam_off(bot)
             z = befehl(bot, "/cam stats")
             zeit, laengste = sekunden(z, zeit_muster), sekunden(z, r"Longest flight: (.+)$")
-            FIND.test("afk-seconds: am Ende zaehlt der Flug ohne das Stillstehen nach den 10 Sekunden - in der Zeit "
+            FIND.test("afk.seconds: am Ende zaehlt der Flug ohne das Stillstehen nach den 10 Sekunden - in der Zeit "
                       "und im laengsten Flug",
                       12 <= zeit <= gesamt - 8 and laengste == zeit, f"{gesamt:.0f} s / {zeige(z)}")
 
         vorher = len(server_log(env))
-        set_option(env, "afk-seconds", "3", "statistics")
+        set_option(env, "seconds", "3", "afk")
         log = strip_colors(server_log(env)[vorher:])
-        FIND.test("statistics.afk-seconds: weniger als 10 wird gemeldet und auf 10 gehoben",
-                  "statistics.afk-seconds is too small: 3. Using 10" in log, log.strip()[-200:] or "nichts im Log")
+        FIND.test("afk.seconds: weniger als 10 wird gemeldet und auf 10 gehoben",
+                  "afk.seconds is too small: 3. Using 10" in log, log.strip()[-200:] or "nichts im Log")
     finally:
         cam_off(bot)
-        set_option(env, "afk-seconds", "0", "statistics")
+        set_option(env, "seconds", "0", "afk")
 
 
 def alte_absturzdatei_checks(env, bot):
@@ -7123,72 +7125,82 @@ def angriff_checks(env, bot):
 
 
 def afk_checks(env, bot):
-    """afk-end: Der Cam-Modus endet, wenn der Spieler eine Weile nichts tut.
+    """afk.end: Der Cam-Modus endet, wenn der Spieler eine Weile nichts tut.
 
-    Voreingestellt ist es aus - seconds: 0, ohne den Schalter enabled, den es
-    bis zum siebten Aufraeumen gab - und warnt 60 Sekunden vor dem Ende,
-    nachgesehen in der ausgelieferten Datei. Mit seconds: 12 und
-    warning-seconds: 6 steht der
+    Voreingestellt ist es aus - seconds: 0 und end: false, ohne den Abschnitt
+    afk-end, den es bis zum neunten Aufraeumen gab - und warnt 60 Sekunden
+    vor dem Ende, nachgesehen in der ausgelieferten Datei. Mit seconds: 12,
+    end: true und warning-seconds: 6 steht der
     Bot im Cam-Modus still: Nach etwa sechs Sekunden kommt "You are not
     cam mode ends in 6 seconds" mit dem Ton von sounds.end-warning,
     nach zwoelf endet der Cam-Modus mit "inactive for 12 seconds" und
     dem Ton von sounds.end-forced. Mit warning-seconds: 0 endet er ohne
     Warnung. Wer sich bewegt, bleibt: Der Bot fliegt alle paar Sekunden ein
     Stueck und ist nach zwanzig Sekunden noch im Cam-Modus. Weniger als 10
-    Sekunden werden gemeldet und auf 10 gehoben.
+    Sekunden werden gemeldet und auf 10 gehoben. Und eine Warnung mit
+    end: false gibt es nicht: Das sagt das Neuladen in der Konsole.
     """
     try:
         cam_off(bot)
         text = ausgeliefert(env)
-        FIND.test("Voreingestellt steht afk-end.seconds: 0 da, ohne afk-end.enabled",
-                  re.search(r"(?m)^afk-end:\s*\n(?:\s*#.*\n)*\s*seconds:\s*0\s*$", text) is not None
-                  and re.search(r"(?m)^afk-end:\s*\n(?:\s*#.*\n)*\s*enabled:", text) is None, "")
-        FIND.test("Voreingestellt steht afk-end.warning-seconds: 60 da",
+        FIND.test("Voreingestellt steht afk.seconds: 0 und afk.end: false da, ohne afk-end",
+                  re.search(r"(?m)^afk:\s*\n(?:\s*#.*\n)*\s*seconds:\s*0\s*\n(?:\s*#.*\n)*\s*end:\s*false\s*$",
+                            text) is not None
+                  and re.search(r"(?m)^afk-end:", text) is None, "")
+        FIND.test("Voreingestellt steht afk.warning-seconds: 60 da",
                   re.search(r"(?m)^\s*warning-seconds:\s*60\s*$", text) is not None, "")
-        set_options(env, [("seconds", "12", "afk-end"), ("warning-seconds", "6", "afk-end")])
+        set_options(env, [("seconds", "12", "afk"), ("end", "true", "afk"), ("warning-seconds", "6", "afk")])
         seit = toene_marke(bot)
         since = bot.mark()
-        if not FIND.test("Cam-Modus fuer afk-end gestartet", cam_on(bot), ""):
+        if not FIND.test("Cam-Modus fuer afk.end gestartet", cam_on(bot), ""):
             return
         start = time.time() - 1.5
         warnung = bot.expect(r"Inactive: cam mode ends in [56] seconds", since, 12000)
         gewarnt = time.time() - start
-        FIND.test("afk-end.warning-seconds: 6 - sechs Sekunden vor dem Ende der 12 kommt die Warnung",
+        FIND.test("afk.warning-seconds: 6 - sechs Sekunden vor dem Ende der 12 kommt die Warnung",
                   bool(warnung) and 5.0 <= gewarnt <= 8.5, f"nach {gewarnt:.1f} s")
-        FIND.test("afk-end: die Warnung mit dem Ton von sounds.end-warning",
+        FIND.test("afk.end: die Warnung mit dem Ton von sounds.end-warning",
                   ton_da(bot, seit, "item.lodestone_compass.lock"), "")
         ende = bot.expect(r"inactive for 12 seconds", since, 12000)
         dauer = time.time() - start
-        FIND.test("afk-end: nach 12 Sekunden ohne Bewegung endet der Cam-Modus",
+        FIND.test("afk.end: nach 12 Sekunden ohne Bewegung endet der Cam-Modus",
                   bool(ende) and 10.0 <= dauer <= 16.0, f"nach {dauer:.1f} s")
-        FIND.test("afk-end: mit dem Ton von sounds.end-forced", ton_da(bot, seit, "block.respawn_anchor.deplete"), "")
+        FIND.test("afk.end: mit dem Ton von sounds.end-forced", ton_da(bot, seit, "block.respawn_anchor.deplete"), "")
 
-        set_option(env, "warning-seconds", "0", "afk-end")
+        set_option(env, "warning-seconds", "0", "afk")
         since = bot.mark()
-        if FIND.test("Cam-Modus fuer afk-end ohne Warnung gestartet", cam_on(bot), ""):
+        if FIND.test("Cam-Modus fuer afk.end ohne Warnung gestartet", cam_on(bot), ""):
             ende = bot.expect(r"inactive for 12 seconds", since, 16000)
             z = zeilen_seit(bot, since)
-            FIND.test("afk-end.warning-seconds: 0 - der Cam-Modus endet ohne Warnung",
+            FIND.test("afk.warning-seconds: 0 - der Cam-Modus endet ohne Warnung",
                       bool(ende) and not gesagt(z, r"Inactive: cam mode ends"), zeige(z[-3:]))
 
-        if FIND.test("Cam-Modus fuer afk-end mit Bewegung gestartet", cam_on(bot), ""):
+        if FIND.test("Cam-Modus fuer afk.end mit Bewegung gestartet", cam_on(bot), ""):
             since = bot.mark()
             for schritt in range(7):
                 bot.call("fly", wait=30, dy=0.5 if schritt % 2 == 0 else -0.5, timeout=5000)
                 time.sleep(2.5)
             z = zeilen_seit(bot, since)
-            FIND.test("afk-end: wer sich bewegt, bleibt im Cam-Modus",
+            FIND.test("afk.end: wer sich bewegt, bleibt im Cam-Modus",
                       spielmodus_ist(bot, "adventure") and not gesagt(z, r"inactive for"), zeige(z[-3:]))
             cam_off(bot)
 
         vorher = len(server_log(env))
-        set_option(env, "seconds", "3", "afk-end")
+        set_option(env, "seconds", "3", "afk")
         log = strip_colors(server_log(env)[vorher:])
-        FIND.test("afk-end.seconds: weniger als 10 wird gemeldet und auf 10 gehoben",
-                  "afk-end.seconds is too small: 3. Using 10" in log, log.strip()[-200:] or "nichts im Log")
+        FIND.test("afk.seconds: weniger als 10 wird gemeldet und auf 10 gehoben",
+                  "afk.seconds is too small: 3. Using 10" in log, log.strip()[-200:] or "nichts im Log")
+
+        # Eine Warnung, wo nichts endet: Das Neuladen sagt, dass sie nichts tut.
+        vorher = len(server_log(env))
+        set_options(env, [("seconds", "12", "afk"), ("end", "false", "afk"), ("warning-seconds", "6", "afk")])
+        log = strip_colors(server_log(env)[vorher:])
+        FIND.test("afk.warning-seconds mit afk.end: false - das Neuladen sagt, dass sie nichts tut",
+                  "afk.warning-seconds: 6 has no effect with afk.end: false." in log,
+                  log.strip()[-300:] or "nichts im Log")
     finally:
         cam_off(bot)
-        set_options(env, [("seconds", "0", "afk-end"), ("warning-seconds", "60", "afk-end")])
+        set_options(env, [("seconds", "0", "afk"), ("end", "false", "afk"), ("warning-seconds", "60", "afk")])
 
 
 def startverzoegerung_checks(env, bot):
@@ -14400,7 +14412,7 @@ def konfig_ergaenzen_checks(env, bot):
     config_vorher = config.read_text(encoding="utf-8")
     sprache_vorher = sprache.read_text(encoding="utf-8")
     mitgeliefert = quelle_config(env)
-    afk_abschnitt = r"(?m)^# Der Cam-Modus endet, wenn der Spieler eine Weile[^\n]*\n(?:#[^\n]*\n)*afk-end:\n(?:  [^\n]*\n)+"
+    afk_abschnitt = r"(?m)^# AFK im Cam-Modus: [^\n]*\n(?:#[^\n]*\n)*afk:\n(?:  [^\n]*\n)+"
 
     def wie_mitgeliefert(text):
         """Die Teile, die fehlen werden, so, wie die mitgelieferte sie hat:
@@ -14428,7 +14440,7 @@ def konfig_ergaenzen_checks(env, bot):
         FIND.test("Testdatei: drei Stellen entfernt, zwei eigene Aenderungen",
                   "# mein eigener Kommentar" in eigen and (n1, n2, n3, n4) == (1, 1, 1, 1), f"{n1} {n2} {n3} {n4}")
         config.write_text(gekuerzt, encoding="utf-8")
-        text_vorher = re.search(r"(?m)^  # \{time\} is afk-end\.seconds\.\n  afk-ended: .*\n", sprache_vorher)
+        text_vorher = re.search(r"(?m)^  # \{time\} is afk\.seconds\.\n  afk-ended: .*\n", sprache_vorher)
         sprache.write_text(sprache_vorher.replace(text_vorher.group(0), "", 1) if text_vorher else sprache_vorher,
                            encoding="utf-8")
 
@@ -14439,7 +14451,7 @@ def konfig_ergaenzen_checks(env, bot):
                   "" if nachher == wie_mitgeliefert(eigen) else diff_kurz(wie_mitgeliefert(eigen), nachher))
         FIND.test("config.yml: die Konsole nennt sie, den ganzen Abschnitt als einen",
                   "config.yml lacked 3 entries, now added with their default values: "
-                  "camera-mode.max-distance, camera-mode.glowing-outline, afk-end." in log,
+                  "camera-mode.max-distance, camera-mode.glowing-outline, afk." in log,
                   log.strip()[-400:])
         FIND.test("config.yml: die Datei davor liegt als config.yml.bak daneben",
                   config_bak.is_file() and config_bak.read_text(encoding="utf-8") == gekuerzt, "")

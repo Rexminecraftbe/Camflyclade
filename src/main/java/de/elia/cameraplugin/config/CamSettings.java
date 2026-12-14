@@ -1,5 +1,6 @@
 package de.elia.cameraplugin.config;
 
+import de.elia.cameraplugin.afk.AfkSettings;
 import de.elia.cameraplugin.area.CamAreaRules;
 import de.elia.cameraplugin.battery.BatterySettings;
 import de.elia.cameraplugin.bedrock.BedrockSettings;
@@ -57,14 +58,6 @@ public final class CamSettings {
 
     /** The brightest light level there is, {@code night-vision.light-level} going up to it. */
     private static final int MAX_LIGHT_LEVEL = 15;
-
-    /**
-     * The shortest time {@code afk-end.seconds} and
-     * {@code statistics.afk-seconds} accept, short of 0 for off. Anything
-     * shorter would take camera mode off a player who only stops to look at
-     * something for a moment.
-     */
-    public static final int MIN_AFK_SECONDS = 10;
 
     /**
      * The longest wait {@code start-delay.seconds} accepts. Longer than a
@@ -129,37 +122,6 @@ public final class CamSettings {
      * could not change still has it there, and is read as it was written.
      */
     public static final String OLD_REMEMBER_FLIGHT_SPEED = "player-settings.flight-speed";
-
-    /** How many seconds before {@code afk-end} ends camera mode the warning comes. */
-    public static final String AFK_WARNING = "afk-end.warning-seconds";
-
-    /**
-     * What {@link #AFK_WARNING} was before: the warning after so much of
-     * {@code afk-end.seconds}, in percent, where the warning before the end of
-     * a time limit counts in seconds. The update of the file turns it into
-     * seconds; only a file it could not change still has it, and is read as
-     * it was written.
-     */
-    public static final String OLD_AFK_WARNING = "afk-end.warning-percent";
-
-    /** What {@link #OLD_AFK_WARNING} said without a value of its own. */
-    public static final int OLD_AFK_WARNING_DEFAULT = 80;
-
-    /**
-     * How long {@code afk-end} waited out of the box while it had its switch,
-     * which a file switched on without seconds of its own has.
-     */
-    public static final int AFK_END_DEFAULT = 300;
-
-    /** After how many seconds without doing anything camera mode ends, 0 for never. */
-    public static final String AFK_END_SECONDS = "afk-end.seconds";
-
-    /**
-     * The switch of {@code afk-end}, until {@code seconds: 0} said the same.
-     * The update of the file takes it out; only a file it could not change
-     * still has it, and is read as it was written.
-     */
-    public static final String OLD_AFK_END_SWITCH = "afk-end.enabled";
 
     /**
      * The {@code config-version} of the sixth tidying up, from which on two
@@ -240,7 +202,8 @@ public final class CamSettings {
             StartCostSettings.OLD_SWITCH,
             FOLLOW_SECTION + "." + FollowSettings.OLD_SWING_SWITCH, FOLLOW_SECTION + "." + FollowSettings.OLD_FROST_SWITCH,
             // The fifth tidying up: renamed and merged, still read in a file the update could not change.
-            CamFireGuard.OLD_SWITCH, OLD_REMEMBER_FLIGHT_SPEED, OLD_AFK_WARNING, ActionBarSettings.OLD_ON_DURATION,
+            CamFireGuard.OLD_SWITCH, OLD_REMEMBER_FLIGHT_SPEED, AfkSettings.OLD_WARNING_PERCENT,
+            ActionBarSettings.OLD_ON_DURATION,
             // The old names of keys that were moved or renamed, read as long as the new ones are missing.
             TimeLimitSettings.OLDER_COOLDOWN_SWITCH, "time-limit.cooldown-seconds", "time-limit.show-bossbar-cooldown",
             "camera-mode.player_visibility_mode",
@@ -274,8 +237,11 @@ public final class CamSettings {
         // The seventh tidying up: switches for which a value of 0 says the same, the item on the head of
         // the leader that goes with his effects, and the one option of a spot under its old name - still
         // read in a file the update could not change.
-        keys.addAll(List.of(OLD_AFK_END_SWITCH, StatsSettings.OLD_SWITCH,
+        keys.addAll(List.of(AfkSettings.OLD_END_SWITCH, AfkSettings.OLD_STATISTICS_SWITCH,
                 FOLLOW_SECTION + "." + FollowSettings.OLD_HEAD_SWITCH, SpotSettings.OLD_MOVE));
+        // The ninth tidying up: the two times of before for AFK players, the end and the statistics,
+        // still read in a file the update could not change.
+        keys.addAll(List.of(AfkSettings.OLD_END_SECTION, AfkSettings.OLD_STATISTICS_SECONDS));
         return Set.copyOf(keys);
     }
 
@@ -319,10 +285,8 @@ public final class CamSettings {
     /** Who may use {@code /cam list}, {@code cam-list.access}. */
     private ListAccess camListAccess;
 
-    /** After how long without moving camera mode ends, in seconds, 0 for never, {@code afk-end.seconds}. */
-    private int afkEndSeconds;
-    /** How many seconds before the end of that while the warning comes, 0 for none, {@code afk-end.warning-seconds}. */
-    private int afkWarningSeconds;
+    /** The section {@code afk}, see {@link #afk()}. */
+    private AfkSettings afk;
 
     /** Whether {@code /cam back} takes the camera back to its body, {@code back-command.enabled}. */
     private boolean backCommandEnabled;
@@ -483,8 +447,7 @@ public final class CamSettings {
         nightVisionPlayerChoice = SettingValues.menuFeature(config, "night-vision.player-choice");
         sounds = new SoundSettings(config, messages);
         camListAccess = SettingValues.access(config, CAM_LIST_ACCESS);
-        afkEndSeconds = readAfkEnd(config);
-        afkWarningSeconds = readAfkWarning(config, afkEndSeconds);
+        afk = new AfkSettings(config);
         backCommandEnabled = SettingValues.menuFeature(config, "back-command.enabled");
         spots = new SpotSettings(config);
         follow = new FollowSettings(config, camTimeEnabled, camWeatherEnabled);
@@ -708,72 +671,11 @@ public final class CamSettings {
         return camListAccess;
     }
 
-    // ------------------------------------------------------------------ afk-end
+    // ---------------------------------------------------------------------- afk
 
-    /** Whether camera mode ends after a while without doing anything: {@code afk-end.seconds} more than 0. */
-    public boolean isAfkEndEnabled() {
-        return afkEndSeconds > 0;
-    }
-
-    public int getAfkEndSeconds() {
-        return afkEndSeconds;
-    }
-
-    /**
-     * Reads {@code afk-end.seconds}: 0 for never, otherwise at least
-     * {@link #MIN_AFK_SECONDS}. A file the update could not change is read as
-     * it was written: with its switch {@code enabled} as that says - on
-     * without seconds of its own after {@link #AFK_END_DEFAULT} -, without
-     * one off in a file from before {@link #SLIMMER}.
-     */
-    private static int readAfkEnd(ConfigReader config) {
-        if (!oldSwitchOn(config, SLIMMER, OLD_AFK_END_SWITCH)) {
-            return 0;
-        }
-        if (config.isSet(OLD_AFK_END_SWITCH)) {
-            // Switched on it waited at least the shortest time, and 300 seconds without a number.
-            return config.isSet(AFK_END_SECONDS)
-                    ? config.getInt(AFK_END_SECONDS, AFK_END_DEFAULT, MIN_AFK_SECONDS)
-                    : AFK_END_DEFAULT;
-        }
-        return config.getIntOrOff(AFK_END_SECONDS, 0, MIN_AFK_SECONDS);
-    }
-
-    /** How many seconds before the end of {@code afk-end} the warning comes, 0 for none. */
-    public int getAfkWarningSeconds() {
-        return afkWarningSeconds;
-    }
-
-    /**
-     * Reads {@code afk-end.warning-seconds}: at most a second short of
-     * {@code afk-end.seconds}, so that the warning comes after he stopped
-     * doing anything, not with it. A file that still has the percent of
-     * before is read as it was written.
-     */
-    private static int readAfkWarning(ConfigReader config, int afkSeconds) {
-        if (!config.isSet(AFK_WARNING) && config.isSet(OLD_AFK_WARNING)) {
-            return afkWarningBefore(afkSeconds, config.getInt(OLD_AFK_WARNING, OLD_AFK_WARNING_DEFAULT, 0, 99));
-        }
-        if (afkSeconds == 0) {
-            // Off: nothing to warn before, it is held against the seconds once there are some.
-            return config.getInt(AFK_WARNING, 60, 0);
-        }
-        int most = afkSeconds - 1;
-        return config.getInt(AFK_WARNING, Math.min(60, most), 0, most);
-    }
-
-    /**
-     * The seconds before the end of {@code afk-end} at which the warning came
-     * after {@code percent} of {@code afkSeconds}, as {@code warning-percent}
-     * had it; 0 for none, as 0 percent was.
-     */
-    public static int afkWarningBefore(int afkSeconds, int percent) {
-        if (percent <= 0) {
-            return 0;
-        }
-        int seconds = Math.max(afkSeconds, MIN_AFK_SECONDS);
-        int warnedAfter = (int) ((long) seconds * Math.min(percent, 99) / 100L);
-        return Math.max(1, Math.min(seconds - 1, seconds - warnedAfter));
+    /** The section {@code afk}, as last read. */
+    public AfkSettings afk() {
+        return afk;
     }
 
     // ------------------------------------------------------------- back-command

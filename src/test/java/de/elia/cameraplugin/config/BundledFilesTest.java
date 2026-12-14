@@ -1,5 +1,6 @@
 package de.elia.cameraplugin.config;
 
+import de.elia.cameraplugin.afk.AfkSettings;
 import de.elia.cameraplugin.bedrock.BedrockSettings;
 import de.elia.cameraplugin.cost.StartCostSettings;
 import de.elia.cameraplugin.display.ActionBarSettings;
@@ -180,7 +181,7 @@ class BundledFilesTest {
         assertNull(result.failure());
         // The four switches of the items of the leader were all off, which the one that took their place is
         // anyway. Around them what the fifth tidying up writes anew.
-        assertEquals(List.of("action-bar.on-seconds", "afk-end.warning-seconds", SettingValues.STORAGE,
+        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, SettingValues.STORAGE,
                 ResumeSettings.LOOK, "follow.mirror-hands", "follow.mirror-item-details", "follow.guide-look"),
                 result.added());
         assertTrue(result.removed().containsAll(List.of("crash-protection", "action-bar.off-duration",
@@ -280,7 +281,7 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(List.of("action-bar.on-seconds", "afk-end.warning-seconds", ResumeSettings.LOOK,
+        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, ResumeSettings.LOOK,
                 "follow.mirror-hands", "follow.mirror-item-details", "follow.guide-look"), result.added());
         assertTrue(result.removed().containsAll(List.of("exit-click-guard.seconds", "web-map.bluemap",
                 "web-map.dynmap", "web-map.squaremap", "bedrock.map-icons", "body.mob-target-heads", "menu.ban-shift-step",
@@ -392,6 +393,7 @@ class BundledFilesTest {
         removed.addAll(SIXTH_TIDY_UP_REMOVED);
         removed.addAll(SEVENTH_TIDY_UP_REMOVED);
         removed.addAll(EIGHTH_TIDY_UP_REMOVED);
+        removed.addAll(NINTH_TIDY_UP_REMOVED_PERCENT);
         assertEquals(removed, result.removed());
         assertEquals(renamedSinceThird(), result.renamed());
         // The border of the file out of the box is one that holds: nothing about it changes. What does are
@@ -596,6 +598,7 @@ class BundledFilesTest {
         removed.addAll(SIXTH_TIDY_UP_REMOVED);
         removed.addAll(SEVENTH_TIDY_UP_REMOVED);
         removed.addAll(EIGHTH_TIDY_UP_REMOVED);
+        removed.addAll(NINTH_TIDY_UP_REMOVED_PERCENT);
         assertEquals(removed, result.removed());
         assertEquals(renamedSinceFifth(), result.renamed());
         assertEquals(valuesSinceFourth(), result.values());
@@ -797,8 +800,7 @@ class BundledFilesTest {
     private static final List<String> FIFTH_TIDY_UP_REMOVED = List.of("viewpoints.options.rename",
             "viewpoints.options.icon", "viewpoints.options.share", "body.move-threshold", "follow.mirror-main-hand",
             "follow.mirror-off-hand", "follow.guide-time", "follow.guide-weather", "follow.guide-night-vision",
-            "resume-command.time", "resume-command.weather", "resume-command.night-vision", "action-bar.on-duration",
-            "afk-end.warning-percent");
+            "resume-command.time", "resume-command.weather", "resume-command.night-vision", "action-bar.on-duration");
 
     /** What it moves to another name or place, with the value as it was. */
     private static final Map<String, String> FIFTH_TIDY_UP_RENAMED = Map.of(
@@ -807,10 +809,12 @@ class BundledFilesTest {
 
     /**
      * What it writes in such a file under a new name, in this order: the two
-     * times in seconds, and the one switch each in place of several.
+     * times in seconds, and the one switch each in place of several. The
+     * warning of the AFK end in seconds comes with the section of the ninth
+     * tidying up, which is written whole, see {@link #NINTH_TIDY_UP_ADDED}.
      */
     private static final List<String> FIFTH_TIDY_UP_ADDED = List.of("action-bar.on-seconds",
-            "afk-end.warning-seconds", ResumeSettings.LOOK, "follow.mirror-hands", "follow.guide-look");
+            AfkSettings.SECTION, ResumeSettings.LOOK, "follow.mirror-hands", "follow.guide-look");
 
     /** What the fifth and the seventh tidying up rename in a file from before both. */
     private static Map<String, String> renamedSinceFifth() {
@@ -839,6 +843,7 @@ class BundledFilesTest {
         removed.addAll(SIXTH_TIDY_UP_REMOVED);
         removed.addAll(SEVENTH_TIDY_UP_REMOVED);
         removed.addAll(EIGHTH_TIDY_UP_REMOVED);
+        removed.addAll(NINTH_TIDY_UP_REMOVED_PERCENT);
         assertEquals(removed, result.removed());
         assertEquals(renamedSinceFifth(), result.renamed());
         // The sixth and the seventh tidying up run on it as well.
@@ -949,15 +954,16 @@ class BundledFilesTest {
         YamlConfiguration actual = afterFifthTidyUp("  seconds: 300\n", "  seconds: 12\n",
                 "  warning-percent: 80", "  warning-percent: 50");
 
-        assertEquals(6, actual.getInt(CamSettings.AFK_WARNING));
-        assertFalse(actual.contains(CamSettings.OLD_AFK_WARNING));
+        assertEquals(6, actual.getInt(AfkSettings.WARNING));
+        assertFalse(actual.contains(AfkSettings.OLD_WARNING_PERCENT));
+        assertFalse(actual.contains(AfkSettings.OLD_END_SECTION));
     }
 
     @Test
     void warningOfAfkEndSwitchedOffStaysOff() {
         YamlConfiguration actual = afterFifthTidyUp("  warning-percent: 80", "  warning-percent: 0");
 
-        assertEquals(0, actual.getInt(CamSettings.AFK_WARNING, -1));
+        assertEquals(0, actual.getInt(AfkSettings.WARNING, -1));
     }
 
     @Test
@@ -965,7 +971,7 @@ class BundledFilesTest {
         YamlConfiguration actual = afterFifthTidyUp("  seconds: 300\n", "  seconds: 120\n",
                 "  warning-percent: 80\n", "");
 
-        assertEquals(24, actual.getInt(CamSettings.AFK_WARNING));
+        assertEquals(24, actual.getInt(AfkSettings.WARNING));
     }
 
     @Test
@@ -983,13 +989,13 @@ class BundledFilesTest {
 
     @Test
     void secondsOfTheWarningOfAfkEndFromThePercent() {
-        assertEquals(60, CamSettings.afkWarningBefore(300, 80));
-        assertEquals(6, CamSettings.afkWarningBefore(12, 50));
-        assertEquals(7, CamSettings.afkWarningBefore(13, 50));
-        assertEquals(1, CamSettings.afkWarningBefore(10, 99));
+        assertEquals(60, AfkSettings.warningBefore(300, 80));
+        assertEquals(6, AfkSettings.warningBefore(12, 50));
+        assertEquals(7, AfkSettings.warningBefore(13, 50));
+        assertEquals(1, AfkSettings.warningBefore(10, 99));
         // One percent of less than 100 seconds is no whole second: the warning comes a second after he stopped.
-        assertEquals(29, CamSettings.afkWarningBefore(30, 1));
-        assertEquals(0, CamSettings.afkWarningBefore(300, 0));
+        assertEquals(29, AfkSettings.warningBefore(30, 1));
+        assertEquals(0, AfkSettings.warningBefore(300, 0));
     }
 
     @Test
@@ -1060,11 +1066,15 @@ class BundledFilesTest {
             "cooldown.seconds", List.of("120", "0"),
             "start-delay.seconds", List.of("3", "0"));
 
-    /** What the sixth and the seventh tidying up write in a file from before both. */
+    /**
+     * What the sixth and the later tidyings up write in a file from before all
+     * of them. The seventh wrote 0 seconds for the AFK end and the AFK time of
+     * the statistics, which their switches had off; since the ninth they go,
+     * and the section afk comes in their place, see
+     * {@link #NINTH_TIDY_UP_REMOVED_OFF}.
+     */
     private static Map<String, List<String>> valuesSinceSixth() {
-        Map<String, List<String>> values = new LinkedHashMap<>(SIXTH_TIDY_UP_VALUES);
-        values.putAll(SEVENTH_TIDY_UP_VALUES);
-        return values;
+        return new LinkedHashMap<>(SIXTH_TIDY_UP_VALUES);
     }
 
     /** What the fourth, the sixth and the seventh tidying up write in a file from before all of them. */
@@ -1082,13 +1092,16 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(List.of(), result.added());
+        assertEquals(NINTH_TIDY_UP_ADDED, result.added());
         List<String> removed = new ArrayList<>(SIXTH_TIDY_UP_REMOVED);
         removed.addAll(SEVENTH_TIDY_UP_REMOVED);
         removed.addAll(EIGHTH_TIDY_UP_REMOVED);
+        removed.addAll(NINTH_TIDY_UP_REMOVED_OFF);
         assertEquals(removed, result.removed());
-        // The seventh tidying up runs on it as well.
-        assertEquals(SEVENTH_TIDY_UP_RENAMED, result.renamed());
+        // The seventh and the ninth tidying up run on it as well.
+        Map<String, String> renamed = new LinkedHashMap<>(SEVENTH_TIDY_UP_RENAMED);
+        renamed.put(AfkSettings.OLD_WARNING, AfkSettings.WARNING);
+        assertEquals(renamed, result.renamed());
         assertEquals(valuesSinceSixth(), result.values());
         // Every default of before is the default of now, and the version is the new one.
         YamlConfiguration expected = BuiltIn.yaml(text);
@@ -1295,20 +1308,10 @@ class BundledFilesTest {
 
     /** What the seventh tidying up takes out of a file as the jar had it, in this order. */
     private static final List<String> SEVENTH_TIDY_UP_REMOVED = List.of("camera-mode.warning-cooldown",
-            "follow.invite-all", "cam-ban.enabled",
-            CamSettings.OLD_AFK_END_SWITCH, StatsSettings.OLD_SWITCH, "follow." + FollowSettings.OLD_HEAD_SWITCH);
+            "follow.invite-all", "cam-ban.enabled", "follow." + FollowSettings.OLD_HEAD_SWITCH);
 
     /** What it moves to another place, with the value as it was. */
     private static final Map<String, String> SEVENTH_TIDY_UP_RENAMED = Map.of(SpotSettings.OLD_MOVE, SpotSettings.MOVE);
-
-    /**
-     * What it writes in such a file: the end of AFK players and the AFK time
-     * of the statistics, which their switch had off out of the box, off now
-     * by 0 seconds.
-     */
-    private static final Map<String, List<String>> SEVENTH_TIDY_UP_VALUES = Map.of(
-            CamSettings.AFK_END_SECONDS, List.of("300", "0"),
-            StatsSettings.AFK_SECONDS, List.of("60", "0"));
 
     @Test
     void fileFromBeforeTheSeventhTidyUpSaysWhatTheNewOneSays() {
@@ -1318,12 +1321,15 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(List.of(), result.added());
+        assertEquals(NINTH_TIDY_UP_ADDED, result.added());
         List<String> removed = new ArrayList<>(SEVENTH_TIDY_UP_REMOVED);
         removed.addAll(EIGHTH_TIDY_UP_REMOVED);
+        removed.addAll(NINTH_TIDY_UP_REMOVED_OFF);
         assertEquals(removed, result.removed());
-        assertEquals(SEVENTH_TIDY_UP_RENAMED, result.renamed());
-        assertEquals(SEVENTH_TIDY_UP_VALUES, result.values());
+        Map<String, String> renamed = new LinkedHashMap<>(SEVENTH_TIDY_UP_RENAMED);
+        renamed.put(AfkSettings.OLD_WARNING, AfkSettings.WARNING);
+        assertEquals(renamed, result.renamed());
+        assertEquals(Map.of(), result.values());
         // Every default of before is the default of now, and the version is the new one.
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -1346,8 +1352,9 @@ class BundledFilesTest {
         YamlConfiguration actual = afterSeventhTidyUp("afk-end:\n  enabled: false", "afk-end:\n  enabled: true",
                 "  seconds: 300\n", "  seconds: 120\n");
 
-        assertEquals(120, actual.getInt(CamSettings.AFK_END_SECONDS));
-        assertFalse(actual.contains(CamSettings.OLD_AFK_END_SWITCH));
+        assertEquals(120, actual.getInt(AfkSettings.SECONDS));
+        assertTrue(actual.getBoolean(AfkSettings.END));
+        assertFalse(actual.contains(AfkSettings.OLD_END_SECTION));
     }
 
     @Test
@@ -1355,7 +1362,8 @@ class BundledFilesTest {
         YamlConfiguration actual = afterSeventhTidyUp("afk-end:\n  enabled: false", "afk-end:\n  enabled: true",
                 "  # Nach wie vielen Sekunden ohne etwas zu tun (mindestens 10)\n  seconds: 300\n", "");
 
-        assertEquals(CamSettings.AFK_END_DEFAULT, actual.getInt(CamSettings.AFK_END_SECONDS));
+        assertEquals(AfkSettings.OLD_END_DEFAULT, actual.getInt(AfkSettings.SECONDS));
+        assertTrue(actual.getBoolean(AfkSettings.END));
     }
 
     @Test
@@ -1363,7 +1371,8 @@ class BundledFilesTest {
         YamlConfiguration actual = afterSeventhTidyUp("afk-end:\n  enabled: false", "afk-end:\n  enabled: true",
                 "  seconds: 300\n", "  seconds: 0\n");
 
-        assertEquals(CamSettings.MIN_AFK_SECONDS, actual.getInt(CamSettings.AFK_END_SECONDS));
+        assertEquals(AfkSettings.MIN_SECONDS, actual.getInt(AfkSettings.SECONDS));
+        assertTrue(actual.getBoolean(AfkSettings.END));
     }
 
     @Test
@@ -1371,7 +1380,8 @@ class BundledFilesTest {
         YamlConfiguration actual = afterSeventhTidyUp("afk-end:\n  enabled: false\n", "afk-end:\n",
                 "  seconds: 300\n", "  seconds: 120\n");
 
-        assertEquals(0, actual.getInt(CamSettings.AFK_END_SECONDS, -1));
+        assertEquals(0, actual.getInt(AfkSettings.SECONDS, -1));
+        assertFalse(actual.getBoolean(AfkSettings.END, true));
     }
 
     @Test
@@ -1390,15 +1400,17 @@ class BundledFilesTest {
         YamlConfiguration actual = afterSeventhTidyUp("  skip-afk-time: false", "  skip-afk-time: true",
                 "  afk-seconds: 60", "  afk-seconds: 45");
 
-        assertEquals(45, actual.getInt(StatsSettings.AFK_SECONDS));
-        assertFalse(actual.contains(StatsSettings.OLD_SWITCH));
+        assertEquals(45, actual.getInt(AfkSettings.SECONDS));
+        assertFalse(actual.getBoolean(AfkSettings.END, true));
+        assertFalse(actual.contains(AfkSettings.OLD_STATISTICS_SWITCH));
+        assertFalse(actual.contains(AfkSettings.OLD_STATISTICS_SECONDS));
     }
 
     @Test
     void afkTimeOfTheStatisticsSwitchedOffCountsEverySecond() {
         YamlConfiguration actual = afterSeventhTidyUp("  afk-seconds: 60", "  afk-seconds: 45");
 
-        assertEquals(0, actual.getInt(StatsSettings.AFK_SECONDS, -1));
+        assertEquals(0, actual.getInt(AfkSettings.SECONDS, -1));
     }
 
     @Test
@@ -1519,8 +1531,10 @@ class BundledFilesTest {
 
         assertNull(result.failure());
         assertEquals(List.of(), result.added());
-        assertEquals(EIGHTH_TIDY_UP_REMOVED, result.removed());
-        assertEquals(Map.of(), result.renamed());
+        List<String> removed = new ArrayList<>(EIGHTH_TIDY_UP_REMOVED);
+        removed.addAll(NINTH_TIDY_UP_REMOVED);
+        assertEquals(removed, result.removed());
+        assertEquals(NINTH_TIDY_UP_RENAMED, result.renamed());
         assertEquals(Map.of(), result.values());
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -1538,7 +1552,9 @@ class BundledFilesTest {
     void buttonsOfTheListSwitchedOffGoAsWell() {
         ConfigUpdater.Result result = updated(BEFORE_EIGHTH_TIDY_UP, "  teleport: true", "  teleport: false");
 
-        assertEquals(EIGHTH_TIDY_UP_REMOVED, result.removed());
+        List<String> removed = new ArrayList<>(EIGHTH_TIDY_UP_REMOVED);
+        removed.addAll(NINTH_TIDY_UP_REMOVED);
+        assertEquals(removed, result.removed());
         assertFalse(BuiltIn.yaml(result.text()).contains("cam-list.teleport"));
     }
 
@@ -1622,6 +1638,108 @@ class BundledFilesTest {
         assertEquals("command", actual.getString(MenuSettings.ADMIN_ACCESS));
         assertEquals("all", actual.getString(CamSettings.CAM_LIST_ACCESS));
         assertEquals("all", actual.getString(StatsSettings.VIEW_OTHERS));
+    }
+
+    /**
+     * The config file as the jar had it before the ninth tidying up, with two
+     * times for AFK players: {@code afk-end.seconds}, after which camera mode
+     * ended, and {@code statistics.afk-seconds}, after which time stopped
+     * counting. Both are one now, {@code afk.seconds}, and {@code afk.end}
+     * says whether camera mode ends then.
+     */
+    private static final String BEFORE_NINTH_TIDY_UP = "config-before-ninth-tidy-up.yml";
+
+    /** What the ninth tidying up takes out of a file as the jar had it: the time of the statistics, 0 as the end's. */
+    private static final List<String> NINTH_TIDY_UP_REMOVED = List.of(AfkSettings.OLD_STATISTICS_SECONDS);
+
+    /** What it moves into the new section, with the value as it was. */
+    private static final Map<String, String> NINTH_TIDY_UP_RENAMED = Map.of(
+            AfkSettings.OLD_END_SECONDS, AfkSettings.SECONDS,
+            AfkSettings.OLD_WARNING, AfkSettings.WARNING);
+
+    /**
+     * What it writes in a file from before the seventh tidying up, whose
+     * switches had both times off: the section, whole, with 0 seconds.
+     */
+    private static final List<String> NINTH_TIDY_UP_ADDED = List.of(AfkSettings.SECTION);
+
+    /** What it takes out of such a file: both times, which their switches had off, and the switches. */
+    private static final List<String> NINTH_TIDY_UP_REMOVED_OFF = List.of(AfkSettings.OLD_END_SECONDS,
+            AfkSettings.OLD_STATISTICS_SECONDS, AfkSettings.OLD_END_SWITCH, AfkSettings.OLD_STATISTICS_SWITCH);
+
+    /** The same in a file from before the fifth tidying up, which had the warning in percent. */
+    private static final List<String> NINTH_TIDY_UP_REMOVED_PERCENT = List.of(AfkSettings.OLD_END_SECONDS,
+            AfkSettings.OLD_STATISTICS_SECONDS, AfkSettings.OLD_END_SWITCH, AfkSettings.OLD_WARNING_PERCENT,
+            AfkSettings.OLD_STATISTICS_SWITCH);
+
+    @Test
+    void fileFromBeforeTheNinthTidyUpSaysWhatTheNewOneSays() {
+        String text = BuiltIn.text(BuiltIn.CONFIG);
+
+        ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_NINTH_TIDY_UP), text,
+                CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
+
+        assertNull(result.failure());
+        assertEquals(List.of(), result.added());
+        assertEquals(NINTH_TIDY_UP_REMOVED, result.removed());
+        assertEquals(NINTH_TIDY_UP_RENAMED, result.renamed());
+        assertEquals(Map.of(), result.values());
+        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+        assertEquals(expected.getKeys(true), actual.getKeys(true));
+        for (String path : expected.getKeys(true)) {
+            if (!expected.isConfigurationSection(path)) {
+                assertEquals(expected.get(path), actual.get(path), path);
+            }
+        }
+        // The section comes with its comments; the comments elsewhere that named the old keys stay as they were.
+        String section = text.substring(text.indexOf("\nafk:\n"), text.indexOf("  warning-seconds: 60\n"));
+        assertTrue(result.text().contains(section), "the section is not there with its comments");
+        assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
+                .changed());
+    }
+
+    @Test
+    void endOfAfkPlayersIsTheTimeAndEndsCamMode() {
+        YamlConfiguration actual = BuiltIn.yaml(updated(BEFORE_NINTH_TIDY_UP,
+                "  afk-seconds: 0", "  afk-seconds: 45",
+                "sonst mindestens 10)\n  seconds: 0\n", "sonst mindestens 10)\n  seconds: 300\n",
+                "  warning-seconds: 60\n\n# Wartezeit", "  warning-seconds: 30\n\n# Wartezeit").text());
+
+        assertEquals(300, actual.getInt(AfkSettings.SECONDS));
+        assertTrue(actual.getBoolean(AfkSettings.END));
+        assertEquals(30, actual.getInt(AfkSettings.WARNING));
+        assertFalse(actual.contains(AfkSettings.OLD_END_SECTION));
+        assertFalse(actual.contains(AfkSettings.OLD_STATISTICS_SECONDS));
+    }
+
+    @Test
+    void afkTimeOfTheStatisticsAloneStaysWithoutAnEnd() {
+        ConfigUpdater.Result result = updated(BEFORE_NINTH_TIDY_UP, "  afk-seconds: 0", "  afk-seconds: 45");
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+
+        assertEquals(45, actual.getInt(AfkSettings.SECONDS));
+        assertFalse(actual.getBoolean(AfkSettings.END, true));
+        assertEquals(60, actual.getInt(AfkSettings.WARNING));
+        assertEquals(AfkSettings.SECONDS, result.renamed().get(AfkSettings.OLD_STATISTICS_SECONDS));
+        assertTrue(result.removed().contains(AfkSettings.OLD_END_SECONDS), result.removed().toString());
+        assertFalse(actual.contains(AfkSettings.OLD_END_SECTION));
+    }
+
+    @Test
+    void fileWithTheNewSectionLosesTheOldKeysOnly() {
+        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String own = text.replace("sonst mindestens 10)\n  seconds: 0\n", "sonst mindestens 10)\n  seconds: 120\n")
+                .replace("afk:\n", "afk-end:\n  seconds: 300\nafk:\n");
+
+        ConfigUpdater.Result result = ConfigUpdater.update(own, text, CamSettings.UNLISTED_KEYS,
+                ConfigMigrations.CONFIG);
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+
+        assertNull(result.failure());
+        assertEquals(List.of(AfkSettings.OLD_END_SECONDS), result.removed());
+        assertEquals(120, actual.getInt(AfkSettings.SECONDS));
+        assertFalse(actual.contains(AfkSettings.OLD_END_SECTION));
     }
 
     @Test

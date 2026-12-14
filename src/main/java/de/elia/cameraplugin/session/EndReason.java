@@ -25,7 +25,7 @@ public enum EndReason {
     STOP(Kind.FORCED),
     /** He, or everybody, was banned from camera mode with {@code /cam ban}. */
     BAN(Kind.FORCED),
-    /** The camera stood still for too long, {@code afk-end}. */
+    /** The camera stood still for too long, {@code afk.end}. */
     AFK(Kind.FORCED),
     /** The radio signal of {@code max-distance-mode: signal} was lost, with {@code signal.lost: end}. */
     SIGNAL(Kind.FORCED),

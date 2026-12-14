@@ -24,7 +24,7 @@ messages:
   # it, the bars of {bars} instead. {quality} says it in a word (signal-quality-excellent to signal-quality-none),
   # {bars} are four bars, as many of them lit as the signal is strong, {percent} how strong it is.
   actionbar-signal: " &7| {icon} &7Signal: {quality}"
-  # {time} is afk-end.seconds.
+  # {time} is afk.seconds.
   afk-ended: "&cCam mode ended: inactive for {time}."
   # How {area} names a world of cam-area.forbidden-worlds, {world} being its name.
   area-world: "the world {world}"
@@ -177,6 +177,14 @@ messages:
   config-expected-text: "&cWrong value for {path}: '{value}'. Expected text. Using {used} instead."
   config-expected-whole-number: "&cWrong value for {path}: '{value}'. Expected a whole number. Using {used} instead."
   config-menu-off: "&c{path}: {value} needs /cam menu, which {other} switches off. Using {used} instead."
+  # A setting the file changes that does nothing, because another setting switches off what it belongs to, e.g.
+  # afk.warning-seconds with afk.end: false. Nothing is replaced, the file stays as it is. {settings} names the
+  # setting with its value (in -many several of them), {causes} the setting or settings that switch it off.
+  config-no-effect: "&e{settings} has no effect with {causes}."
+  config-no-effect-many: "&e{settings} have no effect with {causes}."
+  config-note-header: "&e{count} things in the configuration have no effect:"
+  config-note-header-single: "&eOne thing in the configuration has no effect:"
+  config-note-more: "&e... and {count} more. All of them are in the server console."
   config-out-of-range: "&cValue for {path} is out of range: {value}. Using {used} instead."
   config-syntax-extra-colon: 'there is one ":" too many here, or the value belongs in quotes'
   config-syntax-indentation: "the indentation here does not match the lines above"
@@ -230,7 +238,7 @@ messages:
   distance-from-body: "your body"
   distance-from-portal: "the portal"
   distance-limit: "&cYou can't go further than {distance} blocks from {from}."
-  # {time} is the time left; end-warning-afk comes afk-end.warning-seconds before the end.
+  # {time} is the time left; end-warning-afk comes afk.warning-seconds before the end.
   end-warning-afk: "&eInactive: cam mode ends in {time}"
   end-warning-battery: "&eBattery almost empty: {time} left"
   end-warning-time-limit: "&eCam mode ends in {time}"
@@ -1092,7 +1100,7 @@ messages:
   # signal.lost-seconds -, and the number would be about the same for all.
   stats-farthest: "&7Farthest from the body: &f{distance} blocks"
   # While he is in cam mode: how long the flight has been going on ({time}). The numbers under it count it already,
-  # as they will once it ends - in the menu they grow by the second. With statistics.afk-seconds, {time} is all of
+  # as they will once it ends - in the menu they grow by the second. With afk.seconds, {time} is all of
   # it, and the time in the numbers stands still while he does nothing.
   stats-flying: "&aIn cam mode now: &f{time}"
   # In its place while the flight is shorter than statistics.min-seconds ({min}): ended now, it would not count, and
@@ -1124,7 +1132,7 @@ messages:
   # Between the groups of three digits in the numbers of /cam stats - the flights and the blocks -, so that 1234567
   # reads as 1,234,567: e.g. "." for 1.234.567, " " for 1 234 567, "" for none. The times are written as they are.
   stats-thousands-separator: ","
-  # How long he has been in cam mode over all flights. With statistics.afk-seconds, time in which he did nothing is
+  # How long he has been in cam mode over all flights. With afk.seconds, time in which he did nothing is
   # left out after that many seconds - here, in stats-average and in stats-longest.
   stats-total-time: "&7Time in cam mode: &f{time}"
   stats-unknown-player: "&cUnknown player: {player}"
@@ -1717,6 +1725,9 @@ message-settings:
   cant-fly-in-powder-snow: actionbar
   cant-fly-in-water: actionbar
   config-errors: true
+  # The notes on settings that have no effect (config-no-effect), in the chat of who reloaded. In the console they
+  # always stand.
+  config-notes: true
   # The notes when config.yml or lang/en.yml was completed or a setting in it renamed (config-updated and
   # those after it), in the chat of who reloaded. In the console they always stand.
   config-updated: true

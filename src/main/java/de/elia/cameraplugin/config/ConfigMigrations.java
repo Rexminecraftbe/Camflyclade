@@ -1,5 +1,6 @@
 package de.elia.cameraplugin.config;
 
+import de.elia.cameraplugin.afk.AfkSettings;
 import de.elia.cameraplugin.area.AreaRuleLevel;
 import de.elia.cameraplugin.area.CamAreaRules;
 import de.elia.cameraplugin.bedrock.BedrockSettings;
@@ -99,7 +100,8 @@ final class ConfigMigrations {
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::leaner),
             new ConfigUpdater.Migration(CamSettings.SLIMMER, ConfigMigrations::slimmerValues),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::slimmer),
-            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::eachItsOwnWay));
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::eachItsOwnWay),
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::oneAfkTime));
     }
 
     /**
@@ -371,19 +373,9 @@ final class ConfigMigrations {
             }
         }
         file.remove(ActionBarSettings.OLD_ON_DURATION);
-        // The warning of afk-end in seconds before the end, like that of
-        // end-warning, where it was a percent of afk-end.seconds. A file with
-        // afk-end.seconds but without the percent warned at 80 percent - one
-        // with 0 seconds has it off since the seventh tidying up, see
-        // slimmer, and gets the default.
-        boolean afkOn = file.has(AFK_SECONDS) && !atMostZero(file.value(AFK_SECONDS));
-        if ((file.has(CamSettings.OLD_AFK_WARNING) || afkOn) && !file.has(CamSettings.AFK_WARNING)) {
-            int seconds = wholeNumber(file.value(AFK_SECONDS), CamSettings.AFK_END_DEFAULT);
-            int percent = wholeNumber(file.value(CamSettings.OLD_AFK_WARNING), CamSettings.OLD_AFK_WARNING_DEFAULT);
-            setOrAdd(file, CamSettings.AFK_WARNING,
-                    String.valueOf(CamSettings.afkWarningBefore(seconds, Math.max(0, percent))));
-        }
-        file.remove(CamSettings.OLD_AFK_WARNING);
+        // The warning of afk-end in seconds before the end, where it was a
+        // percent: since the ninth tidying up both times of AFK players are
+        // one section, which takes the percent along, see oneAfkTime.
     }
 
     /**
@@ -462,20 +454,13 @@ final class ConfigMigrations {
 
     /**
      * What means something else since the seventh tidying up, for a file from
-     * before it, {@link CamSettings#SLIMMER}. A file without the switch of
-     * {@code afk-end} or of the AFK time of {@code statistics} had it off, as
-     * the switch was out of the box - since the switch is gone its value
-     * alone says it, and says off with 0. And 0 hearts or durability points
+     * before it, {@link CamSettings#SLIMMER}: 0 hearts or durability points
      * a hit in the way "custom" took nothing, which the way {@code false}
-     * says - 0 is no longer allowed there.
+     * says - 0 is no longer allowed there. A file without the switch of
+     * {@code afk-end} or of the AFK time of {@code statistics} had it off as
+     * well, which the ninth tidying up takes along, see oneAfkTime.
      */
     private static void slimmerValues(ConfigUpdater file) {
-        if (!file.has(CamSettings.OLD_AFK_END_SWITCH)) {
-            setOrAdd(file, AFK_SECONDS, "0");
-        }
-        if (!file.has(StatsSettings.OLD_SWITCH)) {
-            setOrAdd(file, StatsSettings.AFK_SECONDS, "0");
-        }
         nothingInsteadOfZero(file, MirrorDamageSettings.HEARTS, "mirror-damage.damage-mode", "0.5");
         nothingInsteadOfZero(file, MirrorDamageSettings.ARMOR_DAMAGE, "mirror-damage.damage-armor-mode",
                 String.valueOf(MirrorDamageSettings.MIN_CUSTOM_ARMOR_DAMAGE));
@@ -492,11 +477,9 @@ final class ConfigMigrations {
         for (String gone : FIXED_IN_SEVENTH) {
             file.remove(gone);
         }
-        // The end of AFK players off is 0 seconds of it. On, it keeps its
-        // seconds, or gets the ones it had without them.
-        zeroForOff(file, CamSettings.OLD_AFK_END_SWITCH, AFK_SECONDS, CamSettings.AFK_END_DEFAULT);
-        // AFK time that counts in the statistics is 0 seconds before it is left out.
-        zeroForOff(file, StatsSettings.OLD_SWITCH, StatsSettings.AFK_SECONDS, StatsSettings.OLD_AFK_SECONDS_DEFAULT);
+        // The switches of the end of AFK players and of their time in the
+        // statistics: since the ninth tidying up both are one section, which
+        // takes them along, see oneAfkTime.
         // The item on the leader's head goes with his effects: on only where
         // both were, as nothing is shown that was off.
         fold(file, CamSettings.FOLLOW_SECTION + "." + FollowSettings.OLD_HEAD_SWITCH, MIRROR_EFFECTS);
@@ -542,25 +525,111 @@ final class ConfigMigrations {
         file.renameValue(StatsSettings.VIEW_OTHERS, value -> SettingValues.OLD_ACCESS_VALUES.get(lower(value)));
     }
 
-    private static String lower(String value) {
-        return value.toLowerCase(Locale.ROOT);
+    /**
+     * The ninth tidying up: one time after which a camera player is AFK,
+     * where there were two - {@code afk-end.seconds}, after which camera mode
+     * ended, and {@code statistics.afk-seconds}, after which his time stopped
+     * counting. Both go into the section {@code afk}, as
+     * {@link AfkSettings#merged} puts them together: did camera mode end, its
+     * time with {@code end: true}, otherwise the one of the statistics.
+     *
+     * <p>Takes along what came before: the switches of both, which the
+     * seventh tidying up took out - off, a time is 0; on, it keeps its
+     * seconds, or gets the ones it had without them; without one in a file
+     * from before {@link CamSettings#SLIMMER} it was off -, and the warning
+     * in percent of before the fifth.</p>
+     */
+    private static void oneAfkTime(ConfigUpdater file) {
+        boolean statistics = file.has(AfkSettings.OLD_STATISTICS_SECONDS) || file.has(AfkSettings.OLD_STATISTICS_SWITCH);
+        if (!file.has(AfkSettings.OLD_END_SECTION) && !statistics) {
+            return;
+        }
+        if (file.has(AfkSettings.SECTION)) {
+            // The file has the new section already: the old keys only go.
+            for (String old : OLD_AFK_KEYS) {
+                file.remove(old);
+            }
+            return;
+        }
+        boolean older = file.fileVersion() < CamSettings.SLIMMER;
+        int end = oldAfkSeconds(file, AfkSettings.OLD_END_SWITCH, AfkSettings.OLD_END_SECONDS,
+                AfkSettings.OLD_END_DEFAULT, older);
+        int counted = oldAfkSeconds(file, AfkSettings.OLD_STATISTICS_SWITCH, AfkSettings.OLD_STATISTICS_SECONDS,
+                AfkSettings.OLD_STATISTICS_DEFAULT, older);
+        // The warning in seconds before the end, where it was a percent of
+        // afk-end.seconds before the fifth tidying up. A file of then with
+        // seconds but without the percent warned at 80 percent.
+        Integer warning = null;
+        boolean endSeconds = file.has(AfkSettings.OLD_END_SECONDS)
+                && !atMostZero(file.value(AfkSettings.OLD_END_SECONDS));
+        if ((file.has(AfkSettings.OLD_WARNING_PERCENT) || endSeconds) && !file.has(AfkSettings.OLD_WARNING)) {
+            int seconds = wholeNumber(file.value(AfkSettings.OLD_END_SECONDS), AfkSettings.OLD_END_DEFAULT);
+            int percent = wholeNumber(file.value(AfkSettings.OLD_WARNING_PERCENT),
+                    AfkSettings.OLD_WARNING_PERCENT_DEFAULT);
+            warning = AfkSettings.warningBefore(seconds, Math.max(0, percent));
+        }
+        if (end > 0) {
+            // Written first: the section comes with it, and the times move into it.
+            file.add(AfkSettings.END, "true");
+            carry(file, AfkSettings.OLD_END_SECONDS, AfkSettings.SECONDS, end);
+            file.remove(AfkSettings.OLD_STATISTICS_SECONDS);
+        } else {
+            carry(file, counted > 0 || !file.has(AfkSettings.OLD_END_SECONDS) ? AfkSettings.OLD_STATISTICS_SECONDS
+                    : AfkSettings.OLD_END_SECONDS, AfkSettings.SECONDS, counted);
+            file.remove(AfkSettings.OLD_END_SECONDS);
+            file.remove(AfkSettings.OLD_STATISTICS_SECONDS);
+        }
+        if (warning != null) {
+            setOrAdd(file, AfkSettings.WARNING, String.valueOf(warning));
+        } else {
+            file.move(AfkSettings.OLD_WARNING, AfkSettings.WARNING);
+        }
+        for (String old : OLD_AFK_KEYS) {
+            file.remove(old);
+        }
     }
 
     /**
-     * Takes a switch out whose off says a number of 0 now: off, the number is
-     * 0; on, it keeps its number, gets {@code otherwise} without one, and the
-     * least that was allowed where it was 0 or less.
+     * One of the two times of AFK players of before the ninth tidying up, as
+     * the reader of then had it: 0 for off. With its switch of before the
+     * seventh as that says - on, the seconds it has, the least allowed for 0
+     * or less, {@code otherwise} without any -, without one off in a file from
+     * before {@link CamSettings#SLIMMER}.
      */
-    private static void zeroForOff(ConfigUpdater file, String oldSwitch, String seconds, int otherwise) {
-        String on = file.value(oldSwitch);
-        if (isFalse(on)) {
-            setOrAdd(file, seconds, "0");
-        } else if (isTrue(on) && !file.has(seconds)) {
-            file.add(seconds, String.valueOf(otherwise));
-        } else if (isTrue(on) && atMostZero(file.value(seconds))) {
-            setOrAdd(file, seconds, String.valueOf(CamSettings.MIN_AFK_SECONDS));
+    private static int oldAfkSeconds(ConfigUpdater file, String oldSwitch, String seconds, int otherwise,
+                                     boolean older) {
+        if (file.has(oldSwitch)) {
+            if (!isTrue(file.value(oldSwitch))) {
+                return 0;
+            }
+            if (!file.has(seconds)) {
+                return otherwise;
+            }
+            return atMostZero(file.value(seconds)) ? AfkSettings.MIN_SECONDS
+                    : wholeNumber(file.value(seconds), otherwise);
         }
-        file.remove(oldSwitch);
+        if (older) {
+            return 0;
+        }
+        return Math.max(0, wholeNumber(file.value(seconds), 0));
+    }
+
+    /**
+     * Brings a number to its new place: with the key, its comment from the
+     * built-in file and its value as it stands, where that is the number -
+     * written anew where it is another or the file lacks the key.
+     */
+    private static void carry(ConfigUpdater file, String path, String newPath, int value) {
+        if (file.has(path) && wholeNumber(file.value(path), value - 1) == value) {
+            file.move(path, newPath);
+        } else {
+            setOrAdd(file, newPath, String.valueOf(value));
+            file.remove(path);
+        }
+    }
+
+    private static String lower(String value) {
+        return value.toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -871,7 +940,10 @@ final class ConfigMigrations {
      */
     private static final List<String> FIXED_IN_EIGHTH = List.of("cam-list.teleport");
 
-    private static final String AFK_SECONDS = CamSettings.AFK_END_SECONDS;
+    /** The keys of AFK players of before the ninth tidying up that are left once their values have moved. */
+    private static final List<String> OLD_AFK_KEYS = List.of(AfkSettings.OLD_END_SWITCH,
+            AfkSettings.OLD_WARNING_PERCENT, AfkSettings.OLD_STATISTICS_SWITCH, AfkSettings.OLD_END_SECONDS,
+            AfkSettings.OLD_WARNING, AfkSettings.OLD_STATISTICS_SECONDS);
     private static final String COOLDOWN_SECONDS = "cooldown.seconds";
     private static final String START_DELAY_SECONDS = "start-delay.seconds";
     private static final String START_COST_ITEMS = "start-cost.items";

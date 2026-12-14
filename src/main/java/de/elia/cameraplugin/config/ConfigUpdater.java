@@ -116,6 +116,8 @@ public final class ConfigUpdater {
     private YamlOutline outline;
     /** Whether any line has changed. */
     private boolean changed;
+    /** The {@code config-version} the file had before the update, see {@link #fileVersion()}. */
+    private int fileVersion;
 
     private ConfigUpdater(List<String> lines, YamlOutline builtIn, Set<String> ownKeys) {
         this.lines = lines;
@@ -149,6 +151,7 @@ public final class ConfigUpdater {
         }
         int fileVersion = before.getInt(VERSION_KEY, 0);
         int builtInVersion = reference.getInt(VERSION_KEY, 0);
+        updater.fileVersion = fileVersion;
         for (Migration migration : migrations) {
             if (migration.version() == Migration.ALWAYS
                     || (fileVersion < migration.version() && migration.version() <= builtInVersion)) {
@@ -172,6 +175,15 @@ public final class ConfigUpdater {
     }
 
     // ------------------------------------------------------------ migrations
+
+    /**
+     * The {@code config-version} the file had before the update: 0 for one
+     * without it. For a change run on every file that still has to tell an
+     * old one, as a {@link Migration} with a version of its own does.
+     */
+    public int fileVersion() {
+        return fileVersion;
+    }
 
     /** Whether the file has a key, rather than leaving it to the default. */
     public boolean has(String path) {

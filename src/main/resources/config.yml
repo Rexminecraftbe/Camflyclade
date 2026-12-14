@@ -392,7 +392,7 @@ sounds:
     sound: entity.illusioner.mirror_move
     volume: 1.0
     pitch: 1.0
-  # Beim Ende von außen: /cam reload, /cam stop, /cam ban, Zeitlimit abgelaufen, Akku leer, afk-end, Teleport,
+  # Beim Ende von außen: /cam reload, /cam stop, /cam ban, Zeitlimit abgelaufen, Akku leer, afk.end, Teleport,
   # Funksignal weg (signal.lost: end)
   # (beim Tod, beim Verlassen des Servers und beim Herunterfahren gibt es keinen Ton)
   end-forced:
@@ -521,6 +521,8 @@ cam-list:
 # storage: file).
 # /cam stats zeigt auch den Akku und eine Wartezeit, die noch läuft - durch eine Leerzeile von den Zahlen getrennt,
 # denn sie sagen, wie es gerade steht, und zählen nicht über alle Flüge (Text: stats-gap).
+# Wer im Cam-Modus eine Weile nichts tut, ist AFK, und seine Zeit danach zählt nicht mehr mit - wie lange, sagt
+# afk.seconds (Abschnitt afk).
 statistics:
   enabled: true
   # Wer die Statistik anderer mit /cam stats player <Name> sehen darf (die Konsole immer):
@@ -532,13 +534,6 @@ statistics:
   # Versehen gestartet, oder der Körper wurde gleich getroffen - zählte sonst als Flug und drückte den Schnitt.
   # Im Flug zählt /cam stats ihn erst mit, wenn er so lange läuft (Text: stats-flying-uncounted).
   min-seconds: 5
-  # AFK-Zeit nicht mitzählen: Tut jemand im Cam-Modus afk-seconds lang nichts - fliegt nicht, sieht sich nicht um,
-  # dreht nicht am Mausrad, wie bei afk-end -, zählt die Zeit danach nicht mehr mit, bis er wieder etwas tut: nicht
-  # in der Zeit im Cam-Modus, im Schnitt und im längsten Flug. So zählt eine Kamera, die stundenlang irgendwo
-  # geparkt steht, nicht als langer Flug. Wer bei /cam follow folgt, schaut zu und zählt als aktiv.
-  # Ob ein Flug min-seconds lang lief, zählt weiter mit der ganzen Zeit; "In cam mode now" auch.
-  # In Sekunden, z. B. 60 (0 = jede Sekunde im Cam-Modus zählt, sonst mindestens 10)
-  afk-seconds: 0
 
 # Protokoll: Jeder Start und jedes Ende des Cam-Modus kommt in eine Datei, eine pro Tag:
 # plugins/CamFly/logs/<Datum>.log. Darin steht, wer, wann, wo der Körper stand, warum der Cam-Modus
@@ -590,21 +585,27 @@ battery:
 
 # Warnung kurz vor dem Ende durch flight-limit (Zeitlimit oder Akku): ein Ton (sounds.end-warning)
 # und eine Zeile in der Action-Bar (Texte: end-warning-time-limit, end-warning-battery).
-# Wann afk-end warnt, steht dort unter warning-seconds.
+# Wann afk warnt, steht dort unter warning-seconds.
 end-warning:
   # Bei wie vielen Sekunden Rest gewarnt wird, z. B. [60, 30, 10] ([] = keine Warnung)
   # Nur, wenn die Zeit dort hinunter läuft: Wer mit 20 Sekunden Akku startet, bekommt die 30 nicht mehr.
   seconds: [30, 10]
 
-# Der Cam-Modus endet, wenn der Spieler eine Weile gar nichts tut: nicht fliegt, sich nicht umsieht und nicht
-# am Mausrad dreht. So steht kein Körper stundenlang herum, und der Akku läuft nicht leer, während niemand fliegt.
-# Beim Ende kommt afk-ended und der Ton sounds.end-forced.
-afk-end:
-  # Nach wie vielen Sekunden ohne etwas zu tun, z. B. 300 (0 = nie, sonst mindestens 10)
+# AFK im Cam-Modus: Wer seconds lang gar nichts tut - nicht fliegt, sich nicht umsieht und nicht am Mausrad dreht -,
+# ist AFK. Ab dann zählt seine Zeit nicht mehr in der Statistik (nicht in der Zeit im Cam-Modus, im Schnitt und im
+# längsten Flug), bis er wieder etwas tut: So zählt eine Kamera, die stundenlang irgendwo geparkt steht, nicht als
+# langer Flug. Wer bei /cam follow folgt, schaut zu und zählt als aktiv. Ob ein Flug statistics.min-seconds lang lief,
+# zählt weiter mit der ganzen Zeit; "In cam mode now" auch.
+# Mit end: true endet der Cam-Modus dann: So steht kein Körper stundenlang herum, und der Akku läuft nicht leer,
+# während niemand fliegt. Beim Ende kommt afk-ended und der Ton sounds.end-forced.
+afk:
+  # Nach wie vielen Sekunden ohne etwas zu tun, z. B. 300 (0 = nie, jede Sekunde zählt; sonst mindestens 10)
   seconds: 0
-  # Wie viele Sekunden vor dem Ende gewarnt wird (0 = keine Warnung, höchstens seconds - 1). Bei seconds: 300 und 60
-  # also nach 240 Sekunden ohne etwas zu tun. Gewarnt wird einmal, mit dem Ton sounds.end-warning und einer Zeile in
-  # der Action-Bar (Text: end-warning-afk); tut er danach etwas, beginnt es von vorn.
+  # Ob der Cam-Modus endet, sobald er AFK ist (false = er bleibt darin, nur seine Zeit zählt nicht mehr)
+  end: false
+  # Nur mit end: true - wie viele Sekunden vor dem Ende gewarnt wird (0 = keine Warnung, höchstens seconds - 1). Bei
+  # seconds: 300 und 60 also nach 240 Sekunden ohne etwas zu tun. Gewarnt wird einmal, mit dem Ton sounds.end-warning
+  # und einer Zeile in der Action-Bar (Text: end-warning-afk); tut er danach etwas, beginnt es von vorn.
   warning-seconds: 60
 
 # Wartezeit nach dem Ende des Cam-Modus, bis man ihn wieder starten darf - bei jedem flight-limit, auch bei false.

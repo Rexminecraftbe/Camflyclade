@@ -37,6 +37,11 @@ public final class ConfigIssue {
         return messageKey;
     }
 
+    /** The setting it is about, or null for a note about none in particular. */
+    public String getPath() {
+        return placeholders.get("path");
+    }
+
     /** Puts the collected values into an already looked up message. */
     public String format(String message) {
         String text = message;

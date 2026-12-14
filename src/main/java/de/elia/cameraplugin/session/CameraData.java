@@ -83,12 +83,12 @@ public class CameraData {
      * When he last did something - flew, looked round, turned the mouse
      * wheel, or followed a tour -, as {@link System#currentTimeMillis()}
      * counts, see {@link de.elia.cameraplugin.afk.CamAfk}. For
-     * {@code statistics.afk-seconds}.
+     * {@code afk.seconds}.
      */
     private long lastActive = startedAt;
     /**
      * How long he did nothing in the stretches that are over, in
-     * milliseconds - only what went beyond {@code statistics.afk-seconds}:
+     * milliseconds - only what went beyond {@code afk.seconds}:
      * up to there, he may be looking at something. See {@link #idleMillis}.
      */
     private long idleMillis;
@@ -193,7 +193,7 @@ public class CameraData {
      * ends is put down as far as it went beyond {@code afterMillis}.
      *
      * @param afterMillis after how long without doing anything time no
-     *                    longer counts, {@code statistics.afk-seconds}
+     *                    longer counts, {@code afk.seconds}
      */
     public void noteActive(long now, long afterMillis) {
         idleMillis += Math.max(0L, now - lastActive - afterMillis);
