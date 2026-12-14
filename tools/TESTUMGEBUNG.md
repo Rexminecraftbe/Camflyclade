@@ -43,6 +43,7 @@ mvn -B test -Dtest=ConfigUpdaterTest       # nur eine Klasse
 | `MessageKeysTest`    | Jeder Text, den der Code mit festem Schlüssel aus `Messages` holt, steht in der `en.yml` - ein Tippfehler im Schlüssel fiele sonst nie auf, die Meldung bliebe nur leer. |
 | `SignalPathTest`     | Die Stärke des Funksignals und welche Blöcke zwischen Körper und Kamera es durchquert, in einer Testwelt. |
 | `CallsTest`          | Wie die Anbindung an BlueMap, Dynmap und squaremap Methoden per Name findet und aufruft. |
+| `HiddenPlayersTest`  | Die Spieler, die CamFly für den Cam-Modus von BlueMap genommen hat (`playerdata/web-map-hidden.txt`): Sie kommen nach einem Neustart aus der Datei zurück, die Datei geht mit dem letzten, eine Zeile ohne UUID versteckt niemanden, und ein Fehler beim Schreiben wird einmal gemeldet. |
 | `BatteryChargeTest`  | Die Rechnung des Akkus (`BatteryCharge`): Entladen im Flug, Laden bis zur Kapazität, eine Uhr, die zurückspringt, die Wartezeit bis `min-start`, der Füllstand der Bossbar, kein Start mit leerem Akku. |
 | `CamTimeLimitTest`   | Wie die Texte eine Dauer schreiben (`formatDuration`, `formatSeconds`), wie lange ein Cooldown noch läuft - auch nach einem neuen `cooldown.seconds` -, und seine Bossbar. |
 | `BanTimeTest`        | Die Zeiten von `/cam ban` (`BanTime`): was als Zeit gilt und was schon zum Grund gehört, die Einheiten, die Obergrenze von hundert Jahren, und welcher Text sagt, wie sich ein Bann geändert hat. Dazu wann ein `BanList.Ban` noch gilt. |
@@ -436,7 +437,9 @@ Repository: Was ihr fehlt, kommt aus der englischen Datei.
 
 ## Die Web-Karten
 
-`web-map` legt die öffentlichen Spots auf BlueMap, Dynmap und squaremap. Die
+`web-map` legt die öffentlichen Spots auf BlueMap, Dynmap und squaremap, und
+mit `cam-players` die Spieler im Cam-Modus: eine Nadel am Körper oder an der
+Kamera, statt des eigenen Punkts der Karte, den CamFly dafür versteckt. Die
 echten Karten rendern Kacheln und brauchen ihre Version von Minecraft; auf dem
 Testserver stehen deshalb drei **Attrappen** unter denselben Namen
 (`KARTEN_ATTRAPPEN` im Skript, gebaut von `karten_attrappen_bauen` im Schritt
@@ -450,9 +453,23 @@ echo "fakebluemap dump" > ~/camfly-testenv/server/console.fifo
 
 (ebenso `fakedynmap dump`, `fakesquaremap dump`) mit `KARTE` vorne ins Log.
 `fakebluemap reload` und `fakesquaremap reload` vergessen alle Ebenen, wie
-`/bluemap reload` und `/squaremap reload` es tun. Weil CamFly die Karten per
-Name aufruft (`webmap/Calls`), fällt der Abschnitt `webkarte` durch, sobald es
-etwas aufruft, das die echte Schnittstelle nicht hat; die Attrappe von Dynmap
+`/bluemap reload` und `/squaremap reload` es tun.
+
+Welche Spieler eine Karte nicht zeigt, schreiben die Attrappen mit auf:
+`KARTE bluemap versteckt <uuid>` (`WebApp.setPlayerVisibility`, das BlueMap
+sich über einen Neustart merkt - die Attrappe auch über `fakebluemap reload`),
+`KARTE dynmap unsichtbar name=<name> plugins=<ids>`
+(`assertPlayerInvisibility`, je Plugin) und `KARTE squaremap versteckt
+id=<uuid> persistent=<bool>` (`PlayerManager.hide`). Den Kopf eines Spielers,
+den BlueMap als `playerheads/<uuid>.png` ablegt, hat die Attrappe für jeden,
+der online ist; eine Markierung mit Icon endet mit `| icon=<adresse> <x>x<y>`.
+`fakebluemap hide <uuid>` versteckt einen Spieler, als hätte ein Absturz von
+CamFly ihn dort liegen lassen - der Abschnitt `webkarte_spieler` prüft damit,
+dass `playerdata/web-map-hidden.txt` ihn beim nächsten Start zurückgibt.
+
+Weil CamFly die Karten per Name aufruft (`webmap/Calls`), fallen die
+Abschnitte `webkarte` und `webkarte_spieler` durch, sobald es etwas aufruft,
+das die echte Schnittstelle nicht hat; die Attrappe von Dynmap
 antwortet über Proxys der echten Schnittstellen und wirft bei allem, was sie
 nicht kennt. Geprüft gegen bluemap-api 2.8.2, DynmapCoreAPI 3.8 und
 squaremap-api 1.4.3 - für eine neue Version reicht es, sie in `KARTEN_API`

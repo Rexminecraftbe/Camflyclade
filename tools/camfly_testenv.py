@@ -1592,12 +1592,17 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.awt.image.BufferedImage;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
@@ -1605,9 +1610,16 @@ import java.util.function.Predicate;
  * Stands in for BlueMap on the test server: the real interface of BlueMap,
  * with one map for each world, that keeps what a plugin puts there and
  * writes it into the log on /fakebluemap dump. /fakebluemap reload starts it
- * anew as /bluemap reload does: every marker set of a plugin is gone.
+ * anew as /bluemap reload does: every marker set of a plugin is gone - but
+ * not whom it hides, which the real one keeps in its own file, over a
+ * restart as well. /fakebluemap hide <uuid> hides a player as a plugin
+ * would, for a crash in the middle of camera mode. Each map has the head of
+ * every player online, as BlueMap writes it when a player joins.
  */
 public final class FakeBlueMap extends JavaPlugin {
+
+    /** Whom the web app hides, as BlueMap keeps it in its file. */
+    static final Set<UUID> HIDDEN = ConcurrentHashMap.newKeySet();
 
     private Api api;
 
@@ -1641,8 +1653,16 @@ public final class FakeBlueMap extends JavaPlugin {
             getLogger().info("KARTE bluemap neu geladen");
             return true;
         }
+        if (args.length == 2 && args[0].equals("hide")) {
+            HIDDEN.add(UUID.fromString(args[1]));
+            getLogger().info("KARTE bluemap versteckt jetzt " + args[1]);
+            return true;
+        }
         if (args.length == 1 && args[0].equals("dump")) {
             getLogger().info("KARTE bluemap anfang");
+            for (UUID hidden : HIDDEN) {
+                getLogger().info("KARTE bluemap versteckt " + hidden);
+            }
             for (FakeMap map : api.maps.values()) {
                 for (Map.Entry<String, MarkerSet> set : map.sets.entrySet()) {
                     MarkerSet markers = set.getValue();
@@ -1653,9 +1673,11 @@ public final class FakeBlueMap extends JavaPlugin {
                         Marker marker = entry.getValue();
                         Vector3d at = marker.getPosition();
                         String detail = marker instanceof POIMarker poi ? poi.getDetail() : "-";
+                        String icon = marker instanceof POIMarker poi ? poi.getIconAddress() + " "
+                                + poi.getAnchor().getX() + "x" + poi.getAnchor().getY() : "-";
                         getLogger().info("KARTE bluemap marker map=" + map.id + " id=" + entry.getKey()
                                 + " | " + marker.getLabel() + " | " + at.getX() + " " + at.getY() + " " + at.getZ()
-                                + " | " + detail);
+                                + " | " + detail + " | icon=" + icon);
                     }
                 }
             }
@@ -1664,6 +1686,48 @@ public final class FakeBlueMap extends JavaPlugin {
         }
         return false;
     }
+
+    /** The web app: whom it hides, the rest is not asked for. */
+    static final WebApp WEB_APP = new WebApp() {
+        @Override
+        public Path getWebRoot() {
+            return null;
+        }
+
+        @Override
+        public void setPlayerVisibility(UUID player, boolean visible) {
+            if (visible) {
+                HIDDEN.remove(player);
+            } else {
+                HIDDEN.add(player);
+            }
+        }
+
+        @Override
+        public boolean getPlayerVisibility(UUID player) {
+            return !HIDDEN.contains(player);
+        }
+
+        @Override
+        public void registerStyle(String url) {
+            throw new UnsupportedOperationException("registerStyle");
+        }
+
+        @Override
+        public void registerScript(String url) {
+            throw new UnsupportedOperationException("registerScript");
+        }
+
+        @Override
+        public String createImage(BufferedImage image, String path) {
+            throw new UnsupportedOperationException("createImage");
+        }
+
+        @Override
+        public Map<String, String> availableImages() {
+            throw new UnsupportedOperationException("availableImages");
+        }
+    };
 
     /** The interface of BlueMap, with a map of the same name for each world. */
     static final class Api extends BlueMapAPI {
@@ -1696,7 +1760,7 @@ public final class FakeBlueMap extends JavaPlugin {
 
         @Override
         public WebApp getWebApp() {
-            return null;
+            return WEB_APP;
         }
 
         @Override
@@ -1793,8 +1857,40 @@ public final class FakeBlueMap extends JavaPlugin {
 
         @Override
         public AssetStorage getAssetStorage() {
-            return null;
+            return assets;
         }
+
+        /** The assets of the map: the head of each player online, as BlueMap writes it at the join. */
+        private final AssetStorage assets = new AssetStorage() {
+            @Override
+            public OutputStream writeAsset(String name) {
+                throw new UnsupportedOperationException("writeAsset");
+            }
+
+            @Override
+            public Optional<InputStream> readAsset(String name) {
+                throw new UnsupportedOperationException("readAsset");
+            }
+
+            @Override
+            public boolean assetExists(String name) {
+                if (!name.startsWith("playerheads/") || !name.endsWith(".png")) {
+                    return false;
+                }
+                String id = name.substring("playerheads/".length(), name.length() - ".png".length());
+                return Bukkit.getOnlinePlayers().stream().anyMatch(p -> p.getUniqueId().toString().equals(id));
+            }
+
+            @Override
+            public String getAssetUrl(String name) {
+                return "maps/" + id + "/assets/" + name;
+            }
+
+            @Override
+            public void deleteAsset(String name) {
+                throw new UnsupportedOperationException("deleteAsset");
+            }
+        };
 
         @Override
         public Map<String, MarkerSet> getMarkerSets() {
@@ -1846,6 +1942,7 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -1854,13 +1951,32 @@ import java.util.Set;
  * markers, each answered by a handler that keeps what a plugin puts there.
  * A method the handlers do not know throws - so a call CamFly makes that
  * Dynmap does not have, or one of another shape, shows up as an error.
- * /fakedynmap dump writes the markers into the log.
+ * /fakedynmap dump writes the markers into the log, and whom plugins asked
+ * to keep off the map.
  */
 public final class FakeDynmap extends JavaPlugin {
 
     private final Map<String, SetState> sets = new LinkedHashMap<>();
     private final Map<String, MarkerIcon> icons = new LinkedHashMap<>();
+    /** Whom plugins asked to keep off the map, by the name in small letters, as Dynmap keeps it: with the plugins. */
+    private final Map<String, Set<String>> invisible = new LinkedHashMap<>();
     private MarkerAPI api;
+
+    /** What the plugin of Dynmap answers, as {@code DynmapCommonAPI} has it: kept apart for each plugin. */
+    public void assertPlayerInvisibility(String player, boolean isInvisible, String pluginId) {
+        String name = player.toLowerCase(Locale.ROOT);
+        if (isInvisible) {
+            invisible.computeIfAbsent(name, n -> new LinkedHashSet<>()).add(pluginId);
+        } else {
+            Set<String> ids = invisible.get(name);
+            if (ids != null) {
+                ids.remove(pluginId);
+                if (ids.isEmpty()) {
+                    invisible.remove(name);
+                }
+            }
+        }
+    }
 
     /** What the plugin of Dynmap answers, as {@code DynmapCommonAPI} has it. */
     public boolean markerAPIInitialized() {
@@ -2002,6 +2118,10 @@ public final class FakeDynmap extends JavaPlugin {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 1 && args[0].equals("dump")) {
             getLogger().info("KARTE dynmap anfang");
+            for (Map.Entry<String, Set<String>> player : invisible.entrySet()) {
+                getLogger().info("KARTE dynmap unsichtbar name=" + player.getKey() + " plugins="
+                        + String.join(",", player.getValue()));
+            }
             for (SetState set : sets.values()) {
                 getLogger().info("KARTE dynmap set id=" + set.id + " label=" + set.label + " hidden=" + set.hidden);
                 for (MarkerState marker : set.markers.values()) {
@@ -2049,18 +2169,46 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Stands in for squaremap on the test server: the real interface of
  * squaremap, with every world rendered, whose registries refuse a key twice
- * like the real ones. /fakesquaremap dump writes the layers and icons into
- * the log, /fakesquaremap reload forgets every layer as /squaremap reload
- * does.
+ * like the real ones. /fakesquaremap dump writes the layers, the icons and
+ * the hidden players into the log, /fakesquaremap reload forgets every layer
+ * as /squaremap reload does.
  */
 public final class FakeSquaremap extends JavaPlugin implements Squaremap {
 
     private final Map<WorldIdentifier, FakeWorld> worlds = new LinkedHashMap<>();
     private final FakeRegistry<BufferedImage> icons = new FakeRegistry<>();
+    /** Whom the map hides, and whether for good. */
+    private final Map<UUID, Boolean> hidden = new LinkedHashMap<>();
+    private final PlayerManager players = new PlayerManager() {
+        @Override
+        public void hide(UUID uuid, boolean persistent) {
+            hidden.put(uuid, persistent);
+        }
+
+        @Override
+        public void show(UUID uuid, boolean persistent) {
+            hidden.remove(uuid);
+        }
+
+        @Override
+        public void hidden(UUID uuid, boolean hide, boolean persistent) {
+            if (hide) {
+                hide(uuid, persistent);
+            } else {
+                show(uuid, persistent);
+            }
+        }
+
+        @Override
+        public boolean hidden(UUID uuid) {
+            return hidden.containsKey(uuid);
+        }
+    };
 
     @Override
     public void onEnable() {
@@ -2105,7 +2253,7 @@ public final class FakeSquaremap extends JavaPlugin implements Squaremap {
 
     @Override
     public PlayerManager playerManager() {
-        return null;
+        return players;
     }
 
     @Override
@@ -2129,6 +2277,9 @@ public final class FakeSquaremap extends JavaPlugin implements Squaremap {
         }
         if (args.length == 1 && args[0].equals("dump")) {
             getLogger().info("KARTE squaremap anfang");
+            for (Map.Entry<UUID, Boolean> player : hidden.entrySet()) {
+                getLogger().info("KARTE squaremap versteckt id=" + player.getKey() + " persistent=" + player.getValue());
+            }
             for (Map.Entry<Key, BufferedImage> icon : icons.entries.entrySet()) {
                 getLogger().info("KARTE squaremap icon id=" + icon.getKey().getKey() + " size="
                         + icon.getValue().getWidth() + "x" + icon.getValue().getHeight());
@@ -22893,7 +23044,7 @@ def webkarte_checks(env, bot):
     try:
         aus = ausgeliefert(env)
         FIND.test("Voreingestellt steht web-map an - fuer jede Karte, die da ist, ohne Schalter je Karte",
-                  re.search(r"(?m)^web-map:\s*\n\s*enabled:\s*true\s*$", aus) is not None
+                  re.search(r"(?m)^web-map:\s*\n(?:\s*#.*\n)*\s*enabled:\s*true\s*$", aus) is not None
                   and not any(re.search(rf"(?m)^\s+{k}:", aus) for k in ("bluemap", "dynmap", "squaremap")),
                   "")
         log = strip_colors(server_log(env))
@@ -23033,6 +23184,228 @@ def webkarte_checks(env, bot):
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Test der Web-Karten: {exc}")
+
+
+def webkarte_spieler_checks(env, bot):
+    """web-map.cam-players: die Spieler im Cam-Modus auf BlueMap, Dynmap und
+    squaremap, auf den Attrappen (karten_attrappen_bauen).
+
+    Voreingestellt steht cam-players: body da - nachgesehen in der
+    ausgelieferten Datei -, und beim Start sagt die Konsole fuer jede Karte,
+    dass sie die Spieler im Cam-Modus am Koerper zeigt. Ohne Cam-Modus steht
+    kein Punkt des Bots auf den Karten, und keine versteckt ihn.
+
+    Im Cam-Modus hat jede Karte eine Ebene "Cam mode" mit dem Punkt
+    camfly-player-<uuid> "CamFlyTester's Body" am Koerper, auch wenn die
+    Kamera wegfliegt; ein Klick sagt "<b>CamFlyTester</b> is in cam mode".
+    BlueMap zeigt den Kopf des Spielers (maps/world/assets/playerheads/<uuid>.png,
+    die Mitte auf dem Ort), Dynmap das Icon walk, squaremap das eigene gelbe
+    Icon des Koerpers. Den eigenen Punkt des Spielers nimmt CamFly von jeder
+    Karte: BlueMap versteckt ihn, und playerdata/web-map-hidden.txt haelt das
+    fest; Dynmap hat die Bitte von CamFly, squaremap versteckt ihn, nicht
+    dauerhaft.
+
+    Mit cam-players: camera steht der Punkt "CamFlyTester's Cam" an der
+    Kamera, auf der Mitte ihres Blocks, und folgt ihr nach der naechsten
+    Runde (zwei Sekunden); Dynmap nimmt das Icon camera. body.visible: false
+    aendert daran nichts. Mit camera-mode.player-visibility: cam gibt es keinen
+    Punkt, versteckt ist der Spieler trotzdem. Mit cam-players: body und
+    body.visible: false ebenso. Wer vor dem Cam-Modus unsichtbar war, bekommt
+    keinen Punkt.
+
+    Nach dem Cam-Modus ist der Punkt weg, und jede Karte zeigt den Spieler
+    wieder selbst; die Datei ist weg. Mit cam-players: false und mit
+    web-map.enabled: false gibt es keinen Punkt, und keine Karte versteckt
+    ihn. Hat ein Absturz BlueMap mit dem Spieler versteckt hinterlassen - die
+    Datei nennt ihn noch -, gibt CamFly ihn beim naechsten Start zurueck, auch
+    mit cam-players: false.
+    """
+    uuid = offline_uuid(BOT_NAME)
+    punkt = f"camfly-player-{uuid}"
+    datei = env.server / "plugins" / "CamFly" / "playerdata" / "web-map-hidden.txt"
+
+    def alle():
+        return {"bluemap": karte_lesen(env, "fakebluemap"), "dynmap": karte_lesen(env, "fakedynmap"),
+                "squaremap": karte_lesen(env, "fakesquaremap")}
+
+    def punkte(karten):
+        return {k: [z for z in zeilen if " marker " in f" {z}" and punkt in z] for k, zeilen in karten.items()}
+
+    def versteckt(karten):
+        """Auf welchen Karten der eigene Punkt des Bots weg ist."""
+        return {
+            "bluemap": any(z == f"bluemap versteckt {uuid}" for z in karten["bluemap"]),
+            "dynmap": any(z.startswith(f"dynmap unsichtbar name={BOT_NAME.lower()} ") and "CamFly" in z
+                          for z in karten["dynmap"]),
+            "squaremap": any(z == f"squaremap versteckt id={uuid} persistent=false" for z in karten["squaremap"]),
+        }
+
+    def ort(zeile):
+        m = re.search(r"\| (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) \|", zeile)
+        return (float(m.group(1)), float(m.group(2)), float(m.group(3))) if m else None
+
+    def zeige_alle(karten):
+        return "\n".join(sum(karten.values(), []))
+
+    def name(karte, text):
+        """Der Name, wie die Karte ihn schreibt: squaremap zeigt ihn als HTML."""
+        return text.replace("'", "&#39;") if karte == "squaremap" else text
+
+    if not FIND.test("Cam-Modus ist vor dem Test der Spieler auf der Web-Karte aus", cam_off(bot), ""):
+        return
+    heim = bot.server_pos()
+    if heim is None:
+        return
+    x, y, z = _floor(heim[0]) + 0.5, BODEN_Y + 1, _floor(heim[2]) + 0.5
+    try:
+        FIND.test("Voreingestellt steht web-map.cam-players: body",
+                  re.search(r"(?m)^\s+cam-players:\s*body\s*$", ausgeliefert(env)) is not None, "")
+        log = strip_colors(server_log(env))
+        fehlt = [k for k in ("BlueMap", "dynmap", "squaremap")
+                 if f"The players in cam mode are shown on {k}, at their body." not in log]
+        if not FIND.test("Die Konsole sagt fuer jede Karte, dass sie die Spieler im Cam-Modus am Koerper zeigt",
+                         not fehlt, f"fehlt: {fehlt}"):
+            return
+        hinstellen(bot, x, y, z)
+        karten = alle()
+        FIND.test("Ohne Cam-Modus: kein Punkt des Bots, keine Karte versteckt ihn",
+                  not any(punkte(karten).values()) and not any(versteckt(karten).values()), zeige_alle(karten))
+
+        cam_on(bot)
+        console(env, f"tp {BOT_NAME} {x + 20} {y + 6} {z + 3}", pause=2.5)
+        karten = alle()
+        p = punkte(karten)
+        FIND.test("Im Cam-Modus: auf jeder Karte die Ebene Cam mode, sichtbar",
+                  any("set map=world id=camfly-players label=Cam mode hidden=false toggleable=true" in z
+                      for z in karten["bluemap"])
+                  and any("set id=camfly-players label=Cam mode hidden=false" in z for z in karten["dynmap"])
+                  and any("layer world=minecraft:overworld id=camfly-players label=Cam mode hidden=false" in z
+                          for z in karten["squaremap"]), zeige_alle(karten))
+        FIND.test("... mit einem Punkt CamFlyTester's Body je Karte und dem Text des Klicks",
+                  all(len(v) == 1 for v in p.values())
+                  and all(name(k, f"{BOT_NAME}'s Body") in v[0] for k, v in p.items())
+                  and all(f"<b>{BOT_NAME}</b> is in cam mode" in v[0] for v in p.values()), zeige_alle(karten))
+        b = p["bluemap"][0] if p["bluemap"] else ""
+        da = ort(b)
+        FIND.test("Der Punkt steht am Koerper, nicht an der weggeflogenen Kamera",
+                  da is not None and abs(da[0] - x) < 1.0 and abs(da[2] - z) < 1.0, b)
+        FIND.test("BlueMap zeigt den Kopf des Spielers, die Mitte auf dem Ort",
+                  f"icon=maps/world/assets/playerheads/{uuid}.png 24x24" in b, b)
+        FIND.test("Dynmap nimmt das Icon walk, squaremap das eigene des Koerpers",
+                  bool(p["dynmap"]) and "icon=walk" in p["dynmap"][0]
+                  and bool(p["squaremap"]) and "icon=camfly-players_body 16x16" in p["squaremap"][0]
+                  and any("icon id=camfly-players_body size=16x16" in z for z in karten["squaremap"]),
+                  zeige_alle(karten))
+        weg = versteckt(karten)
+        FIND.test("Den eigenen Punkt des Spielers nimmt CamFly von allen drei Karten", all(weg.values()), str(weg))
+        FIND.test("... und playerdata/web-map-hidden.txt haelt fest, wen BlueMap versteckt",
+                  datei.exists() and uuid in datei.read_text(encoding="utf-8"), "")
+
+        cam_off(bot)
+        time.sleep(0.5)
+        karten = alle()
+        weg = versteckt(karten)
+        FIND.test("Nach dem Cam-Modus: kein Punkt mehr, jede Karte zeigt ihn wieder selbst, die Datei ist weg",
+                  not any(punkte(karten).values()) and not any(weg.values()) and not datei.exists(),
+                  f"{weg}\n{zeige_alle(karten)}")
+
+        set_option(env, "cam-players", "camera", "web-map")
+        hinstellen(bot, x, y, z)
+        cam_on(bot)
+        console(env, f"tp {BOT_NAME} {x + 20} {y + 6} {z + 3}", pause=2.5)
+        karten = alle()
+        p = punkte(karten)
+        da = ort(p["bluemap"][0]) if p["bluemap"] else None
+        FIND.test("cam-players: camera - der Punkt CamFlyTester's Cam steht an der Kamera, auf der Mitte ihres Blocks",
+                  all(len(v) == 1 and name(k, f"{BOT_NAME}'s Cam") in v[0] for k, v in p.items()) and da is not None
+                  and da[0] == _floor(x + 20) + 0.5 and da[1] == _floor(y + 6) and da[2] == _floor(z + 3) + 0.5,
+                  zeige_alle(karten))
+        FIND.test("... Dynmap nimmt das Icon camera, squaremap das eigene der Kamera",
+                  bool(p["dynmap"]) and "icon=camera" in p["dynmap"][0]
+                  and bool(p["squaremap"]) and "icon=camfly-players_camera 16x16" in p["squaremap"][0],
+                  zeige_alle(karten))
+        console(env, f"tp {BOT_NAME} {x - 15} {y + 4} {z}", pause=2.5)
+        karten = alle()
+        p = punkte(karten)
+        da = ort(p["bluemap"][0]) if p["bluemap"] else None
+        FIND.test("... und folgt ihr nach der naechsten Runde",
+                  da is not None and da[0] == _floor(x - 15) + 0.5 and da[2] == _floor(z) + 0.5,
+                  zeige_alle(karten))
+        cam_off(bot)
+
+        set_option(env, "visible", "false", "body")
+        cam_on(bot)
+        time.sleep(1.0)
+        karten = alle()
+        FIND.test("cam-players: camera mit body.visible: false - der Punkt der Kamera bleibt",
+                  all(len(v) == 1 for v in punkte(karten).values()), zeige_alle(karten))
+        cam_off(bot)
+
+        set_options(env, [("visible", "true", "body"), ("player-visibility", "cam", "camera-mode")])
+        cam_on(bot)
+        time.sleep(1.0)
+        karten = alle()
+        weg = versteckt(karten)
+        FIND.test("camera-mode.player-visibility: cam - kein Punkt, versteckt ist der Spieler trotzdem",
+                  not any(punkte(karten).values()) and all(weg.values()), f"{weg}\n{zeige_alle(karten)}")
+        cam_off(bot)
+
+        set_options(env, [("player-visibility", "true", "camera-mode"), ("cam-players", "body", "web-map"),
+                          ("visible", "false", "body")])
+        cam_on(bot)
+        time.sleep(1.0)
+        karten = alle()
+        weg = versteckt(karten)
+        FIND.test("cam-players: body mit body.visible: false - kein Punkt, versteckt ist der Spieler trotzdem",
+                  not any(punkte(karten).values()) and all(weg.values()), f"{weg}\n{zeige_alle(karten)}")
+        cam_off(bot)
+        set_option(env, "visible", "true", "body")
+
+        console(env, f"effect give {BOT_NAME} minecraft:invisibility 60 0 true", pause=0.5)
+        cam_on(bot)
+        time.sleep(1.0)
+        karten = alle()
+        FIND.test("Vor dem Cam-Modus unsichtbar - kein Punkt am Koerper",
+                  not any(punkte(karten).values()) and all(versteckt(karten).values()), zeige_alle(karten))
+        cam_off(bot)
+        console(env, f"effect clear {BOT_NAME} minecraft:invisibility", pause=0.5)
+
+        set_option(env, "cam-players", "false", "web-map")
+        cam_on(bot)
+        time.sleep(1.0)
+        karten = alle()
+        FIND.test("cam-players: false - kein Punkt, keine Karte versteckt den Spieler",
+                  not any(punkte(karten).values()) and not any(versteckt(karten).values()), zeige_alle(karten))
+        cam_off(bot)
+
+        set_options(env, [("cam-players", "body", "web-map"), ("enabled", "false", "web-map")])
+        cam_on(bot)
+        time.sleep(1.0)
+        karten = alle()
+        FIND.test("web-map.enabled: false - kein Punkt, keine Karte versteckt den Spieler",
+                  not any(punkte(karten).values()) and not any(versteckt(karten).values()), zeige_alle(karten))
+        cam_off(bot)
+
+        # Wie nach einem Absturz mitten im Cam-Modus: BlueMap versteckt ihn
+        # noch, und die Datei nennt ihn.
+        console(env, f"fakebluemap hide {uuid}", pause=0.3)
+        datei.parent.mkdir(parents=True, exist_ok=True)
+        datei.write_text(f"# nach einem Absturz\n{uuid}\n", encoding="utf-8")
+        set_options(env, [("enabled", "true", "web-map"), ("cam-players", "false", "web-map")])
+        time.sleep(0.5)
+        karten = alle()
+        FIND.test("Nach einem Absturz gibt CamFly BlueMap den Spieler beim Start zurueck, auch mit cam-players: "
+                  "false, und die Datei ist weg",
+                  not versteckt(karten)["bluemap"] and not datei.exists(), zeige_alle(karten))
+    finally:
+        try:
+            cam_off(bot)
+            console(env, f"effect clear {BOT_NAME} minecraft:invisibility", pause=0.3)
+            set_options(env, [("enabled", "true", "web-map"), ("cam-players", "body", "web-map"),
+                              ("visible", "true", "body"), ("player-visibility", "true", "camera-mode")])
+            hinstellen(bot, heim[0], heim[1], heim[2])
+        except Exception as exc:
+            FIND.problem(f"Aufraeumen nach dem Test der Spieler auf der Web-Karte: {exc}")
 
 
 def erze_checks(env, bot):
@@ -23302,6 +23675,8 @@ ABSCHNITTE = [
               "storage/PlayerFile"),
     Abschnitt("webkarte", webkarte_checks,
               "webmap spot/SharedSpots spot/CamSpots spot/SpotSharing spot/SpotList spot/SpotViews"),
+    Abschnitt("webkarte_spieler", webkarte_spieler_checks,
+              "webmap session/CameraMode visibility body/BodySettings"),
     Abschnitt("erze", erze_checks, "ore session/CameraMode"),
     Abschnitt("anstupsen", anstups_checks, "nudge", koerpertypen=True),
     Abschnitt("funk", funk_checks, "signal"),
@@ -23732,7 +24107,7 @@ DAUER_VORGABE = {
     "weiter_himmel": 45, "alle_einladen": 70, "fuehrung_himmel": 80, "ausspaehen": 50,
     "menue": 163, "menue_live": 95, "bedrock": 90, "spotreiter": 125, "spotmoderation": 130, "spotoptionen": 150,
     "tourmoderation": 99,
-    "spot_nur_im_cam": 28, "spot_ansicht": 91, "webkarte": 75, "erze": 69, "anstupsen": 81,
+    "spot_nur_im_cam": 28, "spot_ansicht": 91, "webkarte": 75, "webkarte_spieler": 90, "erze": 69, "anstupsen": 81,
     "funk": 77, "traenke": 58, "treffergrund": 77, "anfassen": 79, "sulfur_cube": 59,
     "ruestung": 10, "rueckstoss": 560, "rueckstoss_mob": 183, "schieben": 45, "waerter_ziel": 80,
     "uebergabe": 89, "blick": 56, "name": 87, "spielername": 152, "spielmodus": 116, "medium": 204,

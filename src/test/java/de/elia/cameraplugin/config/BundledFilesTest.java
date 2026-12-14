@@ -64,6 +64,13 @@ class BundledFilesTest {
     private static final String OUTLINE_COLOR = "camera-mode.outline-color";
 
     /**
+     * Where the web map shows a player in camera mode, which came after the
+     * colour of the outline: every file from before gets it, after the look
+     * of /cam resume and before the section of following.
+     */
+    private static final String CAM_PLAYERS = "web-map.cam-players";
+
+    /**
      * What came with the colour of the outline, in a file as the jar had it
      * until then: the colours of the bossbars in small letters, and the
      * outline for Bedrock as dust in the colour of the outline in place of
@@ -215,7 +222,7 @@ class BundledFilesTest {
         // The four switches of the items of the leader were all off, which the one that took their place is
         // anyway. Around them what the fifth tidying up writes anew.
         assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, SettingValues.STORAGE, OUTLINE_COLOR,
-                HEAD_TEXTURE, ResumeSettings.LOOK, "follow.mirror-hands", "follow.mirror-item-details",
+                HEAD_TEXTURE, ResumeSettings.LOOK, CAM_PLAYERS, "follow.mirror-hands", "follow.mirror-item-details",
                 "follow.leader-look"), result.added());
         assertTrue(result.removed().containsAll(List.of("crash-protection", "action-bar.off-duration",
                 "viewpoints.create-page", "viewpoints.options.enabled", "portals.forget-radius",
@@ -316,8 +323,8 @@ class BundledFilesTest {
 
         assertNull(result.failure());
         assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, OUTLINE_COLOR, HEAD_TEXTURE,
-                ResumeSettings.LOOK, "follow.mirror-hands", "follow.mirror-item-details", "follow.leader-look"),
-                result.added());
+                ResumeSettings.LOOK, CAM_PLAYERS, "follow.mirror-hands", "follow.mirror-item-details",
+                "follow.leader-look"), result.added());
         assertTrue(result.removed().containsAll(List.of("exit-click-guard.seconds", "web-map.bluemap",
                 "web-map.dynmap", "web-map.squaremap", "bedrock.map-icons", "body.mob-target-heads", "menu.ban-shift-step",
                 "signal.levels", "camera-mode.max-distance-enabled", "camera-mode.name.color", "body.name.color",
@@ -855,7 +862,7 @@ class BundledFilesTest {
      * file has them.
      */
     private static final List<String> FIFTH_TIDY_UP_ADDED = List.of("action-bar.on-seconds",
-            AfkSettings.SECTION, OUTLINE_COLOR, HEAD_TEXTURE, ResumeSettings.LOOK, "follow.mirror-hands",
+            AfkSettings.SECTION, OUTLINE_COLOR, HEAD_TEXTURE, ResumeSettings.LOOK, CAM_PLAYERS, "follow.mirror-hands",
             "follow.leader-look");
 
     /**
@@ -1830,6 +1837,7 @@ class BundledFilesTest {
     private static List<String> sinceTenthAdded() {
         List<String> added = new ArrayList<>(List.of(OUTLINE_COLOR));
         added.addAll(TENTH_TIDY_UP_ADDED);
+        added.add(CAM_PLAYERS);
         return added;
     }
 
@@ -1973,13 +1981,29 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(List.of(OUTLINE_COLOR), result.added());
+        assertEquals(List.of(OUTLINE_COLOR, CAM_PLAYERS), result.added());
         assertEquals(List.of(), result.removed());
         assertEquals(Map.of(), result.renamed());
         assertEquals(COLOURS, result.values());
         // The file of the jar, comments and all: the colour of the outline comes with its comment, the colours
-        // of the bossbars and the particle of the outline for Bedrock with the comments of now.
-        assertEquals(text, result.text());
+        // of the bossbars and the particle of the outline for Bedrock with the comments of now. Only web-map
+        // keeps the comments it had - the updater changes none - and gets cam-players with its own.
+        assertEquals(withWebMapCommentsOf(BuiltIn.text(BEFORE_OUTLINE_COLOR), text), result.text());
+    }
+
+    /**
+     * The file of the jar with the section {@code web-map} up to its
+     * {@code link} as an older file has it: the comments of before
+     * {@link #CAM_PLAYERS}, which spoke of the spots alone.
+     */
+    private static String withWebMapCommentsOf(String older, String now) {
+        String link = "  link: \"\"\n";
+        int olderStart = older.indexOf("# Die öffentlichen Punkte auf der Web-Karte");
+        int nowStart = now.indexOf("# Der Cam-Modus auf der Web-Karte");
+        assertTrue(olderStart >= 0 && nowStart >= 0, "the head of web-map");
+        int olderEnd = older.indexOf(link, olderStart) + link.length();
+        int nowEnd = now.indexOf(link, nowStart) + link.length();
+        return now.substring(0, nowStart) + older.substring(olderStart, olderEnd) + now.substring(nowEnd);
     }
 
     @Test

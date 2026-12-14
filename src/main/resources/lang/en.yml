@@ -1365,6 +1365,13 @@ messages:
   web-map-jump-menu: "<br>In game: /cam menu → Spots → Public"
   web-map-label: "{spot} ({owner})"
   web-map-layer: "Spots"
+  # The players in cam mode on the web map (web-map.cam-players): web-map-players-layer names their layer on the page
+  # of the map, web-map-player-body the pin where the body stands and web-map-player-camera the one where the camera
+  # flies, plain text. A click on either shows web-map-player-detail, as HTML. {player} is the name of the player.
+  web-map-player-body: "{player}'s Body"
+  web-map-player-camera: "{player}'s Cam"
+  web-map-player-detail: "<b>{player}</b> is in cam mode"
+  web-map-players-layer: "Cam mode"
 
 # Names the texts above fill in for things of the game: damage types, mobs, effects, biomes,
 # structures, dimensions and portals. Each list goes by the key of the game without the part up to

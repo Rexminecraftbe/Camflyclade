@@ -125,6 +125,17 @@ class NoEffectNotesTest {
     }
 
     @Test
+    void camPlayersOnTheMapNeedNoSpots() {
+        assertEquals(List.of(), notes("viewpoints.enabled", false, "web-map.cam-players", "camera"));
+        assertEquals(List.of(), notes("viewpoints.sharing", false, "web-map.hidden", true));
+        assertEquals(List.of("config-no-effect web-map.hidden: true | viewpoints.sharing: false, "
+                        + "web-map.cam-players: false"),
+                notes("viewpoints.sharing", false, "web-map.cam-players", false, "web-map.hidden", true));
+        assertEquals(List.of("config-no-effect web-map.cam-players: camera | web-map.enabled: false"),
+                notes("web-map.enabled", false, "web-map.cam-players", "camera"));
+    }
+
+    @Test
     void linkOfTheMapNeedsTheCommands() {
         assertEquals(List.of("config-no-effect web-map.link: https://map.example | menu.access: menu"),
                 notes("web-map.link", "https://map.example"));
