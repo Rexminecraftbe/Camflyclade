@@ -17972,7 +17972,9 @@ def kamerakopf_checks(env, bot):
         """Die lange Zahl des Skins, den der Kopf im Helm-Slot des Bots traegt, oder None."""
         vorher = len(server_log(env))
         console(env, f"data get entity {BOT_NAME} equipment.head", pause=1.0)
-        for wert in re.findall(r"""value: ?["']([A-Za-z0-9+/=]{40,})["']""", server_log(env)[vorher:]):
+        # Die Konsole faerbt die Daten mit ANSI-Folgen ein, auch zwischen "value:" und dem Wert.
+        log = re.sub(r"\x1b\[[0-9;]*m", "", strip_colors(server_log(env)[vorher:]))
+        for wert in re.findall(r"""value: ?["']([A-Za-z0-9+/=]{40,})["']""", log):
             try:
                 text = base64.b64decode(wert).decode("utf-8", "replace")
             except ValueError:

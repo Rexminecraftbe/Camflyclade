@@ -227,10 +227,14 @@ final class MainPage {
     /** Where the page of photo mode has the button of each thing it can hide: two on either side of the middle. */
     private static final Map<PhotoKind, Integer> PHOTO_KIND_SLOTS = Map.of(
             PhotoKind.PLAYERS, 10, PhotoKind.BODIES, 11, PhotoKind.MOBS, 15, PhotoKind.ITEMS, 16);
-    /** What the button of each thing photo mode can hide shows. */
+    /**
+     * What the button of each thing photo mode can hide shows. None of them
+     * may shine of its own, as the bottle o' enchanting does: its shine says
+     * that the thing is hidden.
+     */
     private static final Map<PhotoKind, Material> PHOTO_KIND_ICONS = Map.of(
             PhotoKind.PLAYERS, Material.PLAYER_HEAD, PhotoKind.BODIES, Material.ARMOR_STAND,
-            PhotoKind.MOBS, Material.ZOMBIE_HEAD, PhotoKind.ITEMS, Material.EXPERIENCE_BOTTLE);
+            PhotoKind.MOBS, Material.ZOMBIE_HEAD, PhotoKind.ITEMS, Material.DIAMOND);
     /** Where the page of photo mode has photo mode itself, on and off: in the middle. */
     private static final int SLOT_PHOTO_SWITCH = 13;
 
