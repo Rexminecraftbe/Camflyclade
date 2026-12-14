@@ -11489,7 +11489,7 @@ def menue_checks(env, bot):
                   and all("Now: hidden" in item_text(knopf.get(platz)) and (knopf.get(platz) or {}).get("glint") is True
                           for platz in ("10", "11", "15", "16"))
                   and "Now: off" in item_text(knopf.get("13")) and "22" in knopf,
-                  f"{f.get('title')} / {[(k, item_text(v).split(chr(10))[0]) for k, v in sorted(knopf.items())]}")
+                  f"{f.get('title')} / {[(k, item_text(v).replace(chr(10), ' | '), v.get('glint')) for k, v in sorted(knopf.items())]}")
         seit = bot.mark()
         klick(15, warten=2.0)
         f = fenster()
