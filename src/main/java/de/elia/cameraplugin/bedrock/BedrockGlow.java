@@ -2,7 +2,9 @@ package de.elia.cameraplugin.bedrock;
 
 import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.camfly2.PluginPart;
+import de.elia.cameraplugin.display.ChatColorRgb;
 import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.Particle;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
@@ -17,7 +19,9 @@ import java.util.UUID;
  * glowing outline: in its place, {@code bedrock.glow-particle} along the
  * edges of his body, for as long as he glows - whenever
  * {@code camera-mode.glowing-outline} shows him to the others, under
- * {@code sight} only while somebody has him in sight.
+ * {@code sight} only while somebody has him in sight. With
+ * {@code glow-particle: outline} it is dust in the colour of
+ * {@code camera-mode.outline-color}, the one the glowing outline has on Java.
  *
  * <p>Only for those the adjustments hold for, see
  * {@link BedrockPlayers#adapts}: on Java the outline is there already. And
@@ -33,6 +37,8 @@ public final class BedrockGlow implements PluginPart {
     private static final double RANGE = 32.0;
     /** At which heights of the body the corners are drawn: the feet, the middle, the head. */
     private static final double[] HEIGHTS = {0.0, 0.5, 1.0};
+    /** How big a speck of the dust of {@code glow-particle: outline} is: as big as one of redstone. */
+    private static final float DUST_SIZE = 1.0F;
 
     private final CameraPlugin plugin;
     private BukkitTask task;
@@ -71,6 +77,7 @@ public final class BedrockGlow implements PluginPart {
         if (viewers.isEmpty()) {
             return;
         }
+        Particle.DustOptions dust = particle == Particle.DUST ? outlineDust() : null;
         for (UUID id : plugin.getCameraPlayers().ids()) {
             Player camera = Bukkit.getPlayer(id);
             if (camera == null || !camera.isGlowing()) {
@@ -79,7 +86,7 @@ public final class BedrockGlow implements PluginPart {
             BoundingBox box = camera.getBoundingBox();
             for (Player viewer : viewers) {
                 if (sees(viewer, camera)) {
-                    outline(viewer, particle, box);
+                    outline(viewer, particle, dust, box);
                 }
             }
         }
@@ -91,14 +98,25 @@ public final class BedrockGlow implements PluginPart {
                 && viewer.getLocation().distanceSquared(camera.getLocation()) <= RANGE * RANGE;
     }
 
-    /** One particle at each of the four upright edges of the body, at the feet, in the middle and at the head. */
-    private static void outline(Player viewer, Particle particle, BoundingBox box) {
+    /** The dust of {@code glow-particle: outline}: in the colour of {@code camera-mode.outline-color}. */
+    private Particle.DustOptions outlineDust() {
+        Integer rgb = ChatColorRgb.of(plugin.getSettings().cameraMode().outlineColor());
+        return new Particle.DustOptions(Color.fromRGB(rgb == null ? 0xFFFFFF : rgb), DUST_SIZE);
+    }
+
+    /**
+     * One particle at each of the four upright edges of the body, at the
+     * feet, in the middle and at the head.
+     *
+     * @param dust the colour of a dust, {@code null} for a particle that needs nothing but its name
+     */
+    private static void outline(Player viewer, Particle particle, Particle.DustOptions dust, BoundingBox box) {
         for (double share : HEIGHTS) {
             double y = box.getMinY() + box.getHeight() * share;
-            viewer.spawnParticle(particle, box.getMinX(), y, box.getMinZ(), 1, 0.0, 0.0, 0.0, 0.0);
-            viewer.spawnParticle(particle, box.getMaxX(), y, box.getMinZ(), 1, 0.0, 0.0, 0.0, 0.0);
-            viewer.spawnParticle(particle, box.getMinX(), y, box.getMaxZ(), 1, 0.0, 0.0, 0.0, 0.0);
-            viewer.spawnParticle(particle, box.getMaxX(), y, box.getMaxZ(), 1, 0.0, 0.0, 0.0, 0.0);
+            viewer.spawnParticle(particle, box.getMinX(), y, box.getMinZ(), 1, 0.0, 0.0, 0.0, 0.0, dust);
+            viewer.spawnParticle(particle, box.getMaxX(), y, box.getMinZ(), 1, 0.0, 0.0, 0.0, 0.0, dust);
+            viewer.spawnParticle(particle, box.getMinX(), y, box.getMaxZ(), 1, 0.0, 0.0, 0.0, 0.0, dust);
+            viewer.spawnParticle(particle, box.getMaxX(), y, box.getMaxZ(), 1, 0.0, 0.0, 0.0, 0.0, dust);
         }
     }
 }

@@ -82,21 +82,26 @@ public final class SettingValues {
     public static Particle particle(ConfigReader config, Messages messages, String path, Particle def) {
         String defName = def.name().toLowerCase(Locale.ROOT);
         String raw = config.getString(path, defName);
-        Particle particle = parseParticle(raw);
-        if (particle == null || particle.getDataType() != Void.class) {
+        Particle particle = plainParticle(raw);
+        if (particle == null) {
             config.warnUnknownValue(path, raw, messages.configMessage("config-allowed-particles"), defName);
             return def;
         }
         return particle;
     }
 
-    private static Particle parseParticle(String raw) {
+    /**
+     * The particle of that name, the way {@link #particle} reads it, or
+     * {@code null} for none - also for one that needs more than its name.
+     */
+    public static Particle plainParticle(String raw) {
         String name = raw.trim().toLowerCase(Locale.ROOT).replace(' ', '_');
         if (name.startsWith("minecraft:")) {
             name = name.substring("minecraft:".length());
         }
         try {
-            return Particle.valueOf(name.toUpperCase(Locale.ROOT));
+            Particle particle = Particle.valueOf(name.toUpperCase(Locale.ROOT));
+            return particle.getDataType() == Void.class ? particle : null;
         } catch (IllegalArgumentException ex) {
             return null;
         }

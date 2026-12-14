@@ -112,7 +112,7 @@ camera-mode:
   # light_purple, yellow oder white
   # Der Umriss nimmt die Farbe des Teams, in dem der Spieler steht. In derselben Farbe steht deshalb im Cam-Modus auch
   # sein Name in der Tab-Liste und in Meldungen des Spiels (z. B. /msg). Ohne Umriss (glowing-outline: false) bleibt
-  # alles ohne Farbe.
+  # alles ohne Farbe. Bedrock-Spieler sehen den Umriss in derselben Farbe, mit bedrock.glow-particle: outline.
   outline-color: aqua
 
   # Name über dem Spieler im Cam-Modus, an Stelle seines Namensschilds - so steht er auch über dem unsichtbaren Spieler,
@@ -943,9 +943,11 @@ bedrock:
   # (Texte: bedrock-form-...). Nur mit Geyser oder Floodgate auf diesem Server; die Nachricht im Chat kommt so oder so.
   invitation-forms: true
   # Bedrock zeigt den Leuchtumriss (camera-mode.glowing-outline) nicht. Bedrock-Spieler sehen statt dessen einen Umriss
-  # aus diesen Partikeln an den Kanten des Spielers, solange er leuchtet - Namen wie bei camera-particles.particle.
-  # false = kein Umriss
-  glow-particle: end_rod
+  # aus diesen Partikeln an den Kanten des Spielers, solange er leuchtet:
+  #   outline = Staub in der Farbe des Umrisses (camera-mode.outline-color), wie ihn Java-Spieler sehen
+  #   false   = kein Umriss
+  # oder ein Partikel wie bei camera-particles.particle, z. B. end_rod (weiß) oder glow (türkis)
+  glow-particle: outline
   # Folgen durch die Augen des Leaders (follow.leader-view) für Bedrock-Spieler:
   #   camera = die Kamera von Geyser, die dem Blick des Leaders flüssig folgt. Sie zeichnet keine Hände: die Items des
   #            Leaders (follow.mirror-hands) stehen nur in der Hotbar des Folgers - neben dem Platz, den er hält

@@ -2547,10 +2547,13 @@ for (const name of ['sound_effect', 'entity_sound_effect']) {
   bot._client.on(name, (packet) => sounds.push({ t: Date.now(), text: soundText(packet) }));
 }
 // Die Partikel, die beim Bot ankommen: wo und ob mit dem Flag fuer die
-// Sichtweite, das sie auch von weit weg zeigt. Fuer /cam trail.
+// Sichtweite, das sie auch von weit weg zeigt. Fuer /cam trail. Dazu der
+// ungelesene Rest des Pakets als Hex - die Nummer des Partikels und seine
+// Daten, bei Staub die Farbe -, fuer den Umriss von bedrock.glow-particle.
 const particleLog = [];
 bot._client.on('world_particles', (packet) => particleLog.push(
-  { t: Date.now(), pos: [packet.x, packet.y, packet.z], far: !!packet.longDistance }));
+  { t: Date.now(), pos: [packet.x, packet.y, packet.z], far: !!packet.longDistance,
+    data: packet.rest ? Buffer.from(packet.rest).toString('hex') : '' }));
 // Die Entitaeten, die der Server diesem Client schickt (Paket spawn_entity),
 // mit ihrer Nummer und der Stelle, an die sie kommen. Fuer die
 // Erfahrungskugeln, die CamOrbGuard neben einem Kamera-Spieler jeden Tick
@@ -7323,7 +7326,8 @@ def partikel_marke(bot):
 
 
 def partikel_seit(bot, seit):
-    """Die Partikel seit der Marke: Ort und ob mit dem Flag fuer die Sichtweite."""
+    """Die Partikel seit der Marke: Ort, ob mit dem Flag fuer die Sichtweite,
+    und Nummer und Daten des Partikels als Hex."""
     return bot.call("particles", since=seit).get("particles", [])
 
 
@@ -22120,12 +22124,16 @@ def umgebung_checks(env, bot):
 # Paper laesst den Punkt im Namen zu, gerade fuer Floodgate.
 BEDROCK_NAME = ".CamFlyBedrock"
 
+# Die Daten eines Staubs in aqua (0x55FFFF) der Groesse 1.0, wie sie im
+# Partikelpaket hinter der Nummer des Partikels stehen.
+STAUB_AQUA = "0055ffff3f800000"
+
 
 def bedrock_checks(env, bot):
     """bedrock: Was Bedrock-Spieler bekommen, wo Bedrock etwas nicht kann.
 
     Voreingestellt steht name-prefix ".", menu: mixed, invitation-forms,
-    glow-particle: end_rod und follow-view: camera da - nachgesehen in der
+    glow-particle: outline und follow-view: camera da - nachgesehen in der
     Datei, die das Plugin mitbringt. apply-to steht nicht darin: zum
     Ausprobieren, ohne Eintrag bedrock, wie mirror-damage.debug; die Befehle
     hinter den Knoepfen im Chat (bis chat-commands) sind fest an. Fenster von
@@ -22230,12 +22238,12 @@ def bedrock_checks(env, bot):
     punkt = BotClient(env, name=BEDROCK_NAME)
     try:
         FIND.test("Voreingestellt steht bedrock mit name-prefix \".\", menu: mixed, "
-                  "invitation-forms, glow-particle: end_rod und follow-view: camera da, ohne apply-to "
+                  "invitation-forms, glow-particle: outline und follow-view: camera da, ohne apply-to "
                   "und chat-commands",
                   re.search(r"(?m)^bedrock:\s*\n(?:\s*#.*\n)*\s*name-prefix:\s*\"\.\"\s*\n"
                             r"(?:\s*#.*\n)*\s*menu:\s*mixed\s*\n"
                             r"(?:\s*#.*\n)*\s*invitation-forms:\s*true\s*\n"
-                            r"(?:\s*#.*\n)*\s*glow-particle:\s*end_rod\s*\n"
+                            r"(?:\s*#.*\n)*\s*glow-particle:\s*outline\s*\n"
                             r"(?:\s*#.*\n)*\s*follow-view:\s*camera\s*$", quelle_config(env)) is not None
                   and re.search(r"(?m)^\s*(apply-to|chat-commands):", quelle_config(env)) is None, "")
         spots_loeschen(bot, "Grundstein")
@@ -22432,7 +22440,7 @@ def bedrock_checks(env, bot):
             time.sleep(2.0)
             if da is None:
                 return []
-            return [p["pos"] for p in partikel_seit(bot, marke)
+            return [p for p in partikel_seit(bot, marke)
                     if abs(abs(p["pos"][0] - da[0]) - 0.3) < 0.05 and abs(abs(p["pos"][2] - da[2]) - 0.3) < 0.05
                     and da[1] - 0.05 <= p["pos"][1] <= da[1] + 1.9]
 
@@ -22442,6 +22450,11 @@ def bedrock_checks(env, bot):
         gefunden = ecken()
         FIND.test("apply-to: all - der Bot sieht den Umriss der leuchtenden Kamera als Partikel an ihren Kanten",
                   len(gefunden) >= 8, f"{len(gefunden)} Partikel an den Kanten")
+        # glow-particle: outline - Staub in der Farbe von outline-color, aqua:
+        # 0x55FFFF als Zahl mit vier Bytes, danach die Groesse 1.0 als float.
+        daten = sorted({p.get("data", "") for p in gefunden})
+        FIND.test("glow-particle: outline - die Partikel an den Kanten sind Staub in der Farbe des Umrisses (aqua)",
+                  bool(gefunden) and all(STAUB_AQUA in d for d in daten), ", ".join(daten) or "keine")
         seit = zuschauer.mark()
         befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
         dort = zeilen_seit(zuschauer, seit)
@@ -23272,7 +23285,7 @@ ABSCHNITTE = [
     Abschnitt("bedrock", bedrock_checks,
               "bedrock menu display/CamActionBar spot/CamSpots spot/SpotList spot/SpotSharing tour/CamTour "
               "tour/TourInvitations tour/TourFollowing "
-              "tour/TourGuestEvents list/CamList trail/CamTrail"),
+              "tour/TourGuestEvents list/CamList trail/CamTrail display/ChatColorRgb"),
     Abschnitt("spotreiter", spotreiter_checks, "menu spot"),
     Abschnitt("spotmoderation", spotmoderation_checks,
               "menu spot/SpotModeration spot/SpotBans spot/CamSpots spot/SpotSharing spot/SpotOwners"),

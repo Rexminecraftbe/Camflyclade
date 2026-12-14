@@ -21,6 +21,16 @@ public final class BedrockSettings {
      */
     public static final String SCOPE = "bedrock.apply-to";
 
+    /** The particle of the outline for Bedrock players, see {@link #readGlowParticle}. */
+    public static final String GLOW_PARTICLE = "bedrock.glow-particle";
+
+    /**
+     * The value of {@link #GLOW_PARTICLE} that draws the outline in dust of
+     * the colour of {@code camera-mode.outline-color}, the one Java players
+     * see.
+     */
+    public static final String OUTLINE = "outline";
+
     /** For whom the adjustments for Bedrock hold, {@link #SCOPE}. */
     private BedrockScope bedrockScope;
     /** The start of a name that marks a player on Bedrock, {@code bedrock.name-prefix}; empty for none. */
@@ -38,7 +48,7 @@ public final class BedrockSettings {
     /**
      * The particle of the outline Bedrock players see of a camera player in
      * place of the glowing one, {@code bedrock.glow-particle}; {@code null}
-     * for none.
+     * for none, {@link Particle#DUST} for dust in the colour of the outline.
      */
     private Particle bedrockGlowParticle;
 
@@ -53,8 +63,7 @@ public final class BedrockSettings {
     /**
      * Reads {@code bedrock}: for whom its adjustments hold, how a Bedrock
      * player is told apart by his name, and each adjustment that can be
-     * switched off. {@code glow-particle: false} is no outline at all, any
-     * other value a particle as {@code camera-particles.particle} takes it.
+     * switched off.
      */
     private void readBedrock(ConfigReader config, Messages messages) {
         String scope = config.getChoice(SCOPE, "bedrock", "bedrock", "all", "false");
@@ -67,9 +76,33 @@ public final class BedrockSettings {
         bedrockInvitationForms = config.getBoolean("bedrock.invitation-forms", true);
         bedrockFollowTurn = config.getChoice("bedrock.follow-view", "camera", "camera", "turn")
                 .equalsIgnoreCase("turn");
-        String glow = config.getString("bedrock.glow-particle", "end_rod");
-        bedrockGlowParticle = glow.trim().equalsIgnoreCase("false") ? null
-                : SettingValues.particle(config, messages, "bedrock.glow-particle", Particle.END_ROD);
+        bedrockGlowParticle = readGlowParticle(config, messages.configMessage("config-allowed-glow-particles"));
+    }
+
+    /**
+     * Reads {@link #GLOW_PARTICLE}: {@code false} is no outline at all
+     * ({@code null}), {@link #OUTLINE} dust in the colour of the outline
+     * ({@link Particle#DUST}), any other value a particle as
+     * {@code camera-particles.particle} takes it. What is none of them is
+     * noted, and the outline is dust.
+     *
+     * @param allowed what the note names as allowed
+     */
+    static Particle readGlowParticle(ConfigReader config, String allowed) {
+        String raw = config.getString(GLOW_PARTICLE, OUTLINE);
+        String value = raw.trim();
+        if (value.equalsIgnoreCase("false")) {
+            return null;
+        }
+        if (value.equalsIgnoreCase(OUTLINE)) {
+            return Particle.DUST;
+        }
+        Particle particle = SettingValues.plainParticle(value);
+        if (particle == null) {
+            config.warnUnknownValue(GLOW_PARTICLE, raw, allowed, OUTLINE);
+            return Particle.DUST;
+        }
+        return particle;
     }
 
     public BedrockScope scope() {
@@ -92,7 +125,11 @@ public final class BedrockSettings {
         return bedrockFollowTurn;
     }
 
-    /** The particle of the outline for Bedrock players, or {@code null} for none. */
+    /**
+     * The particle of the outline for Bedrock players, or {@code null} for
+     * none: {@link Particle#DUST} in the colour of the outline, see
+     * {@link BedrockGlow}, or one that needs nothing but its name.
+     */
     public Particle glowParticle() {
         return bedrockGlowParticle;
     }

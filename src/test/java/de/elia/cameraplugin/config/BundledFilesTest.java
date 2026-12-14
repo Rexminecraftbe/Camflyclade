@@ -64,19 +64,21 @@ class BundledFilesTest {
     private static final String OUTLINE_COLOR = "camera-mode.outline-color";
 
     /**
-     * The colours of the bossbars as the jar had them until the colour of the
-     * outline came, in capitals, and as every file has them since: in small
-     * letters.
+     * What came with the colour of the outline, in a file as the jar had it
+     * until then: the colours of the bossbars in small letters, and the
+     * outline for Bedrock as dust in the colour of the outline in place of
+     * the white of the jar.
      */
-    private static final Map<String, List<String>> SMALL_BOSSBAR_COLORS = Map.of(
+    private static final Map<String, List<String>> COLOURS = Map.of(
             "time-limit.bossbar-color", List.of("BLUE", "blue"),
             "battery.bossbar-color", List.of("GREEN", "green"),
-            "cooldown.bossbar-color", List.of("BLUE", "blue"));
+            "cooldown.bossbar-color", List.of("BLUE", "blue"),
+            BedrockSettings.GLOW_PARTICLE, List.of("end_rod", BedrockSettings.OUTLINE));
 
-    /** These values and the colours of the bossbars in small letters, see {@link #SMALL_BOSSBAR_COLORS}. */
-    private static Map<String, List<String>> withSmallBossbarColors(Map<String, List<String>> values) {
+    /** These values and those that came with the colour of the outline, see {@link #COLOURS}. */
+    private static Map<String, List<String>> withColours(Map<String, List<String>> values) {
         Map<String, List<String>> all = new LinkedHashMap<>(values);
-        all.putAll(SMALL_BOSSBAR_COLORS);
+        all.putAll(COLOURS);
         return all;
     }
 
@@ -1120,7 +1122,7 @@ class BundledFilesTest {
      * {@link #NINTH_TIDY_UP_REMOVED_OFF}.
      */
     private static Map<String, List<String>> valuesSinceSixth() {
-        return withSmallBossbarColors(SIXTH_TIDY_UP_VALUES);
+        return withColours(SIXTH_TIDY_UP_VALUES);
     }
 
     /** What the fourth, the sixth and the seventh tidying up write in a file from before all of them. */
@@ -1379,7 +1381,7 @@ class BundledFilesTest {
         renamed.put(AfkSettings.OLD_WARNING, AfkSettings.WARNING);
         renamed.putAll(TENTH_TIDY_UP_RENAMED);
         assertEquals(renamed, result.renamed());
-        assertEquals(SMALL_BOSSBAR_COLORS, result.values());
+        assertEquals(COLOURS, result.values());
         // Every default of before is the default of now, and the version is the new one.
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -1588,7 +1590,7 @@ class BundledFilesTest {
         Map<String, String> renamed = new LinkedHashMap<>(NINTH_TIDY_UP_RENAMED);
         renamed.putAll(TENTH_TIDY_UP_RENAMED);
         assertEquals(renamed, result.renamed());
-        assertEquals(SMALL_BOSSBAR_COLORS, result.values());
+        assertEquals(COLOURS, result.values());
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
@@ -1628,7 +1630,7 @@ class BundledFilesTest {
         values.put(SettingValues.MENU_ACCESS, List.of("false", "command"));
         // And the admins, whom menu sent to a menu that did not open, get at theirs as commands.
         values.put(MenuSettings.ADMIN_ACCESS, List.of("menu", "command"));
-        assertEquals(withSmallBossbarColors(values), result.values());
+        assertEquals(withColours(values), result.values());
         assertEquals("command", actual.getString(MenuSettings.ADMIN_ACCESS));
     }
 
@@ -1676,7 +1678,7 @@ class BundledFilesTest {
 
         assertEquals("admin", actual.getString(CamSettings.CAM_LIST_ACCESS));
         assertEquals("admin", actual.getString(StatsSettings.VIEW_OTHERS));
-        assertEquals(withSmallBossbarColors(Map.of(CamSettings.CAM_LIST_ACCESS, List.of("false", "admin"),
+        assertEquals(withColours(Map.of(CamSettings.CAM_LIST_ACCESS, List.of("false", "admin"),
                 StatsSettings.VIEW_OTHERS, List.of("false", "admin"))), result.values());
     }
 
@@ -1687,8 +1689,8 @@ class BundledFilesTest {
                 "  view-others: admin", "  view-others: all");
         YamlConfiguration actual = BuiltIn.yaml(result.text());
 
-        // Only the colours of the bossbars get small letters.
-        assertEquals(SMALL_BOSSBAR_COLORS, result.values());
+        // Only what came with the colour of the outline changes.
+        assertEquals(COLOURS, result.values());
         assertEquals("both", actual.getString(SettingValues.MENU_ACCESS));
         assertEquals("command", actual.getString(MenuSettings.ADMIN_ACCESS));
         assertEquals("all", actual.getString(CamSettings.CAM_LIST_ACCESS));
@@ -1752,7 +1754,7 @@ class BundledFilesTest {
         Map<String, String> renamed = new LinkedHashMap<>(NINTH_TIDY_UP_RENAMED);
         renamed.putAll(TENTH_TIDY_UP_RENAMED);
         assertEquals(renamed, result.renamed());
-        assertEquals(SMALL_BOSSBAR_COLORS, result.values());
+        assertEquals(COLOURS, result.values());
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
@@ -1854,7 +1856,7 @@ class BundledFilesTest {
         assertEquals(sinceTenthAdded(), result.added());
         assertEquals(TENTH_TIDY_UP_REMOVED, result.removed());
         assertEquals(TENTH_TIDY_UP_RENAMED, result.renamed());
-        assertEquals(SMALL_BOSSBAR_COLORS, result.values());
+        assertEquals(COLOURS, result.values());
         // Every default of before is the default of now.
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -1956,14 +1958,15 @@ class BundledFilesTest {
     }
 
     /**
-     * The config file as the jar had it before the colour of the outline came
-     * and the colours of the bossbars were written in small letters: what
-     * every server has until its first start with this one.
+     * The config file as the jar had it before the colour of the outline came,
+     * with the colours of the bossbars in capitals and the outline for
+     * Bedrock in white: what every server has until its first start with
+     * this one.
      */
     private static final String BEFORE_OUTLINE_COLOR = "config-before-outline-color.yml";
 
     @Test
-    void fileFromBeforeTheOutlineColorGetsItAndTheBossbarColorsInSmallLetters() {
+    void fileFromBeforeTheOutlineColorSaysWhatTheNewOneSays() {
         String text = BuiltIn.text(BuiltIn.CONFIG);
 
         ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_OUTLINE_COLOR), text,
@@ -1973,9 +1976,9 @@ class BundledFilesTest {
         assertEquals(List.of(OUTLINE_COLOR), result.added());
         assertEquals(List.of(), result.removed());
         assertEquals(Map.of(), result.renamed());
-        assertEquals(SMALL_BOSSBAR_COLORS, result.values());
-        // The file of the jar, comments and all: the colour of the outline comes with its comment, and the
-        // colours of the bossbars with the comments that name them in small letters.
+        assertEquals(COLOURS, result.values());
+        // The file of the jar, comments and all: the colour of the outline comes with its comment, the colours
+        // of the bossbars and the particle of the outline for Bedrock with the comments of now.
         assertEquals(text, result.text());
     }
 
@@ -1985,6 +1988,23 @@ class BundledFilesTest {
 
         assertEquals(List.of("Red", "red"), result.values().get("battery.bossbar-color"));
         assertEquals("red", BuiltIn.yaml(result.text()).getString("battery.bossbar-color"));
+    }
+
+    @Test
+    void glowParticleOfTheOwnerStays() {
+        ConfigUpdater.Result result = updated(BEFORE_OUTLINE_COLOR,
+                "  glow-particle: end_rod", "  glow-particle: flame");
+
+        assertFalse(result.values().containsKey(BedrockSettings.GLOW_PARTICLE));
+        assertEquals("flame", BuiltIn.yaml(result.text()).getString(BedrockSettings.GLOW_PARTICLE));
+    }
+
+    @Test
+    void glowParticleOffStaysOff() {
+        ConfigUpdater.Result result = updated(BEFORE_OUTLINE_COLOR,
+                "  glow-particle: end_rod", "  glow-particle: false");
+
+        assertFalse(BuiltIn.yaml(result.text()).getBoolean(BedrockSettings.GLOW_PARTICLE, true));
     }
 
     @Test
