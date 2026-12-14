@@ -3,6 +3,7 @@ package de.elia.cameraplugin.preferences;
 import de.elia.cameraplugin.camfly2.PluginPart;
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.nightvision.NightVisionMode;
+import de.elia.cameraplugin.photo.PhotoKind;
 import de.elia.cameraplugin.storage.PlayerRecord;
 import de.elia.cameraplugin.storage.PlayerStore;
 import de.elia.cameraplugin.storage.StorageMode;
@@ -11,15 +12,18 @@ import org.bukkit.entity.Player;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
  * The settings each player picks for himself: his night vision of
  * {@code /cam nightvision}, the time and weather of {@code /cam time} and
- * {@code /cam weather}, and the speed he last flew at.
+ * {@code /cam weather}, what photo mode hides for him, and the speed he last
+ * flew at.
  *
- * <p>The night vision, the time and the weather are always kept - that is
- * what picking them is for, before camera mode as well as in it. The speed
+ * <p>The night vision, the time, the weather and what photo mode hides are
+ * always kept - that is what picking them is for, before camera mode as
+ * well as in it. The speed
  * only while {@code flight-speed.remember} is on; otherwise every flight
  * starts with {@code flight-speed.start}.</p>
  *
@@ -42,6 +46,7 @@ public final class CamPreferences implements PluginPart {
         Double flightSpeed;
         Long time;
         WeatherType weather;
+        Set<PhotoKind> photoHides;
     }
 
     public CamPreferences(CamSettings settings, PlayerStore store) {
@@ -158,6 +163,31 @@ public final class CamPreferences implements PluginPart {
             store.save(player.getUniqueId());
         } else {
             picked(player).weather = weather;
+        }
+    }
+
+    /**
+     * What photo mode hides for him: what he picked, or everything while he
+     * has picked nothing. Not to be changed.
+     */
+    public Set<PhotoKind> photoHides(Player player) {
+        Set<PhotoKind> picked;
+        if (inFile()) {
+            picked = record(player).getPhotoHides();
+        } else {
+            Picked own = inMemory.get(player.getUniqueId());
+            picked = own == null ? null : own.photoHides;
+        }
+        return picked == null ? PhotoKind.all() : picked;
+    }
+
+    /** Keeps what photo mode hides for him; written at once, as the time is. */
+    public void setPhotoHides(Player player, Set<PhotoKind> kinds) {
+        if (inFile()) {
+            record(player).setPhotoHides(kinds);
+            store.save(player.getUniqueId());
+        } else {
+            picked(player).photoHides = Set.copyOf(kinds);
         }
     }
 

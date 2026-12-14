@@ -9,6 +9,8 @@ import de.elia.cameraplugin.menu.AdminButton;
 import de.elia.cameraplugin.menu.MenuButton;
 import de.elia.cameraplugin.menu.MenuSettings;
 import de.elia.cameraplugin.mirrordamage.MirrorDamageSettings;
+import de.elia.cameraplugin.ore.OreSettings;
+import de.elia.cameraplugin.photo.PhotoSettings;
 import de.elia.cameraplugin.resume.ResumeSettings;
 import de.elia.cameraplugin.session.CameraModeSettings;
 import de.elia.cameraplugin.sound.SoundSettings;
@@ -48,6 +50,12 @@ class BundledFilesTest {
 
     /** Of the language file every so many keys are taken out, besides the first and last of each section. */
     private static final int LANGUAGE_SAMPLE = 20;
+
+    /**
+     * The setting the tenth tidying up brings, which every file from before
+     * it gets: the texture of the camera head.
+     */
+    private static final String HEAD_TEXTURE = "camera-head.texture";
 
     @ParameterizedTest
     @ValueSource(strings = {BuiltIn.CONFIG, BuiltIn.LANGUAGE})
@@ -181,8 +189,8 @@ class BundledFilesTest {
         assertNull(result.failure());
         // The four switches of the items of the leader were all off, which the one that took their place is
         // anyway. Around them what the fifth tidying up writes anew.
-        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, SettingValues.STORAGE,
-                ResumeSettings.LOOK, "follow.mirror-hands", "follow.mirror-item-details", "follow.guide-look"),
+        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, SettingValues.STORAGE, HEAD_TEXTURE,
+                ResumeSettings.LOOK, "follow.mirror-hands", "follow.mirror-item-details", "follow.leader-look"),
                 result.added());
         assertTrue(result.removed().containsAll(List.of("crash-protection", "action-bar.off-duration",
                 "viewpoints.create-page", "viewpoints.options.enabled", "portals.forget-radius",
@@ -281,8 +289,8 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, ResumeSettings.LOOK,
-                "follow.mirror-hands", "follow.mirror-item-details", "follow.guide-look"), result.added());
+        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, HEAD_TEXTURE, ResumeSettings.LOOK,
+                "follow.mirror-hands", "follow.mirror-item-details", "follow.leader-look"), result.added());
         assertTrue(result.removed().containsAll(List.of("exit-click-guard.seconds", "web-map.bluemap",
                 "web-map.dynmap", "web-map.squaremap", "bedrock.map-icons", "body.mob-target-heads", "menu.ban-shift-step",
                 "signal.levels", "camera-mode.max-distance-enabled", "camera-mode.name.color", "body.name.color",
@@ -394,6 +402,7 @@ class BundledFilesTest {
         removed.addAll(SEVENTH_TIDY_UP_REMOVED);
         removed.addAll(EIGHTH_TIDY_UP_REMOVED);
         removed.addAll(NINTH_TIDY_UP_REMOVED_PERCENT);
+        removed.addAll(TENTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
         assertEquals(renamedSinceThird(), result.renamed());
         // The border of the file out of the box is one that holds: nothing about it changes. What does are
@@ -599,6 +608,7 @@ class BundledFilesTest {
         removed.addAll(SEVENTH_TIDY_UP_REMOVED);
         removed.addAll(EIGHTH_TIDY_UP_REMOVED);
         removed.addAll(NINTH_TIDY_UP_REMOVED_PERCENT);
+        removed.addAll(TENTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
         assertEquals(renamedSinceFifth(), result.renamed());
         assertEquals(valuesSinceFourth(), result.values());
@@ -809,21 +819,29 @@ class BundledFilesTest {
 
     /**
      * What it writes in such a file under a new name, in this order: the two
-     * times in seconds, and the one switch each in place of several. The
-     * warning of the AFK end in seconds comes with the section of the ninth
-     * tidying up, which is written whole, see {@link #NINTH_TIDY_UP_ADDED}.
+     * times in seconds, and the one switch each in place of several - the
+     * one of the look of the leader under the name of the tenth tidying up.
+     * The warning of the AFK end in seconds comes with the section of the
+     * ninth tidying up, which is written whole, see
+     * {@link #NINTH_TIDY_UP_ADDED}; the texture of the camera head of the
+     * tenth stands between them, where the file has it.
      */
     private static final List<String> FIFTH_TIDY_UP_ADDED = List.of("action-bar.on-seconds",
-            AfkSettings.SECTION, ResumeSettings.LOOK, "follow.mirror-hands", "follow.guide-look");
+            AfkSettings.SECTION, HEAD_TEXTURE, ResumeSettings.LOOK, "follow.mirror-hands", "follow.leader-look");
 
-    /** What the fifth and the seventh tidying up rename in a file from before both. */
+    /**
+     * What the fifth, the seventh and the tenth tidying up rename in a file
+     * from before all of them - which had no look of the guide yet.
+     */
     private static Map<String, String> renamedSinceFifth() {
         Map<String, String> renamed = new LinkedHashMap<>(FIFTH_TIDY_UP_RENAMED);
         renamed.putAll(SEVENTH_TIDY_UP_RENAMED);
+        renamed.putAll(TENTH_TIDY_UP_RENAMED);
+        renamed.remove(TENTH_GUIDE_LOOK);
         return renamed;
     }
 
-    /** What the third, the fifth and the seventh tidying up rename in a file from before all of them. */
+    /** What the third, the fifth, the seventh and the tenth tidying up rename in a file from before all of them. */
     private static Map<String, String> renamedSinceThird() {
         Map<String, String> renamed = renamedSinceFifth();
         renamed.put(CameraModeSettings.OLD_INVISIBLE, "camera-mode.invisible");
@@ -844,6 +862,7 @@ class BundledFilesTest {
         removed.addAll(SEVENTH_TIDY_UP_REMOVED);
         removed.addAll(EIGHTH_TIDY_UP_REMOVED);
         removed.addAll(NINTH_TIDY_UP_REMOVED_PERCENT);
+        removed.addAll(TENTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
         assertEquals(renamedSinceFifth(), result.renamed());
         // The sixth and the seventh tidying up run on it as well.
@@ -914,7 +933,7 @@ class BundledFilesTest {
     void guideNightVisionOffIsTheWholeLookOfTheGuideOff() {
         YamlConfiguration actual = afterFifthTidyUp("  guide-night-vision: true", "  guide-night-vision: false");
 
-        assertFalse(actual.getBoolean("follow.guide-look", true));
+        assertFalse(actual.getBoolean("follow.leader-look", true));
         for (String old : FollowSettings.OLD_GUIDE_SWITCHES) {
             assertFalse(actual.contains("follow." + old), old);
         }
@@ -930,7 +949,7 @@ class BundledFilesTest {
         for (String old : ResumeSettings.OLD_LOOK_SWITCHES) {
             assertFalse(actual.contains(old), old);
         }
-        assertTrue(actual.getBoolean("follow.guide-look", false));
+        assertTrue(actual.getBoolean("follow.leader-look", false));
     }
 
     @Test
@@ -1092,15 +1111,17 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(NINTH_TIDY_UP_ADDED, result.added());
+        assertEquals(sinceNinthAdded(), result.added());
         List<String> removed = new ArrayList<>(SIXTH_TIDY_UP_REMOVED);
         removed.addAll(SEVENTH_TIDY_UP_REMOVED);
         removed.addAll(EIGHTH_TIDY_UP_REMOVED);
         removed.addAll(NINTH_TIDY_UP_REMOVED_OFF);
+        removed.addAll(TENTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
-        // The seventh and the ninth tidying up run on it as well.
+        // The seventh, the ninth and the tenth tidying up run on it as well.
         Map<String, String> renamed = new LinkedHashMap<>(SEVENTH_TIDY_UP_RENAMED);
         renamed.put(AfkSettings.OLD_WARNING, AfkSettings.WARNING);
+        renamed.putAll(TENTH_TIDY_UP_RENAMED);
         assertEquals(renamed, result.renamed());
         assertEquals(valuesSinceSixth(), result.values());
         // Every default of before is the default of now, and the version is the new one.
@@ -1321,13 +1342,15 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(NINTH_TIDY_UP_ADDED, result.added());
+        assertEquals(sinceNinthAdded(), result.added());
         List<String> removed = new ArrayList<>(SEVENTH_TIDY_UP_REMOVED);
         removed.addAll(EIGHTH_TIDY_UP_REMOVED);
         removed.addAll(NINTH_TIDY_UP_REMOVED_OFF);
+        removed.addAll(TENTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
         Map<String, String> renamed = new LinkedHashMap<>(SEVENTH_TIDY_UP_RENAMED);
         renamed.put(AfkSettings.OLD_WARNING, AfkSettings.WARNING);
+        renamed.putAll(TENTH_TIDY_UP_RENAMED);
         assertEquals(renamed, result.renamed());
         assertEquals(Map.of(), result.values());
         // Every default of before is the default of now, and the version is the new one.
@@ -1530,11 +1553,14 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(List.of(), result.added());
+        assertEquals(TENTH_TIDY_UP_ADDED, result.added());
         List<String> removed = new ArrayList<>(EIGHTH_TIDY_UP_REMOVED);
         removed.addAll(NINTH_TIDY_UP_REMOVED);
+        removed.addAll(TENTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
-        assertEquals(NINTH_TIDY_UP_RENAMED, result.renamed());
+        Map<String, String> renamed = new LinkedHashMap<>(NINTH_TIDY_UP_RENAMED);
+        renamed.putAll(TENTH_TIDY_UP_RENAMED);
+        assertEquals(renamed, result.renamed());
         assertEquals(Map.of(), result.values());
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -1554,6 +1580,7 @@ class BundledFilesTest {
 
         List<String> removed = new ArrayList<>(EIGHTH_TIDY_UP_REMOVED);
         removed.addAll(NINTH_TIDY_UP_REMOVED);
+        removed.addAll(TENTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
         assertFalse(BuiltIn.yaml(result.text()).contains("cam-list.teleport"));
     }
@@ -1663,6 +1690,13 @@ class BundledFilesTest {
      */
     private static final List<String> NINTH_TIDY_UP_ADDED = List.of(AfkSettings.SECTION);
 
+    /** What the ninth and the tenth tidying up write in such a file, in the order of the file. */
+    private static List<String> sinceNinthAdded() {
+        List<String> added = new ArrayList<>(NINTH_TIDY_UP_ADDED);
+        added.addAll(TENTH_TIDY_UP_ADDED);
+        return added;
+    }
+
     /** What it takes out of such a file: both times, which their switches had off, and the switches. */
     private static final List<String> NINTH_TIDY_UP_REMOVED_OFF = List.of(AfkSettings.OLD_END_SECONDS,
             AfkSettings.OLD_STATISTICS_SECONDS, AfkSettings.OLD_END_SWITCH, AfkSettings.OLD_STATISTICS_SWITCH);
@@ -1680,9 +1714,13 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(List.of(), result.added());
-        assertEquals(NINTH_TIDY_UP_REMOVED, result.removed());
-        assertEquals(NINTH_TIDY_UP_RENAMED, result.renamed());
+        assertEquals(TENTH_TIDY_UP_ADDED, result.added());
+        List<String> removed = new ArrayList<>(NINTH_TIDY_UP_REMOVED);
+        removed.addAll(TENTH_TIDY_UP_REMOVED);
+        assertEquals(removed, result.removed());
+        Map<String, String> renamed = new LinkedHashMap<>(NINTH_TIDY_UP_RENAMED);
+        renamed.putAll(TENTH_TIDY_UP_RENAMED);
+        assertEquals(renamed, result.renamed());
         assertEquals(Map.of(), result.values());
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -1742,6 +1780,87 @@ class BundledFilesTest {
         assertFalse(actual.contains(AfkSettings.OLD_END_SECTION));
     }
 
+    /**
+     * The config file as the jar had it before the tenth tidying up, which
+     * took out what the server had no reason to decide for everybody - what
+     * photo mode hides, which each player picks now, and the ores of the cave
+     * biomes alone -, gave the names in {@code follow} that still spoke of the
+     * tour the names of now, and made the texture of the camera head a
+     * setting: what every server has until its first start with this one.
+     */
+    private static final String BEFORE_TENTH_TIDY_UP = "config-before-tenth-tidy-up.yml";
+
+    /** What the tenth tidying up writes in a file as the jar had it: the texture of the camera head. */
+    private static final List<String> TENTH_TIDY_UP_ADDED = List.of(HEAD_TEXTURE);
+
+    /** What it takes out: what photo mode hides, and the ores of the cave biomes alone. */
+    private static final List<String> TENTH_TIDY_UP_REMOVED = Stream.concat(PhotoSettings.OLD_KEYS.stream(),
+            OreSettings.OLD_KEYS.stream()).toList();
+
+    /** The look of the guide under its old name, which a file from before the sixth tidying up does not have. */
+    private static final String TENTH_GUIDE_LOOK = "follow.guide-look";
+
+    /** The names in {@code follow} that still spoke of the tour, under those of now, with their values. */
+    private static final Map<String, String> TENTH_TIDY_UP_RENAMED = Map.of(
+            "follow.max-guests", "follow.max-followers", "follow.guide-view", "follow.leader-view",
+            "follow.guide-name", "follow.leader-name", TENTH_GUIDE_LOOK, "follow.leader-look");
+
+    @Test
+    void fileFromBeforeTheTenthTidyUpSaysWhatTheNewOneSays() {
+        String text = BuiltIn.text(BuiltIn.CONFIG);
+
+        ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_TENTH_TIDY_UP), text,
+                CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
+
+        assertNull(result.failure());
+        assertEquals(TENTH_TIDY_UP_ADDED, result.added());
+        assertEquals(TENTH_TIDY_UP_REMOVED, result.removed());
+        assertEquals(TENTH_TIDY_UP_RENAMED, result.renamed());
+        assertEquals(Map.of(), result.values());
+        // Every default of before is the default of now.
+        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+        assertEquals(expected.getKeys(true), actual.getKeys(true));
+        for (String path : expected.getKeys(true)) {
+            if (!expected.isConfigurationSection(path)) {
+                assertEquals(expected.get(path), actual.get(path), path);
+            }
+        }
+        assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
+                .changed());
+    }
+
+    @Test
+    void namesOfTheTourTakeTheirValuesAlong() {
+        YamlConfiguration actual = BuiltIn.yaml(updated(BEFORE_TENTH_TIDY_UP, "  max-guests: 5", "  max-guests: 3",
+                "  guide-view: true", "  guide-view: false", "  guide-name: replace", "  guide-name: above",
+                "  guide-look: true", "  guide-look: false").text());
+
+        assertEquals(3, actual.getInt("follow.max-followers"));
+        assertFalse(actual.getBoolean("follow.leader-view", true));
+        assertEquals("above", actual.getString("follow.leader-name"));
+        assertFalse(actual.getBoolean("follow.leader-look", true));
+        for (String old : TENTH_TIDY_UP_RENAMED.keySet()) {
+            assertFalse(actual.contains(old), old);
+        }
+    }
+
+    @Test
+    void oresOfTheCaveBiomesAloneAndPhotoSwitchesOffGoWithoutATrace() {
+        ConfigUpdater.Result result = updated(BEFORE_TENTH_TIDY_UP, "  where: caves", "  where: biomes",
+                "  hide-players: true", "  hide-players: false", "  hide-mobs: true", "  hide-mobs: false");
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+
+        assertEquals(TENTH_TIDY_UP_REMOVED, result.removed());
+        for (String old : TENTH_TIDY_UP_REMOVED) {
+            assertFalse(actual.contains(old), old);
+        }
+        // The rest of both sections stays: the ores are hidden in the caves, which hold those of the cave biomes
+        // as well, and photo mode is there, hiding what each player picks.
+        assertTrue(actual.getBoolean("hide-ores.enabled", false));
+        assertTrue(actual.getBoolean("photo-mode.enabled", false));
+    }
+
     @Test
     void languageFileSaysTheTextsOfMemoryAnewOnlyAsTheyWereOutOfTheBox() {
         String text = BuiltIn.text(BuiltIn.LANGUAGE);
@@ -1765,6 +1884,32 @@ class BundledFilesTest {
                 .replace("{time} (only you see it, until you log out).",
                         "{time} (only you see it, until the server restarts)."), result.text());
         assertFalse(ConfigUpdater.update(result.text(), text, Set.of(), ConfigMigrations.LANGUAGE).changed());
+    }
+
+    @Test
+    void languageFileSaysTheTextsOfPhotoModeAnewOnlyAsTheyWereOutOfTheBox() {
+        String text = BuiltIn.text(BuiltIn.LANGUAGE);
+        String started = "  photo-started: \"&aPhoto mode on: {hidden} hidden.\"";
+        String lore = "  menu-photo-lore: \"&7Hides what is in the way\\n&7of a picture, for you alone.\"";
+        String oldStarted = "  photo-started: \"&aPhoto mode on: players, bodies, mobs and items hidden.\"";
+        String oldLore = "  menu-photo-lore: \"&7Hides players, bodies,\\n&7mobs and items.\"";
+        String ownLore = "  menu-photo-lore: \"&7For a nice picture.\"";
+        for (String line : List.of(started, lore)) {
+            assertEquals(1, text.split(java.util.regex.Pattern.quote(line), -1).length - 1,
+                    "the test does not find its line once: " + line);
+        }
+
+        ConfigUpdater.Result result = ConfigUpdater.update(text.replace(started, oldStarted).replace(lore, oldLore),
+                text, Set.of(), ConfigMigrations.LANGUAGE);
+        ConfigUpdater.Result own = ConfigUpdater.update(text.replace(started, oldStarted).replace(lore, ownLore),
+                text, Set.of(), ConfigMigrations.LANGUAGE);
+
+        assertNull(result.failure());
+        assertEquals(Set.of("messages.photo-started", "messages.menu-photo-lore"), result.values().keySet());
+        assertEquals(text, result.text());
+        assertFalse(ConfigUpdater.update(result.text(), text, Set.of(), ConfigMigrations.LANGUAGE).changed());
+        // A text of his own stays as it is.
+        assertEquals(text.replace(lore, ownLore), own.text());
     }
 
     /** The config file from before the eighth tidying up with these lines changed, after the update. */

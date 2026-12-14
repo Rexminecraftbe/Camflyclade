@@ -66,7 +66,7 @@ import java.util.function.UnaryOperator;
  * by, {@link #MOVING}, which would carry his camera off on his client. And on
  * the guide's body there: the fog of blindness and darkness and the colour of
  * the hearts, a client takes from the player it looks through - with
- * {@code guide-view}, the guide. On the server nothing changes: the guest's own
+ * {@code leader-view}, the guide. On the server nothing changes: the guest's own
  * effects stay his, and once one of the guide's ends, his own of that kind, if
  * he has one, is shown again.</p>
  *

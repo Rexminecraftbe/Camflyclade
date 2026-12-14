@@ -15,6 +15,8 @@ import de.elia.cameraplugin.menu.AdminButton;
 import de.elia.cameraplugin.menu.MenuButton;
 import de.elia.cameraplugin.menu.MenuSettings;
 import de.elia.cameraplugin.mirrordamage.MirrorDamageSettings;
+import de.elia.cameraplugin.ore.OreSettings;
+import de.elia.cameraplugin.photo.PhotoSettings;
 import de.elia.cameraplugin.resume.ResumeSettings;
 import de.elia.cameraplugin.session.CameraModeSettings;
 import de.elia.cameraplugin.sound.CamSound;
@@ -32,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /**
  * What changed in the layout of {@code config.yml} since a file of an older
@@ -74,6 +77,14 @@ final class ConfigMigrations {
                 file.rename(CamSettings.OLD_FOLLOW_SECTION, CamSettings.FOLLOW_SECTION);
                 file.rename("sounds.tour-invite", "follow-invite");
                 file.rename("sounds.tour-reach", "follow-reach");
+                // Its keys that still spoke of the guide and the guests of a
+                // tour speak of the leader and his followers since the tenth
+                // tidying up. Moved here, first, so that every change after it
+                // finds them under the names of now.
+                for (Map.Entry<String, String> name : FollowSettings.OLD_NAMES.entrySet()) {
+                    file.move(CamSettings.FOLLOW_SECTION + "." + name.getKey(),
+                            CamSettings.FOLLOW_SECTION + "." + name.getValue());
+                }
                 for (MenuButton button : MenuButton.values()) {
                     if (button.oldKey() != null) {
                         file.rename("menu.buttons." + button.oldKey(), button.key());
@@ -101,7 +112,8 @@ final class ConfigMigrations {
             new ConfigUpdater.Migration(CamSettings.SLIMMER, ConfigMigrations::slimmerValues),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::slimmer),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::eachItsOwnWay),
-            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::oneAfkTime));
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::oneAfkTime),
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::ownPicture));
     }
 
     /**
@@ -590,6 +602,22 @@ final class ConfigMigrations {
     }
 
     /**
+     * The tenth tidying up: what the server had no reason to decide for
+     * everybody. What photo mode hides, {@code photo-mode.hide-players},
+     * {@code hide-bodies}, {@code hide-mobs} and {@code hide-items}, each
+     * player picks for himself now. The ores of the cave biomes alone,
+     * {@code hide-ores.where: biomes} with its list, go - the caves of
+     * {@code where: caves} hold them all. The names in {@code follow} that
+     * still spoke of the tour went with the first change, so that every
+     * change after it finds them as they are called now.
+     */
+    private static void ownPicture(ConfigUpdater file) {
+        for (String gone : FIXED_IN_TENTH) {
+            file.remove(gone);
+        }
+    }
+
+    /**
      * One of the two times of AFK players of before the ninth tidying up, as
      * the reader of then had it: 0 for off. With its switch of before the
      * seventh as that says - on, the seconds it has, the least allowed for 0
@@ -817,6 +845,18 @@ final class ConfigMigrations {
                     "&aCam weather: {weather} (only you see it, until the server restarts)."));
 
     /**
+     * The texts of photo mode that named everything it hides, each with what
+     * it said out of the box until the tenth tidying up and what it says
+     * since - as it is to stand in the file, in quotes. Since then each
+     * player picks what it hides.
+     */
+    private static final Map<String, List<String>> OWN_PICTURE_TEXTS = Map.of(
+            "photo-started", List.of("&aPhoto mode on: players, bodies, mobs and items hidden.",
+                    "\"&aPhoto mode on: {hidden} hidden.\""),
+            "menu-photo-lore", List.of("&7Hides players, bodies,\n&7mobs and items.",
+                    "\"&7Hides what is in the way\\n&7of a picture, for you alone.\""));
+
+    /**
      * The changes of {@code lang/en.yml}: the texts of the ways of the spot
      * menu that went with {@code viewpoints.create-page} and
      * {@code viewpoints.options.enabled}, and their switch - the note of
@@ -827,7 +867,8 @@ final class ConfigMigrations {
      * {@code /cam follow invite all} are, which they cannot be since the
      * seventh - and the texts that said what a player picks is kept until he
      * leaves, which {@code storage: memory} keeps until a restart since the
-     * eighth.
+     * eighth, and those of photo mode that named everything it hides, which
+     * each player picks since the tenth.
      */
     static final List<ConfigUpdater.Migration> LANGUAGE = List.of(
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, file -> {
@@ -862,6 +903,13 @@ final class ConfigMigrations {
                 for (Map.Entry<String, List<String>> text : UNTIL_RESTART.entrySet()) {
                     file.renameValue("messages." + text.getKey(), value -> value.equals(text.getValue().get(0))
                             ? "\"" + text.getValue().get(1) + "\"" : null);
+                }
+                // Since the tenth photo mode hides what each player picks: a
+                // text that still names all of it as it did out of the box
+                // says it anew. One of his own stays.
+                for (Map.Entry<String, List<String>> text : OWN_PICTURE_TEXTS.entrySet()) {
+                    file.renameValue("messages." + text.getKey(),
+                            value -> value.equals(text.getValue().get(0)) ? text.getValue().get(1) : null);
                 }
             }));
 
@@ -940,6 +988,14 @@ final class ConfigMigrations {
      */
     private static final List<String> FIXED_IN_EIGHTH = List.of("cam-list.teleport");
 
+    /**
+     * What is no setting any more since the tenth tidying up: what photo mode
+     * hides, which each player picks for himself, and the ores of the cave
+     * biomes alone, {@code hide-ores.where: biomes} with its list.
+     */
+    private static final List<String> FIXED_IN_TENTH = Stream.concat(
+            PhotoSettings.OLD_KEYS.stream(), OreSettings.OLD_KEYS.stream()).toList();
+
     /** The keys of AFK players of before the ninth tidying up that are left once their values have moved. */
     private static final List<String> OLD_AFK_KEYS = List.of(AfkSettings.OLD_END_SWITCH,
             AfkSettings.OLD_WARNING_PERCENT, AfkSettings.OLD_STATISTICS_SWITCH, AfkSettings.OLD_END_SECONDS,
@@ -949,7 +1005,7 @@ final class ConfigMigrations {
     private static final String START_COST_ITEMS = "start-cost.items";
     private static final String MIRROR_EFFECTS = "follow.mirror-effects";
     private static final String MIRROR_HANDS = "follow.mirror-hands";
-    private static final String GUIDE_LOOK = "follow.guide-look";
+    private static final String GUIDE_LOOK = CamSettings.FOLLOW_SECTION + "." + FollowSettings.LEADER_LOOK;
     private static final String NEARBY_RADIUS = "cam-safety.nearby-radius";
     private static final String PLAYER_RADIUS = "body-alarm.player-radius";
     private static final String MOB_TARGET = "body.mob-target";

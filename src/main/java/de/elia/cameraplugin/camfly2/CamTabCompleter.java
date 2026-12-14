@@ -6,6 +6,7 @@ import de.elia.cameraplugin.list.CamList;
 import de.elia.cameraplugin.list.CamListTeleport;
 import de.elia.cameraplugin.nightvision.CamNightVision;
 import de.elia.cameraplugin.photo.CamPhotoMode;
+import de.elia.cameraplugin.photo.PhotoKind;
 import de.elia.cameraplugin.sky.CamSky;
 import de.elia.cameraplugin.spot.CamSpots;
 import de.elia.cameraplugin.stats.CamStats;
@@ -241,6 +242,9 @@ public class CamTabCompleter implements TabCompleter {
         if (args.length == 2 && args[0].equalsIgnoreCase("weather") && own != null && sky.mayUseWeather()) {
             return startingWith(args[1].toLowerCase(Locale.ROOT), CamSky.weatherWords());
         }
+        if (args.length == 2 && args[0].equalsIgnoreCase("photo") && own != null && photoMode.isEnabled()) {
+            return startingWith(args[1].toLowerCase(Locale.ROOT), PhotoKind.words().toArray(new String[0]));
+        }
         if (args.length == 2 && args[0].equalsIgnoreCase("nightvision") && own != null
                 && plugin.getSettings().isNightVisionPlayerChoice()) {
             return startingWith(args[1].toLowerCase(Locale.ROOT), CamNightVision.words());
@@ -250,15 +254,16 @@ public class CamTabCompleter implements TabCompleter {
         }
         String partial = args[0].toLowerCase();
         List<String> completions = new ArrayList<>();
-        // Only offered where they do something: back and photo to a player in
-        // camera mode, nightvision, time, weather and spot while they are on.
+        // Only offered where they do something: back to a player in camera
+        // mode, nightvision, photo, time, weather and spot while they are on -
+        // what photo mode hides is picked before camera mode as well.
         if (own != null && back.mayUse(own) && "back".startsWith(partial)) {
             completions.add("back");
         }
         if (own != null && plugin.getSettings().isNightVisionPlayerChoice() && "nightvision".startsWith(partial)) {
             completions.add("nightvision");
         }
-        if (own != null && photoMode.mayUse(own) && "photo".startsWith(partial)) {
+        if (own != null && photoMode.isEnabled() && "photo".startsWith(partial)) {
             completions.add("photo");
         }
         if (own != null && spots.isEnabled() && "spot".startsWith(partial)) {

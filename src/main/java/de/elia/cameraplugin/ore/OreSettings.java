@@ -1,24 +1,27 @@
 package de.elia.cameraplugin.ore;
 
-import de.elia.cameraplugin.area.CamAreaRules;
 import de.elia.cameraplugin.config.ConfigReader;
 import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.config.SettingValues;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.bukkit.block.data.BlockData;
 
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * The section {@code hide-ores} of the config file: which ores a camera
  * player sees as plain stone, and where. See {@link de.elia.cameraplugin.config.CamSettings#hideOres()}.
+ *
+ * <p>Until the tenth tidying up it had {@code where: biomes} as well, with a
+ * list {@code biomes}: the ores of these biomes alone, under the sky or not.
+ * Out of the box they were the caves the game has as biomes of their own -
+ * the very ones {@code cam-area.forbidden-biomes} keeps the camera out of -,
+ * and an ordinary cave kept its ores. The caves of {@code where: caves} hold
+ * them all, so that is the one way now; the update takes both keys out, see
+ * {@link #OLD_KEYS}.</p>
  */
 public final class OreSettings {
 
@@ -35,9 +38,13 @@ public final class OreSettings {
      */
     private static final String OLD_NO_LIMIT = "off";
 
-    /** The biomes of {@code hide-ores.biomes} out of the box: the caves the game has as biomes of their own. */
-    private static final List<String> DEFAULT_ORE_BIOMES =
-            List.of("lush_caves", "dripstone_caves", "deep_dark", "sulfur_caves");
+    /**
+     * The keys of {@code where: biomes} that went in the tenth tidying up. A
+     * file the update could not change still has them; they are reported
+     * there as keys the plugin does not know, and the ores of every cave are
+     * hidden.
+     */
+    public static final List<String> OLD_KEYS = List.of("hide-ores.where", "hide-ores.biomes");
 
     /** The ores of the game and what they look like for a camera player, as the file built into the jar has them. */
     private static final Map<String, String> DEFAULT_ORE_COVERS = defaultOreCovers();
@@ -46,10 +53,6 @@ public final class OreSettings {
     private boolean hideOres;
     /** What each ore looks like for him, {@code hide-ores.blocks}, in the order of the file. */
     private final Map<Material, BlockData> oreCovers = new LinkedHashMap<>();
-    /** Whether only the ores of the biomes of {@code hide-ores.biomes} are hidden, {@code hide-ores.where: biomes}. */
-    private boolean oreBiomesOnly;
-    /** The biomes whose ores are hidden under {@code hide-ores.where: biomes}. */
-    private final Set<NamespacedKey> oreBiomes = new HashSet<>();
     /** The most sky light an ore may have at its open side and still count as one of a cave, {@code hide-ores.max-sky-light}. */
     private int oreMaxSkyLight;
     /** The highest ore that is hidden, {@code hide-ores.max-y}; {@link Integer#MAX_VALUE} for no limit. */
@@ -62,9 +65,6 @@ public final class OreSettings {
     public OreSettings(ConfigReader config, Messages messages) {
         hideOres = config.getBoolean("hide-ores.enabled", true);
         readOreCovers(config, messages);
-        oreBiomesOnly = config.getChoice("hide-ores.where", "caves", "caves", "biomes")
-                .equalsIgnoreCase("biomes");
-        readOreBiomes(config);
         oreMaxSkyLight = config.getInt("hide-ores.max-sky-light", 0, 0, MAX_LIGHT);
         oreMaxY = readOreMaxY(config, messages);
     }
@@ -96,23 +96,6 @@ public final class OreSettings {
                 continue;
             }
             oreCovers.put(ore, cover);
-        }
-    }
-
-    /**
-     * Reads {@code hide-ores.biomes}, the way {@code cam-area.forbidden-biomes}
-     * is read: a name the server does not know is reported and left out.
-     */
-    private void readOreBiomes(ConfigReader config) {
-        oreBiomes.clear();
-        String path = "hide-ores.biomes";
-        for (String entry : config.getStringList(path, DEFAULT_ORE_BIOMES)) {
-            NamespacedKey key = CamAreaRules.toKey(entry, Registry.BIOME);
-            if (key == null) {
-                config.warnUnknownEntry(path, entry);
-            } else {
-                oreBiomes.add(key);
-            }
         }
     }
 
@@ -190,14 +173,5 @@ public final class OreSettings {
      */
     public int maxY() {
         return oreMaxY;
-    }
-
-    /**
-     * The biomes whose ores alone are hidden, {@code hide-ores.biomes}, under
-     * {@code hide-ores.where: biomes}; {@code null} under {@code caves}, where
-     * the ores of every cave are. Not to be changed.
-     */
-    public Set<NamespacedKey> biomes() {
-        return oreBiomesOnly ? Collections.unmodifiableSet(oreBiomes) : null;
     }
 }

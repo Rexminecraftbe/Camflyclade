@@ -1,5 +1,6 @@
 package de.elia.cameraplugin.storage;
 
+import de.elia.cameraplugin.photo.PhotoKind;
 import de.elia.cameraplugin.resume.LastFlight;
 import de.elia.cameraplugin.spot.Spot;
 import de.elia.cameraplugin.spot.SpotLook;
@@ -35,7 +36,8 @@ final class PlayerFile {
      * Reads a record from the text of its file. Numbers that cannot be right
      * - below 0 - are taken as 0, a spot without a name or a world and a
      * setting that makes no sense are left out; the words of the settings
-     * are those of a spot, see {@link SpotLook}.
+     * are those of a spot, see {@link SpotLook}, and those of
+     * {@code /cam photo} for what photo mode hides, see {@link PhotoKind}.
      *
      * @throws InvalidConfigurationException when the text is no YAML
      */
@@ -74,6 +76,8 @@ final class PlayerFile {
                 file.isSet("settings.flight-speed") ? file.getDouble("settings.flight-speed") : null,
                 file.isSet("settings.time") ? file.getLong("settings.time") : null,
                 SpotLook.readWeather(file.getString("settings.weather")),
+                // Set but empty is a choice as well: photo mode hides nothing for him.
+                file.isSet("settings.photo-hides") ? PhotoKind.read(file.getStringList("settings.photo-hides")) : null,
                 readLastFlight(file.getConfigurationSection("last-flight")));
         return record;
     }
@@ -117,6 +121,9 @@ final class PlayerFile {
         }
         if (record.getCamWeather() != null) {
             file.set("settings.weather", SpotLook.weatherWord(record.getCamWeather()));
+        }
+        if (record.getPhotoHides() != null) {
+            file.set("settings.photo-hides", PhotoKind.words(record.getPhotoHides()));
         }
         LastFlight flight = record.getLastFlight();
         if (flight != null) {

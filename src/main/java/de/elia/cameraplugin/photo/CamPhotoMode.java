@@ -4,6 +4,7 @@ import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.camfly2.PluginPart;
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
+import de.elia.cameraplugin.preferences.CamPreferences;
 import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
 import org.bukkit.Bukkit;
@@ -23,6 +24,7 @@ import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -35,14 +37,21 @@ import java.util.UUID;
  * camera player no longer sees what stands in the way of it - the other
  * players, with the names, particles and outlines of those in camera mode, and
  * the bodies of camera mode, his own among them, with their names and hearts,
- * the mobs and animals, and the items and experience orbs lying about, as
- * {@code photo-mode.hide-players}, {@code hide-bodies}, {@code hide-mobs} and
- * {@code hide-items} say. What belongs to a build - armour stands,
- * mannequins, item frames, paintings, minecarts, boats - stays in the picture.
+ * the mobs and animals, and the items and experience orbs lying about. What
+ * belongs to a build - armour stands, mannequins, item frames, paintings,
+ * minecarts, boats - stays in the picture.
+ *
+ * <p>Which of the four it hides, each player picks for himself, see
+ * {@link PhotoKind}: {@code /cam photo players}, {@code bodies},
+ * {@code mobs} and {@code items}, or the page of photo mode in
+ * {@code /cam menu}, switch one on and off - before camera mode as well as
+ * in it, where it is hidden or shown again at once. What he picked is kept
+ * like his night vision, see {@link CamPreferences}; who picked nothing has
+ * all four hidden.</p>
  *
  * <p>Only he stops seeing them. Everybody else sees everything as before, and
  * nothing changes in the world. It runs until he types the command again or
- * camera mode ends, and it is not written anywhere.</p>
+ * camera mode ends; that it runs is not written anywhere.</p>
  *
  * <p>The server hides a player from another one only as a whole, so the
  * hidden players are gone from his tab list as well while it runs.</p>
@@ -55,7 +64,7 @@ import java.util.UUID;
  * it is left alone, and stays hidden when photo mode ends.</p>
  *
  * <p>A mob somebody rides whom he is to see - a player on a horse, while
- * {@code hide-players} is off - stays: the server moves a rider only with
+ * he does not hide the players - stays: the server moves a rider only with
  * what he sits on, without it he would hang in the air for him. Once the
  * rider gets off, the next look round hides it.</p>
  */
@@ -75,6 +84,8 @@ public final class CamPhotoMode implements Listener, PluginPart {
 
     /** What photo mode has hidden from one player, to be shown to him again. */
     private static final class Hidden {
+        /** What it hides for him, as he picked it; changed with his choice while it runs. */
+        final Set<PhotoKind> kinds = EnumSet.noneOf(PhotoKind.class);
         final Set<UUID> players = new HashSet<>();
         /** The bodies, with the mannequins in them and their names and hearts. */
         final Map<UUID, Entity> entities = new HashMap<>();
@@ -89,15 +100,57 @@ public final class CamPhotoMode implements Listener, PluginPart {
         this.cameraPlayers = plugin.getCameraPlayers();
     }
 
-    /** Whether {@code /cam photo} does anything for this player right now. */
-    public boolean mayUse(Player player) {
-        return settings.photo().enabled() && plugin.isInCameraMode(player);
+    /** Whether {@code /cam photo} is there at all, {@code photo-mode.enabled}. */
+    public boolean isEnabled() {
+        return settings.photo().enabled();
     }
 
-    /** {@code /cam photo}: switches photo mode on, or off again. */
-    public void command(Player player) {
+    private CamPreferences preferences() {
+        return plugin.getPreferences();
+    }
+
+    /** What photo mode hides for him, as he picked it - everything while he picked nothing. */
+    public Set<PhotoKind> kindsOf(Player player) {
+        return preferences().photoHides(player);
+    }
+
+    /** The names of what photo mode hides for him, for a message or the menu; the text of nothing for nothing. */
+    public String kindNames(Player player) {
+        Set<PhotoKind> kinds = kindsOf(player);
+        if (kinds.isEmpty()) {
+            return messages.getMessage("photo-kind-none");
+        }
+        List<String> names = new ArrayList<>();
+        for (PhotoKind kind : PhotoKind.values()) {
+            if (kinds.contains(kind)) {
+                names.add(kindName(kind));
+            }
+        }
+        return String.join(messages.getMessage("photo-separator"), names);
+    }
+
+    /** The name of one thing photo mode can hide, {@code photo-kind-...} of the language file. */
+    public String kindName(PhotoKind kind) {
+        return messages.getMessage("photo-kind-" + kind.word());
+    }
+
+    /**
+     * {@code /cam photo}: switches photo mode on, or off again;
+     * {@code /cam photo players|bodies|mobs|items} switches one of the
+     * things it hides on or off, see {@link #toggle}.
+     */
+    public void command(Player player, String[] args) {
         if (!settings.photo().enabled()) {
             messages.sendConfiguredMessage(player, "photo-off");
+            return;
+        }
+        if (args.length > 0) {
+            PhotoKind kind = args.length == 1 ? PhotoKind.byWord(args[0]) : null;
+            if (kind == null) {
+                messages.sendConfiguredMessage(player, "photo-usage");
+                return;
+            }
+            toggle(player, kind);
             return;
         }
         if (!plugin.isInCameraMode(player)) {
@@ -109,7 +162,16 @@ public final class CamPhotoMode implements Listener, PluginPart {
             messages.sendConfiguredMessage(player, "photo-ended");
             return;
         }
+        Set<PhotoKind> kinds = kindsOf(player);
+        // Photo mode that hides nothing would only look as if it did not work.
+        // Where to pick: with the command, or while only the menu goes, there.
+        if (kinds.isEmpty()) {
+            messages.sendConfiguredMessage(player, settings.menu().access().allowsCommands() ? "photo-nothing"
+                    : "photo-nothing-menu");
+            return;
+        }
         Hidden hidden = new Hidden();
+        hidden.kinds.addAll(kinds);
         active.put(player.getUniqueId(), hidden);
         hideFrom(player, hidden);
         if (task == null) {
@@ -121,7 +183,71 @@ public final class CamPhotoMode implements Listener, PluginPart {
             };
             task.runTaskTimer(plugin, INTERVAL, INTERVAL);
         }
-        messages.sendConfiguredMessage(player, "photo-started");
+        messages.sendConfiguredMessage(player, "photo-started", "{hidden}", kindNames(player));
+    }
+
+    /**
+     * Switches one of the things photo mode hides for him on or off, and
+     * keeps that. While photo mode runs for him, it is hidden or shown again
+     * at once.
+     */
+    public void toggle(Player player, PhotoKind kind) {
+        Set<PhotoKind> kinds = EnumSet.noneOf(PhotoKind.class);
+        kinds.addAll(kindsOf(player));
+        boolean hide = kinds.add(kind);
+        if (!hide) {
+            kinds.remove(kind);
+        }
+        preferences().setPhotoHides(player, kinds);
+        Hidden hidden = active.get(player.getUniqueId());
+        if (hidden != null) {
+            hidden.kinds.clear();
+            hidden.kinds.addAll(kinds);
+            if (hide) {
+                hideFrom(player, hidden);
+            } else {
+                showAgain(player, hidden, kind);
+            }
+        }
+        String key = hide ? "photo-hidden" : "photo-shown";
+        messages.sendConfiguredMessage(player, preferences().keepsForGood() ? key : key + "-memory",
+                "{kind}", kindName(kind));
+    }
+
+    /**
+     * Shows him again what photo mode hid of a kind he no longer has hidden,
+     * while it goes on running for the rest. Players and bodies are left to
+     * camera mode once more, anti-scouting first, as when it ends.
+     */
+    private void showAgain(Player viewer, Hidden hidden, PhotoKind kind) {
+        switch (kind) {
+            case PLAYERS -> {
+                for (UUID id : hidden.players) {
+                    Player other = Bukkit.getPlayer(id);
+                    if (other != null) {
+                        viewer.showPlayer(plugin, other);
+                    }
+                }
+                hidden.players.clear();
+            }
+            case BODIES -> {
+                for (Entity part : hidden.entities.values()) {
+                    viewer.showEntity(plugin, part);
+                }
+                hidden.entities.clear();
+            }
+            case MOBS, ITEMS -> hidden.mobsAndItems.values().removeIf(entity -> {
+                if (entity.isValid() && ofHiddenKind(hidden, entity)) {
+                    return false;
+                }
+                viewer.showEntity(plugin, entity);
+                return true;
+            });
+        }
+        if (kind == PhotoKind.PLAYERS || kind == PhotoKind.BODIES) {
+            plugin.getScoutGuard().refresh(viewer);
+            plugin.getVisibility().updateVisibilityForAll();
+        }
     }
 
     /** Whether photo mode runs for this player. */
@@ -135,7 +261,22 @@ public final class CamPhotoMode implements Listener, PluginPart {
      * {@link de.elia.cameraplugin.visibility.CamVisibility}.
      */
     public boolean hidesPlayersFrom(Player viewer) {
-        return settings.photo().hidesPlayers() && active.containsKey(viewer.getUniqueId());
+        return hiding(viewer, PhotoKind.PLAYERS);
+    }
+
+    /**
+     * Whether photo mode keeps the bodies away from this viewer, so that
+     * anti-scouting leaves them to it while it runs, see
+     * {@link de.elia.cameraplugin.scout.CamScoutGuard}.
+     */
+    public boolean hidesBodiesFrom(Player viewer) {
+        return hiding(viewer, PhotoKind.BODIES);
+    }
+
+    /** Whether photo mode runs for this viewer and hides this kind from him. */
+    private boolean hiding(Player viewer, PhotoKind kind) {
+        Hidden hidden = active.get(viewer.getUniqueId());
+        return hidden != null && hidden.kinds.contains(kind);
     }
 
     /** Whether it was photo mode that hid this player from this viewer. */
@@ -156,12 +297,9 @@ public final class CamPhotoMode implements Listener, PluginPart {
 
     /** Hides the body of a camera player who has just started from everybody photo mode runs for. */
     public void hideNewBody(CameraData data) {
-        if (!settings.photo().hidesBodies()) {
-            return;
-        }
         for (Map.Entry<UUID, Hidden> entry : active.entrySet()) {
             Player viewer = Bukkit.getPlayer(entry.getKey());
-            if (viewer != null) {
+            if (viewer != null && entry.getValue().kinds.contains(PhotoKind.BODIES)) {
                 hideBody(viewer, entry.getValue(), data);
             }
         }
@@ -169,12 +307,12 @@ public final class CamPhotoMode implements Listener, PluginPart {
 
     /** Hides everything there is to hide from one player that he still sees. */
     private void hideFrom(Player viewer, Hidden hidden) {
-        if (settings.photo().hidesPlayers()) {
+        if (hidden.kinds.contains(PhotoKind.PLAYERS)) {
             for (Player other : Bukkit.getOnlinePlayers()) {
                 hidePlayer(viewer, hidden, other);
             }
         }
-        if (settings.photo().hidesBodies()) {
+        if (hidden.kinds.contains(PhotoKind.BODIES)) {
             for (UUID id : cameraPlayers.ids()) {
                 CameraData data = cameraPlayers.get(id);
                 if (data != null) {
@@ -183,7 +321,7 @@ public final class CamPhotoMode implements Listener, PluginPart {
             }
         }
         // After the players: whether he still sees a rider decides over his mount.
-        if (hidesMobsOrItems()) {
+        if (hidesMobsOrItems(hidden)) {
             for (Entity entity : viewer.getWorld().getEntities()) {
                 hideMobOrItem(viewer, hidden, entity);
             }
@@ -217,30 +355,35 @@ public final class CamPhotoMode implements Listener, PluginPart {
         }
     }
 
-    /** Whether photo mode hides mobs or items at all, {@code hide-mobs} and {@code hide-items}. */
-    private boolean hidesMobsOrItems() {
-        return settings.photo().hidesMobs() || settings.photo().hidesItems();
+    /** Whether photo mode hides mobs or items from him at all. */
+    private static boolean hidesMobsOrItems(Hidden hidden) {
+        return hidden.kinds.contains(PhotoKind.MOBS) || hidden.kinds.contains(PhotoKind.ITEMS);
+    }
+
+    /** Whether this is something photo mode can hide as a mob or an item, from anybody. */
+    private static boolean mobOrItem(Entity entity) {
+        return entity instanceof Mob || entity instanceof Item || entity instanceof ExperienceOrb;
     }
 
     /**
-     * Whether photo mode takes this out of the picture for what it is: a mob
-     * or animal, or an item lying about or an experience orb. The bodies are
-     * armour stands and mannequins, neither of them a mob.
+     * Whether photo mode takes this out of the picture for him for what it
+     * is: a mob or animal, or an item lying about or an experience orb. The
+     * bodies are armour stands and mannequins, neither of them a mob.
      */
-    private boolean ofHiddenKind(Entity entity) {
+    private static boolean ofHiddenKind(Hidden hidden, Entity entity) {
         if (entity instanceof Mob) {
-            return settings.photo().hidesMobs();
+            return hidden.kinds.contains(PhotoKind.MOBS);
         }
-        return (entity instanceof Item || entity instanceof ExperienceOrb) && settings.photo().hidesItems();
+        return (entity instanceof Item || entity instanceof ExperienceOrb) && hidden.kinds.contains(PhotoKind.ITEMS);
     }
 
     /**
      * Whether something of a hidden kind carries somebody the viewer is to
      * see, on it or on what rides it: then it stays in the picture.
      */
-    private boolean carriesSeen(Player viewer, Entity entity) {
+    private boolean carriesSeen(Player viewer, Hidden hidden, Entity entity) {
         for (Entity passenger : entity.getPassengers()) {
-            if (ofHiddenKind(passenger) ? carriesSeen(viewer, passenger) : viewer.canSee(passenger)) {
+            if (ofHiddenKind(hidden, passenger) ? carriesSeen(viewer, hidden, passenger) : viewer.canSee(passenger)) {
                 return true;
             }
         }
@@ -253,8 +396,8 @@ public final class CamPhotoMode implements Listener, PluginPart {
      * added to the world: the server will then never show it to him.
      */
     private void hideMobOrItem(Player viewer, Hidden hidden, Entity entity) {
-        if (ofHiddenKind(entity) && entity.getWorld().equals(viewer.getWorld())
-                && viewer.canSee(entity) && !carriesSeen(viewer, entity)) {
+        if (ofHiddenKind(hidden, entity) && entity.getWorld().equals(viewer.getWorld())
+                && viewer.canSee(entity) && !carriesSeen(viewer, hidden, entity)) {
             viewer.hideEntity(plugin, entity);
             hidden.mobsAndItems.put(entity.getUniqueId(), entity);
         }
@@ -301,7 +444,7 @@ public final class CamPhotoMode implements Listener, PluginPart {
             // is hidden again as it loads. A mount somebody he sees has got on
             // is shown again, not to leave the rider hanging in the air.
             hidden.mobsAndItems.values().removeIf(entity -> {
-                if (entity.isValid() && !carriesSeen(viewer, entity)) {
+                if (entity.isValid() && !carriesSeen(viewer, hidden, entity)) {
                     return false;
                 }
                 viewer.showEntity(plugin, entity);
@@ -348,12 +491,9 @@ public final class CamPhotoMode implements Listener, PluginPart {
     /** A player joining is hidden from everybody photo mode runs for straight away. */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
-        if (!settings.photo().hidesPlayers()) {
-            return;
-        }
         for (Map.Entry<UUID, Hidden> entry : active.entrySet()) {
             Player viewer = Bukkit.getPlayer(entry.getKey());
-            if (viewer != null) {
+            if (viewer != null && entry.getValue().kinds.contains(PhotoKind.PLAYERS)) {
                 hidePlayer(viewer, entry.getValue(), event.getPlayer());
             }
         }
@@ -366,7 +506,7 @@ public final class CamPhotoMode implements Listener, PluginPart {
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onSpawn(EntitySpawnEvent event) {
-        if (!active.isEmpty() && ofHiddenKind(event.getEntity())) {
+        if (!active.isEmpty() && mobOrItem(event.getEntity())) {
             hideFromAll(event.getEntity());
         }
     }
@@ -374,11 +514,13 @@ public final class CamPhotoMode implements Listener, PluginPart {
     /** The mobs and items of a chunk that loads, before the server shows them to anybody. */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onEntitiesLoad(EntitiesLoadEvent event) {
-        if (active.isEmpty() || !hidesMobsOrItems()) {
+        if (active.isEmpty()) {
             return;
         }
         for (Entity entity : event.getEntities()) {
-            hideFromAll(entity);
+            if (mobOrItem(entity)) {
+                hideFromAll(entity);
+            }
         }
     }
 

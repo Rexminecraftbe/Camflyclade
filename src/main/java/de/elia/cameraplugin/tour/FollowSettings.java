@@ -4,7 +4,10 @@ import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.ConfigReader;
 import de.elia.cameraplugin.config.SettingValues;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The section {@code follow} of the config file, for {@code /cam follow}:
@@ -23,7 +26,7 @@ public final class FollowSettings {
     public static final List<String> OLD_HAND_SWITCHES = List.of("mirror-main-hand", "mirror-off-hand");
 
     /**
-     * The three switches {@code follow.guide-look} took the place of, for the
+     * The three switches {@code follow.leader-look} took the place of, for the
      * guide's time of day, weather and night vision. Merged and read the same
      * way as {@link #OLD_HAND_SWITCHES}.
      */
@@ -52,6 +55,33 @@ public final class FollowSettings {
      */
     public static final String OLD_HEAD_SWITCH = "mirror-head";
 
+    /** How many followers one leader takes at once, {@code follow.max-followers}. */
+    public static final String MAX_FOLLOWERS = "max-followers";
+    /** Whether a follower sees through the eyes of the leader, {@code follow.leader-view}. */
+    public static final String LEADER_VIEW = "leader-view";
+    /** How the names stand over a leader out of camera mode, {@code follow.leader-name}. */
+    public static final String LEADER_NAME = "leader-name";
+    /** Whether a follower has the leader's time of day, weather and night vision, {@code follow.leader-look}. */
+    public static final String LEADER_LOOK = "leader-look";
+
+    /**
+     * The keys of the section that still had the words of {@code /cam tour}
+     * until the tenth tidying up - guide for the leader, guests for the
+     * followers -, each with its new name. The update of the file moves them;
+     * only a file it could not change still has them, and is read as it was
+     * written.
+     */
+    public static final Map<String, String> OLD_NAMES = oldNames();
+
+    private static Map<String, String> oldNames() {
+        Map<String, String> names = new LinkedHashMap<>();
+        names.put("max-guests", MAX_FOLLOWERS);
+        names.put("guide-view", LEADER_VIEW);
+        names.put("guide-name", LEADER_NAME);
+        names.put("guide-look", LEADER_LOOK);
+        return Collections.unmodifiableMap(names);
+    }
+
     /**
      * The widest {@code follow.radius}: about as far as the server sends other
      * players to a client, and a guest is to be seen close by anyway.
@@ -61,7 +91,7 @@ public final class FollowSettings {
     /** The longest {@code follow.out-of-reach-seconds} accepts, like {@code signal.lost-seconds}. */
     private static final int MAX_TOUR_OUT_OF_REACH_SECONDS = 60;
 
-    /** The most guests {@code follow.max-guests} lets one tour take. */
+    /** The most followers {@code follow.max-followers} lets one leader take. */
     private static final int MAX_TOUR_GUESTS = 100;
 
     /**
@@ -79,11 +109,11 @@ public final class FollowSettings {
     private double tourRadius;
     /** How long a guest may be out of reach before his tour ends, {@code follow.out-of-reach-seconds}. */
     private int tourOutOfReachSeconds;
-    /** Whether a guest sees through the eyes of his guide, {@code follow.guide-view}. */
+    /** Whether a guest sees through the eyes of his guide, {@code follow.leader-view}. */
     private boolean tourGuideView;
     /** How close a player out of camera mode has to be to the guide to come along, {@code follow.start-distance}. */
     private double tourStartDistance;
-    /** How many guests one tour takes at once, {@code follow.max-guests}; 0 for no limit. */
+    /** How many guests one tour takes at once, {@code follow.max-followers}; 0 for no limit. */
     private int tourMaxGuests;
     /** How long an invitation holds, {@code follow.invitation-seconds}. */
     private int tourInvitationSeconds;
@@ -93,7 +123,7 @@ public final class FollowSettings {
     private boolean tourLeadWithoutCam;
     /**
      * Whether the names of a tour take the place of the name tag of a guide
-     * out of camera mode, {@code follow.guide-name: replace}, rather than
+     * out of camera mode, {@code follow.leader-name: replace}, rather than
      * standing over it, {@code above}.
      */
     private boolean tourGuideNameReplaces;
@@ -121,7 +151,7 @@ public final class FollowSettings {
     private boolean tourFineHold;
     /**
      * Whether the guests see the guide's time of day and weather and have his
-     * night vision, {@code follow.guide-look}.
+     * night vision, {@code follow.leader-look}.
      */
     private boolean tourGuideLook;
 
@@ -144,15 +174,15 @@ public final class FollowSettings {
         tourRadius = config.getDouble(follow + ".radius", 16.0, 1.0, MAX_TOUR_RADIUS);
         tourOutOfReachSeconds = config.getInt(follow + ".out-of-reach-seconds", 5, 1,
                 MAX_TOUR_OUT_OF_REACH_SECONDS);
-        tourGuideView = config.getBoolean(follow + ".guide-view", true);
+        tourGuideView = config.getBoolean(renamed(config, follow, LEADER_VIEW), true);
         tourStartDistance = config.getDouble(follow + ".start-distance", 16.0, 0.0, CamSettings.MAX_START_DISTANCE);
-        tourMaxGuests = config.getInt(follow + ".max-guests", 5, 0, MAX_TOUR_GUESTS);
+        tourMaxGuests = config.getInt(renamed(config, follow, MAX_FOLLOWERS), 5, 0, MAX_TOUR_GUESTS);
         tourInvitationSeconds = config.getInt(follow + ".invitation-seconds", 60, MIN_TOUR_INVITATION_SECONDS,
                 MAX_TOUR_INVITATION_SECONDS);
         tourInviteCooldownSeconds = config.getInt(follow + ".invite-cooldown-seconds", 60, 0,
                 MAX_TOUR_INVITATION_SECONDS);
         tourLeadWithoutCam = config.getBoolean(follow + ".lead-without-cam", true);
-        tourGuideNameReplaces = config.getChoice(follow + ".guide-name", "replace", "replace", "above")
+        tourGuideNameReplaces = config.getChoice(renamed(config, follow, LEADER_NAME), "replace", "replace", "above")
                 .equalsIgnoreCase("replace");
         tourMirrorHealth = config.getBoolean(follow + ".mirror-health", true);
         tourMirrorHands = config.getBoolean(follow + ".mirror-hands", true);
@@ -168,12 +198,27 @@ public final class FollowSettings {
         tourMirrorExperience = config.getBoolean(follow + ".mirror-experience", false);
         tourMirrorItemDetails = config.getBoolean(follow + ".mirror-item-details", false);
         tourFineHold = config.getBoolean(follow + ".fine-hold", true);
-        tourGuideLook = config.getBoolean(follow + ".guide-look", true);
-        if (!config.isSet(follow + ".guide-look")) {
+        String look = renamed(config, follow, LEADER_LOOK);
+        tourGuideLook = config.getBoolean(look, true);
+        if (!config.isSet(look)) {
             for (String old : OLD_GUIDE_SWITCHES) {
                 tourGuideLook &= config.getBoolean(follow + "." + old, true);
             }
         }
+    }
+
+    /**
+     * Where a key of the section is read that had another name until the
+     * tenth tidying up, see {@link #OLD_NAMES}: under its new name, or under
+     * the old one while the file has only that.
+     */
+    private static String renamed(ConfigReader config, String section, String key) {
+        for (Map.Entry<String, String> name : OLD_NAMES.entrySet()) {
+            if (name.getValue().equals(key)) {
+                return config.renamed(section + "." + key, section + "." + name.getKey());
+            }
+        }
+        return section + "." + key;
     }
 
     /** Whether {@code /cam follow} is there. */
@@ -281,7 +326,7 @@ public final class FollowSettings {
     /**
      * Whether the guests see the time of day of their guide: the one he
      * sees in camera mode, the time of the world while he is out of it. With
-     * {@code follow.guide-look}, and only while {@code cam-time} lets anybody
+     * {@code follow.leader-look}, and only while {@code cam-time} lets anybody
      * have a time of his own.
      */
     public boolean guideTime() {
@@ -290,7 +335,7 @@ public final class FollowSettings {
 
     /**
      * Whether the guests see the weather of their guide, the way
-     * {@link #guideTime()} has it: with {@code follow.guide-look}, while
+     * {@link #guideTime()} has it: with {@code follow.leader-look}, while
      * {@code cam-weather} is on.
      */
     public boolean guideWeather() {
@@ -300,7 +345,7 @@ public final class FollowSettings {
     /**
      * Whether the guests have the night vision of their guide: the mode that
      * holds for him in camera mode, none while he is out of it. With
-     * {@code follow.guide-look}.
+     * {@code follow.leader-look}.
      */
     public boolean guideNightVision() {
         return tourGuideLook;

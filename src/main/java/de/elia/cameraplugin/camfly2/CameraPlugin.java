@@ -508,6 +508,7 @@ public final class CameraPlugin extends JavaPlugin {
         ConfigReader config = new ConfigReader(getConfig());
         configFile.checkLanguage(config);
         settings.load(config);
+        CameraHead.use(settings.getCameraHeadTexture());
         if (camFireGuard != null) {
             camFireGuard.loadConfig(config);
         }

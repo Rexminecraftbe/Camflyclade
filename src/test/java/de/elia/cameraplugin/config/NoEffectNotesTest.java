@@ -77,13 +77,13 @@ class NoEffectNotesTest {
 
     @Test
     void settingsOfOneRuleAreOneNote() {
-        assertEquals(List.of("config-no-effect-many follow.radius: 20, follow.max-guests: 3 | follow.enabled: false"),
-                notes("follow.enabled", false, "follow.radius", 20, "follow.max-guests", 3));
+        assertEquals(List.of("config-no-effect-many follow.radius: 20, follow.max-followers: 3 | follow.enabled: false"),
+                notes("follow.enabled", false, "follow.radius", 20, "follow.max-followers", 3));
     }
 
     @Test
     void settingChangedToOffAlongWithTheWholeIsNoMistake() {
-        assertEquals(List.of(), notes("follow.enabled", false, "follow.guide-view", false, "follow.max-guests", 0));
+        assertEquals(List.of(), notes("follow.enabled", false, "follow.leader-view", false, "follow.max-followers", 0));
     }
 
     @Test

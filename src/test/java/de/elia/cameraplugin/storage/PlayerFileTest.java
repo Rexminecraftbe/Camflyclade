@@ -1,6 +1,7 @@
 package de.elia.cameraplugin.storage;
 
 import de.elia.cameraplugin.nightvision.NightVisionMode;
+import de.elia.cameraplugin.photo.PhotoKind;
 import de.elia.cameraplugin.resume.LastFlight;
 import de.elia.cameraplugin.spot.Spot;
 import de.elia.cameraplugin.spot.SpotLook;
@@ -8,7 +9,9 @@ import org.bukkit.WeatherType;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.junit.jupiter.api.Test;
 
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -46,6 +49,7 @@ class PlayerFileTest {
         assertNull(record.getFlightSpeed());
         assertNull(record.getCamTime());
         assertNull(record.getCamWeather());
+        assertNull(record.getPhotoHides());
         assertNull(record.getLastFlight());
     }
 
@@ -59,6 +63,7 @@ class PlayerFileTest {
         record.setFlightSpeed(1.75);
         record.setCamTime(18_000L);
         record.setCamWeather(WeatherType.DOWNFALL);
+        record.setPhotoHides(EnumSet.of(PhotoKind.MOBS, PhotoKind.PLAYERS));
         LastFlight flight = new LastFlight("world_nether", 5.0, 40.0, 6.0, 180.0f, -30.0f,
                 new SpotLook(null, WeatherType.CLEAR, NightVisionMode.ALWAYS));
         record.setLastFlight(flight);
@@ -83,6 +88,7 @@ class PlayerFileTest {
         assertEquals(1.75, read.getFlightSpeed(), DELTA);
         assertEquals(18_000L, read.getCamTime());
         assertEquals(WeatherType.DOWNFALL, read.getCamWeather());
+        assertEquals(EnumSet.of(PhotoKind.PLAYERS, PhotoKind.MOBS), read.getPhotoHides());
         assertEquals(flight, read.getLastFlight());
     }
 
@@ -169,6 +175,22 @@ class PlayerFileTest {
         assertEquals(NightVisionMode.ALWAYS, record.getNightVision());
         assertEquals(WeatherType.DOWNFALL, record.getCamWeather());
         assertEquals(NightVisionMode.DARK, PlayerFile.read("settings:\n  night-vision: Dark\n").getNightVision());
+    }
+
+    @Test
+    void photoModeThatHidesNothingIsAChoiceAsWell() throws InvalidConfigurationException {
+        PlayerRecord record = new PlayerRecord();
+        record.setPhotoHides(EnumSet.noneOf(PhotoKind.class));
+
+        assertEquals(Set.of(), again(record).getPhotoHides(), PlayerFile.text(record));
+    }
+
+    @Test
+    void whatPhotoModeHidesIsReadWhateverItsCapitalsAndWithoutWhatItDoesNotKnow()
+            throws InvalidConfigurationException {
+        PlayerRecord record = PlayerFile.read("settings:\n  photo-hides: [Items, clouds, BODIES]\n");
+
+        assertEquals(EnumSet.of(PhotoKind.BODIES, PhotoKind.ITEMS), record.getPhotoHides());
     }
 
     @Test

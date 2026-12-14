@@ -3,22 +3,26 @@ package de.elia.cameraplugin.photo;
 import de.elia.cameraplugin.config.ConfigReader;
 import de.elia.cameraplugin.config.SettingValues;
 
+import java.util.List;
+
 /**
- * The section {@code photo-mode} of the config file, for {@code /cam photo}:
- * what disappears for the picture. See {@link de.elia.cameraplugin.config.CamSettings#photo()}.
+ * The section {@code photo-mode} of the config file, for {@code /cam photo}.
+ * See {@link de.elia.cameraplugin.config.CamSettings#photo()}.
+ *
+ * <p>What photo mode hides is no longer up to the server: since the tenth
+ * tidying up each player picks it for himself, see {@link PhotoKind}, and
+ * {@code hide-players}, {@code hide-bodies}, {@code hide-mobs} and
+ * {@code hide-items} are taken out of an older file,
+ * {@link #OLD_KEYS}.</p>
  */
 public final class PhotoSettings {
 
+    /** What the section held before each player picked for himself, taken out of an older file. */
+    public static final List<String> OLD_KEYS = List.of("photo-mode.hide-players", "photo-mode.hide-bodies",
+            "photo-mode.hide-mobs", "photo-mode.hide-items");
+
     /** Whether {@code /cam photo} is there, {@code photo-mode.enabled}. */
-    private boolean photoModeEnabled;
-    /** Whether it hides the other players, {@code photo-mode.hide-players}. */
-    private boolean photoHidePlayers;
-    /** Whether it hides the bodies, {@code photo-mode.hide-bodies}. */
-    private boolean photoHideBodies;
-    /** Whether it hides the mobs and animals, {@code photo-mode.hide-mobs}. */
-    private boolean photoHideMobs;
-    /** Whether it hides items lying about and experience orbs, {@code photo-mode.hide-items}. */
-    private boolean photoHideItems;
+    private final boolean photoModeEnabled;
 
     /**
      * Reads the section from the config file. What does not fit is replaced
@@ -26,29 +30,9 @@ public final class PhotoSettings {
      */
     public PhotoSettings(ConfigReader config) {
         photoModeEnabled = SettingValues.menuFeature(config, "photo-mode.enabled");
-        photoHidePlayers = config.getBoolean("photo-mode.hide-players", true);
-        photoHideBodies = config.getBoolean("photo-mode.hide-bodies", true);
-        photoHideMobs = config.getBoolean("photo-mode.hide-mobs", true);
-        photoHideItems = config.getBoolean("photo-mode.hide-items", true);
     }
 
     public boolean enabled() {
         return photoModeEnabled;
-    }
-
-    public boolean hidesPlayers() {
-        return photoHidePlayers;
-    }
-
-    public boolean hidesBodies() {
-        return photoHideBodies;
-    }
-
-    public boolean hidesMobs() {
-        return photoHideMobs;
-    }
-
-    public boolean hidesItems() {
-        return photoHideItems;
     }
 }

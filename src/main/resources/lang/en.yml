@@ -156,6 +156,7 @@ messages:
   cant-fly-in-powder-snow: "&cYou can't fly into powder snow."
   cant-fly-in-water: "&cYou can't fly into water."
   config-allowed-blocks: "any block, e.g. barrier or glass"
+  config-allowed-head-texture: "a skin of textures.minecraft.net: its address, the hash at its end or a Base64 value"
   config-allowed-height: "a height, e.g. 15 or -32, or false"
   config-allowed-menu-items: "any item, e.g. clock or ender_pearl, or camera_head or night_vision_potion"
   config-allowed-particles: "a particle without extra data, e.g. soul_fire_flame, flame or end_rod"
@@ -582,15 +583,38 @@ messages:
   menu-nightvision-on: "always"
   menu-nightvision-reset: "server default ({mode})"
   # Under the buttons of the time, the weather and the night vision while the leader one follows shows his in their
-  # place (follow.guide-look): what one picks there holds once one stops following.
+  # place (follow.leader-look): what one picks there holds once one stops following.
   menu-own-later: "&6Following: you see the leader's.\n&6Yours applies afterwards."
   menu-off: "&c/cam menu is switched off."
   menu-offer: "&e{spot} &7({owner})"
   menu-offer-actions: "&eOffered to you\n&aLeft-click: accept\n&cRight-click: decline"
   menu-offer-actions-bedrock: "&eOffered to you\n&eTap: accept or decline"
   menu-only: "&eUse /cam menu for that."
+  # The button of photo mode: under menu-photo-lore how it stands (menu-state, as below) and what it hides
+  # (menu-photo-hides, {hidden} as in photo-started), then menu-photo-action. Its page, menu-photo-title, is where
+  # one picks what it hides: menu-photo-players, -bodies, -mobs and -items, each with its -lore, under it menu-state
+  # with {state} being menu-photo-hidden or -shown, then menu-photo-kind-action; in the middle photo mode itself,
+  # with menu-photo-switch-action.
   menu-photo: "&dPhoto mode"
-  menu-photo-lore: "&7Hides players, bodies,\n&7mobs and items."
+  menu-photo-action: "&eLeft-click: on/off\n&eRight-click: what it hides"
+  menu-photo-action-bedrock: "&eTap: pick one"
+  menu-photo-bodies: "&fBodies"
+  menu-photo-bodies-lore: "&7Of everyone in cam mode, yours\n&7too, with name and hearts."
+  menu-photo-hidden: "&chidden"
+  menu-photo-hides: "&7Hides: &f{hidden}"
+  menu-photo-items: "&fItems"
+  menu-photo-items-lore: "&7Lying about, and\n&7experience orbs."
+  menu-photo-kind-action: "&eClick: hide or show"
+  menu-photo-kind-action-bedrock: "&eTap: hide or show"
+  menu-photo-lore: "&7Hides what is in the way\n&7of a picture, for you alone."
+  menu-photo-mobs: "&fMobs and animals"
+  menu-photo-mobs-lore: "&7Whatever walks, swims or flies.\n&7Armour stands and frames stay."
+  menu-photo-players: "&fPlayers"
+  menu-photo-players-lore: "&7Everyone else, with names and\n&7outlines - also on your tab list."
+  menu-photo-shown: "&ashown"
+  menu-photo-switch-action: "&eClick: on/off"
+  menu-photo-switch-action-bedrock: "&eTap: on/off"
+  menu-photo-title: "&8Photo mode"
   menu-pick: "&f{pick}"
   menu-pick-accept: "&aAccept"
   menu-pick-back: "&7« Back"
@@ -604,6 +628,8 @@ messages:
   menu-pick-flight-go: "&bShow and go to start"
   menu-pick-flight-show: "&eShow"
   menu-pick-follow: "&aFollow"
+  menu-pick-photo-choose: "&eWhat it hides"
+  menu-pick-photo-switch: "&dOn or off"
   menu-pick-reason-none: "&7None"
   menu-pick-reason-write: "&eWrite one"
   menu-pick-spot-go: "&bGo there"
@@ -738,8 +764,8 @@ messages:
   menu-spots-title-public: "&8Spots: public"
   menu-spots-title-shared: "&8Spots: shared with you"
   # How photo mode stands now, under its button: menu-state with {state} being menu-state-on or -off (the view on
-  # the page of /cam follow the same way). The tab of the spots that is open, and "for good" on the page of a ban,
-  # have menu-state-current under their name.
+  # the page of /cam follow the same way, what photo mode hides on its page with menu-photo-hidden or -shown). The
+  # tab of the spots that is open, and "for good" on the page of a ban, have menu-state-current under their name.
   menu-state: "&7Now: &f{state}"
   menu-state-current: "&a» Now"
   menu-state-off: "&7off"
@@ -799,7 +825,7 @@ messages:
   menu-tour-guide: "&a{player}"
   menu-tour-guide-lore: "&7Your camera follows theirs."
   menu-tour-guiding: "&aFollowers: {count}"
-  # The same while follow.max-guests is set.
+  # The same while follow.max-followers is set.
   menu-tour-guiding-max: "&aFollowers: {count}/{max}"
   menu-tour-invitation: "&e{player}"
   menu-tour-invitation-lore: "&7Invites you to follow\n&aLeft-click: follow\n&cRight-click: decline"
@@ -852,10 +878,26 @@ messages:
   # nudge-sent in the action bar of that one, {player} being whose body it is.
   nudge-received: "&e{player} nudged your body!"
   nudge-sent: "&7You nudged {player}."
-  # /cam photo (photo-mode).
+  # /cam photo (photo-mode): {hidden} in photo-started is what it hides for him, the photo-kind-... he picked joined
+  # by photo-separator, photo-kind-none for nothing. /cam photo players, bodies, mobs and items switch one of them on
+  # and off: photo-hidden and photo-shown ({kind}), with -memory under storage: memory, which keeps it until the
+  # server restarts. photo-nothing when he picked nothing to hide, -menu while menu.access lets only the menu pick.
   photo-ended: "&aPhoto mode off."
+  photo-hidden: "&aPhoto mode hides {kind}."
+  photo-hidden-memory: "&aPhoto mode hides {kind} (until the server restarts)."
+  photo-kind-bodies: "bodies"
+  photo-kind-items: "items"
+  photo-kind-mobs: "mobs"
+  photo-kind-none: "nothing"
+  photo-kind-players: "players"
+  photo-nothing: "&ePhoto mode hides nothing. Pick what with /cam photo players, bodies, mobs or items."
+  photo-nothing-menu: "&ePhoto mode hides nothing. Pick what in /cam menu: right-click photo mode."
   photo-off: "&c/cam photo is switched off."
-  photo-started: "&aPhoto mode on: players, bodies, mobs and items hidden."
+  photo-separator: ", "
+  photo-shown: "&aPhoto mode shows {kind}."
+  photo-shown-memory: "&aPhoto mode shows {kind} (until the server restarts)."
+  photo-started: "&aPhoto mode on: {hidden} hidden."
+  photo-usage: "&eUse /cam photo, or /cam photo players, bodies, mobs or items."
   # The name over the camera player (camera-mode.name-visible), \n starting a new line. Its colour is the colour code
   # at its start; without one it is white.
   player.name-format: "{player}'s Cam"
@@ -863,7 +905,7 @@ messages:
   # player.name-format says (without its colour), {player} = the player's name. The follower lines take the colour of
   # player.name-format unless they start with a colour code of their own, the leader's line brings its own. Over a
   # leader out of cam mode (follow.lead-without-cam), his own line is player.tour-builder-format ({player} = his name)
-  # - with follow.guide-name: replace, in place of his name tag; with above his name tag stays, and only the follower
+  # - with follow.leader-name: replace, in place of his name tag; with above his name tag stays, and only the follower
   # lines stand over it. The keys keep the name /cam follow had before, tour.
   player.tour-builder-format: "&6{player} &7(Leader)"
   player.tour-follower-format: "{name} &7(Follower)"
@@ -1170,9 +1212,9 @@ messages:
   # be ({start} follow.start-distance, {radius} follow.radius; tour-invite-all-none-cam-only while start-distance is
   # 0). tour-view-guide and tour-view-free answer
   # /cam follow view, tour-view-unavailable says that the leader's view does not work on the server
-  # (follow.guide-view). tour-guide-spectator: a player out of cam mode (follow.lead-without-cam) can't lead in
+  # (follow.leader-view). tour-guide-spectator: a player out of cam mode (follow.lead-without-cam) can't lead in
   # spectator mode; tour-guide-cannot-lead: the leader can't lead any more when he is accepted (tour-guide-gone while
-  # only who is in cam mode may lead). tour-full and tour-full-guide: the leader has follow.max-guests ({max})
+  # only who is in cam mode may lead). tour-full and tour-full-guide: the leader has follow.max-followers ({max})
   # followers already. tour-body-locked: a follower clicked or hit his own body, which he cannot use while he follows.
   # tour-joined says how to stop following: with the command, or tour-joined-menu while menu.access lets only the menu
   # through.
@@ -1764,8 +1806,15 @@ message-settings:
   nudge-received: true
   nudge-sent: true
   photo-ended: actionbar
+  photo-hidden: actionbar
+  photo-hidden-memory: actionbar
+  photo-nothing: true
+  photo-nothing-menu: true
   photo-off: true
+  photo-shown: actionbar
+  photo-shown-memory: actionbar
   photo-started: actionbar
+  photo-usage: true
   portal-blocked: actionbar
   portal-return-area: true
   portal-return-distance: true

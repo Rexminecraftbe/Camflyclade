@@ -21,6 +21,7 @@ import de.elia.cameraplugin.photo.PhotoSettings;
 import de.elia.cameraplugin.portal.PortalRules;
 import de.elia.cameraplugin.resume.ResumeSettings;
 import de.elia.cameraplugin.scout.ScoutAnchor;
+import de.elia.cameraplugin.session.CameraHead;
 import de.elia.cameraplugin.session.CameraModeSettings;
 import de.elia.cameraplugin.signal.SignalSettings;
 import de.elia.cameraplugin.sound.CamSound;
@@ -231,6 +232,11 @@ public final class CamSettings {
         for (String guide : FollowSettings.OLD_GUIDE_SWITCHES) {
             keys.add(FOLLOW_SECTION + "." + guide);
         }
+        // The tenth tidying up: the keys of follow that still spoke of the tour, read under their old names
+        // in a file the update could not change.
+        for (String old : FollowSettings.OLD_NAMES.keySet()) {
+            keys.add(FOLLOW_SECTION + "." + old);
+        }
         keys.addAll(ResumeSettings.OLD_LOOK_SWITCHES);
         // A storage of a section's own, which went in the sixth tidying up as well, see SettingValues#storage.
         keys.addAll(SettingValues.OWN_STORAGE);
@@ -340,6 +346,8 @@ public final class CamSettings {
 
 
     private boolean cameraHeadEnabled;
+    /** The skin of the camera head, also the button {@code camera_head} of the menu, {@code camera-head.texture}. */
+    private String cameraHeadTexture = CameraHead.DEFAULT_TEXTURE;
     /** What holds camera mode to a time, {@code flight-limit}. */
     private FlightLimit flightLimit;
 
@@ -432,6 +440,7 @@ public final class CamSettings {
         cameraMode = new CameraModeSettings(config, messages, plugin);
         signal = new SignalSettings(config, messages);
         cameraHeadEnabled = config.getBoolean("camera-head.enabled", false);
+        cameraHeadTexture = readHeadTexture(config);
         body = new BodySettings(config);
         particles = new ParticleSettings(config, messages);
         actionBar = new ActionBarSettings(config);
@@ -517,6 +526,24 @@ public final class CamSettings {
 
 
 
+
+    /**
+     * Reads {@code camera-head.texture}: a skin of the texture server, by its
+     * address, its hash or the Base64 value of a head site, see
+     * {@link CameraHead#textureUrl}. Anything else is reported and the head
+     * keeps the skin it has out of the box.
+     */
+    private String readHeadTexture(ConfigReader config) {
+        String path = "camera-head.texture";
+        String raw = config.getString(path, CameraHead.DEFAULT_TEXTURE);
+        String url = CameraHead.textureUrl(raw);
+        if (url == null) {
+            config.warnUnknownValue(path, raw, messages.configMessage("config-allowed-head-texture"),
+                    CameraHead.DEFAULT_TEXTURE);
+            return CameraHead.DEFAULT_TEXTURE;
+        }
+        return url;
+    }
 
     /**
      * Reads a list of seconds, such as {@code end-warning.seconds}: whole
@@ -630,6 +657,11 @@ public final class CamSettings {
 
     public boolean isCameraHeadEnabled() {
         return cameraHeadEnabled;
+    }
+
+    /** The skin of the camera head and of the button {@code camera_head}, an address of the texture server. */
+    public String getCameraHeadTexture() {
+        return cameraHeadTexture;
     }
 
     // ------------------------------------------------------------- night-vision

@@ -135,7 +135,7 @@ public class CamCommand implements CommandExecutor {
             return true;
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("photo")) {
-            plugin.getPhotoMode().command(player);
+            plugin.getPhotoMode().command(player, Arrays.copyOfRange(args, 1, args.length));
             return true;
         }
         if (args.length > 0 && args[0].equalsIgnoreCase("time")) {

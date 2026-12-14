@@ -59,7 +59,7 @@ import java.util.UUID;
  * over a player who is not invisible, gives way to them: the team
  * {@code cam_guide} hides it, see
  * {@link de.elia.cameraplugin.scoreboard.GuideTeam}. With
- * {@code follow.guide-name: above} - or while he is in the team of another
+ * {@code follow.leader-name: above} - or while he is in the team of another
  * plugin - it stays, and the names of the guests stand over it instead. They
  * never show more than his name tag would: not while he is invisible, and not
  * through walls while he sneaks. They always keep to him in mode FOLLOW: a
