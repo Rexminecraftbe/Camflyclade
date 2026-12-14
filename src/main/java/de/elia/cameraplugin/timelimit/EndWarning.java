@@ -10,7 +10,7 @@ import org.bukkit.entity.Player;
  * sound and a line in the action bar once the time left has come down to one
  * of {@code end-warning.seconds}. For the time limit and for the battery
  * alike, so that neither takes him back to his body without a word.
- * {@code afk-end} warns with the same sound and line, but at a point of its
+ * {@code afk.end} warns with the same sound and line, but at a point of its
  * own, see {@link #warn}.
  *
  * <p>Only a mark the time passes on the way down counts. A battery that holds

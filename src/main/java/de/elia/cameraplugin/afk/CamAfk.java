@@ -21,9 +21,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Ends camera mode once the camera has stood still for a while,
- * {@code afk-end}: nobody leaves a body standing around for hours, and no
- * battery runs empty while nobody flies.
+ * Ends camera mode once the camera has stood still for a while, with
+ * {@code afk.end: true}: nobody leaves a body standing around for hours, and
+ * no battery runs empty while nobody flies.
  *
  * <p>Still means the player does nothing at all: he does not fly, does not
  * look around and does not turn the mouse wheel. A step the border turns
@@ -32,9 +32,9 @@ import java.util.UUID;
  * warned with the sound and the line of {@code end-warning} - once, and
  * again only after he has done something in between.</p>
  *
- * <p>What he does is noted for the statistics as well, whether
- * {@code afk-end} is on or not: with {@code statistics.afk-seconds} more than
- * 0, time he does nothing does not count there after so many seconds, see
+ * <p>What he does is noted for the statistics as well, whether camera mode
+ * ends or not: with {@code afk.seconds} more than 0, time he does nothing
+ * does not count there after so many seconds, see
  * {@link CameraData#noteActive}.</p>
  */
 public final class CamAfk implements Listener, PluginPart {
@@ -58,13 +58,14 @@ public final class CamAfk implements Listener, PluginPart {
     /** Starts the clock for a player who has just entered camera mode. */
     public void startFor(Player player) {
         stopFor(player);
-        if (!settings.isAfkEndEnabled()) {
+        AfkSettings afk = settings.afk();
+        if (!afk.endsCamMode()) {
             return;
         }
         UUID id = player.getUniqueId();
         lastActive.put(id, System.currentTimeMillis());
-        long limit = settings.getAfkEndSeconds() * 1000L;
-        int warning = settings.getAfkWarningSeconds();
+        long limit = afk.millis();
+        int warning = afk.warningSeconds();
         long warnAt = limit - warning * 1000L;
         SessionTask task = new SessionTask() {
             /** Whether he has been warned since he last did something. */
@@ -88,7 +89,7 @@ public final class CamAfk implements Listener, PluginPart {
                 if (left <= 0.0) {
                     plugin.exitCameraMode(player, EndReason.AFK);
                     messages.sendMessage(player, "afk-ended",
-                            "{time}", CamTimeLimit.formatDuration(settings.getAfkEndSeconds()));
+                            "{time}", CamTimeLimit.formatDuration(afk.seconds()));
                 }
             }
         };
@@ -132,7 +133,7 @@ public final class CamAfk implements Listener, PluginPart {
         lastActive.computeIfPresent(player.getUniqueId(), (id, last) -> now);
         CameraData data = plugin.getCameraPlayers().get(player.getUniqueId());
         if (data != null) {
-            data.noteActive(now, settings.statistics().afkMillis());
+            data.noteActive(now, settings.afk().millis());
         }
     }
 

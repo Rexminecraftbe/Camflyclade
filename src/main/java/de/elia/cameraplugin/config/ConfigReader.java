@@ -160,7 +160,7 @@ public final class ConfigReader {
 
     /**
      * Reads a whole number for which 0 says "off", such as
-     * {@code afk-end.seconds}: 0 stays as it is, any other number below
+     * {@code afk.seconds}: 0 stays as it is, any other number below
      * {@code min} is raised to it.
      */
     public int getIntOrOff(String path, int def, int min) {

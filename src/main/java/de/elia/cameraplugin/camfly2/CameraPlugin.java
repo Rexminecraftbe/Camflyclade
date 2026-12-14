@@ -16,6 +16,7 @@ import de.elia.cameraplugin.config.ConfigFile;
 import de.elia.cameraplugin.config.ConfigIssue;
 import de.elia.cameraplugin.config.ConfigReader;
 import de.elia.cameraplugin.config.Messages;
+import de.elia.cameraplugin.config.NoEffectNotes;
 import de.elia.cameraplugin.cost.StartCost;
 import de.elia.cameraplugin.crash.CamCrashGuard;
 import de.elia.cameraplugin.crash.GlowMark;
@@ -238,7 +239,7 @@ public final class CameraPlugin extends JavaPlugin {
         camSulfurCubeGuard = new CamSulfurCubeGuard(this, sessionTicker);
         camInventoryGuard = new CamInventoryGuard(this, sessionTicker, this::isInCameraMode);
         parts = parts();
-        configFile.reportConfigWarnings(loadConfigValues(), null);
+        loadConfigValues(null);
         // Geyser and Floodgate are started by now: both come before, see softdepend.
         for (PluginPart part : parts) {
             part.load();
@@ -498,11 +499,12 @@ public final class CameraPlugin extends JavaPlugin {
 
     /**
      * Reads every value out of the config file and checks the switches of the
-     * language file.
-     *
-     * @return a note for each value that did not fit and was replaced
+     * language file. Then reports a note for each value that did not fit and
+     * was replaced, and one for each setting that has no effect, see
+     * {@link NoEffectNotes} - in the console and in the chat of
+     * {@code initiator}, if there is one.
      */
-    private List<ConfigIssue> loadConfigValues() {
+    private void loadConfigValues(Player initiator) {
         ConfigReader config = new ConfigReader(getConfig());
         configFile.checkLanguage(config);
         settings.load(config);
@@ -512,7 +514,8 @@ public final class CameraPlugin extends JavaPlugin {
         config.warnUnknownKeys(CamSettings.UNLISTED_KEYS);
         List<ConfigIssue> warnings = new ArrayList<>(config.getWarnings());
         warnings.addAll(messages.check());
-        return warnings;
+        configFile.reportConfigWarnings(warnings, initiator);
+        configFile.reportConfigNotes(NoEffectNotes.find(getConfig(), config.getWarnings()), initiator);
     }
 
     /**
@@ -538,7 +541,7 @@ public final class CameraPlugin extends JavaPlugin {
         }
         // What the start asks for may change with the file.
         startDelay.callOffAll("start-delay-cancelled");
-        configFile.reportConfigWarnings(loadConfigValues(), initiator);
+        loadConfigValues(initiator);
         // First every part forgets what held for the file as it was, then
         // each reads anew: the spots kept in memory are gone before they are
         // counted again.
