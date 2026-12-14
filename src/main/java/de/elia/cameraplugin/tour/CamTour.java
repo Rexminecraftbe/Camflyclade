@@ -67,7 +67,7 @@ import java.util.UUID;
  * jumped to a spot, say - is it put next to him, if he is within its
  * reach.</p>
  *
- * <p>What the guest sees: with {@code follow.guide-view}, on Paper, the world
+ * <p>What the guest sees: with {@code follow.leader-view}, on Paper, the world
  * through the eyes of the guide, as smoothly as spectator mode shows another
  * player, see {@link GuideView}; while the guide is out of his reach, his own
  * camera again, which stands at its border. Otherwise - on Spigot, or after
@@ -92,7 +92,7 @@ import java.util.UUID;
  * seen at his own camera again, with his own name.</p>
  *
  * <p>What a guest sees of the sky is the guide's: with
- * {@code follow.guide-look}, the
+ * {@code follow.leader-look}, the
  * time of day, the weather and the night vision the guide has in camera mode
  * stand in for his own, see {@link TourFollowing#takeLook}; while the guide leads out of
  * camera mode, the time and weather of the world and no night vision - the
@@ -428,7 +428,7 @@ public final class CamTour implements Listener, PluginPart {
         return guideOf.containsKey(player.getUniqueId());
     }
 
-    /** Whether his tour takes no more guests: {@code follow.max-guests}, 0 for no limit. */
+    /** Whether his tour takes no more guests: {@code follow.max-followers}, 0 for no limit. */
     public boolean isFull(Player guide) {
         Tour tour = tours.get(guide.getUniqueId());
         int max = settings.follow().maxGuests();

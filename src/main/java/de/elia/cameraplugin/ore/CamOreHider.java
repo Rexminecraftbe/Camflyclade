@@ -7,7 +7,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.ChunkSnapshot;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
@@ -59,12 +58,6 @@ import java.util.UUID;
  * well. One shut in on every side is no matter at all, nobody sees it
  * either way. In a world without a sky, the Nether, every open ore counts as
  * one of a cave.</p>
- *
- * <p>With {@code hide-ores.where: biomes} only the ores of the biomes of
- * {@code hide-ores.biomes} are hidden - the caves the game has as biomes of
- * their own, out of the box -, every one of them that lies open, under the
- * sky or not. The ores of an ordinary cave, which has the biome of the land
- * above it, stay as they are then.</p>
  *
  * <p>The client gets the chunks around the camera with every ore in them, so
  * the plugin tells it right after each chunk, block by block, that the ores
@@ -124,11 +117,6 @@ public final class CamOreHider implements Listener, PluginPart {
     private Set<Material> clear = EnumSet.noneOf(Material.class);
     /** What each ore looks like for a camera player, from {@code hide-ores.blocks}, as it is when a look starts. */
     private Map<Material, BlockData> covers = Map.of();
-    /**
-     * The biomes whose ores alone are hidden, {@code hide-ores.where: biomes},
-     * or {@code null} for the ores of every cave.
-     */
-    private Set<NamespacedKey> biomes;
 
     /** The ores of the caves of each chunk looked at, the one used last at the end. */
     private final LinkedHashMap<ChunkId, Looked> found = new LinkedHashMap<>(256, 0.75f, true) {
@@ -251,7 +239,6 @@ public final class CamOreHider implements Listener, PluginPart {
     public void load() {
         found.clear();
         covers = Map.copyOf(settings.hideOres().covers());
-        biomes = settings.hideOres().biomes() == null ? null : Set.copyOf(settings.hideOres().biomes());
         Set<Material> through = EnumSet.noneOf(Material.class);
         for (Material material : Material.values()) {
             try {
@@ -487,8 +474,7 @@ public final class CamOreHider implements Listener, PluginPart {
                 waiting.remove(id);
                 continue;
             }
-            Set<NamespacedKey> among = biomes;
-            ChunkSnapshot copy = world.getChunkAt(id.x(), id.z()).getChunkSnapshot(false, among != null, false);
+            ChunkSnapshot copy = world.getChunkAt(id.x(), id.z()).getChunkSnapshot(false, false, false);
             Map<Material, BlockData> lookFor = covers;
             Set<Material> through = clear;
             int minY = world.getMinHeight();
@@ -499,7 +485,7 @@ public final class CamOreHider implements Listener, PluginPart {
             long taken = System.currentTimeMillis();
             Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
                 List<Found> ores = OreScan.scan(copy, id.x(), id.z(), minY, maxY, maxSky, highestOre, lookFor,
-                        through, among);
+                        through);
                 Bukkit.getScheduler().runTask(plugin, () -> arrived(id, change, taken, ores));
             });
         }
@@ -589,11 +575,10 @@ public final class CamOreHider implements Listener, PluginPart {
     /**
      * The most sky light the open side of an ore may have for it to count as
      * one of a cave, {@code hide-ores.max-sky-light}; {@code -1} while the
-     * sky does not matter: in a world without one, and when only the ores of
-     * the biomes of {@code hide-ores.biomes} are hidden.
+     * sky does not matter, in a world without one.
      */
     private int maxSkyLight(World world) {
-        return biomes == null && world.hasSkyLight() ? settings.hideOres().maxSkyLight() : -1;
+        return world.hasSkyLight() ? settings.hideOres().maxSkyLight() : -1;
     }
 
     /**

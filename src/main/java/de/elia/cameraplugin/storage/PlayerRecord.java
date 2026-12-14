@@ -1,13 +1,16 @@
 package de.elia.cameraplugin.storage;
 
 import de.elia.cameraplugin.nightvision.NightVisionMode;
+import de.elia.cameraplugin.photo.PhotoKind;
 import de.elia.cameraplugin.resume.LastFlight;
 import de.elia.cameraplugin.spot.Spot;
 import org.bukkit.WeatherType;
 
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * What the plugin keeps about a player from one camera mode to the next: his
@@ -74,6 +77,11 @@ public final class PlayerRecord {
     private Long camTime;
     /** The weather of {@code /cam weather} he last picked, or {@code null}. */
     private WeatherType camWeather;
+    /**
+     * What photo mode hides for him, as he picked it, or {@code null} while
+     * he has picked nothing and it hides everything, see {@link PhotoKind}.
+     */
+    private Set<PhotoKind> photoHides;
     /** Where his last flight ended, for {@code /cam resume}, or {@code null}. */
     private LastFlight lastFlight;
     /** Whether something has changed since the file was last written. */
@@ -230,6 +238,18 @@ public final class PlayerRecord {
         dirty = true;
     }
 
+    /** Sets what photo mode hides for him, {@code null} for what he has not picked. */
+    public void setPhotoHides(Set<PhotoKind> kinds) {
+        photoHides = kinds == null ? null : copy(kinds);
+        dirty = true;
+    }
+
+    private static Set<PhotoKind> copy(Set<PhotoKind> kinds) {
+        EnumSet<PhotoKind> copy = EnumSet.noneOf(PhotoKind.class);
+        copy.addAll(kinds);
+        return copy;
+    }
+
     /** Notes where his last flight ended, {@code null} for nowhere. */
     public void setLastFlight(LastFlight flight) {
         lastFlight = flight;
@@ -238,11 +258,12 @@ public final class PlayerRecord {
 
     /** His own settings and his last flight as read from the file, which changes nothing to be written. */
     void load(NightVisionMode nightVision, Double flightSpeed, Long camTime, WeatherType camWeather,
-              LastFlight lastFlight) {
+              Set<PhotoKind> photoHides, LastFlight lastFlight) {
         this.nightVision = nightVision;
         this.flightSpeed = flightSpeed;
         this.camTime = camTime;
         this.camWeather = camWeather;
+        this.photoHides = photoHides == null ? null : copy(photoHides);
         this.lastFlight = lastFlight;
     }
 
@@ -272,6 +293,8 @@ public final class PlayerRecord {
     public Long getCamTime() { return camTime; }
     /** The weather he last picked, or {@code null} for none. */
     public WeatherType getCamWeather() { return camWeather; }
+    /** What photo mode hides for him, or {@code null} while he has picked nothing; not to be changed. */
+    public Set<PhotoKind> getPhotoHides() { return photoHides == null ? null : Collections.unmodifiableSet(photoHides); }
     /** Where his last flight ended, or {@code null} for nowhere known. */
     public LastFlight getLastFlight() { return lastFlight; }
 

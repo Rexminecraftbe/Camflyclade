@@ -33,6 +33,7 @@ Alles, was es herunterlaedt, liegt unter --workdir (Standard:
 """
 
 import argparse
+import base64
 import contextlib
 import difflib
 import gzip
@@ -6036,7 +6037,7 @@ def statistik_folgen_checks(env, bot):
     Er zaehlt beim Follower als geflogen - fest, ohne Schalter in der
     config.yml (bis statistics.count-follow-distance). Der Bot fuehrt, der Zuschauer folgt ihm,
     sein Koerper steht zwei Bloecke hinter ihm; der Bot fliegt zwanzig Bloecke
-    weg. Mit dem Blick des Leaders (follow.guide-view) stehen beim Follower
+    weg. Mit dem Blick des Leaders (follow.leader-view) stehen beim Follower
     danach um die zwanzig Bloecke Strecke und weitester Abstand zum Koerper -
     beim freien Umsehen ebenso, einmal und nicht doppelt: seine eigenen
     Schritte zaehlen auf der Fuehrung nicht, die Tour zaehlt den Weg. Das
@@ -8125,26 +8126,32 @@ def foto_checks(env, bot):
     """photo-mode: /cam photo blendet fuer den Kamera-Spieler aus, was im Bild
     stoert - und nur fuer ihn.
 
-    Voreingestellt ist er an und blendet Spieler und Koerper aus -
-    nachgesehen in der ausgelieferten Datei. Ein zweiter Spieler steht drei
+    Voreingestellt ist er an - nachgesehen in der ausgelieferten Datei, in
+    der photo-mode nur noch enabled hat: was er ausblendet, waehlt jeder
+    Spieler selbst (/cam photo players, bodies, mobs, items), ohne Wahl
+    alles. Ein zweiter Spieler steht drei
     Bloecke neben dem Koerper des Bots. Im Foto-Modus ist er beim Bot nicht
     mehr da, und der Koerper des Bots mit seinem Namen auch nicht; beim
     zweiten Spieler steht der Koerper weiter. Stupst er den Koerper an,
     erfaehrt der Bot es trotzdem. Geht er selbst in den Cam-Modus, bleiben er
     und sein neuer Koerper beim Bot unsichtbar. Ein zweites /cam photo zeigt
     alles wieder, ebenso das Ende des Cam-Modus. Wer waehrend des Foto-Modus
-    geht und danach wiederkommt, ist wieder zu sehen. Mit hide-players: false
-    bleibt der zweite Spieler im Bild, nur der Koerper geht. Ohne Cam-Modus
-    geht /cam photo nicht, mit enabled: false gar nicht, und die
-    Tab-Vervollstaendigung bietet es nur im Cam-Modus an.
+    geht und danach wiederkommt, ist wieder zu sehen. Hat der Bot players
+    abgewaehlt, bleibt der zweite Spieler im Bild, nur der Koerper geht.
+    Ohne Cam-Modus geht /cam photo nicht, mit enabled: false gar nicht; die
+    Wahl geht auch ohne Cam-Modus, und die Tab-Vervollstaendigung bietet
+    photo deshalb immer an, dahinter players, bodies, mobs und items. Ist
+    alles abgewaehlt, sagt /cam photo, dass er nichts ausblendet.
 
-    Mobs und Items (hide-mobs, hide-items): Ein Schwein, ein liegender Stein
+    Mobs und Items (mobs, items): Ein Schwein, ein liegender Stein
     und eine Erfahrungskugel sind im Foto-Modus beim Bot weg und beim zweiten
     Spieler da, danach beim Bot wieder da. Ein Schwein und ein Stein, die erst
-    im Foto-Modus dazukommen, sieht der Bot auch nicht. Bei hide-players: false
+    im Foto-Modus dazukommen, sieht der Bot auch nicht. Waehlt er mobs im
+    laufenden Foto-Modus ab, ist das Schwein sofort wieder da, waehlt er es
+    wieder, sofort wieder weg. Ohne players
     bleibt das Schwein, solange der zweite Spieler darauf sitzt - der Bot sieht
-    ihn darauf -, und ist weg, wenn er absteigt. hide-mobs: false laesst das
-    Schwein im Bild, hide-items: false den Stein und die Kugel. Die Kugel liegt
+    ihn darauf -, und ist weg, wenn er absteigt. Ohne mobs bleibt das
+    Schwein im Bild, ohne items der Stein und die Kugel. Die Kugel liegt
     weiter als 8 Bloecke von jedem Spieler weg, sonst floege sie zu ihm.
 
     Wo ein Koerper steht, zaehlt der Test an den Entitaeten um seine Stelle:
@@ -8171,6 +8178,17 @@ def foto_checks(env, bot):
 
     def tab(text):
         return bot.call("tab", text=text).get("matches", [])
+
+    # Was der Bot gerade abgewaehlt hat, um es am Ende wieder zu waehlen.
+    abgewaehlt = set()
+
+    def waehle(art):
+        """/cam photo <art>: schaltet eine Art an oder aus; gibt die Zeilen zurueck."""
+        if art in abgewaehlt:
+            abgewaehlt.discard(art)
+        else:
+            abgewaehlt.add(art)
+        return befehl(bot, f"/cam photo {art}")
 
     def ids_bei(client, wo):
         """Die Entitaeten, die der Client an einer Stelle sieht, an der ein
@@ -8225,16 +8243,19 @@ def foto_checks(env, bot):
         return ok
 
     try:
-        FIND.test("Voreingestellt steht photo-mode mit enabled, hide-players, hide-bodies, hide-mobs und hide-items "
-                  "auf true da",
-                  re.search(r"(?m)^photo-mode:\s*\n\s*enabled:\s*true\s*\n(?:\s*#.*\n)*\s*hide-players:\s*true\s*\n"
-                            r"(?:\s*#.*\n)*\s*hide-bodies:\s*true\s*\n(?:\s*#.*\n)*\s*hide-mobs:\s*true\s*\n"
-                            r"(?:\s*#.*\n)*\s*hide-items:\s*true\s*$", ausgeliefert(env)) is not None, "")
+        FIND.test("Voreingestellt steht photo-mode nur mit enabled: true da - was er ausblendet, waehlt jeder selbst",
+                  re.search(r"(?m)^photo-mode:\s*\n  enabled:\s*true\s*\n\s*\n", ausgeliefert(env)) is not None
+                  and "hide-players" not in ausgeliefert(env), "")
         schwein_hin(schwein)
         stein_hin(stein)
         zeilen = befehl(bot, "/cam photo")
         FIND.test("/cam photo ohne Cam-Modus geht nicht", gesagt(zeilen, r"Only in cam mode"), zeige(zeilen))
-        FIND.test("Ohne Cam-Modus schlaegt /cam kein photo vor", "photo" not in tab("/cam "), "")
+        FIND.test("Ohne Cam-Modus schlaegt /cam photo vor - die Wahl geht auch davor", "photo" in tab("/cam "), "")
+        FIND.test("Hinter /cam photo schlaegt es players, bodies, mobs und items vor",
+                  sorted(tab("/cam photo ")) == ["bodies", "items", "mobs", "players"], str(tab("/cam photo ")))
+        zeilen = befehl(bot, "/cam photo clouds")
+        FIND.test("/cam photo clouds sagt, wie es geht", gesagt(zeilen, r"Use /cam photo, or /cam photo players"),
+                  zeige(zeilen))
         zuschauer.start()
         if not FIND.test("Zweiter Spieler fuer den Foto-Modus kommt herein",
                          zuschauer.call("wait_spawn", wait=90, timeout=75000).get("spawned"), ""):
@@ -8256,7 +8277,8 @@ def foto_checks(env, bot):
                   sieht_bei(bot, schwein, stein, kugel), "")
 
         zeilen = befehl(bot, "/cam photo")
-        FIND.test("/cam photo - \"Photo mode on\"", gesagt(zeilen, r"Photo mode on"), zeige(zeilen))
+        FIND.test("/cam photo - \"Photo mode on: players, bodies, mobs, items hidden\"",
+                  gesagt(zeilen, r"Photo mode on: players, bodies, mobs, items hidden"), zeige(zeilen))
         FIND.test("photo-mode: der zweite Spieler ist fuer den Bot nicht mehr da",
                   not sieht_spieler(bot, ZUSCHAUER_NAME), "")
         FIND.test("photo-mode: der eigene Koerper mit seinem Namen ist fuer den Bot nicht mehr da",
@@ -8264,16 +8286,27 @@ def foto_checks(env, bot):
         FIND.test("photo-mode: der zweite Spieler sieht den Koerper weiter",
                   koerper_bei(zuschauer, koerper) >= 2, str(koerper_bei(zuschauer, koerper)))
         FIND.test("photo-mode: der Cam-Modus laeuft weiter", spielmodus_ist(bot, "adventure"), "")
-        FIND.test("hide-mobs, hide-items: Schwein, Stein und Erfahrungskugel sind fuer den Bot nicht mehr da",
+        FIND.test("mobs, items: Schwein, Stein und Erfahrungskugel sind fuer den Bot nicht mehr da",
                   sieht_nichts_bei(bot, schwein, stein, kugel), "")
-        FIND.test("hide-mobs, hide-items: der zweite Spieler sieht Schwein, Stein und Erfahrungskugel weiter",
+        FIND.test("mobs, items: der zweite Spieler sieht Schwein, Stein und Erfahrungskugel weiter",
                   sieht_bei(zuschauer, schwein, stein, kugel), "")
         schwein_hin(neues_schwein)
         stein_hin(neuer_stein)
         time.sleep(1.5)
-        FIND.test("hide-mobs, hide-items: ein Schwein und ein Stein, die erst im Foto-Modus kommen, sieht der Bot nicht",
+        FIND.test("mobs, items: ein Schwein und ein Stein, die erst im Foto-Modus kommen, sieht der Bot nicht",
                   sieht_nichts_bei(bot, neues_schwein, neuer_stein)
                   and sieht_bei(zuschauer, neues_schwein, neuer_stein), "")
+        zeilen = waehle("mobs")
+        time.sleep(1.0)
+        FIND.test("/cam photo mobs im Foto-Modus: \"Photo mode shows mobs\", die Schweine sind sofort wieder da, "
+                  "der Stein bleibt weg",
+                  gesagt(zeilen, r"Photo mode shows mobs\.") and sieht_bei(bot, schwein, neues_schwein)
+                  and sieht_nichts_bei(bot, stein), zeige(zeilen))
+        zeilen = waehle("mobs")
+        time.sleep(1.0)
+        FIND.test("/cam photo mobs noch einmal: \"Photo mode hides mobs\", die Schweine sind sofort wieder weg",
+                  gesagt(zeilen, r"Photo mode hides mobs\.") and sieht_nichts_bei(bot, schwein, neues_schwein),
+                  zeige(zeilen))
 
         bei_bot = bot.mark()
         klicken(zuschauer, "activate_entity", at=list(koerper), radius=2)
@@ -8317,10 +8350,14 @@ def foto_checks(env, bot):
         FIND.test("Wer waehrend des Foto-Modus geht und danach wiederkommt, ist wieder zu sehen",
                   bool(da) and sieht_spieler(bot, ZUSCHAUER_NAME), "")
 
-        set_option(env, "hide-players", "false", "photo-mode")
+        zeilen = waehle("players")
+        FIND.test("/cam photo players ohne Cam-Modus: \"Photo mode shows players\"",
+                  gesagt(zeilen, r"Photo mode shows players\."), zeige(zeilen))
         bot_kamera()
-        befehl(bot, "/cam photo")
-        FIND.test("hide-players: false - der zweite Spieler bleibt im Bild, nur der Koerper ist weg",
+        zeilen = befehl(bot, "/cam photo")
+        FIND.test("Ohne players: \"Photo mode on: bodies, mobs, items hidden\"",
+                  gesagt(zeilen, r"Photo mode on: bodies, mobs, items hidden"), zeige(zeilen))
+        FIND.test("Ohne players - der zweite Spieler bleibt im Bild, nur der Koerper ist weg",
                   sieht_spieler(bot, ZUSCHAUER_NAME) and koerper_bei(bot, koerper) == 0,
                   str(koerper_bei(bot, koerper)))
         # Der zweite Spieler steigt im Foto-Modus auf das Schwein: Dass er
@@ -8329,25 +8366,39 @@ def foto_checks(env, bot):
         console(env, f"ride {ZUSCHAUER_NAME} mount @e[type=minecraft:pig,tag=camfly_foto,limit=1,"
                      f"x={schwein[0]},y={schwein[1]},z={schwein[2]},distance=..1]", pause=1.5)
         unter_ihm = ids_bei(bot, schwein)
-        FIND.test("hide-players: false - das Schwein, auf dem der zweite Spieler sitzt, bleibt im Bild",
+        FIND.test("Ohne players - das Schwein, auf dem der zweite Spieler sitzt, bleibt im Bild",
                   bool(unter_ihm) and any(e.get("vehicle") in unter_ihm for e in entitaeten(bot)),
                   str(unter_ihm))
         console(env, f"ride {ZUSCHAUER_NAME} dismount", pause=1.5)
-        FIND.test("hide-players: false - steigt er ab, ist das Schwein weg",
+        FIND.test("Ohne players - steigt er ab, ist das Schwein weg",
                   sieht_nichts_bei(bot, schwein) and sieht_bei(zuschauer, schwein), "")
         zuschauer_hin()
 
-        set_options(env, [("hide-players", "true", "photo-mode"), ("hide-mobs", "false", "photo-mode")])
+        cam_off(bot)
+        waehle("players")
+        waehle("mobs")
         bot_kamera()
         befehl(bot, "/cam photo")
-        FIND.test("hide-mobs: false - das Schwein bleibt im Bild, Stein und Erfahrungskugel sind weg",
+        FIND.test("Ohne mobs - das Schwein bleibt im Bild, Stein und Erfahrungskugel sind weg",
                   sieht_bei(bot, schwein) and sieht_nichts_bei(bot, stein, kugel), "")
-        set_options(env, [("hide-mobs", "true", "photo-mode"), ("hide-items", "false", "photo-mode")])
+        cam_off(bot)
+        waehle("mobs")
+        waehle("items")
         bot_kamera()
         befehl(bot, "/cam photo")
-        FIND.test("hide-items: false - Stein und Erfahrungskugel bleiben im Bild, das Schwein ist weg",
+        FIND.test("Ohne items - Stein und Erfahrungskugel bleiben im Bild, das Schwein ist weg",
                   sieht_bei(bot, stein, kugel) and sieht_nichts_bei(bot, schwein), "")
-        set_options(env, [("hide-items", "true", "photo-mode"), ("enabled", "false", "photo-mode")])
+        cam_off(bot)
+        for art in ("players", "bodies", "mobs"):
+            waehle(art)
+        bot_kamera()
+        zeilen = befehl(bot, "/cam photo")
+        FIND.test("Alles abgewaehlt - /cam photo sagt, dass er nichts ausblendet, und bleibt aus",
+                  gesagt(zeilen, r"Photo mode hides nothing") and sieht_spieler(bot, ZUSCHAUER_NAME), zeige(zeilen))
+        cam_off(bot)
+        for art in sorted(abgewaehlt):
+            waehle(art)
+        set_option(env, "enabled", "false", "photo-mode")
         bot_kamera()
         zeilen = befehl(bot, "/cam photo")
         FIND.test("photo-mode.enabled: false - /cam photo ist abgeschaltet",
@@ -8358,8 +8409,10 @@ def foto_checks(env, bot):
                 cam_off(zuschauer)
                 zuschauer.stop()
             cam_off(bot)
-            set_options(env, [("enabled", "true", "photo-mode"), ("hide-players", "true", "photo-mode"),
-                              ("hide-mobs", "true", "photo-mode"), ("hide-items", "true", "photo-mode")])
+            set_option(env, "enabled", "true", "photo-mode")
+            # Wieder alles gewaehlt, wie die anderen Abschnitte es erwarten.
+            for art in sorted(abgewaehlt):
+                waehle(art)
             console(env, "kill @e[tag=camfly_foto]", pause=0.5)
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
@@ -9281,7 +9334,7 @@ def fuehrung_checks(env, bot):
     Fliegt der Fuehrer weiter, als die Kamera des Gastes von ihrem Koerper
     aus darf, lesen beide in der Action-Bar, dass die Fuehrung endet, mit dem
     Ton von sounds.follow-reach. Kommt er rechtzeitig zurueck, fliegt der Gast
-    wieder mit. Mit follow.guide-view (voreingestellt) sieht der Gast durch die
+    wieder mit. Mit follow.leader-view (voreingestellt) sieht der Gast durch die
     Augen des Fuehrers - der Bot bekommt das Paket camera mit dessen Nummer,
     und der Start meldet nichts dazu -, ausser Reichweite und nach dem
     Verlassen wieder aus seiner eigenen Kamera; der Knopf im Menue und
@@ -9310,7 +9363,7 @@ def fuehrung_checks(env, bot):
     an, mit tour-body-locked. Sein Client bekommt seinen Frost immer wieder
     geschickt, und jeder am Ende des Cam-Modus: was ein Client in Pulverschnee
     selbst hochzaehlt, wo der Server ihn nicht hatte, bleibt sonst bis zum
-    naechsten Beitritt auf dem Bildschirm. Mit max-guests: 1 kommt ein dritter Spieler
+    naechsten Beitritt auf dem Bildschirm. Mit max-followers: 1 kommt ein dritter Spieler
     nicht mehr mit, der Fuehrer kann ihn nicht mehr einladen, und der Knopf
     der Fuehrung sagt "Followers: 1/1". Der dritte sieht von aussen nur den
     Fuehrer - der Gast, der ihm folgt, steht nur in der Tab-Liste -, nach
@@ -9389,11 +9442,11 @@ def fuehrung_checks(env, bot):
     dritter = BotClient(env, name=DRITTER_NAME)
     try:
         FIND.test("Voreingestellt steht follow mit enabled: true, radius: 16, start-distance: 16, "
-                  "out-of-reach-seconds: 5 und max-guests: 5 da",
+                  "out-of-reach-seconds: 5 und max-followers: 5 da",
                   re.search(r"(?m)^follow:\s*\n\s*enabled:\s*true\s*\n(?:\s*#.*\n)*\s*radius:\s*16\.0\s*\n"
                             r"(?:\s*#.*\n)*\s*start-distance:\s*16\s*\n"
                             r"(?:\s*#.*\n)*\s*out-of-reach-seconds:\s*5\s*\n"
-                            r"(?:\s*#.*\n)*\s*max-guests:\s*5\s*$", quelle_config(env)) is not None, "")
+                            r"(?:\s*#.*\n)*\s*max-followers:\s*5\s*$", quelle_config(env)) is not None, "")
         # Die Partikel der Kameras, die der Testserver sonst abschaltet.
         set_options(env, [("max-distance", "20.0"), ("out-of-reach-seconds", "8", "follow"),
                           ("particles-per-tick", "1", "camera-particles")])
@@ -9459,7 +9512,7 @@ def fuehrung_checks(env, bot):
         hier = zeilen_seit(bot, seit)
         FIND.test("Ohne Cam-Modus nah dran: annehmen startet den Cam-Modus dort, wo er steht",
                   gesagt(dort, r"Cam mode activated") and im_cam_modus(bot, ZUSCHAUER_NAME), zeige(dort))
-        FIND.test("follow.guide-view: der Gast sieht durch die Augen des Fuehrers (Paket camera mit dessen Nummer)",
+        FIND.test("follow.leader-view: der Gast sieht durch die Augen des Fuehrers (Paket camera mit dessen Nummer)",
                   "fuehrer" in kameras_seit(kamera), str(kameras_seit(kamera)))
         # Vorher haelt ihn der Server ein paar Ticks fest, waehrend er noch
         # durch seine eigenen Augen sieht: Nur so holt sein Client die Items
@@ -9686,9 +9739,9 @@ def fuehrung_checks(env, bot):
         cam_off(zuschauer)
         cam_off(bot)
 
-        set_option(env, "max-guests", "1", "follow")
+        set_option(env, "max-followers", "1", "follow")
         dritter.start()
-        if FIND.test("Dritter Spieler fuer follow.max-guests kommt herein",
+        if FIND.test("Dritter Spieler fuer follow.max-followers kommt herein",
                      dritter.call("wait_spawn", wait=90, timeout=75000).get("spawned"), ""):
             time.sleep(1.5)
             hinstellen(bot, x, y, z)
@@ -9698,7 +9751,7 @@ def fuehrung_checks(env, bot):
             befehl(bot, f"/cam follow invite {DRITTER_NAME}")
             befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
             dort = befehl(zuschauer, f"/cam follow accept {BOT_NAME}", warten=3.0)
-            FIND.test("max-guests: 1 - der erste Gast kommt mit", gesagt(dort, rf"You follow {BOT_NAME} now"),
+            FIND.test("max-followers: 1 - der erste Gast kommt mit", gesagt(dort, rf"You follow {BOT_NAME} now"),
                       zeige(dort))
             time.sleep(1.5)
             fuehrer_nr = bot.call("cameras").get("self")
@@ -9730,7 +9783,7 @@ def fuehrung_checks(env, bot):
         # der Fuehrer erst nach invite-cooldown-seconds wieder ein - der
         # Testserver startet ohne Wartezeit, eingeschaltet wird sie erst nach
         # der ersten Einladung: Die Einladungen davor zaehlten sonst mit.
-        set_options(env, [("max-guests", "5", "follow"), ("invitation-seconds", "5", "follow")])
+        set_options(env, [("max-followers", "5", "follow"), ("invitation-seconds", "5", "follow")])
         cam_off(zuschauer)
         cam_off(bot)
         hinstellen(bot, x, y, z)
@@ -9811,7 +9864,7 @@ def fuehrung_checks(env, bot):
                 dritter.stop()
             cam_off(bot)
             set_options(env, [("max-distance", "100.0"), ("out-of-reach-seconds", "5", "follow"),
-                              ("max-guests", "5", "follow"), ("enabled", "true", "follow"),
+                              ("max-followers", "5", "follow"), ("enabled", "true", "follow"),
                               ("particles-per-tick", "0", "camera-particles")])
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
@@ -9822,7 +9875,7 @@ def fuehrung_ohne_cam_checks(env, bot):
     """follow.lead-without-cam: wer nicht im Cam-Modus ist, fuehrt trotzdem -
     die Kamera des Gastes folgt ihm, waehrend er herumlaeuft und baut.
 
-    Voreingestellt ist es an, mit guide-name: replace und mirror-health,
+    Voreingestellt ist es an, mit leader-name: replace und mirror-health,
     -main-hand, -off-hand, -swing, -head, -effects und -frost sowie fine-hold
     an - nachgesehen in der Datei, die das Plugin mitbringt. Der Bot laedt ohne
     Cam-Modus ein, die Tab-Vervollstaendigung bietet den zweiten Spieler an,
@@ -9867,7 +9920,7 @@ def fuehrung_ohne_cam_checks(env, bot):
     Namen, mit
     mirror-effects: false kommen keine Effekte, mit fine-hold: false haelt
     ihn der Server nur jeden Tick fest. Mit mirror-hands: false kommt keine
-    Hand des Bots beim Gast an, und sein Arm schwingt nicht mit. Mit guide-name: above bleibt sein Name, ueber ihm steht nur der
+    Hand des Bots beim Gast an, und sein Arm schwingt nicht mit. Mit leader-name: above bleibt sein Name, ueber ihm steht nur der
     Gast, und das Team gibt es nicht. Mit lead-without-cam: false heisst es
     wieder "Only in cam mode".
     """
@@ -9935,11 +9988,11 @@ def fuehrung_ohne_cam_checks(env, bot):
     dritter = BotClient(env, name=DRITTER_NAME)
     try:
         quelle = quelle_config(env)
-        FIND.test("Voreingestellt stehen lead-without-cam: true, guide-name: replace, drei mirror-... und "
+        FIND.test("Voreingestellt stehen lead-without-cam: true, leader-name: replace, drei mirror-... und "
                   "fine-hold auf true, mirror-experience und mirror-item-details auf false da - mirror-head "
                   "nicht mehr, der Kopf gehoert zu mirror-effects",
                   all(re.search(rf"(?m)^\s+{schluessel}:\s*{wert}\s*$", quelle) is not None
-                      for schluessel, wert in (("lead-without-cam", "true"), ("guide-name", "replace"),
+                      for schluessel, wert in (("lead-without-cam", "true"), ("leader-name", "replace"),
                                                ("mirror-health", "true"), ("mirror-hands", "true"),
                                                ("mirror-effects", "true"),
                                                ("mirror-experience", "false"),
@@ -9982,7 +10035,7 @@ def fuehrung_ohne_cam_checks(env, bot):
                   and f"{BOT_NAME}'s Cam" not in text
                   and text.index(ZUSCHAUER_NAME) < text.index("(Follower)") < text.index(BOT_NAME)
                   < text.index("(Leader)"), text)
-        FIND.test("guide-name: replace - sein eigener Name ist im Team cam_guide ausgeblendet", im_team(), "")
+        FIND.test("leader-name: replace - sein eigener Name ist im Team cam_guide ausgeblendet", im_team(), "")
         FIND.test("Ein dritter Spieler sieht den Namensstapel ueber dem Bot", stapel_beim_dritten((x, y, z)), "")
         console(env, f"effect give {BOT_NAME} minecraft:invisibility 30 0 true", pause=1.0)
         FIND.test("Ist der Bot unsichtbar, sieht der dritte den Stapel nicht", not stapel_beim_dritten((x, y, z)), "")
@@ -10435,7 +10488,7 @@ def fuehrung_ohne_cam_checks(env, bot):
 
         set_options(env, [("mirror-hands", "false", "follow"), ("mirror-effects", "true", "follow"), ("fine-hold", "true", "follow"),
                           ("mirror-experience", "false", "follow"), ("mirror-item-details", "false", "follow"),
-                          ("guide-name", "above", "follow")])
+                          ("leader-name", "above", "follow")])
         hinstellen(bot, x, y, z)
         console(env, f"tp {ZUSCHAUER_NAME} {gast[0]} {y} {z}", pause=0.5)
         ausruestung = zuschauer.call("own_equipment").get("count", 0)
@@ -10450,13 +10503,13 @@ def fuehrung_ohne_cam_checks(env, bot):
         neu = zuschauer.call("own_swings", since=schwuenge).get("packets", [])
         FIND.test("mirror-hands: false - auch der Arm des Gastes schwingt nicht mit", not neu, str(neu))
         text = stapel(namen_texte(0.25875))
-        FIND.test("guide-name: above - sein Name bleibt: ueber ihm steht nur der Gast, und das Team gibt es nicht",
+        FIND.test("leader-name: above - sein Name bleibt: ueber ihm steht nur der Gast, und das Team gibt es nicht",
                   ZUSCHAUER_NAME in text and "(Follower)" in text and "(Leader)" not in text and not im_team(),
                   text)
         befehl(zuschauer, "/cam follow leave")
         cam_off(zuschauer)
 
-        set_options(env, [("guide-name", "replace", "follow"), ("lead-without-cam", "false", "follow")])
+        set_options(env, [("leader-name", "replace", "follow"), ("lead-without-cam", "false", "follow")])
         zeilen = befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
         FIND.test("lead-without-cam: false - ohne Cam-Modus fuehrt keiner", gesagt(zeilen, r"Only in cam mode"),
                   zeige(zeilen))
@@ -10474,7 +10527,7 @@ def fuehrung_ohne_cam_checks(env, bot):
             console(env, f"attribute {BOT_NAME} minecraft:max_health base set 20", pause=0.3)
             console(env, f"item replace entity {BOT_NAME} weapon.mainhand with minecraft:air", pause=0.3)
             console(env, f"item replace entity {BOT_NAME} weapon.offhand with minecraft:air", pause=0.3)
-            set_options(env, [("lead-without-cam", "true", "follow"), ("guide-name", "replace", "follow"),
+            set_options(env, [("lead-without-cam", "true", "follow"), ("leader-name", "replace", "follow"),
                               ("mirror-hands", "true", "follow"), ("mirror-item-details", "false", "follow")])
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
@@ -10620,7 +10673,7 @@ def alle_einladen_checks(env, bot):
     60 wartet der Bot danach beim dritten, der nicht angenommen hat - den
     zweiten, der angenommen hat, laedt er nach dem Ende seines Folgens gleich
     wieder ein. Ist die Fuehrung voll
-    (max-guests: 1), sagt /cam follow invite all das.
+    (max-followers: 1), sagt /cam follow invite all das.
     """
     def tab(client, text):
         return client.call("tab", text=text).get("matches", [])
@@ -10719,12 +10772,12 @@ def alle_einladen_checks(env, bot):
 
         # Ohne Wartezeit: Der Reload beendet seinen Cam-Modus, und damit
         # verfaellt die Einladung von eben - der Bot laedt ihn gleich neu ein.
-        set_options(env, [("max-guests", "1", "follow"), ("invite-cooldown-seconds", "0", "follow")])
+        set_options(env, [("max-followers", "1", "follow"), ("invite-cooldown-seconds", "0", "follow")])
         cam_on(bot)
         befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
         befehl(zuschauer, f"/cam follow accept {BOT_NAME}", warten=3.0)
         zeilen = befehl(bot, "/cam follow invite all")
-        FIND.test("max-guests: 1 - die Fuehrung ist voll, /cam follow invite all sagt das",
+        FIND.test("max-followers: 1 - die Fuehrung ist voll, /cam follow invite all sagt das",
                   gesagt(zeilen, r"Follower limit reached \(1\)"), zeige(zeilen))
         cam_off(zuschauer)
     finally:
@@ -10735,14 +10788,14 @@ def alle_einladen_checks(env, bot):
                     client.stop()
             bot.call("close_window", wait=10)
             cam_off(bot)
-            set_options(env, [("max-guests", "5", "follow"), ("invite-cooldown-seconds", "0", "follow")])
+            set_options(env, [("max-followers", "5", "follow"), ("invite-cooldown-seconds", "0", "follow")])
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Test des Einladens aller: {exc}")
 
 
 def fuehrung_himmel_checks(env, bot):
-    """follow.guide-look: Ein Follower sieht die Tageszeit, das Wetter und die
+    """follow.leader-look: Ein Follower sieht die Tageszeit, das Wetter und die
     Nachtsicht seines Leaders statt seiner eigenen.
 
     Voreingestellt ist es an - nachgesehen in der Datei, die das
@@ -10760,7 +10813,7 @@ def fuehrung_himmel_checks(env, bot):
     dem Hinweis darauf. Stellt der Bot danach Mitternacht ein, sieht der Gast
     18000. Verlaesst er die Fuehrung, gelten seine eigenen, mit dem, was er
     beim Folgen eingestellt hat: 23000, das Wetter der Welt, keine Nachtsicht.
-    Mit guide-look: false sieht er auch beim Folgen seine eigenen.
+    Mit leader-look: false sieht er auch beim Folgen seine eigenen.
     """
     def zeit(client):
         return client.call("sky").get("timeOfDay")
@@ -10792,8 +10845,8 @@ def fuehrung_himmel_checks(env, bot):
     zuschauer = BotClient(env, name=ZUSCHAUER_NAME)
     try:
         quelle = quelle_config(env)
-        FIND.test("Voreingestellt steht follow.guide-look: true da",
-                  re.search(r"(?m)^\s+guide-look:\s*true\s*$", quelle) is not None, "")
+        FIND.test("Voreingestellt steht follow.leader-look: true da",
+                  re.search(r"(?m)^\s+leader-look:\s*true\s*$", quelle) is not None, "")
         console(env, "weather clear", pause=0.5)
         console(env, "time set day", pause=1.0)
         zuschauer.start()
@@ -10865,11 +10918,11 @@ def fuehrung_himmel_checks(env, bot):
                   zeit(zuschauer) == 23000 and regen(zuschauer) == 0 and not nachtsicht(),
                   f"{zeit(zuschauer)} / {regen(zuschauer)}")
 
-        set_option(env, "guide-look", "false", "follow")
+        set_option(env, "leader-look", "false", "follow")
         cam_on(bot)
         zuschauer_cam_an(env, zuschauer, *gast)
-        if FIND.test("Er folgt dem Bot mit guide-look: false", folgen(warten=6.5), ""):
-            FIND.test("guide-look: false - er sieht beim Folgen seine eigenen (23000, kein "
+        if FIND.test("Er folgt dem Bot mit leader-look: false", folgen(warten=6.5), ""):
+            FIND.test("leader-look: false - er sieht beim Folgen seine eigenen (23000, kein "
                       "Regen, keine Nachtsicht) statt der des Bots (18000, Regen, Nachtsicht)",
                       zeit(zuschauer) == 23000 and regen(zuschauer) == 0 and not nachtsicht(),
                       f"{zeit(zuschauer)} / {regen(zuschauer)}")
@@ -10881,7 +10934,7 @@ def fuehrung_himmel_checks(env, bot):
                 zuschauer.stop()
             cam_off(bot)
             zuruecksetzen(bot)
-            set_option(env, "guide-look", "true", "follow")
+            set_option(env, "leader-look", "true", "follow")
             console(env, "weather clear", pause=0.3)
             console(env, "time set day", pause=0.3)
             hinstellen(bot, heim[0], heim[1], heim[2])
@@ -11299,7 +11352,10 @@ def menue_checks(env, bot):
     die Seite der Flugspuren ohne ihn da.
 
     Der Foto-Modus sagt unter seinem Namen, wie er steht: off und nach einem
-    Klick on. Die Zeit sagt es in ihrem Namen:
+    Klick on, und was er ausblendet. Ein Rechtsklick oeffnet seine Seite:
+    Spieler, Koerper, Mobs und Items glaenzen, ausgeblendet; ein Klick auf die
+    Mobs zeigt sie (der Chat sagt es, die Seite bleibt offen), ein zweiter
+    blendet sie wieder aus, zurueck fuehrt zur ersten Seite. Die Zeit sagt es in ihrem Namen:
     vor dem Sonnenuntergang die der Welt, danach sunset, auch im wieder
     geoeffneten Menue; darunter stehen alle Zeiten, die von jetzt markiert.
     Die Nachtsicht schaltet mit einem Linksklick von der des Servers zu
@@ -11418,10 +11474,37 @@ def menue_checks(env, bot):
                   "Time of day: sunset" in item_text(knopf.get("15")), item_text(knopf.get("15")))
         klick(14, warten=2.0)
         knopf = menue().get("slots", {})
-        FIND.test("Der Foto-Modus sagt, wie er steht: on", "Now: on" in item_text(knopf.get("14")),
+        FIND.test("Der Foto-Modus sagt, wie er steht: on, und was er ausblendet: alles",
+                  "Now: on" in item_text(knopf.get("14"))
+                  and "Hides: players, bodies, mobs, items" in item_text(knopf.get("14")),
                   item_text(knopf.get("14")))
         klick(14, warten=2.0)
         menue()
+        klick(14, button=1, warten=2.0)
+        f = fenster()
+        knopf = f.get("slots", {})
+        FIND.test("Rechtsklick auf den Foto-Modus oeffnet seine Seite: Spieler (10), Koerper (11), Mobs (15) und "
+                  "Items (16) glaenzen, ausgeblendet; in der Mitte (13) der Foto-Modus, aus; zurueck auf 22",
+                  "Photo mode" in (f.get("title") or "")
+                  and all("Now: hidden" in item_text(knopf.get(platz)) and (knopf.get(platz) or {}).get("glint") is True
+                          for platz in ("10", "11", "15", "16"))
+                  and "Now: off" in item_text(knopf.get("13")) and "22" in knopf,
+                  f"{f.get('title')} / {[(k, item_text(v).split(chr(10))[0]) for k, v in sorted(knopf.items())]}")
+        seit = bot.mark()
+        klick(15, warten=2.0)
+        f = fenster()
+        mobs = item_text(f.get("slots", {}).get("15"))
+        zeilen = zeilen_seit(bot, seit)
+        FIND.test("Ein Klick auf die Mobs: \"Photo mode shows mobs\", die Seite bleibt offen, der Knopf sagt "
+                  "shown und glaenzt nicht",
+                  gesagt(zeilen, r"Photo mode shows mobs") and f.get("open") and "Now: shown" in mobs
+                  and (f.get("slots", {}).get("15") or {}).get("glint") is not True, f"{zeige(zeilen)} / {mobs}")
+        klick(15, warten=2.0)
+        klick(22, warten=2.0)
+        f = fenster()
+        FIND.test("Ein zweiter Klick blendet sie wieder aus, zurueck fuehrt zur ersten Seite, die wieder alles nennt",
+                  "Hides: players, bodies, mobs, items" in item_text(f.get("slots", {}).get("14")),
+                  item_text(f.get("slots", {}).get("14")))
         seit = bot.mark()
         klick(17, warten=2.0)
         f = fenster()
@@ -17875,11 +17958,60 @@ def kamerakopf_checks(env, bot):
     Erst der gewoehnliche Fall: im Cam-Modus der Kopf, danach der eigene
     Helm. Dann /cam zweimal gleich hintereinander: Der Helm bleibt, und kein
     Kopf kommt.
+
+    camera-head.texture: voreingestellt traegt der Kopf die Kamera von immer.
+    Mit der langen Zahl eines anderen Skins traegt er diesen; eine Adresse
+    einer anderen Seite meldet der Reload, und der Kopf bleibt die Kamera.
+    Welchen Skin er traegt, sagt /data get am Server: der Base64-Wert des
+    Profils, darin die Adresse.
     """
+    voreingestellt = "bfef5141d0d29154efa496144e117d18c257b4705ad10d29ba07ec7f45fcabc3"
+    eigene = "ab1e0f3c2d5a6978e1f0a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7"
+
+    def kopf_textur():
+        """Die lange Zahl des Skins, den der Kopf im Helm-Slot des Bots traegt, oder None."""
+        vorher = len(server_log(env))
+        console(env, f"data get entity {BOT_NAME} equipment.head", pause=1.0)
+        for wert in re.findall(r"""value: ?["']([A-Za-z0-9+/=]{40,})["']""", server_log(env)[vorher:]):
+            try:
+                text = base64.b64decode(wert).decode("utf-8", "replace")
+            except ValueError:
+                continue
+            treffer = re.search(r"textures\.minecraft\.net\\?/texture\\?/([0-9a-f]+)", text)
+            if treffer:
+                return treffer.group(1)
+        return None
+
     if not FIND.test("Cam-Modus ist vor dem Test des Kamera-Kopfs aus", cam_off(bot), ""):
         return
     set_option(env, "enabled", "true", "camera-head")
+    texture_zurueck = False
     try:
+        FIND.test("Voreingestellt steht camera-head.texture mit der Kamera von immer da",
+                  re.search(rf"(?m)^  texture: \"http://textures\.minecraft\.net/texture/{voreingestellt}\"\s*$",
+                            ausgeliefert(env)) is not None, "")
+        if FIND.test("/cam startet fuer den Test der Textur", cam_on(bot), ""):
+            textur = kopf_textur()
+            FIND.test("camera-head.texture: voreingestellt traegt der Kopf die Kamera", textur == voreingestellt,
+                      str(textur))
+            cam_off(bot)
+        set_option(env, "texture", eigene, "camera-head")
+        if FIND.test("/cam startet mit einer eigenen Textur", cam_on(bot), ""):
+            textur = kopf_textur()
+            FIND.test("camera-head.texture: nur die lange Zahl - der Kopf traegt diesen Skin", textur == eigene,
+                      str(textur))
+            cam_off(bot)
+        vorher = len(server_log(env))
+        set_option(env, "texture", '"https://example.com/kopf.png"', "camera-head")
+        neu = strip_colors(server_log(env)[vorher:])
+        if FIND.test("/cam startet mit der Adresse einer anderen Seite", cam_on(bot), ""):
+            textur = kopf_textur()
+            FIND.test("camera-head.texture: eine andere Seite meldet der Reload, der Kopf bleibt die Kamera",
+                      "camera-head.texture" in neu and textur == voreingestellt, f"{textur} {neu[-300:]}")
+            cam_off(bot)
+        set_option(env, "texture", f'"http://textures.minecraft.net/texture/{voreingestellt}"', "camera-head")
+        texture_zurueck = True
+
         console(env, f"item replace entity {BOT_NAME} armor.head with minecraft:iron_helmet", pause=1.0)
         if not FIND.test("Der Bot traegt fuer den Test einen Eisenhelm", helm_ist(bot, "iron_helmet"), ""):
             return
@@ -17903,7 +18035,11 @@ def kamerakopf_checks(env, bot):
         if spielmodus_ist(bot, "adventure"):
             cam_off(bot)
         console(env, f"item replace entity {BOT_NAME} armor.head with minecraft:air", pause=1.0)
-        set_option(env, "enabled", "false", "camera-head")
+        aenderungen = [("enabled", "false", "camera-head")]
+        if not texture_zurueck:
+            aenderungen.append(("texture", f'"http://textures.minecraft.net/texture/{voreingestellt}"',
+                                "camera-head"))
+        set_options(env, aenderungen)
 
 
 def herzen_checks(env, bot):
@@ -22871,11 +23007,9 @@ def erze_checks(env, bot):
     Erze bleiben, wie sie sind. Mit max-y: off - ohne Anfuehrungszeichen,
     also false - gilt jede Hoehe, ohne Meldung.
 
-    hide-ores.where: biomes - voreingestellt steht caves da: In der nahen
-    Hoehle, die das Biom der Ebene hat, bleiben jetzt alle Erze, wie sie
-    sind. Mit /fillbiome zu Ueppigen Hoehlen gemacht, ist dort jedes offene Erz
-    Stein, auch das unter freiem Himmel auf dem Dach; das eingeschlossene
-    bleibt.
+    hide-ores.where und hide-ores.biomes gibt es nicht mehr (seit dem zehnten
+    Aufraeumen): Die Hoehlen halten auch die der Hoehlen-Biome - nachgesehen
+    in der ausgelieferten Datei.
     """
     def sieht(client, ort):
         """Der Name des Blocks, wie der Client ihn sieht - und fuer den
@@ -23014,31 +23148,17 @@ def erze_checks(env, bot):
                   f"{ohne_grenze} {neu[-300:]}")
         set_option(env, "max-y", "15", "hide-ores")
 
-        FIND.test("Voreingestellt steht hide-ores.where: caves da, mit den Hoehlen-Biomen in der Liste",
-                  re.search(r"(?m)^\s+where:\s*caves\s*$", ausgeliefert(env)) is not None
-                  and re.search(r"(?m)^\s+- lush_caves\s*$", ausgeliefert(env)) is not None, "")
-        set_options(env, [("enabled", "true", "hide-ores"), ("where", "biomes", "hide-ores")])
-        cam_on(bot)
-        time.sleep(2.5)
-        ebene = [sieht(bot, o) for o in nah]
-        FIND.test("where: biomes - in der Hoehle mit dem Biom der Ebene bleiben alle Erze",
-                  ebene == ["diamond_ore", "deepslate_iron_ore", "diamond_ore", "diamond_ore"], str(ebene))
-        cam_off(bot)
-        console(env, f"fillbiome {nah_x} {y} {z + 6} {nah_x + 8} {y + 6} {z + 15} minecraft:lush_caves", pause=1.0)
-        cam_on(bot)
-        time.sleep(2.5)
-        ueppig = [sieht(bot, o) for o in nah]
-        FIND.test("where: biomes - in Ueppigen Hoehlen ist jedes offene Erz Stein, auch das unter freiem Himmel",
-                  ueppig[0] == "stone" and ueppig[1] == "deepslate" and ueppig[2] == "stone", str(ueppig))
-        FIND.test("where: biomes - das eingeschlossene bleibt Diamanterz", ueppig[3] == "diamond_ore", str(ueppig))
+        abschnitt = re.search(r"(?ms)^hide-ores:\n(.*?)^\S", ausgeliefert(env))
+        FIND.test("hide-ores hat kein where und keine biomes mehr - die Hoehlen halten auch die der Hoehlen-Biome",
+                  abschnitt is not None and re.search(r"(?m)^  (where|biomes):", abschnitt.group(1)) is None,
+                  abschnitt.group(1)[-300:] if abschnitt else "kein Abschnitt hide-ores")
     finally:
         try:
             if zuschauer.proc is not None:
                 zuschauer.stop()
             cam_off(bot)
-            set_options(env, [("enabled", "true", "hide-ores"), ("where", "caves", "hide-ores"),
-                              ("max-sky-light", "0", "hide-ores"), ("max-y", "15", "hide-ores")])
-            console(env, f"fillbiome {nah_x} {y} {z + 6} {nah_x + 8} {y + 6} {z + 15} minecraft:plains", pause=0.5)
+            set_options(env, [("enabled", "true", "hide-ores"), ("max-sky-light", "0", "hide-ores"),
+                              ("max-y", "15", "hide-ores")])
             console(env, f"fill {ex - 1} {y} {ez - 1} {ex + 2} {y + 2} {ez + 1} minecraft:air", pause=0.4)
             for ax in (nah_x, fern_x):
                 console(env, f"fill {ax} {y} {z + 6} {ax + 8} {y + 5} {z + 15} minecraft:air", pause=0.4)
@@ -23090,7 +23210,7 @@ ABSCHNITTE = [
     Abschnitt("flugspur", flugspur_checks, "trail"),
     Abschnitt("vorschlaege", vorschlag_checks, "camfly2/CamTabCompleter camfly2/CamSuggestionFilter"),
     Abschnitt("aussichtspunkte", aussichtspunkt_checks, "spot"),
-    Abschnitt("foto", foto_checks, "photo"),
+    Abschnitt("foto", foto_checks, "photo preferences storage/PlayerFile storage/PlayerRecord"),
     Abschnitt("zeit_wetter", zeit_wetter_checks, "sky"),
     Abschnitt("nachtsicht_wahl", nachtsicht_wahl_checks, "nightvision preferences session/SessionListener"),
     Abschnitt("naehe", naehe_checks, "start/StartChecks"),

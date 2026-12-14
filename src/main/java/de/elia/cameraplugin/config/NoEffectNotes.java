@@ -194,7 +194,7 @@ public final class NoEffectNotes {
         when(off("cam-trail.enabled"), "menu.admin-buttons.trails");
 
         when(off("camera-mode.glowing-outline").or(off("camera-mode.player-visibility")), "bedrock.glow-particle");
-        when(off("follow.enabled").or(off("follow.guide-view")), "bedrock.follow-view");
+        when(off("follow.enabled").or(off("follow.leader-view")), "bedrock.follow-view");
 
         // Spots, the web map and tours.
         when(off("viewpoints.enabled"), "viewpoints", "web-map");
@@ -203,12 +203,10 @@ public final class NoEffectNotes {
         // The link is a button of /cam spot list, which only the menu has then.
         when(is("menu.access", "menu"), "web-map.link");
         when(off("follow.enabled"), "follow");
-        when(off("follow.lead-without-cam"), "follow.guide-name");
+        when(off("follow.lead-without-cam"), "follow.leader-name");
         when(off("follow.mirror-hands").and(off("follow.mirror-effects")), "follow.mirror-item-details");
 
         when(off("hide-ores.enabled"), "hide-ores");
-        when(is("hide-ores.where", "caves"), "hide-ores.biomes");
-        when(is("hide-ores.where", "biomes"), "hide-ores.max-sky-light");
         when(off("anti-scouting.enabled"), "anti-scouting.radius", "anti-scouting.measured-from");
 
         when(off("cam-trail.enabled"), "cam-trail");

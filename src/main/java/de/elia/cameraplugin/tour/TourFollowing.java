@@ -205,7 +205,7 @@ final class TourFollowing {
 
     /**
      * Lets the guide's sky stand in for a guest's own, every tick, with
-     * {@code follow.guide-look}: what the guide has in camera mode, the time and weather of the
+     * {@code follow.leader-look}: what the guide has in camera mode, the time and weather of the
      * world and no night vision while he leads out of it. Only a change goes
      * to the client.
      */

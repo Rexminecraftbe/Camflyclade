@@ -4,9 +4,12 @@ import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.nightvision.CamNightVision;
+import de.elia.cameraplugin.photo.CamPhotoMode;
+import de.elia.cameraplugin.photo.PhotoKind;
 import de.elia.cameraplugin.sky.CamSky;
 import de.elia.cameraplugin.stats.CamStats;
 import de.elia.cameraplugin.tour.CamTour;
+import org.bukkit.Material;
 import org.bukkit.WeatherType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
@@ -15,6 +18,7 @@ import org.bukkit.inventory.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -47,9 +51,10 @@ final class MainPage {
 
     /**
      * The main page: each button where {@code menu.buttons} puts it, showing
-     * the item it names. Photo mode says under its name how it stands now;
-     * the time, the weather and the night vision are stepped through right
-     * there, see {@link #choicesButton}.
+     * the item it names. Photo mode says under its name how it stands now
+     * and what it hides, see {@link #photoButton}; the time, the weather and
+     * the night vision are stepped through right there, see
+     * {@link #choicesButton}.
      */
     void openMain(Player player) {
         Page page = menu.page(player, MenuButton.SLOTS, messages.getMessage("menu-title"));
@@ -72,10 +77,7 @@ final class MainPage {
             tourButton(player, page);
         }
         if (settings.photo().enabled()) {
-            boolean photo = plugin.getPhotoMode().isActive(player);
-            button(page, MenuButton.PHOTO, "menu-photo",
-                    messages.getMessage(photo ? "menu-state-on" : "menu-state-off"), photo,
-                    click -> menu.act(player, () -> plugin.getPhotoMode().command(player)));
+            photoButton(player, page);
         }
         if (settings.isCamTimeEnabled()) {
             timeButton(player, page);
@@ -144,6 +146,93 @@ final class MainPage {
                 messages.getMessage(key), lore);
         menu.put(page, settings.menu().slot(which), shine(item, glint), action);
     }
+
+    /**
+     * The button of photo mode on the main page: under its name how it
+     * stands now and what it hides for him. A click switches it on or off,
+     * as {@code /cam photo} does, and closes the menu, to see the picture; a
+     * right-click opens the page where he picks what it hides,
+     * {@link #openPhoto}. It shines while photo mode runs.
+     */
+    void photoButton(Player player, Page page) {
+        CamPhotoMode photo = plugin.getPhotoMode();
+        boolean on = photo.isActive(player);
+        List<String> lore = new ArrayList<>(lines(messages.getMessage("menu-photo-lore")));
+        lore.addAll(lines(messages.getMessage("menu-state")
+                .replace("{state}", messages.getMessage(on ? "menu-state-on" : "menu-state-off"))));
+        lore.addAll(lines(messages.getMessage("menu-photo-hides").replace("{hidden}", photo.kindNames(player))));
+        lore.addAll(lines(menu.text(player, "menu-photo-action")));
+        ItemStack item = labelled(settings.menu().icon(MenuButton.PHOTO).create(plugin.getLogger()),
+                messages.getMessage("menu-photo"), lore);
+        int slot = settings.menu().slot(MenuButton.PHOTO);
+        Consumer<ClickType> action = click -> {
+            if (click.isRightClick()) {
+                menu.later(() -> openPhoto(player));
+            } else if (click.isLeftClick()) {
+                menu.act(player, () -> photo.command(player, new String[0]));
+            }
+        };
+        menu.put(page, slot, shine(item, on), action);
+        menu.picks(player, page, slot, List.of(menu.pick("menu-pick-photo-switch", action, ClickType.LEFT),
+                menu.pick("menu-pick-photo-choose", action, ClickType.RIGHT)));
+    }
+
+    /**
+     * The page of photo mode: what it hides for him, each of the four with a
+     * button of its own that shines while it is hidden and switches it on or
+     * off with a click, as {@code /cam photo players} and the others do -
+     * the page stays open and is drawn anew. In the middle photo mode itself,
+     * on and off as on the main page.
+     */
+    void openPhoto(Player player) {
+        CamPhotoMode photo = plugin.getPhotoMode();
+        if (!settings.photo().enabled()) {
+            openMain(player);
+            return;
+        }
+        Page page = menu.page(player, SMALL, messages.getMessage("menu-photo-title"));
+        Set<PhotoKind> hidden = photo.kindsOf(player);
+        for (PhotoKind kind : PhotoKind.values()) {
+            boolean hides = hidden.contains(kind);
+            List<String> lore = new ArrayList<>(lines(messages.getMessage("menu-photo-" + kind.word() + "-lore")));
+            lore.addAll(lines(messages.getMessage("menu-state").replace("{state}",
+                    messages.getMessage(hides ? "menu-photo-hidden" : "menu-photo-shown"))));
+            lore.addAll(lines(menu.text(player, "menu-photo-kind-action")));
+            ItemStack item = item(PHOTO_KIND_ICONS.get(kind), messages.getMessage("menu-photo-" + kind.word()), lore);
+            menu.put(page, PHOTO_KIND_SLOTS.get(kind), shine(item, hides), click -> {
+                // A second click in quick succession sends a double click after it, which switches nothing.
+                if (click.isRightClick() || (click.isLeftClick() && click != ClickType.DOUBLE_CLICK)) {
+                    menu.later(() -> {
+                        if (player.isOnline()) {
+                            photo.toggle(player, kind);
+                            openPhoto(player);
+                        }
+                    });
+                }
+            });
+        }
+        boolean on = photo.isActive(player);
+        List<String> lore = new ArrayList<>(lines(messages.getMessage("menu-photo-lore")));
+        lore.addAll(lines(messages.getMessage("menu-state")
+                .replace("{state}", messages.getMessage(on ? "menu-state-on" : "menu-state-off"))));
+        lore.addAll(lines(menu.text(player, "menu-photo-switch-action")));
+        ItemStack item = labelled(settings.menu().icon(MenuButton.PHOTO).create(plugin.getLogger()),
+                messages.getMessage("menu-photo"), lore);
+        menu.put(page, SLOT_PHOTO_SWITCH, shine(item, on),
+                click -> menu.act(player, () -> photo.command(player, new String[0])));
+        menu.put(page, SLOT_SMALL_BACK, Material.ARROW, "menu-to-main", click -> menu.later(() -> openMain(player)));
+        menu.show(player, page, EVERY_SECOND, () -> openPhoto(player));
+    }
+
+    /** Where the page of photo mode has the button of each thing it can hide: two on either side of the middle. */
+    private static final Map<PhotoKind, Integer> PHOTO_KIND_SLOTS = Map.of(
+            PhotoKind.PLAYERS, 10, PhotoKind.BODIES, 11, PhotoKind.MOBS, 15, PhotoKind.ITEMS, 16);
+    /** What the button of each thing photo mode can hide shows. */
+    private static final Map<PhotoKind, Material> PHOTO_KIND_ICONS = Map.of(
+            PhotoKind.PLAYERS, Material.PLAYER_HEAD, PhotoKind.BODIES, Material.ARMOR_STAND,
+            PhotoKind.MOBS, Material.ZOMBIE_HEAD, PhotoKind.ITEMS, Material.EXPERIENCE_BOTTLE);
+    /** Where the page of photo mode has photo mode itself, on and off: in the middle. */
+    private static final int SLOT_PHOTO_SWITCH = 13;
 
     /**
      * The button of the spots on the main page. While spots are offered to

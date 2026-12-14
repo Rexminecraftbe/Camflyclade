@@ -16,9 +16,10 @@ config-version: 3
 language: en
 
 # Wo sich das Plugin merkt, was zu den Spielern gehört: ihre eigenen Einstellungen (die Nachtsicht von
-# /cam nightvision, die Tageszeit von /cam time, das Wetter von /cam weather und die Fluggeschwindigkeit bei
-# flight-speed.remember), die Wartezeiten (cooldown), den Ladestand des Akkus (battery), das Ende des letzten Flugs
-# (resume-command), die Aussichtspunkte mit Teilen, Aufrufen und Gästebuch (viewpoints) und die Flugspuren (cam-trail):
+# /cam nightvision, die Tageszeit von /cam time, das Wetter von /cam weather, was der Foto-Modus ausblendet und die
+# Fluggeschwindigkeit bei flight-speed.remember), die Wartezeiten (cooldown), den Ladestand des Akkus (battery), das
+# Ende des letzten Flugs (resume-command), die Aussichtspunkte mit Teilen, Aufrufen und Gästebuch (viewpoints) und die
+# Flugspuren (cam-trail):
 #   file   = auf der Platte, in plugins/CamFly/playerdata - es bleibt nach dem Verlassen, /cam reload und einem Neustart
 #   memory = nur im Arbeitsspeicher, alles gleich lange: bis zum Neustart - das Verlassen und /cam reload übersteht es
 # Ein Wechsel mit /cam reload nimmt nichts mit: memory fängt leer an, und zu file hin ist weg, was nur im
@@ -513,7 +514,7 @@ cam-list:
 #                                der anderen.
 #   /cam stats player <Name>   = die eines anderen (wer das darf, sagt view-others)
 # Bei einem Follower von /cam follow zählt der Weg, den der Leader seine Kamera mitnimmt, wie geflogen - mit und ohne
-# follow.guide-view. Das Nachholen, wenn der Leader springt (zu einem Spot, mit /cam resume), zählt nie: Ein Sprung ist
+# follow.leader-view. Das Nachholen, wenn der Leader springt (zu einem Spot, mit /cam resume), zählt nie: Ein Sprung ist
 # kein Flug.
 # Gezählt wird ein Cam-Modus, wenn er endet und mindestens min-seconds lief. Gespeichert wird in
 # plugins/CamFly/playerdata/stats/<UUID>.yml, zusammen mit dem Ladestand des Akkus, der Wartezeit (cooldown), den
@@ -699,6 +700,12 @@ fireguard:
 # Kamera-Kopf auf dem Spieler im Cam-Modus (auch bei unsichtbarem Spieler zu sehen)
 camera-head:
   enabled: false
+  # Wie der Kopf aussieht - auch der Knopf camera_head im Menü (menu.buttons), mit enabled: false genauso. Ein Skin
+  # von textures.minecraft.net, wie ihn Seiten mit Köpfen angeben (z. B. minecraft-heads.com): die Adresse
+  # ("Minecraft-URL", http://textures.minecraft.net/texture/...), nur die lange Zahl am Ende oder der "Value" für
+  # Befehle (ein langer Text aus Buchstaben und Zahlen, Base64). Andere Seiten lädt das Spiel nicht.
+  # Voreingestellt die Kamera, die der Kopf immer hatte.
+  texture: "http://textures.minecraft.net/texture/bfef5141d0d29154efa496144e117d18c257b4705ad10d29ba07ec7f45fcabc3"
 
 # /cam menu: ein Menü zum Anklicken statt Befehlen zum Tippen - Cam-Modus an und aus, back, resume, die Aussichtspunkte
 # (privat, öffentlich und geteilt, je auf einem eigenen Reiter), das Folgen (follow), photo, time, weather, nightvision
@@ -743,7 +750,9 @@ menu:
   # Jeder Knopf braucht einen eigenen Platz - nur start und end dürfen sich einen teilen, da ist immer nur einer von
   # beiden. Steht ein Knopf, wo schon ein anderer ist, meldet /cam reload das, und er kommt auf einen freien Platz.
   # Ein Knopf, dessen Sache in dieser Datei aus ist (z. B. back-command.enabled: false), fehlt im Menü.
-  # Der Foto-Modus zeigt unter seinem Namen, wie er gerade steht, und glänzt, solange er an ist. Tageszeit, Wetter und
+  # Der Foto-Modus zeigt unter seinem Namen, wie er gerade steht und was er ausblendet, und glänzt, solange er an ist:
+  # Linksklick schaltet ihn an und aus, Rechtsklick öffnet die Seite, auf der man wählt, was er ausblendet (Spieler,
+  # Körper, Mobs, Items - je ein Knopf zum An- und Ausschalten, das Menü bleibt dabei offen). Tageszeit, Wetter und
   # Nachtsicht haben keine eigene Seite: man schaltet sie direkt auf ihrem Knopf durch, wie beim Sortieren der
   # Aussichtspunkte - Linksklick die nächste, Rechtsklick die davor -, und das Menü bleibt dabei offen. Unter dem
   # Knopf stehen alle zur Wahl, die gerade gilt markiert; er glänzt, solange es nicht die der Welt (bei der
@@ -791,7 +800,7 @@ menu:
     follow:
       item: saddle
       slot: 9
-    # /cam photo
+    # /cam photo, und was er ausblendet
     photo:
       item: painting
       slot: 14
@@ -929,7 +938,7 @@ bedrock:
   # aus diesen Partikeln an den Kanten des Spielers, solange er leuchtet - Namen wie bei camera-particles.particle.
   # false = kein Umriss
   glow-particle: end_rod
-  # Folgen durch die Augen des Leaders (follow.guide-view) für Bedrock-Spieler:
+  # Folgen durch die Augen des Leaders (follow.leader-view) für Bedrock-Spieler:
   #   camera = die Kamera von Geyser, die dem Blick des Leaders flüssig folgt. Sie zeichnet keine Hände: die Items des
   #            Leaders (follow.mirror-hands) stehen nur in der Hotbar des Folgers - neben dem Platz, den er hält
   #            (Haupthand rechts daneben, zweite Hand dahinter). Hielte er sie, hielte sie sein unsichtbarer Körper, und
@@ -1131,7 +1140,8 @@ web-map:
 
 # Folgen: /cam follow - die Kameras anderer folgen einem Spieler, dem Leader: z. B. durch den Bau, den er zeigt, oder
 # beim Bauen und im Kampf, wenn er nicht im Cam-Modus ist (lead-without-cam). Hieß früher /cam tour - der alte Befehl
-# geht weiter, und ein Abschnitt tour: in einer älteren Datei wird gelesen, solange es follow: dort nicht gibt.
+# geht weiter, und ein Abschnitt tour: in einer älteren Datei wird gelesen, solange es follow: dort nicht gibt. Ebenso
+# max-followers, leader-view, leader-name und leader-look unter ihren Namen von damals (max-guests, guide-...).
 #   /cam follow invite <Spieler>   = einen Spieler einladen: einen im Cam-Modus, dessen Kamera nicht weiter als radius
 #                                    Blöcke von der eigenen weg ist, oder einen ohne Cam-Modus, der nicht weiter als
 #                                    start-distance vom Leader steht (im Menü stehen nur solche)
@@ -1164,7 +1174,7 @@ web-map:
 # über dem Leader gestapelt: ganz unten seiner (Leader), darüber die der Follower in der Reihenfolge, in der sie
 # dazukamen (Texte: player.tour-guide-format und player.tour-follower-format, nur mit camera-mode.name-visible:
 # true). Ist ein Follower außer Reichweite, sieht man ihn wieder an seiner eigenen Kamera, mit seinem eigenen Namen.
-# In der Tab-Liste bleiben alle - auf Paper über das Innere des Servers (wie guide-view). Geht das nach einem Update
+# In der Tab-Liste bleiben alle - auf Paper über das Innere des Servers (wie leader-view). Geht das nach einem Update
 # von Minecraft nicht mehr, meldet der Start das in der Konsole, und Ausgeblendete fehlen dann auch in der Tab-Liste,
 # bis das Plugin angepasst ist. Auf Spigot immer so. Ton der Einladung: sounds.follow-invite, Texte: tour-...
 # (die Schlüssel in der Sprachdatei behalten den alten Namen).
@@ -1173,7 +1183,7 @@ web-map:
 # Grenzen. Im Zuschauermodus führt niemand (er flöge durch Wände, Text: tour-guide-spectator), und stirbt er, endet
 # das Folgen. Startet er doch den Cam-Modus, geht es mit seiner Kamera weiter; endet der Cam-Modus, endet auch das
 # Folgen. Über ihm stehen die Namen gestapelt wie über der Kamera eines Leaders, solange Follower ihm folgen - ganz
-# unten seiner (Text: player.tour-builder-format), siehe guide-name. Nie mehr, als sein eigener Name zeigen würde:
+# unten seiner (Text: player.tour-builder-format), siehe leader-name. Nie mehr, als sein eigener Name zeigen würde:
 # nicht, solange er unsichtbar ist, und nicht durch Wände, solange er schleicht.
 # Seine Follower sehen auf ihrem eigenen Bildschirm seine Herzen, die Items in seinen Händen (voreingestellt ohne die
 # Zahl im Stapel, ohne die Verzauberungen, ohne Abnutzung und ohne den Namen, den er ihnen gegeben hat, siehe
@@ -1183,9 +1193,9 @@ web-map:
 # ihrer, ihre XP auch, außer mit mirror-experience.
 # Hören sie auf zu folgen (oder startet er den Cam-Modus), sehen sie wieder ihre eigenen Herzen, Hände, Effekte und
 # ihren eigenen Frost.
-# Mit guide-view sieht ein Follower durch seine Augen: Die Herzen dort zeichnet das Spiel selbst - und den Hunger
+# Mit leader-view sieht ein Follower durch seine Augen: Die Herzen dort zeichnet das Spiel selbst - und den Hunger
 # dabei immer voll, den schickt das Spiel von niemandem an andere.
-# Tageszeit, Wetter und Nachtsicht (guide-look): Ein Follower sieht die des Leaders
+# Tageszeit, Wetter und Nachtsicht (leader-look): Ein Follower sieht die des Leaders
 # statt seiner eigenen - ist der Leader im Cam-Modus, die, die er dort hat (die er sich mit /cam time, /cam weather und
 # /cam nightvision eingestellt hat, oder die eines Aussichtspunkts, an dem er gerade ist); ist er nicht im Cam-Modus
 # (lead-without-cam), die Zeit und das Wetter der Welt und keine Nachtsicht - mehr sieht der Leader dann auch nicht.
@@ -1207,7 +1217,7 @@ follow:
   # Wie viele Follower einem Leader höchstens gleichzeitig folgen (0 = kein Limit, bis 100). Sind es so viele, kann
   # der Leader niemanden mehr einladen, und wer schon eingeladen ist, kommt erst dazu, wenn wieder Platz ist
   # (Texte: tour-full, tour-full-guide).
-  max-guests: 5
+  max-followers: 5
   # Wie lange eine Einladung gilt, in Sekunden (5 bis 3600). Die Einladung sagt, wann sie abläuft; danach muss der
   # Leader neu einladen.
   invitation-seconds: 60
@@ -1222,13 +1232,13 @@ follow:
   # Geht nur auf Paper: Das Spiel hat dafür ein Paket, das nur über das Innere des Servers zu schicken ist (keine
   # offizielle Schnittstelle). Ändert ein Update von Minecraft dort etwas, meldet der Start das in der Konsole, und
   # die Follower sehen sich frei um, bis das Plugin angepasst ist - sonst läuft alles weiter. Auf Spigot immer frei.
-  guide-view: true
+  leader-view: true
   # Im Blick des Leaders dreht die Maus eines Followers nur ihn selbst, unsichtbar - aber die Items in seinen Händen
   # schwingen dabei mit. Darum dreht der Server ihn zurück: in jedem Tick (20 mal pro Sekunde), mit fine-hold auch
   # dazwischen, etwa alle 8 Millisekunden. Dann zittern die Items kaum noch, wenn er die Maus bewegt - ganz still
   # stehen sie nie, sein Client dreht ihn bei jedem Bild. Sein Client antwortet auf jedes Zurückdrehen mit einem
   # kleinen Paket, mit fine-hold also etwa 125 statt 20 pro Sekunde. Meldet ein Anti-Cheat-Plugin Follower deswegen,
-  # hier ausschalten. Geht wie guide-view nur auf Paper.
+  # hier ausschalten. Geht wie leader-view nur auf Paper.
   fine-hold: true
   # Ob auch führen darf, wer nicht im Cam-Modus ist (siehe oben)
   lead-without-cam: true
@@ -1238,12 +1248,12 @@ follow:
   #             Farbe und Präfix) oder hat er ein eigenes Scoreboard, nimmt CamFly ihn da nicht heraus - dann wie above.
   #             Plugins, die Namen nur über Pakete setzen (z. B. TAB), sieht der Server nicht: dort above nehmen.
   #   above   = sein eigener Name bleibt, die Namen der Follower stehen darüber
-  guide-name: replace
+  leader-name: replace
   # Was die Follower eines Leaders ohne Cam-Modus von ihm sehen: seine Herzen (mirror-health) und die Items in seinen
   # beiden Händen (mirror-hands). Setzt er einen Block, sinkt das Item bei ihnen kurz ab und kommt wieder hoch wie bei
   # ihm, auch im Kreativmodus. Schwingt sein Arm (schlagen, abbauen, Blöcke setzen), schwingt ihrer mit seinem Item mit -
   # nur der Schwung: Wie das Item nach einem Schlag absinkt und wieder hochkommt, zeigt ein Client nur bei eigenen. Das
-  # Schwingen geht wie guide-view nur auf Paper (ein Paket über das Innere des Servers).
+  # Schwingen geht wie leader-view nur auf Paper (ein Paket über das Innere des Servers).
   mirror-health: true
   mirror-hands: true
   # Ob sie alles von den Items in seinen Händen sehen: wie viele in einem Stapel sind (die Zahl in ihrer Hotbar und - im
@@ -1259,7 +1269,7 @@ follow:
   # Schwebe, Sanfter Fall, Sprungkraft und Gunst des Delfins: Die würden ihre eigene Kamera auf ihrem Client bewegen.
   # Endet einer seiner Effekte, sehen sie wieder ihren eigenen dieser Art, falls sie einen haben.
   # Dazu sein Frost: Steckt er im Pulverschnee, wächst bei ihnen der Eis-Rand um den Bildschirm wie bei ihm. Erfrieren
-  # tun sie davon nicht. Der Rand geht wie guide-view nur auf Paper (ein Paket über das Innere des Servers).
+  # tun sie davon nicht. Der Rand geht wie leader-view nur auf Paper (ein Paket über das Innere des Servers).
   # Und das Item auf seinem Kopf, auf ihrem: Trägt er einen geschnitzten Kürbis, sehen sie den Kürbis-Rand um den
   # Bildschirm wie er (auch ein Item mit eigenem Rand aus einem Ressourcenpaket).
   mirror-effects: true
@@ -1271,28 +1281,27 @@ follow:
   # Ob ein Follower Tageszeit, Wetter und Nachtsicht des Leaders hat statt seiner eigenen (siehe oben) - die Zeit nur
   # mit cam-time.enabled, das Wetter nur mit cam-weather.enabled. Die Nachtsicht ist die, die für den Leader im
   # Cam-Modus gilt - seine eigene Wahl oder sonst night-vision.mode -, und keine, solange er nicht im Cam-Modus ist
-  guide-look: true
+  leader-look: true
 
 # /cam photo: der Foto-Modus, an und wieder aus, nur im Cam-Modus. Für Bilder und Videos der eigenen Bauten blendet er
 # nur für den Spieler selbst aus, was im Bild stört - alle anderen sehen weiter alles wie vorher, und an der Welt ändert
-# sich nichts. Er endet mit dem Cam-Modus, gespeichert wird nichts (Texte: photo-started, photo-ended).
+# sich nichts. Er endet mit dem Cam-Modus (Texte: photo-started, photo-ended).
+# Was er ausblendet, wählt jeder Spieler selbst, voreingestellt alles - im Menü per Rechtsklick auf den Foto-Modus,
+# oder mit /cam photo players | bodies | mobs | items (je an und wieder aus), auch schon vor dem Cam-Modus:
+#   players = die anderen Spieler, mit dem Namen, den Partikeln und dem Umriss derer im Cam-Modus. Für ihn sind sie
+#             solange auch nicht in der Tab-Liste: Anders lässt der Server einen Spieler nicht ausblenden.
+#   bodies  = die Körper aller Spieler im Cam-Modus, auch den eigenen, mit ihrem Namen und den Herzen
+#   mobs    = alles, was von selbst läuft, schwimmt oder fliegt - Monster, Tiere, Dorfbewohner, Golems, Fische,
+#             Fledermäuse ... Ein Reittier, auf dem jemand sitzt, den er sieht, bleibt - ohne es hinge der Reiter für
+#             ihn in der Luft; steigt er ab, ist es nach einer halben Sekunde weg. Hören tut er sie weiter, und
+#             Partikel, die sie machen (z. B. Herzen beim Füttern), sieht er weiter.
+#   items   = Items, die herumliegen, und Erfahrungskugeln
+# Was zum Bau gehört, bleibt immer: Rüstungsständer, Mannequins, Rahmen, Bilder, Loren, Boote. Gemerkt wird die Wahl
+# wie die Nachtsicht - wie lange, sagt storage (ganz oben): für immer oder bis zum Neustart.
 # Was am Bildschirm steht (Action-Bar, Bossbar, Hotbar), blendet F1 aus - das kann der Server nicht.
 # Wer einen Spieler anstupst oder dem Körper nahe kommt (nudge, body-alarm), zählt auch im Foto-Modus.
 photo-mode:
   enabled: true
-  # Die anderen Spieler ausblenden, mit dem Namen, den Partikeln und dem Umriss derer im Cam-Modus. Für ihn sind sie
-  # solange auch nicht in der Tab-Liste: Anders lässt der Server einen Spieler nicht ausblenden.
-  hide-players: true
-  # Die Körper aller Spieler im Cam-Modus ausblenden, auch den eigenen, mit ihrem Namen und den Herzen
-  hide-bodies: true
-  # Mobs und Tiere ausblenden: alles, was von selbst läuft, schwimmt oder fliegt - Monster, Tiere, Dorfbewohner, Golems,
-  # Fische, Fledermäuse ... Was zum Bau gehört, bleibt: Rüstungsständer, Mannequins, Rahmen, Bilder, Loren, Boote.
-  # Ein Reittier, auf dem jemand sitzt, den er sieht (z. B. ein Spieler bei hide-players: false), bleibt auch - ohne es
-  # hinge der Reiter für ihn in der Luft. Steigt er ab, ist es nach einer halben Sekunde weg.
-  # Hören tut er sie weiter, und Partikel, die sie machen (z. B. Herzen beim Füttern), sieht er weiter.
-  hide-mobs: true
-  # Items, die herumliegen, und Erfahrungskugeln ausblenden
-  hide-items: true
 
 # /cam time: eine eigene Tageszeit im Cam-Modus - z. B. den eigenen Bau im Sonnenuntergang ansehen.
 #   /cam time day | noon | sunset | night | midnight | sunrise   = 1000, 6000, 12000, 13000, 18000, 23000
@@ -1322,35 +1331,20 @@ cam-weather:
 # niemand. In einer Welt ohne Himmel (Nether) zählt jedes offene Erz als eins einer Höhle, bis max-y.
 # Wird etwas abgebaut oder gebaut, sieht das Plugin den Chunk ein paar Ticks später neu an, wenn der Server das Licht
 # neu gerechnet hat. Ein Erz in einem ganz dunklen Raum eines Baus sieht im Cam-Modus aus wie Stein - wer das nicht
-# will, nimmt es aus der Liste oder senkt max-y. Mit where: biomes zählen statt aller Höhlen nur die Höhlen-Biome.
+# will, nimmt es aus der Liste oder senkt max-y.
 # Auf Paper bekommt der Spieler die Erze eines Chunks gleich nach dem Chunk ausgeblendet. Spigot sagt nicht, wann ein
 # Chunk ankommt: Dort wird jede halbe Sekunde nachgesehen und zweimal geschickt - kommt ein Chunk noch später an, zeigt
 # er seine Erze, bis die Kamera weiterfliegt.
 hide-ores:
   enabled: true
-  # Wo Erze ausgeblendet werden:
-  #   caves  = an jeder Höhle, wie oben beschrieben: offen zu Luft (oder Wasser, Glas ...), an die kein Himmelslicht
-  #            kommt
-  #   biomes = nur in den Biomen von biomes - dort jedes offene Erz, unter freiem Himmel oder nicht. Eine gewöhnliche
-  #            Höhle hat das Biom des Landes darüber (Ebene, Wald ...), ihre Erze bleiben dann sichtbar. Die
-  #            Höhlen-Biome sperrt cam-area.forbidden-biomes voreingestellt für die Kamera: Hinein fliegt sie dann nicht,
-  #            nur von außen hineinschauen kann sie.
-  where: caves
-  # Die Biome für where: biomes, geschrieben wie bei cam-area.forbidden-biomes. Voreingestellt die Höhlen, die das
-  # Spiel als eigene Biome hat.
-  biomes:
-    - lush_caves
-    - dripstone_caves
-    - deep_dark
-    - sulfur_caves
   # Wie viel Himmelslicht die offene Seite eines Erzes höchstens haben darf, damit es als eins einer Höhle zählt
   # (0 bis 15). Unter freiem Himmel ist es 15; von einer Öffnung aus wird es mit jedem Block um 1 dunkler, tief in
   # einer Höhle ist es 0. 0 = nur, wo gar kein Himmelslicht hinkommt; höher blendet auch Erze näher am Eingang aus;
-  # 15 = jedes offene Erz, auch unter freiem Himmel. Gilt nicht bei where: biomes.
+  # 15 = jedes offene Erz, auch unter freiem Himmel.
   max-sky-light: 0
   # Bis zu welcher Höhe Erze ausgeblendet werden: das Erz auf dieser Höhe und alle darunter. Voreingestellt 15 - darunter
   # liegen die Diamanten (und Redstone, Lapis, das meiste Gold); Erze weiter oben, auch Bauten an der Oberfläche,
-  # bleiben, wie sie sind. false = in jeder Höhe. Gilt auch bei where: biomes.
+  # bleiben, wie sie sind. false = in jeder Höhe.
   max-y: 15
   # Welches Erz wie aussieht, je eine Zeile Erz: Block (ein Block wie bei border-block, auch mit [Zuständen]). Was hier
   # nicht steht, bleibt sichtbar. {} = keins.
