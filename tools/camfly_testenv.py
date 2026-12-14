@@ -3427,9 +3427,15 @@ async function handle(cmd) {
       // liegt.
       const w = bot.currentWindow;
       if (!w) return { open: false, title: null, slots: {} };
-      // Der Titel kommt bei 26.x als Textbaustein, nicht als Zeichenkette:
-      // als JSON steht der Text darin.
-      const title = typeof w.title === 'string' ? w.title : JSON.stringify(w.title);
+      // Der Titel als Text, ohne Farben, wie in den Zeilen des Chats. Seit
+      // mineflayer 4.39.1 ist er eine ChatMessage - als JSON kaeme deren
+      // Innenleben, der Text doppelt und nicht als Textbaustein -, davor der
+      // Textbaustein aus dem Paket, bei 26.x als NBT.
+      let title = '';
+      try {
+        title = w.title && typeof w.title.toMotd === 'function' ? w.title.toString()
+          : require('prismarine-chat')(bot.registry).fromNotch(w.title).toString();
+      } catch (e) { title = typeof w.title === 'string' ? w.title : JSON.stringify(w.title); }
       const slots = {};
       const end = w.inventoryStart !== undefined ? w.inventoryStart : w.slots.length;
       // Wie viele Plaetze das Fenster selbst hat, ohne das Inventar darunter.
@@ -22166,12 +22172,8 @@ def bedrock_checks(env, bot):
         return None
 
     def titel(f):
-        """Der Titel des Fensters als Text: er kommt als Textbaustein."""
-        roh = f.get("title") or ""
-        try:
-            return strip_colors(item_text({"custom": roh}).strip())
-        except (TypeError, ValueError):
-            return strip_colors(roh)
+        """Der Titel des Fensters, ohne Farben: der Bot schickt ihn als Text."""
+        return strip_colors(f.get("title") or "").strip()
 
     def start_zeilen(client):
         """Was beim Start des Cam-Modus in Chat und Action-Bar kommt."""
