@@ -13,9 +13,12 @@ import java.util.UUID;
  * @param detail what a click on it shows, as HTML
  * @param kind   what it stands for, which picks its icon
  * @param player the player of a pin of camera mode, whose head BlueMap shows; {@code null} for a spot
+ * @param color  the colour of its name as {@code 0xRRGGBB}, where a map shows it on a dark ground:
+ *               that of the name over the body or the camera in the game; {@code null} for the
+ *               map's own
  */
 record MapPin(String id, String world, double x, double y, double z, String label, String detail, Kind kind,
-              UUID player) {
+              UUID player, Integer color) {
 
     /** What a pin stands for. */
     enum Kind {
@@ -29,6 +32,6 @@ record MapPin(String id, String world, double x, double y, double z, String labe
 
     /** A pin of a public spot. */
     static MapPin spot(String id, String world, double x, double y, double z, String label, String detail) {
-        return new MapPin(id, world, x, y, z, label, detail, Kind.SPOT, null);
+        return new MapPin(id, world, x, y, z, label, detail, Kind.SPOT, null, null);
     }
 }

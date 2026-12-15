@@ -5,6 +5,7 @@ import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.log.ConsoleLog;
 import de.elia.cameraplugin.display.ChatColorRgb;
+import de.elia.cameraplugin.display.NameDisplay;
 import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.spot.CamSpots;
@@ -508,7 +509,21 @@ public final class CamWebMap implements Listener {
                 : "web-map-player-camera").replace("{player}", name));
         String detail = strip(messages.getMessage("web-map-player-detail").replace("{player}", html(name)));
         return new MapPin("camfly-player-" + player.getUniqueId(), at.getWorld().getName(), at.getX(), at.getY(),
-                at.getZ(), label, detail, kind, player.getUniqueId());
+                at.getZ(), label, detail, kind, player.getUniqueId(), nameColor(kind, name));
+    }
+
+    /**
+     * The colour of the name on the map: the one the name over the body or
+     * over the camera has in the game - by default yellow over the body and
+     * white over the camera, or the colour code at the start of its
+     * {@code name-format} -, see {@link NameDisplay#colorOf}.
+     */
+    private Integer nameColor(MapPin.Kind kind, String name) {
+        boolean body = kind == MapPin.Kind.BODY;
+        String format = messages.getMessage(body ? "armorstand.name-format" : "player.name-format")
+                .replace("{player}", name);
+        return ChatColorRgb.ofCodes(NameDisplay.colorOf(format,
+                body ? settings.body().nameStyle() : settings.cameraMode().nameStyle()));
     }
 
     /**

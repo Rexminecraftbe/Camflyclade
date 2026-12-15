@@ -1155,6 +1155,7 @@ web-map:
   # hide-invisible, Dynmap: hide-if-invisiblity-potion, squaremap: player-tracker.hide.invisible, alle voreingestellt
   # an) - ohne das hier sähe er dort so lange wie offline aus. Statt dessen bekommt er auf einer eigenen Ebene (Text:
   # web-map-players-layer) einen Punkt mit seinem Namen - auf BlueMap wie dort jeder Spieler: sein Kopf, der Name darüber.
+  # Auf BlueMap und Dynmap hat der Name die Farbe seines Namens im Spiel (über dem Körper gelb, über der Kamera weiß).
   # Auf Dynmap und squaremap zeigt der Punkt sein Gesicht; den Skin dafür lädt CamFly von textures.minecraft.net, nur
   # von dort. Ohne Skin (ein Server, der die Spieler nicht bei Mojang prüft) bleibt es bei einem Symbol. Solange er im
   # Spiel leuchtet (camera-mode.glowing-outline), hat der Kopf einen Rahmen in der Farbe des Umrisses (outline-color):

@@ -23512,7 +23512,8 @@ def webkarte_spieler_checks(env, bot):
     Kamera wegfliegt. Auf BlueMap ist er eine HtmlMarker, die aussieht wie
     die eigenen Spieler dort: der Kopf (maps/world/assets/playerheads/<uuid>.png)
     32 Pixel gross, die Mitte auf dem Ort, darueber immer der Name, geschrieben
-    fuer HTML. Auf Dynmap und squaremap sagt ein Klick "<b>CamFlyTester</b> is
+    fuer HTML. Der Name hat auf BlueMap und Dynmap die Farbe des Namens im
+    Spiel: gelb ueber dem Koerper, weiss ueber der Kamera. Auf Dynmap und squaremap sagt ein Klick "<b>CamFlyTester</b> is
     in cam mode"; Dynmap zeigt das Icon walk und den Namen immer daneben
     (setLabelShow), squaremap das eigene gelbe Icon des Koerpers. Den eigenen Punkt des Spielers nimmt CamFly von jeder
     Karte: BlueMap versteckt ihn, und playerdata/web-map-hidden.txt haelt das
@@ -23563,8 +23564,9 @@ def webkarte_spieler_checks(env, bot):
         return "\n".join(sum(karten.values(), []))
 
     def name(karte, text):
-        """Der Name, wie die Karte ihn schreibt: squaremap zeigt ihn als HTML."""
-        return text.replace("'", "&#39;") if karte == "squaremap" else text
+        """Der Name, wie die Karte ihn schreibt: squaremap zeigt ihn als HTML,
+        Dynmap bekommt ihn in seiner Farbe als HTML."""
+        return text.replace("'", "&#39;") if karte in ("squaremap", "dynmap") else text
 
     def rahmen(karten, ohne, farbe="#55ffff"):
         """Auf welcher Karte der Kopf des Bots einen Rahmen in dieser Farbe hat:
@@ -23636,6 +23638,11 @@ def webkarte_spieler_checks(env, bot):
                   and bool(p["squaremap"]) and "icon=camfly-players_body 16x16" in p["squaremap"][0]
                   and any("icon id=camfly-players_body size=16x16" in z for z in karten["squaremap"]),
                   zeige_alle(karten))
+        FIND.test("Der Name in der Farbe des Namens ueber dem Koerper im Spiel (gelb): auf BlueMap und Dynmap - "
+                  "squaremap zeigt ihn nur beim Drueberfahren auf Weiss und bleibt bei seiner",
+                  bool(p["bluemap"]) and f'color:#ffff55;white-space:nowrap">{BOT_NAME}&#39;s Body</div>' in p["bluemap"][0]
+                  and bool(p["dynmap"]) and f'<span style="color:#ffff55">{BOT_NAME}&#39;s Body</span>' in p["dynmap"][0]
+                  and bool(p["squaremap"]) and "color:" not in p["squaremap"][0], zeige_alle(karten))
         weg = versteckt(karten)
         FIND.test("Den eigenen Punkt des Spielers nimmt CamFly von allen drei Karten", all(weg.values()), str(weg))
         vorher = gefragt()
@@ -23742,6 +23749,10 @@ def webkarte_spieler_checks(env, bot):
         FIND.test("cam-players: camera - der Punkt CamFlyTester's Cam steht an der Kamera, auf der Mitte ihres Blocks",
                   all(len(v) == 1 and name(k, f"{BOT_NAME}'s Cam") in v[0] for k, v in p.items()) and da is not None
                   and da[0] == _floor(x + 20) + 0.5 and da[1] == _floor(y + 6) and da[2] == _floor(z + 3) + 0.5,
+                  zeige_alle(karten))
+        FIND.test("... der Name in der Farbe des Namens ueber der Kamera im Spiel (weiss)",
+                  bool(p["bluemap"]) and f'color:#ffffff;white-space:nowrap">{BOT_NAME}&#39;s Cam</div>' in p["bluemap"][0]
+                  and bool(p["dynmap"]) and f'<span style="color:#ffffff">{BOT_NAME}&#39;s Cam</span>' in p["dynmap"][0],
                   zeige_alle(karten))
         FIND.test("... Dynmap nimmt das Icon camera, squaremap das eigene der Kamera",
                   bool(p["dynmap"]) and "icon=camera" in p["dynmap"][0]

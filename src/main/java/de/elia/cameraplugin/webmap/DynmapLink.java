@@ -16,8 +16,9 @@ import java.util.UUID;
  * each pin, and its text on a click - with the camera icon for a spot and a
  * camera, with the walking man for a body. A player in camera mode has
  * the face of the skin instead where there is one, see {@link PlayerFaces},
- * and the name beside it at all times, as Dynmap shows its own players; a
- * spot has its name only on hovering, where there may be many.
+ * and the name beside it at all times, as Dynmap shows its own players, in
+ * the colour of the name in the game; a spot has its name only on hovering,
+ * where there may be many.
  *
  * <p>Checked against {@code us.dynmap:DynmapCoreAPI} and {@code dynmap-api}
  * 3.8; the plugin itself is the {@code DynmapAPI}:</p>
@@ -147,7 +148,12 @@ final class DynmapLink implements MapLink {
             if (icon == null) {
                 icon = icon(api, pin.kind() == MapPin.Kind.BODY ? BODY_ICON : ICON);
             }
-            Object marker = Calls.call(set, "createMarker", pin.id(), pin.label(), Boolean.FALSE, pin.world(),
+            // A name with a colour of its own goes to Dynmap as HTML, plain
+            // text otherwise - Dynmap writes it white on dark.
+            boolean coloured = pin.color() != null;
+            String label = coloured ? "<span style=\"color:" + BlueMapLink.hex(pin.color()) + "\">"
+                    + CamWebMap.html(pin.label()) + "</span>" : pin.label();
+            Object marker = Calls.call(set, "createMarker", pin.id(), label, coloured, pin.world(),
                     pin.x(), pin.y(), pin.z(), icon, Boolean.FALSE);
             if (marker != null) {
                 Calls.call(marker, "setDescription", pin.detail());
