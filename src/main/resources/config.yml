@@ -624,13 +624,8 @@ camera-head:
   # Andere Seiten lädt das Spiel nicht. Voreingestellt ist die Kamera.
   texture: "http://textures.minecraft.net/texture/bfef5141d0d29154efa496144e117d18c257b4705ad10d29ba07ec7f45fcabc3"
 
-# /cam menu: ein Menü zum Anklicken statt Befehlen zum Tippen.
-# Darin: Cam-Modus an und aus, back, resume, Aussichtspunkte, follow, photo, time, weather, nightvision, die eigene Statistik und für Admins eine eigene Seite.
+# /cam menu: ein Menü zum Anklicken statt Befehlen zum Tippen, mit einer eigenen Seite für Admins.
 # Jeder Knopf tut dasselbe wie sein Befehl, mit denselben Prüfungen und Meldungen; was in dieser Datei aus ist, fehlt im Menü.
-# Listen haben einen Trichter zum Sortieren, z. B. die Aussichtspunkte nach Datum, Name, Nähe oder Likes.
-# Den Namen eines neuen Aussichtspunkts schreibt man nach dem Klick in den Chat (abbrechen mit cancel) - lesen tut ihn niemand sonst.
-# Offene Seiten aktualisieren sich von selbst. Solange eine Liste offen ist, bleibt ihre Reihenfolge: Neues kommt hinten dazu, Weggefallenes bleibt grau stehen.
-# Im Menü lässt sich nichts herausnehmen oder hineinlegen, auch nicht im Cam-Modus.
 menu:
   # Wie die Spieler an back, resume, spot, follow, photo, time, weather, nightvision und stats kommen:
   #   menu    = nur über das Menü - die Befehle sagen, dass es dafür /cam menu gibt
@@ -643,14 +638,11 @@ menu:
   # Wie Admins an list, stats player, stats reset <Name>, stop, ban, unban, banlist, trail und tp kommen - dieselben Werte wie bei access.
   # Die Admin-Seite gehört zu /cam menu: Mit access: command gibt es sie nicht, menu gilt dann als command (/cam reload sagt es).
   # Die Rechte dafür (camplugin.list, camplugin.stop ...) braucht man so oder so. /cam reload geht immer als Befehl, und die Konsole darf alles.
-  # Beim Sperren über das Menü fragt der Chat nach dem Grund (abbrechen mit cancel).
   admin-access: menu
   # Die Knöpfe der ersten Seite (drei Reihen zu je neun Plätzen):
   #   item = was der Knopf zeigt: ein Item wie bei /give (z. B. clock, ender_pearl), dazu camera_head (der Kamera-Kopf) und night_vision_potion
   #   slot = wo er steht: 0 bis 26, 0 = oben links, 9 = erster Platz der zweiten Reihe
   # Jeder Knopf braucht einen eigenen Platz (nur start und end teilen sich einen). Doppelte meldet /cam reload und setzt einen davon auf einen freien Platz.
-  # Zeit, Wetter und Nachtsicht schaltet man direkt auf ihrem Knopf durch: Linksklick die nächste Wahl, Rechtsklick die vorige.
-  # Der Knopf glänzt, solange nicht die Zeit oder das Wetter der Welt gilt (bei der Nachtsicht: night-vision.mode).
   buttons:
     # Cam-Modus starten (ohne Cam-Modus) und beenden (im Cam-Modus)
     start:
@@ -659,7 +651,7 @@ menu:
     end:
       item: barrier
       slot: 22
-    # Die eigene Nachtsicht (bei night-vision.player-choice: true): wie der Server, immer, nur im Dunkeln, nie
+    # /cam nightvision (nur bei night-vision.player-choice: true)
     nightvision:
       item: night_vision_potion
       slot: 17
@@ -671,31 +663,27 @@ menu:
     resume:
       item: recovery_compass
       slot: 12
-    # Die Aussichtspunkte auf drei Reitern: eigene, öffentliche und geteilte (auch angebotene, die man erst annehmen muss)
-    # Linksklick auf einen Punkt springt hin, Rechtsklick auf einen eigenen öffnet seine Optionen: umbenennen, Symbol, teilen, verschieben (viewpoints.move), löschen.
-    # Ohne Cam-Modus startet der Sprung nur, wenn der Punkt nah genug ist (viewpoints.start-distance).
-    # Die Glocke unten stellt das Gästebuch ein (viewpoints.guestbook). Wartet ein Angebot, glänzt der Knopf.
+    # Die Aussichtspunkte (/cam spot)
     spots:
       item: filled_map
       slot: 10
-    # Folgen (follow): einladen, annehmen, wegschicken, aufhören, alle gehen lassen und der Blick (des Leaders oder frei)
-    # Das Leuchtfeuer unten rechts lädt alle auf einmal ein (/cam follow invite all).
+    # Folgen (/cam follow)
     follow:
       item: saddle
       slot: 9
-    # /cam photo: Linksklick schaltet ihn an und aus, Rechtsklick wählt, was er ausblendet; er glänzt, solange er an ist
+    # /cam photo
     photo:
       item: painting
       slot: 14
-    # /cam time: die Zeit der Welt, day, noon, sunset, night, midnight, sunrise
+    # /cam time
     time:
       item: clock
       slot: 15
-    # /cam weather: das Wetter der Welt, clear, rain
+    # /cam weather
     weather:
       item: sunflower
       slot: 16
-    # Die eigene Statistik: Die Zahlen stehen unter dem Knopf, ein Klick schreibt sie in den Chat, Umschalt-Klick setzt sie zurück
+    # Die eigene Statistik (/cam stats)
     stats:
       item: book
       slot: 21
@@ -705,17 +693,15 @@ menu:
       slot: 23
   # Die Knöpfe der Admin-Seite, wie bei buttons (Plätze 0 bis 26). Fehlt das Recht oder ist die Funktion aus, fehlt der Knopf.
   admin-buttons:
-    # Wer gerade im Cam-Modus ist: Linksklick teleportiert zur Kamera, Rechtsklick zum Körper (camplugin.list, camplugin.teleport)
+    # Wer gerade im Cam-Modus ist, wie /cam list (camplugin.list, zum Hinteleportieren camplugin.teleport)
     list:
       item: spyglass
       slot: 10
-    # Spieler stoppen und sperren: Klick auf einen Kopf (oder "Everybody" für alle) - Cam-Modus beenden (camplugin.stop) oder sperren (camplugin.ban)
-    # Dauer einer Sperre: für immer oder Tage, Stunden und Minuten - Linksklick eins dazu, Rechtsklick eins weg, mit Umschalt zehn.
-    # Ist ein Spieler schon gesperrt, ändert oder hebt man seine Sperre dort auf.
+    # Spieler stoppen und sperren, einzeln oder alle, wie /cam stop und /cam ban (camplugin.stop, camplugin.ban)
     players:
       item: iron_bars
       slot: 12
-    # Die Statistik der Spieler online (statistics.view-others): Klick schreibt sie in den Chat, Umschalt-Klick setzt sie zurück (camplugin.stats.reset)
+    # Die Statistik der Spieler online (statistics.view-others, zurücksetzen mit camplugin.stats.reset)
     stats:
       item: bookshelf
       slot: 14
@@ -723,17 +709,13 @@ menu:
     trails:
       item: feather
       slot: 16
-    # Die Punkte aller Spieler, auch von Spielern, die offline sind (camplugin.spotadmin, nur mit viewpoints.enabled)
-    # Linksklick teleportiert einen selbst hin (von überall, ohne die Regeln eines Sprungs; ein eigener Cam-Modus endet dabei).
-    # Rechtsklick öffnet die Optionen: umbenennen, Symbol, wieder privat machen, löschen. Der Besitzer erfährt, was ein Admin geändert hat.
-    # Einen Spieler einschränken - eigene, öffentliche und geteilte Punkte je: erlaubt, keine neuen, auch keine ansehen; für immer oder auf Zeit, mit Grund.
-    # "Alle" schränkt alle auf einmal ein, außer wer camplugin.spotadmin.bypass hat. Der Spieler erfährt jede Einschränkung (gespeichert in playerdata/spot-bans.yml).
+    # Die Punkte aller Spieler verwalten und Spieler bei den Punkten einschränken, einzeln oder alle (camplugin.spotadmin, nur mit viewpoints.enabled)
+    # Wer camplugin.spotadmin.bypass hat, ist von einer Einschränkung für alle ausgenommen.
     spots:
       item: filled_map
       slot: 20
-    # Folgen (camplugin.followadmin, nur mit follow.enabled): die Spieler, und ob sie gerade führen oder folgen
-    # Klick auf einen Spieler: ihm das Führen oder das Folgen verbieten - für immer oder auf Zeit, mit Grund; gilt sofort (gespeichert in playerdata/tour-bans.yml).
-    # "Alle" schaltet das Folgen für alle an oder aus, außer wer camplugin.followadmin.bypass hat. Die alten Rechte camplugin.touradmin(.bypass) gelten weiter.
+    # Spielern das Führen oder Folgen verbieten, einzeln oder allen (camplugin.followadmin, nur mit follow.enabled)
+    # Wer camplugin.followadmin.bypass hat, ist vom Verbot für alle ausgenommen. Die alten Rechte camplugin.touradmin(.bypass) gelten weiter.
     follow:
       item: saddle
       slot: 24
@@ -838,12 +820,12 @@ viewpoints:
   # So treibt Hin- und Herspringen die Zahl nicht hoch.
   views-cooldown-minutes: 10
   # Gästebuch: Wer Punkte hat, erfährt gesammelt, wie oft andere sie angesehen und geliked haben (nur mit sharing: true).
-  # Jeder Spieler stellt es mit der Glocke im Menü ein (Linksklick die nächste Stufe, Rechtsklick die vorige):
+  # Jeder Spieler stellt es im Menü selbst ein:
   #   an              = alle guestbook-interval-minutes, solange er spielt, und beim Beitreten, was in seiner Abwesenheit kam (so voreingestellt)
   #   nur beim Login  = alles erst, wenn er beitritt
   #   aus             = gar nicht, und für ihn wird auch nichts gesammelt
   # Gesammelt statt sofort, damit niemand einem anderen mit Springen oder Liken den Chat füllt. Ein Like, das bis dahin zurückgenommen wurde, zählt nicht.
-  # Darf jemand durch eine Einschränkung (Admin-Seite der Punkte) keine fremden Punkte ansehen, erfährt er nichts; die Glocke sagt es.
+  # Darf jemand durch eine Einschränkung (Admin-Seite der Punkte) keine fremden Punkte ansehen, erfährt er nichts; das Menü sagt es ihm.
   guestbook: true
   # Wie oft das Gästebuch bei "an" berichtet, in Minuten (1 bis 1440)
   guestbook-interval-minutes: 10
@@ -870,7 +852,7 @@ viewpoints:
     - desert_pyramid_map
     - abandoned_camp_map
     - warm_ocean_ruins_map
-  # Ob die Optionen eines Punkts (Rechtsklick auf einen eigenen im Menü) auch "Verschieben" haben: an die Stelle der Kamera, mit Blick, Zeit, Wetter und Nachtsicht von jetzt
+  # Ob die Optionen eines Punkts im Menü auch "Verschieben" haben: an die Stelle der Kamera, mit Blick, Zeit, Wetter und Nachtsicht von jetzt
   # Geht nur im Cam-Modus und nur für den Besitzer. Name, Datum, Symbol, Aufrufe, Likes und Teilen bleiben.
   move: false
 
@@ -982,7 +964,7 @@ follow:
   leader-look: true
 
 # /cam photo: der Foto-Modus, nur im Cam-Modus - blendet für den Spieler selbst aus, was im Bild stört. Alle anderen sehen weiter alles, an der Welt ändert sich nichts.
-# Was er ausblendet, wählt jeder selbst (voreingestellt alles): im Menü per Rechtsklick auf den Foto-Modus oder mit /cam photo players | bodies | mobs | items (je an und aus):
+# Was er ausblendet, wählt jeder selbst (voreingestellt alles), im Menü oder mit /cam photo players | bodies | mobs | items (je an und aus):
 #   players = die anderen Spieler, mit Namen, Partikeln und Umriss
 #   bodies  = die Körper aller Spieler im Cam-Modus, auch der eigene, mit Namen und Herzen
 #   mobs    = alles, was von selbst läuft, schwimmt oder fliegt - Monster, Tiere, Dorfbewohner, Golems, Fische, Fledermäuse ...
@@ -1087,8 +1069,7 @@ progress-guard:
 #   /cam trail <Name> <Nummer>  = einer der gemerkten Flüge: 1 = der letzte, 2 = der davor ...
 #   /cam trail <Name> all       = alle gemerkten Flüge auf einmal
 #   /cam trail                  = die Linie wieder ausblenden
-# Im Menü (Admin-Seite): Linksklick zeigt einen Flug, Rechtsklick bringt einen zu seinem Start.
-# Löschen im Menü: Umschalt-Klick einen Flug, der Knopf unten rechts alle des Spielers (Recht camplugin.trail.delete, Operatoren haben es).
+# Flüge löschen geht im Menü auf der Admin-Seite (Recht camplugin.trail.delete, Operatoren haben es).
 # Wo die Kamera versetzt wurde (/cam back, Portal, Teleport), hat die Linie eine Lücke. Gezeichnet wird bis 128 Blöcke um den, der zusieht.
 # Aufgezeichnet wird nur bei enabled: true.
 # Mit false vergisst der Arbeitsspeicher die Flüge - Dateien bleiben aber liegen und werden wieder gelesen, sobald es wieder an ist.
