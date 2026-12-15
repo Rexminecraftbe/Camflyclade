@@ -6737,8 +6737,12 @@ def stopp_checks(env, bot):
         FIND.test("/cam stop ohne camplugin.stop: keine Berechtigung, der Cam-Modus des anderen laeuft weiter",
                   gesagt(zeilen, r"permission") and noch_im_cam_modus(), zeige(zeilen))
 
+        # set_option laedt neu, und cam reload holt jeden aus dem Cam-Modus,
+        # auch den zweiten Spieler - ohne ihn wieder hinein waere die Liste
+        # leer ("Nobody is in cam mode.").
         set_option(env, "access", "all", "cam-list")
         console(env, f"deop {BOT_NAME}", pause=1.5)
+        kamera_an()
         pakete = pakete_seit_liste()
         console(env, f"op {BOT_NAME}", pause=1.5)
         FIND.test("Ohne camplugin.stop - die Liste (cam-list.access: all) ohne den Knopf",
