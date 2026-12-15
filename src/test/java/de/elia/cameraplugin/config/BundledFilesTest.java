@@ -1987,8 +1987,27 @@ class BundledFilesTest {
         assertEquals(COLOURS, result.values());
         // The file of the jar, comments and all: the colour of the outline comes with its comment, the colours
         // of the bossbars and the particle of the outline for Bedrock with the comments of now. Only web-map
-        // keeps the comments it had - the updater changes none - and gets cam-players with its own.
-        assertEquals(withWebMapCommentsOf(BuiltIn.text(BEFORE_OUTLINE_COLOR), text), result.text());
+        // keeps the comments it had - the updater changes none - and gets cam-players with its own, and so does
+        // the name over the camera, which says white where it has the colour of the outline now.
+        String older = BuiltIn.text(BEFORE_OUTLINE_COLOR);
+        assertEquals(withCamNameCommentOf(older, withWebMapCommentsOf(older, text)), result.text());
+    }
+
+    /**
+     * The file of the jar with the comment over {@code camera-mode.name} as
+     * an older file has it: from before the name took the colour of the
+     * outline, when it was white without a colour code.
+     */
+    private static String withCamNameCommentOf(String older, String now) {
+        String start = "  # Aussehen des Namens. Der Text steht in der Sprachdatei unter messages.player.name-format";
+        String name = "  name:\n    # Durch Wände sichtbar (false = nur bei freier Sicht, der Name verrät nicht, wo der Spieler";
+        int olderStart = older.indexOf(start);
+        int nowStart = now.indexOf(start);
+        assertTrue(olderStart >= 0 && nowStart >= 0, "the comment over camera-mode.name");
+        int olderEnd = older.indexOf(name, olderStart);
+        int nowEnd = now.indexOf(name, nowStart);
+        assertTrue(olderEnd >= 0 && nowEnd >= 0, "camera-mode.name");
+        return now.substring(0, nowStart) + older.substring(olderStart, olderEnd) + now.substring(nowEnd);
     }
 
     /**

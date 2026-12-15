@@ -196,7 +196,7 @@ public final class CameraModeSettings {
         playerNameVisible = config.getBoolean("camera-mode.name-visible", true);
         playerNameMode = NameMode.byName(config.getChoice("camera-mode.name-mode", NameMode.FOLLOW.getConfigName(),
                 NameMode.oldValues(), NameMode.configNames()));
-        playerNameStyle = NameStyle.read(config, "camera-mode.name", ChatColor.WHITE);
+        playerNameStyle = NameStyle.read(config, "camera-mode.name", nameDefaultColor());
         allowLavaFlight = config.getBoolean(
                 config.renamed("camera-mode.allow-lava-flight", "camera-mode.allow_lava_flight"), true);
         allowWaterFlight = config.getBoolean(
@@ -311,6 +311,18 @@ public final class CameraModeSettings {
      */
     public ChatColor outlineColor() {
         return outlineColor;
+    }
+
+    /**
+     * The colour of the name over the camera player when
+     * {@code player.name-format} starts without a colour code of its own:
+     * that of the outline, the colour the camera player has in the tab list
+     * as well - so the outline and the name over it look like one. White
+     * where nobody sees an outline: the team has no colour then either, see
+     * {@code NoCollisionTeam}.
+     */
+    private ChatColor nameDefaultColor() {
+        return showsOutline() ? outlineColor : ChatColor.WHITE;
     }
 
     /**
