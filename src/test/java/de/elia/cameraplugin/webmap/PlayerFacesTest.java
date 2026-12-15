@@ -101,6 +101,25 @@ class PlayerFacesTest {
     }
 
     @Test
+    void frameInTheColourOfTheOutlineGoesAroundTheFaceWithoutCoveringIt() throws IOException {
+        BufferedImage skin = skin(64, 64, 1);
+        // One pixel of a hat at each corner of the face.
+        skin.setRGB(40, 8, HAT);
+        skin.setRGB(47, 15, HAT);
+        BufferedImage image = PlayerFaces.framed(PlayerFaces.face(skin), 0x55FFFF).image();
+        assertEquals(PlayerFaces.SIZE, image.getWidth());
+        int frame = 0xFF55FFFF;
+        assertEquals(frame, image.getRGB(0, 0));
+        assertEquals(frame, image.getRGB(1, 31));
+        assertEquals(frame, image.getRGB(31, 16));
+        // The face inside, whole: both corners of it still there.
+        assertEquals(HAT, image.getRGB(2, 2));
+        assertEquals(HAT, image.getRGB(29, 29));
+        assertEquals(SKIN, image.getRGB(16, 16));
+        assertEquals(frame, ImageIO.read(PlayerFaces.framed(PlayerFaces.face(skin), 0x55FFFF).png()).getRGB(0, 0));
+    }
+
+    @Test
     void onlyThePicturesOfSkinsAreTaken() throws IOException {
         assertTrue(PlayerFaces.skinSize(64, 64));
         assertTrue(PlayerFaces.skinSize(64, 32));

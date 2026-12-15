@@ -472,7 +472,9 @@ sich über einen Neustart merkt - die Attrappe auch über `fakebluemap reload`),
 `KARTE dynmap unsichtbar name=<name> plugins=<ids>`
 (`assertPlayerInvisibility`, je Plugin; ob eine Ebene von Dynmap die Namen
 immer zeigt, steht in ihrer Zeile `set` als `labels=`, ein Icon, das ein Plugin
-mitbringt, als `KARTE dynmap icon id=<id> size=<x>x<y>`) und `KARTE squaremap versteckt
+mitbringt, als `KARTE dynmap icon id=<id> size=<x>x<y> corner=<#rrggbb>` -
+mit der Farbe der Ecke, an der ein Rahmen zu sehen wäre; die Icons von squaremap
+haben `corner=` ebenso) und `KARTE squaremap versteckt
 id=<uuid> persistent=<bool>` (`PlayerManager.hide`). Die Attrappe von squaremap
 zählt außerdem, wie oft nach dem `PlayerManager` gefragt wurde (`KARTE squaremap
 gefragt spieler=<n>`): CamFly tut es in jeder Runde der Spieler, so sieht der

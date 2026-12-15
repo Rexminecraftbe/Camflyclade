@@ -4,6 +4,7 @@ import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.log.ConsoleLog;
+import de.elia.cameraplugin.display.ChatColorRgb;
 import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.spot.CamSpots;
@@ -58,7 +59,8 @@ import java.util.logging.Level;
  * there for as long as camera mode runs. {@code web-map.cam-players} puts a
  * pin in their place: where the body stands, or where the camera flies -
  * with the head of the player, which BlueMap has itself and the plugin makes
- * for Dynmap and squaremap from the skin, see {@link PlayerFaces}. Not where
+ * for Dynmap and squaremap from the skin, see {@link PlayerFaces}, in a
+ * frame of the colour of their outline while anybody sees one. Not where
  * nobody is to see it: a
  * body with {@code body.visible: false}, a camera only some see or none
  * ({@code camera-mode.player-visibility} other than {@code true}), nor a
@@ -124,6 +126,12 @@ public final class CamWebMap implements Listener {
     private final PlayerFaces faces;
     /** Whether a map that draws the faces of the plugin shows the players: then they are loaded. */
     private boolean facesWanted;
+    /**
+     * The colour of the frame around the heads of the players in camera
+     * mode, as {@code 0xRRGGBB}: that of their outline, while anybody sees
+     * one - or {@code null}. Read by each start.
+     */
+    private Integer frame;
     private BukkitTask rounds;
     private BukkitTask playerRounds;
     /** Whether the plugin is linked up with the maps, between start() and stop(). */
@@ -157,6 +165,8 @@ public final class CamWebMap implements Listener {
         blueMapTaken = new HiddenPlayers(plugin.getDataFolder().toPath().resolve(TAKEN_FILE),
                 problem -> log.log(Level.WARNING, problem));
         faces.newStart();
+        frame = settings.cameraMode().showsOutline() ? ChatColorRgb.of(settings.cameraMode().outlineColor()) : null;
+        faces.frame(frame);
         if (!settings.webMap().spots() && !playerLayer()) {
             return;
         }
@@ -289,7 +299,7 @@ public final class CamWebMap implements Listener {
         if (settings.webMap().spots()) {
             String layer = ChatColor.stripColor(messages.getMessage("web-map-layer"));
             MapLink link = switch (name) {
-                case BLUEMAP -> new BlueMapLink(plugin, map, LAYER_ID, layer, hidden, this::changed, null);
+                case BLUEMAP -> new BlueMapLink(plugin, map, LAYER_ID, layer, hidden, this::changed, null, null);
                 case DYNMAP -> new DynmapLink(map, LAYER_ID, layer, hidden, false, plugin.getName(), null, null);
                 default -> new SquaremapLink(map, LAYER_ID, layer, hidden, null, null);
             };
@@ -303,7 +313,7 @@ public final class CamWebMap implements Listener {
             String layer = ChatColor.stripColor(messages.getMessage("web-map-players-layer"));
             MapLink link = switch (name) {
                 case BLUEMAP -> new BlueMapLink(plugin, map, PLAYER_LAYER_ID, layer, hidden, this::playersChanged,
-                        blueMapTaken);
+                        blueMapTaken, frame);
                 case DYNMAP -> new DynmapLink(map, PLAYER_LAYER_ID, layer, hidden, true, plugin.getName(),
                         new HiddenPlayers(), faces);
                 default -> new SquaremapLink(map, PLAYER_LAYER_ID, layer, hidden, new HiddenPlayers(), faces);

@@ -8,6 +8,7 @@ import org.bukkit.profile.PlayerProfile;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -40,7 +41,9 @@ import java.util.regex.Pattern;
  * <p>Made the way Dynmap makes the faces of its own players: the face of
  * the skin, eight pixels square, and over it the second layer - a hat, hair,
  * glasses - where the skin has one, see {@link #overlay}. Drawn four times
- * as big, {@value #SIZE} pixels, with sharp pixels.</p>
+ * as big, {@value #SIZE} pixels, with sharp pixels. While the players in
+ * camera mode glow, the face has a frame in the colour of their outline, so
+ * the map tells them from the others at a glance, see {@link #frame}.</p>
  *
  * <p>The skin is where the profile of the player points to, and is loaded
  * from there only when that is textures.minecraft.net, the place of the
@@ -55,6 +58,8 @@ final class PlayerFaces {
 
     /** How big a face is, in pixels. */
     static final int SIZE = 32;
+    /** How thick the frame of a face is, in pixels: the face itself gets smaller by twice that. */
+    static final int FRAME = 2;
 
     private static final String HOST = "textures.minecraft.net";
     /** The path of a skin on {@link #HOST}: its hash. */
@@ -111,6 +116,15 @@ final class PlayerFaces {
     private final Map<String, Long> failed = new HashMap<>();
     /** The skin of each player, as read last. */
     private final Map<UUID, String> skins = new HashMap<>();
+    /** The faces with their frame, by the address of their skin, made once for each. */
+    private final Map<String, Face> framedFaces = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Face> eldest) {
+            return size() > KEPT;
+        }
+    };
+    /** The colour of the frame as {@code 0xRRGGBB}, or {@code null} for none. */
+    private Integer frame;
     private boolean problemReported;
 
     PlayerFaces(Plugin plugin, Runnable ready, Consumer<String> problem) {
@@ -123,6 +137,19 @@ final class PlayerFaces {
     void newStart() {
         failed.clear();
         problemReported = false;
+    }
+
+    /**
+     * The colour of the frame around each face: that of the outline of the
+     * players in camera mode, while anybody sees one.
+     *
+     * @param rgb the colour as {@code 0xRRGGBB}, or {@code null} for no frame
+     */
+    void frame(Integer rgb) {
+        if (!java.util.Objects.equals(frame, rgb)) {
+            frame = rgb;
+            framedFaces.clear();
+        }
     }
 
     /**
@@ -146,10 +173,23 @@ final class PlayerFaces {
         skins.keySet().retainAll(Set.copyOf(players));
     }
 
-    /** The face of a player, as asked for last, or {@code null} while there is none. */
+    /** The face of a player, as asked for last - with its frame, if any -, or {@code null} while there is none. */
     Face of(UUID player) {
         String skin = skins.get(player);
-        return skin == null ? null : faces.get(skin);
+        Face face = skin == null ? null : faces.get(skin);
+        if (face == null || frame == null) {
+            return face;
+        }
+        Face framed = framedFaces.get(skin);
+        if (framed == null) {
+            try {
+                framed = framed(face, frame);
+            } catch (IOException ex) {
+                return face;
+            }
+            framedFaces.put(skin, framed);
+        }
+        return framed;
     }
 
     /** The face of each player with a pin among these, where there is one. */
@@ -323,11 +363,34 @@ final class PlayerFaces {
         } finally {
             graphics.dispose();
         }
+        return new Face(out, png(out));
+    }
+
+    /**
+     * A face in a frame of this colour, {@value #FRAME} pixels thick: the
+     * face drawn smaller inside it, so the frame covers none of it.
+     */
+    static Face framed(Face face, int rgb) throws IOException {
+        BufferedImage out = new BufferedImage(SIZE, SIZE, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = out.createGraphics();
+        try {
+            graphics.setColor(new Color(rgb));
+            graphics.fillRect(0, 0, SIZE, SIZE);
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                    RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+            graphics.drawImage(face.image(), FRAME, FRAME, SIZE - 2 * FRAME, SIZE - 2 * FRAME, null);
+        } finally {
+            graphics.dispose();
+        }
+        return new Face(out, png(out));
+    }
+
+    private static byte[] png(BufferedImage image) throws IOException {
         ByteArrayOutputStream png = new ByteArrayOutputStream();
-        if (!ImageIO.write(out, "png", png)) {
+        if (!ImageIO.write(image, "png", png)) {
             throw new IOException("no way to write a PNG");
         }
-        return new Face(out, png.toByteArray());
+        return png.toByteArray();
     }
 
     /**

@@ -112,7 +112,8 @@ camera-mode:
   # light_purple, yellow oder white
   # Der Umriss nimmt die Farbe des Teams, in dem der Spieler steht. In derselben Farbe steht deshalb im Cam-Modus auch
   # sein Name in der Tab-Liste und in Meldungen des Spiels (z. B. /msg). Ohne Umriss (glowing-outline: false) bleibt
-  # alles ohne Farbe. Bedrock-Spieler sehen den Umriss in derselben Farbe, mit bedrock.glow-particle: outline.
+  # alles ohne Farbe. Bedrock-Spieler sehen den Umriss in derselben Farbe, mit bedrock.glow-particle: outline, und auf
+  # der Web-Karte (web-map.cam-players) hat sein Kopf einen Rahmen in dieser Farbe.
   outline-color: aqua
 
   # Name über dem Spieler im Cam-Modus, an Stelle seines Namensschilds - so steht er auch über dem unsichtbaren Spieler,
@@ -1155,7 +1156,8 @@ web-map:
   # an) - ohne das hier sähe er dort so lange wie offline aus. Statt dessen bekommt er auf einer eigenen Ebene (Text:
   # web-map-players-layer) einen Punkt mit seinem Namen - auf BlueMap wie dort jeder Spieler: sein Kopf, der Name darüber.
   # Auf Dynmap und squaremap zeigt der Punkt sein Gesicht; den Skin dafür lädt CamFly von textures.minecraft.net, nur
-  # von dort. Ohne Skin (ein Server, der die Spieler nicht bei Mojang prüft) bleibt es bei einem Symbol:
+  # von dort. Ohne Skin (ein Server, der die Spieler nicht bei Mojang prüft) bleibt es bei einem Symbol. Solange er im
+  # Spiel leuchtet (camera-mode.glowing-outline), hat der Kopf einen Rahmen in der Farbe des Umrisses (outline-color):
   #   body   = wo sein Körper steht (Text: web-map-player-body) - da, wo er für die Karte vorher auch war
   #   camera = wo seine Kamera fliegt (Text: web-map-player-camera). CamFly setzt den Punkt jede Sekunde neu, die
   #            Karte im Browser holt ihn sich aber nur so oft, wie sie eingestellt ist - der Punkt springt hinterher.

@@ -17,8 +17,8 @@ import java.util.function.Consumer;
  * A layer of the plugin on BlueMap, as a marker set of its own on every map
  * of a world: a point of interest for each spot, with its text on a click. A
  * pin of camera mode looks like the points BlueMap draws its own players
- * with: the head of the player, and the name above it at all times, see
- * {@link #playerHtml}.
+ * with: the head of the player, and the name above it at all times - with a
+ * frame in the colour of the outline of camera mode, see {@link #playerHtml}.
  *
  * <p>Checked against {@code de.bluecolored:bluemap-api} 2.8.2:</p>
  * <ul>
@@ -75,6 +75,8 @@ final class BlueMapLink implements MapLink {
     private List<MapPin> last;
     /** The players taken off BlueMap; {@code null} for a layer that hides nobody. */
     private final HiddenPlayers taken;
+    /** The colour of the frame around the heads as {@code 0xRRGGBB}, or {@code null} for none. */
+    private final Integer frame;
     /**
      * The icon of each player's head on each map, by the id of the map and
      * the player, found once while the player is on the layer: whether
@@ -89,14 +91,17 @@ final class BlueMapLink implements MapLink {
      * @param again  asks this plugin to show the pins again, on the main thread
      * @param taken  the players this layer took off BlueMap, or {@code null}
      *               for a layer that hides nobody
+     * @param frame  the colour of the frame around the heads of the players
+     *               as {@code 0xRRGGBB}, or {@code null} for none
      */
     BlueMapLink(Plugin owner, Plugin map, String setId, String layer, boolean hidden, Runnable again,
-                HiddenPlayers taken) {
+                HiddenPlayers taken, Integer frame) {
         this.map = map;
         this.setId = setId;
         this.layer = layer;
         this.hidden = hidden;
         this.taken = taken;
+        this.frame = frame;
         // BlueMap calls it on a thread of its own: the pins are read on the
         // main thread.
         this.onEnable = api -> {
@@ -163,7 +168,7 @@ final class BlueMapLink implements MapLink {
                         String head = heads.containsKey(key) ? heads.get(key) : head(blueMap, pin.player());
                         headsNow.put(key, head);
                         builder = Calls.callStatic(htmlType, "builder");
-                        Calls.call(builder, "html", playerHtml(head, pin.label()));
+                        Calls.call(builder, "html", playerHtml(head, pin.label(), frame));
                         Calls.call(builder, "anchor", HEAD_SIZE / 2, HEAD_SIZE / 2);
                     }
                     Calls.call(builder, "label", pin.label());
@@ -188,18 +193,25 @@ final class BlueMapLink implements MapLink {
      * there, where the text of a point of interest only comes on hovering.
      * The look is written into the pin and not borrowed from the classes of
      * BlueMap, which a new version of it may rename. Unlike its own players,
-     * the pin keeps its size and name when the map is zoomed out.
+     * the pin keeps its size and name when the map is zoomed out. A frame
+     * goes around the head, outside of it, as thick as the one of the faces
+     * for the other maps, see {@link PlayerFaces#framed}.
      *
-     * @param head where the head is, or empty for the one BlueMap shows
-     *             without one
-     * @param name the text above the head, plain
+     * @param head  where the head is, or empty for the one BlueMap shows
+     *              without one
+     * @param name  the text above the head, plain
+     * @param frame the colour of the frame as {@code 0xRRGGBB}, or
+     *              {@code null} for none
      */
-    static String playerHtml(String head, String name) {
+    static String playerHtml(String head, String name, Integer frame) {
         String size = HEAD_SIZE + "px";
+        String outline = frame == null ? ""
+                : ";outline:" + PlayerFaces.FRAME + "px solid " + String.format("#%06x", frame & 0xFFFFFF);
         return "<div style=\"position:relative;width:" + size + ";height:" + size
                 + ";filter:drop-shadow(1px 1px 3px #0008)\">"
                 + "<img src=\"" + CamWebMap.html(head.isEmpty() ? NO_HEAD : head) + "\" alt=\"\" draggable=\"false\""
-                + " style=\"display:block;width:" + size + ";height:" + size + ";image-rendering:pixelated\">"
+                + " style=\"display:block;width:" + size + ";height:" + size + ";image-rendering:pixelated" + outline
+                + "\">"
                 + "<div style=\"position:absolute;top:-0.5em;left:50%;transform:translate(-50%,-100%);"
                 + "padding:0.25em;background-color:#0008;color:#fff;white-space:nowrap\">"
                 + CamWebMap.html(name) + "</div></div>";

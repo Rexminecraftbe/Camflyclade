@@ -2178,6 +2178,8 @@ public final class FakeDynmap extends JavaPlugin {
         String label;
         int width;
         int height;
+        /** The colour of the top left pixel, where a frame would be. */
+        int corner;
         final MarkerIcon proxy;
 
         IconState(String id, String label) {
@@ -2210,6 +2212,7 @@ public final class FakeDynmap extends JavaPlugin {
                 }
                 width = image.getWidth();
                 height = image.getHeight();
+                corner = image.getRGB(0, 0) & 0xFFFFFF;
                 return true;
             } catch (IOException ex) {
                 return false;
@@ -2342,7 +2345,7 @@ public final class FakeDynmap extends JavaPlugin {
             }
             for (IconState own : ownIcons.values()) {
                 getLogger().info("KARTE dynmap icon id=" + own.id + " size=" + own.width + "x" + own.height
-                        + " label=" + own.label);
+                        + " corner=" + String.format("#%06x", own.corner) + " label=" + own.label);
             }
             for (SetState set : sets.values()) {
                 getLogger().info("KARTE dynmap set id=" + set.id + " label=" + set.label + " hidden=" + set.hidden
@@ -2550,7 +2553,8 @@ public final class FakeSquaremap extends JavaPlugin implements Squaremap {
             }
             for (Map.Entry<Key, BufferedImage> icon : icons.entries.entrySet()) {
                 getLogger().info("KARTE squaremap icon id=" + icon.getKey().getKey() + " size="
-                        + icon.getValue().getWidth() + "x" + icon.getValue().getHeight());
+                        + icon.getValue().getWidth() + "x" + icon.getValue().getHeight()
+                        + " corner=" + String.format("#%06x", icon.getValue().getRGB(0, 0) & 0xFFFFFF));
             }
             for (FakeWorld world : worlds.values()) {
                 for (Map.Entry<Key, LayerProvider> entry : world.layers.entries.entrySet()) {
@@ -23513,7 +23517,8 @@ def webkarte_spieler_checks(env, bot):
     (setLabelShow), squaremap das eigene gelbe Icon des Koerpers. Den eigenen Punkt des Spielers nimmt CamFly von jeder
     Karte: BlueMap versteckt ihn, und playerdata/web-map-hidden.txt haelt das
     fest; Dynmap hat die Bitte von CamFly, squaremap versteckt ihn, nicht
-    dauerhaft.
+    dauerhaft. Um den Kopf steht ein Rahmen in der Farbe des Umrisses
+    (aqua) - mit glowing-outline: false keiner.
 
     Mit cam-players: camera steht der Punkt "CamFlyTester's Cam" an der
     Kamera, auf der Mitte ihres Blocks, und folgt ihr nach der naechsten
@@ -23560,6 +23565,18 @@ def webkarte_spieler_checks(env, bot):
     def name(karte, text):
         """Der Name, wie die Karte ihn schreibt: squaremap zeigt ihn als HTML."""
         return text.replace("'", "&#39;") if karte == "squaremap" else text
+
+    def rahmen(karten, ohne, farbe="#55ffff"):
+        """Auf welcher Karte der Kopf des Bots einen Rahmen in dieser Farbe hat:
+        BlueMap per CSS am Bild, Dynmap und squaremap in der Ecke des Icons."""
+        blue = [z for z in punkte(karten)["bluemap"]]
+        return {
+            "bluemap": bool(blue) and f"outline:2px solid {farbe}" in blue[0],
+            "dynmap": any(z.startswith(f"dynmap icon id=camfly_face_{ohne} ") and f" corner={farbe} " in z
+                          for z in karten["dynmap"]),
+            "squaremap": any(z.startswith(f"squaremap icon id=camfly-players_face_{ohne} ")
+                             and z.endswith(f" corner={farbe}") for z in karten["squaremap"]),
+        }
 
     def gefragt():
         """Wie oft CamFly squaremap bisher nach den Spielern gefragt hat."""
@@ -23675,10 +23692,14 @@ def webkarte_spieler_checks(env, bot):
                       zeige_alle(karten))
             FIND.test("Mit Skin: squaremap zeigt das Gesicht als eigenes Icon, 16 Pixel auf der Karte",
                       bool(p["squaremap"]) and f"icon=camfly-players_face_{ohne} 16x16" in p["squaremap"][0]
-                      and any(z == f"squaremap icon id=camfly-players_face_{ohne} size=32x32"
+                      and any(z.startswith(f"squaremap icon id=camfly-players_face_{ohne} size=32x32 ")
                               for z in karten["squaremap"]), zeige_alle(karten))
             FIND.test("Mit Skin: BlueMap bleibt bei seinem eigenen Kopf",
                       bool(p["bluemap"]) and f"playerheads/{uuid}.png" in p["bluemap"][0], zeige_alle(karten))
+            FIND.test("Um den Kopf ein Rahmen in der Farbe des Umrisses (aqua): auf BlueMap per CSS, auf Dynmap "
+                      "und squaremap im Bild",
+                      rahmen(karten, ohne) == {"bluemap": True, "dynmap": True, "squaremap": True},
+                      f"{rahmen(karten, ohne)}\n{zeige_alle(karten)}")
             cam_off(bot)
             time.sleep(1.5)
             karten = alle()
@@ -23686,6 +23707,29 @@ def webkarte_spieler_checks(env, bot):
                       not any(z.startswith("dynmap icon id=camfly_face_") for z in karten["dynmap"])
                       and not any(z.startswith("squaremap icon id=camfly-players_face_") for z in karten["squaremap"]),
                       zeige_alle(karten))
+
+            # Ohne Umriss (glowing-outline: false) leuchtet niemand im Spiel -
+            # dann auch kein Rahmen auf der Karte.
+            set_option(env, "glowing-outline", "false", "camera-mode")
+            try:
+                hinstellen(bot, x, y, z)
+                cam_on(bot)
+                karten = alle()
+                for _ in range(5):
+                    if any(f"dynmap icon id=camfly_face_{ohne} " in z for z in karten["dynmap"]):
+                        break
+                    time.sleep(1.0)
+                    karten = alle()
+                FIND.test("glowing-outline: false - kein Rahmen, auf keiner der drei Karten",
+                          rahmen(karten, ohne) == {"bluemap": False, "dynmap": False, "squaremap": False}
+                          and bool(punkte(karten)["bluemap"])
+                          and any(f"dynmap icon id=camfly_face_{ohne} " in z for z in karten["dynmap"])
+                          and any(z.startswith(f"squaremap icon id=camfly-players_face_{ohne} ")
+                                  for z in karten["squaremap"]),
+                          f"{rahmen(karten, ohne)}\n{zeige_alle(karten)}")
+                cam_off(bot)
+            finally:
+                set_option(env, "glowing-outline", "true", "camera-mode")
             console(env, f"testskin {BOT_NAME} weg", pause=1.5)
 
         set_option(env, "cam-players", "camera", "web-map")
