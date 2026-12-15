@@ -119,12 +119,6 @@ public final class CameraModeSettings {
     private boolean mobsLookAtPlayer;
     /** What {@code camera-mode.start-with-effects} allows him to start with. */
     private EffectStart startWithEffects;
-    /**
-     * Whether the camera sees only the chunks that were loaded at its start,
-     * {@code camera-mode.chunk-loading: start}, see
-     * {@link de.elia.cameraplugin.chunk.CamChunkFreeze}.
-     */
-    private boolean freezesChunks;
 
     /**
      * Whether the border of {@code max-distance} and {@code cam-area} holds
@@ -225,8 +219,6 @@ public final class CameraModeSettings {
             case "false" -> EffectStart.NONE;
             default -> EffectStart.POSITIVE;
         };
-        freezesChunks = "start".equals(config.getChoice("camera-mode.chunk-loading", "normal", "normal", "start")
-                .toLowerCase(Locale.ROOT));
     }
 
     /**
@@ -360,13 +352,5 @@ public final class CameraModeSettings {
 
     public EffectStart startWithEffects() {
         return startWithEffects;
-    }
-
-    /**
-     * Whether the camera sees only the chunks that were loaded at its start,
-     * {@code camera-mode.chunk-loading: start}.
-     */
-    public boolean freezesChunks() {
-        return freezesChunks;
     }
 }

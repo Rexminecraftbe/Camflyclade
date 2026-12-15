@@ -64,13 +64,6 @@ class BundledFilesTest {
     private static final String OUTLINE_COLOR = "camera-mode.outline-color";
 
     /**
-     * Whether a camera loads new chunks, which came after the web map's players
-     * in camera mode: every file from before gets it, after the border radius
-     * and so in front of the colour of the outline.
-     */
-    private static final String CHUNK_LOADING = "camera-mode.chunk-loading";
-
-    /**
      * Where the web map shows a player in camera mode, which came after the
      * colour of the outline: every file from before gets it, after the look
      * of /cam resume and before the section of following.
@@ -228,9 +221,9 @@ class BundledFilesTest {
         assertNull(result.failure());
         // The four switches of the items of the leader were all off, which the one that took their place is
         // anyway. Around them what the fifth tidying up writes anew.
-        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, SettingValues.STORAGE, CHUNK_LOADING,
-                OUTLINE_COLOR, HEAD_TEXTURE, ResumeSettings.LOOK, CAM_PLAYERS, "follow.mirror-hands",
-                "follow.mirror-item-details", "follow.leader-look"), result.added());
+        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, SettingValues.STORAGE, OUTLINE_COLOR,
+                HEAD_TEXTURE, ResumeSettings.LOOK, CAM_PLAYERS, "follow.mirror-hands", "follow.mirror-item-details",
+                "follow.leader-look"), result.added());
         assertTrue(result.removed().containsAll(List.of("crash-protection", "action-bar.off-duration",
                 "viewpoints.create-page", "viewpoints.options.enabled", "portals.forget-radius",
                 "cam-area.warning-cooldown", "time-limit.storage", "viewpoints.storage")), result.removed().toString());
@@ -329,7 +322,7 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, CHUNK_LOADING, OUTLINE_COLOR, HEAD_TEXTURE,
+        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, OUTLINE_COLOR, HEAD_TEXTURE,
                 ResumeSettings.LOOK, CAM_PLAYERS, "follow.mirror-hands", "follow.mirror-item-details",
                 "follow.leader-look"), result.added());
         assertTrue(result.removed().containsAll(List.of("exit-click-guard.seconds", "web-map.bluemap",
@@ -869,8 +862,8 @@ class BundledFilesTest {
      * file has them.
      */
     private static final List<String> FIFTH_TIDY_UP_ADDED = List.of("action-bar.on-seconds",
-            AfkSettings.SECTION, CHUNK_LOADING, OUTLINE_COLOR, HEAD_TEXTURE, ResumeSettings.LOOK, CAM_PLAYERS,
-            "follow.mirror-hands", "follow.leader-look");
+            AfkSettings.SECTION, OUTLINE_COLOR, HEAD_TEXTURE, ResumeSettings.LOOK, CAM_PLAYERS, "follow.mirror-hands",
+            "follow.leader-look");
 
     /**
      * What the fifth, the seventh and the tenth tidying up rename in a file
@@ -1840,12 +1833,9 @@ class BundledFilesTest {
     /** What the tenth tidying up writes in a file as the jar had it: the texture of the camera head. */
     private static final List<String> TENTH_TIDY_UP_ADDED = List.of(HEAD_TEXTURE);
 
-    /**
-     * What the tenth tidying up, the colour of the outline and what came after
-     * write in such a file, in the order of the file.
-     */
+    /** What the tenth tidying up and the colour of the outline write in such a file, in the order of the file. */
     private static List<String> sinceTenthAdded() {
-        List<String> added = new ArrayList<>(List.of(CHUNK_LOADING, OUTLINE_COLOR));
+        List<String> added = new ArrayList<>(List.of(OUTLINE_COLOR));
         added.addAll(TENTH_TIDY_UP_ADDED);
         added.add(CAM_PLAYERS);
         return added;
@@ -1991,7 +1981,7 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(List.of(CHUNK_LOADING, OUTLINE_COLOR, CAM_PLAYERS), result.added());
+        assertEquals(List.of(OUTLINE_COLOR, CAM_PLAYERS), result.added());
         assertEquals(List.of(), result.removed());
         assertEquals(Map.of(), result.renamed());
         assertEquals(COLOURS, result.values());

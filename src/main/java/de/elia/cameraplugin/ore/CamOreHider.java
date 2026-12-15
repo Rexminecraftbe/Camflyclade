@@ -355,21 +355,6 @@ public final class CamOreHider implements Listener, PluginPart {
         }
     }
 
-    /**
-     * A chunk was sent to the camera player once more, without Paper's
-     * event: under {@code camera-mode.chunk-loading: start}, see
-     * {@link de.elia.cameraplugin.chunk.CamChunkFreeze}. It came with its
-     * ores as they are, so they are hidden again.
-     */
-    public void chunkResent(Player player, World world, int x, int z) {
-        Shown his = shown.get(player.getUniqueId());
-        if (his != null) {
-            ChunkId id = ChunkId.of(world, x, z);
-            his.chunks.remove(id);
-            want(player, id);
-        }
-    }
-
     /** Paper: the client of a player dropped a chunk; it gets it whole again when it comes back. */
     private void chunkDropped(Player player, Chunk chunk) {
         Shown his = player == null ? null : shown.get(player.getUniqueId());

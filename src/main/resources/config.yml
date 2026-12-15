@@ -88,18 +88,6 @@ camera-mode:
   # Ein großer Radius kostet mehr: Die Wand wächst mit der Fläche der Grenze im Umkreis.
   border-radius: 5
 
-  # Welche Chunks die Kamera bekommt:
-  #   normal = wie immer: Die Welt lädt beim Fliegen mit
-  #   start  = nur, was beim Start schon geladen war - so weit, wie der Server die Welt schickt (view-distance aus
-  #            server.properties, höchstens die Sichtweite des Spielers). Dahinter ist nur Himmel, wie früher im
-  #            Hardcore-Modus nach dem Tod. Ein Sprung zu einem Spot (/cam spot), mit /cam resume oder hinter dem
-  #            Leader von /cam follow her nimmt den Bereich mit an den Zielort, /cam back wieder zum Körper, und hinter
-  #            einem Portal gilt, was beim Ankommen geladen ist. Nur auf Paper und nicht für Bedrock-Spieler. Geht es
-  #            auf dem Server nicht (etwa nach einem Update von Minecraft), steht das in der Konsole, und die Welt lädt
-  #            wie bei normal - alles andere von CamFly läuft weiter. Der Server lädt die Chunks trotzdem, sie werden
-  #            nur nicht geschickt: Das spart keine Leistung des Servers.
-  chunk-loading: normal
-
   # Wer den Spieler im Cam-Modus sehen darf:
   #   cam   = nur Spieler, die selbst im Cam-Modus sind
   #   true  = alle

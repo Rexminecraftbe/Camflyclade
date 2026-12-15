@@ -3000,15 +3000,6 @@ bot._client.on('tracked_waypoint', (packet) => {
     type: w.type, pos: data && data.x !== undefined ? [data.x, data.y, data.z] : null
   });
 });
-// Die Chunks, die der Server schickt, die er den Client wegwerfen laesst,
-// und die Mitte der Chunks, die der Client behaelt, der Reihe nach. Fuer
-// camera-mode.chunk-loading: start.
-const chunkLog = [];
-bot._client.on('map_chunk', (packet) => chunkLog.push({ t: Date.now(), kind: 'chunk', x: packet.x, z: packet.z }));
-bot._client.on('unload_chunk', (packet) => chunkLog.push(
-  { t: Date.now(), kind: 'forget', x: packet.chunkX, z: packet.chunkZ }));
-bot._client.on('update_view_position', (packet) => chunkLog.push(
-  { t: Date.now(), kind: 'center', x: packet.chunkX, z: packet.chunkZ }));
 // Die Chatzeilen des Servers als Text des ganzen Pakets, wie bei den Toenen:
 // Klick und Hover stehen nur dort, der Text der Zeile hat sie nicht mehr.
 const chatPackets = [];
@@ -3298,12 +3289,6 @@ async function handle(cmd) {
       return { spawns: spawnLog.slice(cmd.since || 0), count: spawnLog.length };
     case 'waypoints':
       return { waypoints: waypointLog.slice(cmd.since || 0), count: waypointLog.length };
-    case 'chunks':
-      // Mit columns auch die Spalten, die der Client gerade hat.
-      return {
-        log: chunkLog.slice(cmd.since || 0), count: chunkLog.length,
-        columns: cmd.columns ? bot.world.getColumns().map((c) => [Number(c.chunkX), Number(c.chunkZ)]) : null
-      };
     case 'control':
       // Eine Taste festhalten oder loslassen, etwa sneak zum Schleichen.
       bot.setControlState(cmd.state, !!cmd.value);
@@ -23862,182 +23847,6 @@ def webkarte_spieler_checks(env, bot):
             FIND.problem(f"Aufraeumen nach dem Test der Spieler auf der Web-Karte: {exc}")
 
 
-def im_chunk_bereich(mitte, x, z, radius=2):
-    """Ob Paper einem Client in der Mitte diesen Chunk schickt, bei diesem
-    Radius - wie ChunkArea.contains: hoechstens einen Chunk ueber den Radius
-    hinaus auf jeder Achse, und im Radius, wenn von jeder Achse zwei Chunks
-    abgezogen sind."""
-    dx, dz = abs(x - mitte[0]), abs(z - mitte[1])
-    if max(dx, dz) > radius + 1:
-        return False
-    nah_x, nah_z = max(0, dx - 2), max(0, dz - 2)
-    return nah_x * nah_x + nah_z * nah_z < radius * radius
-
-
-def chunks_start_checks(env, bot):
-    """camera-mode.chunk-loading: start - die Kamera bekommt nur die Chunks um
-    ihren Start, wie frueher im Hardcore-Modus nach dem Tod.
-
-    Voreingestellt steht normal da - nachgesehen in der ausgelieferten Datei.
-    Mit normal kommen im Cam-Modus nach einem /tp 96 Bloecke weiter - sechs
-    Chunks - die Chunks von dort, ausserhalb des Bereichs um den Start: Der
-    Server schickt dort also etwas. Wie weit, sagen diese Chunks - Paper
-    schickt bei view-distance=2 drei Chunks weit -, und es sind genau die, die
-    ChunkArea fuer diesen Radius in der Mitte dort sieht und nicht schon um den
-    Start.
-
-    Mit start sagt die Konsole nichts davon, dass es auf dem Server nicht
-    geht, und beim Start der Kamera, dass max-distance (100) weiter reicht als
-    die Welt um den Start. Nach demselben /tp im Cam-Modus - einem Teleport, den der
-    Cam-Modus nicht selbst macht und der den Bereich nicht mitnimmt - kommt
-    kein Chunk von ausserhalb des Bereichs, keiner wird weggeworfen, und die
-    Mitte bleibt die des Starts; der Client hat dort keinen Block. Ein Sprung
-    mit /cam spot zu einem Spot an genau der Stelle nimmt den Bereich mit:
-    Die neue Mitte ist die des Spots, und die Chunks dort, die der Server
-    schon geschickt glaubt und der Filter zurueckhielt, kommen noch einmal.
-    /cam back bringt den Bereich wieder zum Koerper. Nach dem Cam-Modus wirft
-    der Client weg, was ihm vom Spot noch bleibt, und ein /tp bringt wieder
-    die Chunks dort.
-    """
-    if not FIND.test("Cam-Modus ist vor dem Test von chunk-loading aus", cam_off(bot), ""):
-        return
-    heim = bot.server_pos()
-    if heim is None:
-        return
-    x, y, z = _floor(heim[0]) + 0.5, BODEN_Y + 1, _floor(heim[2]) + 0.5
-    weit = 96
-    mitte = (_floor(x) >> 4, _floor(z) >> 4)
-    fern = (_floor(x + weit) >> 4, _floor(z) >> 4)
-    # Wie weit Paper schickt, steht erst nach dem ersten /tp fest.
-    radius = [2]
-
-    def stand():
-        return bot.call("chunks").get("count", 0)
-
-    def seit(anfang):
-        return bot.call("chunks", since=anfang).get("log", [])
-
-    def chunks(log, art="chunk"):
-        return [(e["x"], e["z"]) for e in log if e["kind"] == art]
-
-    def drin(um, c):
-        return im_chunk_bereich(um, c[0], c[1], radius[0])
-
-    def draussen(log, um=mitte):
-        return [c for c in chunks(log) if not drin(um, c)]
-
-    def bereich(um):
-        r = radius[0] + 1
-        return {(um[0] + dx, um[1] + dz) for dx in range(-r, r + 1) for dz in range(-r, r + 1)
-                if drin(um, (um[0] + dx, um[1] + dz))}
-
-    def tp_weit():
-        bot.chat(f"/tp {BOT_NAME} {x + weit} {y} {z}")
-        time.sleep(3.0)
-
-    def kurz(liste):
-        return str(sorted(set(liste))[:10])
-
-    try:
-        FIND.test("Voreingestellt steht camera-mode.chunk-loading: normal da",
-                  re.search(r"(?m)^\s+chunk-loading:\s*normal\s*$", ausgeliefert(env)) is not None, "")
-        spots_loeschen(bot, "Fernchunk")
-        hinstellen(bot, x + weit, y, z)
-        zeilen = befehl(bot, "/cam spot set Fernchunk")
-        if not FIND.test("Spot fuer chunk-loading gesetzt, 96 Bloecke vom Start",
-                         gesagt(zeilen, r"Spot Fernchunk saved"), zeige(zeilen)):
-            return
-        hinstellen(bot, x, y, z)
-        time.sleep(1.5)
-
-        if not FIND.test("Cam-Modus mit chunk-loading: normal gestartet", cam_on(bot), ""):
-            return
-        anfang = stand()
-        tp_weit()
-        log = seit(anfang)
-        ringe = [max(abs(c[0] - fern[0]), abs(c[1] - fern[1])) for c in chunks(log)]
-        radius[0] = max(ringe) - 1 if ringe else 2
-        FIND.test("chunk-loading: normal - nach einem /tp im Cam-Modus kommen die Chunks dort, ausserhalb des "
-                  "Bereichs um den Start", len(draussen(log)) > 0, f"Radius {radius[0]}: {kurz(chunks(log))}")
-        erwartet = bereich(fern) - bereich(mitte)
-        FIND.test("... genau die, die ChunkArea dort sieht und nicht schon um den Start",
-                  set(chunks(log)) == erwartet,
-                  f"zu viel: {kurz(set(chunks(log)) - erwartet)} fehlt: {kurz(erwartet - set(chunks(log)))}")
-        cam_off(bot)
-        hinstellen(bot, x, y, z)
-        time.sleep(1.5)
-
-        vorher = log_stand(env)
-        set_option(env, "chunk-loading", "start", "camera-mode")
-        if not FIND.test("Cam-Modus mit chunk-loading: start gestartet", cam_on(bot), ""):
-            return
-        time.sleep(1.0)
-        neu = strip_colors(log_seit(env, vorher))
-        FIND.test("chunk-loading: start - die Konsole sagt nicht, dass es hier nicht geht",
-                  "chunk-loading" not in neu or "does not work" not in neu and "could not" not in neu,
-                  neu[-400:])
-        reicht = (radius[0] + 1) * 16
-        FIND.test("... aber beim Start der Kamera, dass max-distance weiter reicht als die Welt um den Start",
-                  f"cameras may fly 100 blocks from their body (max-distance), but the world they are sent only "
-                  f"reaches about {reicht} blocks" in neu, neu[-400:])
-        anfang = stand()
-        tp_weit()
-        log = seit(anfang)
-        FIND.test("chunk-loading: start - nach einem /tp im Cam-Modus kommt kein Chunk von ausserhalb des Bereichs",
-                  not draussen(log), kurz(draussen(log)))
-        mitten = chunks(log, "center")
-        FIND.test("... keiner wird weggeworfen, und die Mitte bleibt die des Starts",
-                  not chunks(log, "forget") and all(m == mitte for m in mitten),
-                  f"weg: {kurz(chunks(log, 'forget'))} Mitten: {mitten}")
-        dort = bot.call("block_at", x=_floor(x + weit), y=BODEN_Y, z=_floor(z)).get("name")
-        FIND.test("... und der Client hat dort keinen Block", dort is None, str(dort))
-        FIND.test("... und die Kamera ist trotzdem dort", (bot.server_pos() or [0])[0] > x + weit - 2,
-                  str(bot.server_pos()))
-
-        anfang = stand()
-        zeilen = befehl(bot, "/cam spot Fernchunk", warten=3.0)
-        log = seit(anfang)
-        mitten = chunks(log, "center")
-        von_dort = [c for c in chunks(log) if drin(fern, c) and not drin(mitte, c)]
-        FIND.test("Ein Sprung mit /cam spot nimmt den Bereich mit: die Mitte ist die des Spots",
-                  fern in mitten, f"Mitten: {mitten} / {zeige(zeilen)}")
-        FIND.test("... und die Chunks dort, die der Filter zurueckhielt, kommen noch einmal",
-                  len(von_dort) > 0 and not draussen(log, fern), f"{kurz(von_dort)} / {kurz(draussen(log, fern))}")
-        dort = bot.call("block_at", x=_floor(x + weit), y=BODEN_Y, z=_floor(z)).get("name")
-        FIND.test("... der Client hat dort wieder Bloecke", dort is not None, str(dort))
-
-        anfang = stand()
-        zeilen = befehl(bot, "/cam back", warten=3.0)
-        log = seit(anfang)
-        mitten = chunks(log, "center")
-        FIND.test("/cam back bringt den Bereich zum Koerper: die Mitte ist wieder die des Starts, kein Chunk von "
-                  "ausserhalb", bool(mitten) and mitten[-1] == mitte and not draussen(log),
-                  f"Mitten: {mitten} / {kurz(draussen(log))} / {zeige(zeilen)}")
-        hier = bot.call("block_at", x=_floor(x), y=BODEN_Y, z=_floor(z)).get("name")
-        FIND.test("... und der Client hat am Koerper Bloecke", hier is not None, str(hier))
-
-        anfang = stand()
-        cam_off(bot)
-        time.sleep(1.5)
-        log = seit(anfang)
-        weg = [c for c in chunks(log, "forget") if not drin(mitte, c)]
-        FIND.test("Nach dem Cam-Modus wirft der Client weg, was ihm vom Spot noch blieb",
-                  len(weg) > 0, f"weg: {kurz(chunks(log, 'forget'))}")
-        anfang = stand()
-        tp_weit()
-        log = seit(anfang)
-        FIND.test("... und ein /tp bringt wieder die Chunks dort", len(draussen(log)) > 0, kurz(chunks(log)))
-        hinstellen(bot, x, y, z)
-    finally:
-        try:
-            cam_off(bot)
-            set_option(env, "chunk-loading", "normal", "camera-mode")
-            spots_loeschen(bot, "Fernchunk")
-            hinstellen(bot, heim[0], heim[1], heim[2])
-        except Exception as exc:
-            FIND.problem(f"Aufraeumen nach dem Test von chunk-loading: {exc}")
-
-
 def erze_checks(env, bot):
     """hide-ores: Im Cam-Modus sieht der Spieler die Erze einer Hoehle als
     den Stein darum - nur auf seinem eigenen Bildschirm.
@@ -24308,8 +24117,6 @@ ABSCHNITTE = [
     Abschnitt("webkarte_spieler", webkarte_spieler_checks,
               "webmap session/CameraMode visibility body/BodySettings"),
     Abschnitt("erze", erze_checks, "ore session/CameraMode"),
-    Abschnitt("chunks_start", chunks_start_checks,
-              "chunk session/CameraMode movement/CamMovementGuard ore/CamOreHider movement/CamBorderWall"),
     Abschnitt("anstupsen", anstups_checks, "nudge", koerpertypen=True),
     Abschnitt("funk", funk_checks, "signal"),
     Abschnitt("traenke", potion_checks, "potion", koerpertypen=True),
@@ -24739,7 +24546,7 @@ DAUER_VORGABE = {
     "weiter_himmel": 45, "alle_einladen": 70, "fuehrung_himmel": 80, "ausspaehen": 50,
     "menue": 163, "menue_live": 95, "bedrock": 90, "spotreiter": 125, "spotmoderation": 130, "spotoptionen": 150,
     "tourmoderation": 99,
-    "spot_nur_im_cam": 28, "spot_ansicht": 91, "webkarte": 75, "webkarte_spieler": 90, "erze": 69, "chunks_start": 45, "anstupsen": 81,
+    "spot_nur_im_cam": 28, "spot_ansicht": 91, "webkarte": 75, "webkarte_spieler": 90, "erze": 69, "anstupsen": 81,
     "funk": 77, "traenke": 58, "treffergrund": 77, "anfassen": 79, "sulfur_cube": 59,
     "ruestung": 10, "rueckstoss": 560, "rueckstoss_mob": 183, "schieben": 45, "waerter_ziel": 80,
     "uebergabe": 89, "blick": 56, "name": 87, "spielername": 152, "spielmodus": 116, "medium": 204,
