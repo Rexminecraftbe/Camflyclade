@@ -4,16 +4,20 @@ import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
  * A layer of the plugin on Dynmap, as a marker set of its own: a marker for
  * each pin, and its text on a click - with the camera icon for a spot and a
- * camera, with the walking man for a body. The players in camera mode have
- * their name beside the icon at all times, as Dynmap shows its own players;
- * a spot has it only on hovering, where there may be many.
+ * camera, with the walking man for a body. A player in camera mode has
+ * the face of the skin instead where there is one, see {@link PlayerFaces},
+ * and the name beside it at all times, as Dynmap shows its own players; a
+ * spot has its name only on hovering, where there may be many.
  *
  * <p>Checked against {@code us.dynmap:DynmapCoreAPI} and {@code dynmap-api}
  * 3.8; the plugin itself is the {@code DynmapAPI}:</p>
@@ -21,7 +25,12 @@ import java.util.UUID;
  *   <li>{@code markerAPIInitialized()}, {@code getMarkerAPI()}</li>
  *   <li>{@code MarkerAPI.getMarkerSet(String)},
  *       {@code createMarkerSet(String id, String label, Set icons, boolean persistent)},
- *       {@code getMarkerIcon(String)}</li>
+ *       {@code getMarkerIcon(String)}, {@code getMarkerIcons()},
+ *       {@code createMarkerIcon(String id, String label, InputStream png)} - Dynmap
+ *       keeps such an icon over a restart, and draws it as big as the picture,
+ *       32 pixels for a face</li>
+ *   <li>{@code MarkerIcon.getMarkerIconID()}, {@code setMarkerIconImage(InputStream)},
+ *       {@code deleteIcon()}</li>
  *   <li>{@code MarkerSet.setMarkerSetLabel(String)}, {@code setHideByDefault(boolean)},
  *       {@code setLabelShow(Boolean)}, {@code getMarkers()}, {@code deleteMarkerSet()},
  *       {@code createMarker(String id, String label, boolean markup, String world,
@@ -34,8 +43,10 @@ import java.util.UUID;
  *
  * <p>The set is not kept by Dynmap - it is not persistent -, so it is gone
  * after a restart of Dynmap, and the plugin puts it there again when Dynmap
- * starts. Dynmap wants to be called on the main thread, which is where this
- * runs.</p>
+ * starts. The icons of the faces are kept by Dynmap; each goes once its
+ * player leaves the layer, and whatever a crash left of them goes with the
+ * first round. Dynmap wants to be called on the main thread, which is where
+ * this runs.</p>
  */
 final class DynmapLink implements MapLink {
 
@@ -45,6 +56,8 @@ final class DynmapLink implements MapLink {
     private static final String BODY_ICON = "walk";
     /** What Dynmap shows when it is missing. */
     private static final String FALLBACK_ICON = "default";
+    /** The start of the id of the icon of a face, the id of the player coming after it. */
+    private static final String FACE_ICON = "camfly_face_";
 
     private final Plugin map;
     private final String setId;
@@ -60,6 +73,14 @@ final class DynmapLink implements MapLink {
     private final String owner;
     /** The players this layer took off Dynmap; {@code null} for a layer that hides nobody. */
     private final HiddenPlayers taken;
+    /** The faces of the players; {@code null} for a layer without players. */
+    private final PlayerFaces faces;
+    /** The face the icon of each player shows: the icons of faces this layer put into Dynmap. */
+    private final Map<UUID, PlayerFaces.Face> faceIcons = new HashMap<>();
+    /** The faces shown last time. */
+    private Map<UUID, PlayerFaces.Face> lastFaces = Map.of();
+    /** Whether the icons of faces a crash may have left are gone. */
+    private boolean swept;
 
     /**
      * @param namesShown whether the names stand beside the icons at all
@@ -68,9 +89,11 @@ final class DynmapLink implements MapLink {
      * @param owner      the name of this plugin
      * @param taken      the players this layer takes off Dynmap, or
      *                   {@code null} for a layer that hides nobody
+     * @param faces      the faces of the players, or {@code null} for a
+     *                   layer without players
      */
     DynmapLink(Plugin map, String setId, String layer, boolean hidden, boolean namesShown, String owner,
-               HiddenPlayers taken) {
+               HiddenPlayers taken, PlayerFaces faces) {
         this.map = map;
         this.setId = setId;
         this.layer = layer;
@@ -78,6 +101,7 @@ final class DynmapLink implements MapLink {
         this.namesShown = namesShown;
         this.owner = owner;
         this.taken = taken;
+        this.faces = faces;
     }
 
     @Override
@@ -92,8 +116,13 @@ final class DynmapLink implements MapLink {
             return;
         }
         Object set = Calls.call(api, "getMarkerSet", setId);
-        if (pins.equals(last) && set != null && set == shownSet) {
+        Map<UUID, PlayerFaces.Face> facesNow = faces == null ? Map.of() : faces.of(pins);
+        if (pins.equals(last) && set != null && set == shownSet && facesNow.equals(lastFaces)) {
             return;
+        }
+        if (faces != null && !swept) {
+            removeFaceIcons(api, Set.of());
+            swept = true;
         }
         if (set == null) {
             set = Calls.call(api, "createMarkerSet", setId, layer, null, Boolean.FALSE);
@@ -113,15 +142,65 @@ final class DynmapLink implements MapLink {
             }
         }
         for (MapPin pin : pins) {
-            Object icon = icon(api, pin.kind() == MapPin.Kind.BODY ? BODY_ICON : ICON);
+            PlayerFaces.Face face = pin.player() == null ? null : facesNow.get(pin.player());
+            Object icon = face == null ? null : faceIcon(api, pin.player(), face, pin.label());
+            if (icon == null) {
+                icon = icon(api, pin.kind() == MapPin.Kind.BODY ? BODY_ICON : ICON);
+            }
             Object marker = Calls.call(set, "createMarker", pin.id(), pin.label(), Boolean.FALSE, pin.world(),
                     pin.x(), pin.y(), pin.z(), icon, Boolean.FALSE);
             if (marker != null) {
                 Calls.call(marker, "setDescription", pin.detail());
             }
         }
+        if (faces != null) {
+            removeFaceIcons(api, facesNow.keySet());
+        }
         shownSet = set;
         last = List.copyOf(pins);
+        lastFaces = facesNow;
+    }
+
+    /**
+     * The icon of a player's face, put into Dynmap or brought up to date
+     * there, or {@code null} where Dynmap takes none.
+     */
+    private Object faceIcon(Object api, UUID player, PlayerFaces.Face face, String label)
+            throws ReflectiveOperationException {
+        String id = faceIconId(player);
+        Object icon = Calls.call(api, "getMarkerIcon", id);
+        if (icon == null) {
+            icon = Calls.call(api, "createMarkerIcon", id, label, face.png());
+        } else if (faceIcons.get(player) != face) {
+            Calls.call(icon, "setMarkerIconImage", face.png());
+        }
+        if (icon != null) {
+            faceIcons.put(player, face);
+        }
+        return icon;
+    }
+
+    /** The id of the icon of a player's face: Dynmap takes letters, digits, {@code .} and {@code _} only. */
+    private static String faceIconId(UUID player) {
+        return FACE_ICON + player.toString().replace("-", "");
+    }
+
+    /** Takes the icons of faces out of Dynmap, all but those of these players. */
+    private void removeFaceIcons(Object api, Set<UUID> keep) throws ReflectiveOperationException {
+        Set<String> kept = new HashSet<>();
+        for (UUID player : keep) {
+            kept.add(faceIconId(player));
+        }
+        Object icons = Calls.call(api, "getMarkerIcons");
+        if (icons instanceof Collection<?> all) {
+            for (Object icon : new ArrayList<>(all)) {
+                Object id = Calls.call(icon, "getMarkerIconID");
+                if (id instanceof String text && text.startsWith(FACE_ICON) && !kept.contains(text)) {
+                    Calls.call(icon, "deleteIcon");
+                }
+            }
+        }
+        faceIcons.keySet().retainAll(keep);
     }
 
     @Override
@@ -155,6 +234,9 @@ final class DynmapLink implements MapLink {
         if (set != null) {
             Calls.call(set, "deleteMarkerSet");
         }
+        if (api != null && faces != null) {
+            removeFaceIcons(api, Set.of());
+        }
         if (taken != null && map.isEnabled()) {
             for (UUID id : taken.ids()) {
                 giveBack(id);
@@ -162,6 +244,9 @@ final class DynmapLink implements MapLink {
         }
         shownSet = null;
         last = null;
+        faceIcons.clear();
+        lastFaces = Map.of();
+        swept = false;
     }
 
     /** The markers of Dynmap, once they are ready, or {@code null}. */

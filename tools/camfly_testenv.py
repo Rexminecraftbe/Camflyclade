@@ -1395,6 +1395,26 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
             sender.sendMessage("testtreffercam: ok");
             return true;
         }
+        if (command.getName().equalsIgnoreCase("testskin")) {
+            // Gibt einem Spieler einen Skin ins Profil, wie ihn ein Server mit
+            // Mojang beim Einloggen hat - "weg" nimmt ihn wieder heraus.
+            Player wer = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
+            if (wer == null) {
+                return false;
+            }
+            com.destroystokyo.paper.profile.PlayerProfile profil = wer.getPlayerProfile();
+            org.bukkit.profile.PlayerTextures texturen = profil.getTextures();
+            try {
+                texturen.setSkin(args[1].equals("weg") ? null : java.net.URI.create(args[1]).toURL());
+            } catch (java.net.MalformedURLException | IllegalArgumentException ex) {
+                sender.sendMessage("testskin: " + ex);
+                return true;
+            }
+            profil.setTextures(texturen);
+            wer.setPlayerProfile(profil);
+            sender.sendMessage("testskin: ok");
+            return true;
+        }
         if (command.getName().equalsIgnoreCase("testfrost")) {
             Player wer = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
             if (wer == null) {
@@ -1439,6 +1459,8 @@ commands:
   plugintp:
     permission: camflytest.plugintp
   testfrost:
+    permission: camflytest.plugintp
+  testskin:
     permission: camflytest.plugintp
   testtod:
     permission: camflytest.plugintp
@@ -1941,6 +1963,10 @@ import org.dynmap.markers.MarkerAPI;
 import org.dynmap.markers.MarkerIcon;
 import org.dynmap.markers.MarkerSet;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.util.LinkedHashMap;
@@ -1961,6 +1987,8 @@ public final class FakeDynmap extends JavaPlugin {
 
     private final Map<String, SetState> sets = new LinkedHashMap<>();
     private final Map<String, MarkerIcon> icons = new LinkedHashMap<>();
+    /** The icons plugins brought along, as Dynmap keeps them: with the size of the picture. */
+    private final Map<String, IconState> ownIcons = new LinkedHashMap<>();
     /** Whom plugins asked to keep off the map, by the name in small letters, as Dynmap keeps it: with the plugins. */
     private final Map<String, Set<String>> invisible = new LinkedHashMap<>();
     private MarkerAPI api;
@@ -2002,11 +2030,83 @@ public final class FakeDynmap extends JavaPlugin {
                     sets.put(set.id, set);
                     yield set.proxy;
                 }
-                case "getMarkerIcon" -> icons.computeIfAbsent((String) args[0], FakeDynmap::icon);
+                case "getMarkerIcon" -> {
+                    String id = (String) args[0];
+                    IconState own = ownIcons.get(id);
+                    // Any other id counts as one of the icons Dynmap brings
+                    // along - but CamFly's own ones are there only once made.
+                    yield own != null ? own.proxy : id.startsWith("camfly") ? null
+                            : icons.computeIfAbsent(id, FakeDynmap::icon);
+                }
+                case "getMarkerIcons" -> {
+                    Set<MarkerIcon> all = new LinkedHashSet<>(icons.values());
+                    for (IconState own : ownIcons.values()) {
+                        all.add(own.proxy);
+                    }
+                    yield all;
+                }
+                case "createMarkerIcon" -> {
+                    String id = (String) args[0];
+                    if (ownIcons.containsKey(id) || icons.containsKey(id)) {
+                        yield null;
+                    }
+                    IconState own = new IconState(id, (String) args[1]);
+                    yield own.read((InputStream) args[2]) ? put(own) : null;
+                }
                 default -> basic(self, method.getName(), args);
             });
         }
         return api;
+    }
+
+    private MarkerIcon put(IconState own) {
+        ownIcons.put(own.id, own);
+        return own.proxy;
+    }
+
+    /** An icon a plugin brought along. */
+    private final class IconState {
+        final String id;
+        String label;
+        int width;
+        int height;
+        final MarkerIcon proxy;
+
+        IconState(String id, String label) {
+            this.id = id;
+            this.label = label;
+            this.proxy = proxy(MarkerIcon.class, (self, method, args) -> switch (method.getName()) {
+                case "getMarkerIconID" -> this.id;
+                case "getMarkerIconLabel" -> this.label;
+                case "isBuiltIn" -> false;
+                case "setMarkerIconImage" -> {
+                    read((InputStream) args[0]);
+                    yield null;
+                }
+                case "deleteIcon" -> {
+                    ownIcons.remove(this.id);
+                    yield null;
+                }
+                case "getMarkerIconSize" -> width <= 8 ? MarkerIcon.MarkerSize.MARKER_8x8
+                        : width > 16 ? MarkerIcon.MarkerSize.MARKER_32x32 : MarkerIcon.MarkerSize.MARKER_16x16;
+                default -> basic(self, method.getName(), args);
+            });
+        }
+
+        /** Reads the picture, as Dynmap does, to see how big it is. */
+        boolean read(InputStream in) {
+            try {
+                BufferedImage image = ImageIO.read(in);
+                if (image == null) {
+                    return false;
+                }
+                width = image.getWidth();
+                height = image.getHeight();
+                return true;
+            } catch (IOException ex) {
+                return false;
+            }
+        }
     }
 
     private static MarkerIcon icon(String id) {
@@ -2131,6 +2231,10 @@ public final class FakeDynmap extends JavaPlugin {
             for (Map.Entry<String, Set<String>> player : invisible.entrySet()) {
                 getLogger().info("KARTE dynmap unsichtbar name=" + player.getKey() + " plugins="
                         + String.join(",", player.getValue()));
+            }
+            for (IconState own : ownIcons.values()) {
+                getLogger().info("KARTE dynmap icon id=" + own.id + " size=" + own.width + "x" + own.height
+                        + " label=" + own.label);
             }
             for (SetState set : sets.values()) {
                 getLogger().info("KARTE dynmap set id=" + set.id + " label=" + set.label + " hidden=" + set.hidden
@@ -23309,7 +23413,7 @@ def webkarte_spieler_checks(env, bot):
                   f'<img src="maps/world/assets/playerheads/{uuid}.png"' in b and "| anchor=16x16 |" in b
                   and "width:32px;height:32px;image-rendering:pixelated" in b
                   and f"white-space:nowrap\">{BOT_NAME}&#39;s Body</div>" in b, b)
-        FIND.test("Dynmap nimmt das Icon walk, squaremap das eigene des Koerpers",
+        FIND.test("Ohne Skin (Server ohne Mojang): Dynmap nimmt das Icon walk, squaremap das eigene des Koerpers",
                   bool(p["dynmap"]) and "icon=walk" in p["dynmap"][0]
                   and bool(p["squaremap"]) and "icon=camfly-players_body 16x16" in p["squaremap"][0]
                   and any("icon id=camfly-players_body size=16x16" in z for z in karten["squaremap"]),
@@ -23326,6 +23430,42 @@ def webkarte_spieler_checks(env, bot):
         FIND.test("Nach dem Cam-Modus: kein Punkt mehr, jede Karte zeigt ihn wieder selbst, die Datei ist weg",
                   not any(punkte(karten).values()) and not any(weg.values()) and not datei.exists(),
                   f"{weg}\n{zeige_alle(karten)}")
+
+        # Mit einem Skin im Profil: das Gesicht als Icon auf Dynmap und
+        # squaremap. Der Skin ist die Textur von camera-head - die gibt es
+        # sicher auf textures.minecraft.net.
+        textur = re.search(r'texture:\s*"(http://textures\.minecraft\.net/texture/[0-9a-fA-F]+)"', ausgeliefert(env))
+        if FIND.test("Fuer das Gesicht: die Textur von camera-head als Skin des Bots", textur is not None, ""):
+            ohne = uuid.replace("-", "")
+            console(env, f"testskin {BOT_NAME} {textur.group(1)}", pause=1.5)
+            hinstellen(bot, x, y, z)
+            cam_on(bot)
+            console(env, f"tp {BOT_NAME} {x + 20} {y + 6} {z + 3}", pause=0.5)
+            karten = alle()
+            for _ in range(5):
+                if any(f"dynmap icon id=camfly_face_{ohne} " in z for z in karten["dynmap"]):
+                    break
+                time.sleep(1.0)
+                karten = alle()
+            p = punkte(karten)
+            FIND.test("Mit Skin: Dynmap zeigt das Gesicht als eigenes Icon, 32 Pixel, statt walk",
+                      bool(p["dynmap"]) and f"icon=camfly_face_{ohne} " in p["dynmap"][0]
+                      and any(z.startswith(f"dynmap icon id=camfly_face_{ohne} size=32x32") for z in karten["dynmap"]),
+                      zeige_alle(karten))
+            FIND.test("Mit Skin: squaremap zeigt das Gesicht als eigenes Icon, 16 Pixel auf der Karte",
+                      bool(p["squaremap"]) and f"icon=camfly-players_face_{ohne} 16x16" in p["squaremap"][0]
+                      and any(z == f"squaremap icon id=camfly-players_face_{ohne} size=32x32"
+                              for z in karten["squaremap"]), zeige_alle(karten))
+            FIND.test("Mit Skin: BlueMap bleibt bei seinem eigenen Kopf",
+                      bool(p["bluemap"]) and f"playerheads/{uuid}.png" in p["bluemap"][0], zeige_alle(karten))
+            cam_off(bot)
+            time.sleep(1.5)
+            karten = alle()
+            FIND.test("Nach dem Cam-Modus: das Icon des Gesichts ist auf Dynmap und squaremap wieder weg",
+                      not any(z.startswith("dynmap icon id=camfly_face_") for z in karten["dynmap"])
+                      and not any(z.startswith("squaremap icon id=camfly-players_face_") for z in karten["squaremap"]),
+                      zeige_alle(karten))
+            console(env, f"testskin {BOT_NAME} weg", pause=1.5)
 
         set_option(env, "cam-players", "camera", "web-map")
         hinstellen(bot, x, y, z)
@@ -23419,6 +23559,7 @@ def webkarte_spieler_checks(env, bot):
         try:
             cam_off(bot)
             console(env, f"effect clear {BOT_NAME} minecraft:invisibility", pause=0.3)
+            console(env, f"testskin {BOT_NAME} weg", pause=0.5)
             set_options(env, [("enabled", "true", "web-map"), ("cam-players", "body", "web-map"),
                               ("visible", "true", "body"), ("player-visibility", "true", "camera-mode")])
             hinstellen(bot, heim[0], heim[1], heim[2])

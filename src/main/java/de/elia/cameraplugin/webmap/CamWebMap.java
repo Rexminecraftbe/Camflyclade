@@ -57,7 +57,9 @@ import java.util.logging.Level;
  * setting of its own that is on as they come, and the player looks offline
  * there for as long as camera mode runs. {@code web-map.cam-players} puts a
  * pin in their place: where the body stands, or where the camera flies -
- * with the head of the player on BlueMap. Not where nobody is to see it: a
+ * with the head of the player, which BlueMap has itself and the plugin makes
+ * for Dynmap and squaremap from the skin, see {@link PlayerFaces}. Not where
+ * nobody is to see it: a
  * body with {@code body.visible: false}, a camera only some see or none
  * ({@code camera-mode.player-visibility} other than {@code true}), nor a
  * player the map hid before camera mode began - invisible, a spectator - or
@@ -109,6 +111,10 @@ public final class CamWebMap implements Listener {
     private final List<MapLink> playerLinks = new ArrayList<>();
     /** Whom BlueMap hides for camera mode, kept over a crash; read anew by each start. */
     private HiddenPlayers blueMapTaken;
+    /** The faces of the players in camera mode, for Dynmap and squaremap; kept over a reload. */
+    private final PlayerFaces faces;
+    /** Whether a map that draws the faces of the plugin shows the players: then they are loaded. */
+    private boolean facesWanted;
     private BukkitTask rounds;
     private BukkitTask playerRounds;
     /** Whether the plugin is linked up with the maps, between start() and stop(). */
@@ -123,6 +129,7 @@ public final class CamWebMap implements Listener {
         this.settings = plugin.getSettings();
         this.messages = plugin.getMessages();
         this.log = log;
+        this.faces = new PlayerFaces(plugin, this::playersChanged, problem -> log.log(Level.WARNING, problem));
     }
 
     /**
@@ -138,6 +145,7 @@ public final class CamWebMap implements Listener {
         stop();
         blueMapTaken = new HiddenPlayers(plugin.getDataFolder().toPath().resolve(TAKEN_FILE),
                 problem -> log.log(Level.WARNING, problem));
+        faces.newStart();
         if (!settings.webMap().spots() && !playerLayer()) {
             return;
         }
@@ -170,6 +178,7 @@ public final class CamWebMap implements Listener {
      */
     public void stop() {
         running = false;
+        facesWanted = false;
         if (rounds != null) {
             rounds.cancel();
             rounds = null;
@@ -269,8 +278,8 @@ public final class CamWebMap implements Listener {
             String layer = ChatColor.stripColor(messages.getMessage("web-map-layer"));
             MapLink link = switch (name) {
                 case BLUEMAP -> new BlueMapLink(plugin, map, LAYER_ID, layer, hidden, this::changed, null);
-                case DYNMAP -> new DynmapLink(map, LAYER_ID, layer, hidden, false, plugin.getName(), null);
-                default -> new SquaremapLink(map, LAYER_ID, layer, hidden, null);
+                case DYNMAP -> new DynmapLink(map, LAYER_ID, layer, hidden, false, plugin.getName(), null, null);
+                default -> new SquaremapLink(map, LAYER_ID, layer, hidden, null, null);
             };
             if (start(link, "The public spots")) {
                 links.add(link);
@@ -284,11 +293,13 @@ public final class CamWebMap implements Listener {
                 case BLUEMAP -> new BlueMapLink(plugin, map, PLAYER_LAYER_ID, layer, hidden, this::playersChanged,
                         blueMapTaken);
                 case DYNMAP -> new DynmapLink(map, PLAYER_LAYER_ID, layer, hidden, true, plugin.getName(),
-                        new HiddenPlayers());
-                default -> new SquaremapLink(map, PLAYER_LAYER_ID, layer, hidden, new HiddenPlayers());
+                        new HiddenPlayers(), faces);
+                default -> new SquaremapLink(map, PLAYER_LAYER_ID, layer, hidden, new HiddenPlayers(), faces);
             };
             if (start(link, "The players in cam mode")) {
                 playerLinks.add(link);
+                // BlueMap has the heads of the players itself.
+                facesWanted |= !name.equals(BLUEMAP);
                 CamPlayerPins where = settings.webMap().camPlayers();
                 if (where != CamPlayerPins.OFF) {
                     log.log(Level.INFO, "The players in cam mode are shown on " + name + ", at their "
@@ -408,8 +419,16 @@ public final class CamWebMap implements Listener {
             MapPin pin = pinOf(player, data, where);
             if (pin != null) {
                 list.add(pin);
+                if (facesWanted) {
+                    faces.ask(player);
+                }
             }
         }
+        List<UUID> pinned = new ArrayList<>();
+        for (MapPin pin : list) {
+            pinned.add(pin.player());
+        }
+        faces.keepOnly(pinned);
         return list;
     }
 

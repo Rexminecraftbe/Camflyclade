@@ -44,6 +44,7 @@ mvn -B test -Dtest=ConfigUpdaterTest       # nur eine Klasse
 | `SignalPathTest`     | Die Stärke des Funksignals und welche Blöcke zwischen Körper und Kamera es durchquert, in einer Testwelt. |
 | `CallsTest`          | Wie die Anbindung an BlueMap, Dynmap und squaremap Methoden per Name findet und aufruft. |
 | `BlueMapLinkTest`    | Wie ein Spieler im Cam-Modus auf BlueMap aussieht: der Kopf 32 Pixel wie bei BlueMaps eigenen Spielern, der Name darüber in einer Zeile, ohne Kopf der von Steve; Text und Adresse sind für HTML geschrieben. |
+| `PlayerFacesTest`    | Das Gesicht eines Spielers für Dynmap und squaremap (`PlayerFaces`): 32 Pixel aus dem Gesicht des Skins, die zweite Schicht darüber mit scharfen Pixeln, ein alter Skin mit voller zweiter Schicht zeigt das Gesicht, ein Skin in hoher Auflösung dasselbe; ein Bild, das kein Skin ist oder zu groß, wird abgewiesen, bevor es Speicher braucht. Geladen wird nur von textures.minecraft.net, über https. |
 | `HiddenPlayersTest`  | Die Spieler, die CamFly für den Cam-Modus von BlueMap genommen hat (`playerdata/web-map-hidden.txt`): Sie kommen nach einem Neustart aus der Datei zurück, die Datei geht mit dem letzten, eine Zeile ohne UUID versteckt niemanden, und ein Fehler beim Schreiben wird einmal gemeldet. |
 | `BatteryChargeTest`  | Die Rechnung des Akkus (`BatteryCharge`): Entladen im Flug, Laden bis zur Kapazität, eine Uhr, die zurückspringt, die Wartezeit bis `min-start`, der Füllstand der Bossbar, kein Start mit leerem Akku. |
 | `CamTimeLimitTest`   | Wie die Texte eine Dauer schreiben (`formatDuration`, `formatSeconds`), wie lange ein Cooldown noch läuft - auch nach einem neuen `cooldown.seconds` -, und seine Bossbar. |
@@ -461,12 +462,18 @@ Welche Spieler eine Karte nicht zeigt, schreiben die Attrappen mit auf:
 sich über einen Neustart merkt - die Attrappe auch über `fakebluemap reload`),
 `KARTE dynmap unsichtbar name=<name> plugins=<ids>`
 (`assertPlayerInvisibility`, je Plugin; ob eine Ebene von Dynmap die Namen
-immer zeigt, steht in ihrer Zeile `set` als `labels=`) und `KARTE squaremap versteckt
+immer zeigt, steht in ihrer Zeile `set` als `labels=`, ein Icon, das ein Plugin
+mitbringt, als `KARTE dynmap icon id=<id> size=<x>x<y>`) und `KARTE squaremap versteckt
 id=<uuid> persistent=<bool>` (`PlayerManager.hide`). Den Kopf eines Spielers,
 den BlueMap als `playerheads/<uuid>.png` ablegt, hat die Attrappe für jeden,
 der online ist; eine Markierung mit Icon endet mit `| icon=<adresse> <x>x<y>`,
 eine `HtmlMarker` - so zeichnet CamFly die Spieler dort - mit `| anchor=<x>x<y>
 | html=<html>`.
+Einen Skin hat der Bot nicht, der Server prüft niemanden bei Mojang:
+`testskin <Spieler> <Adresse>` im Hilfsplugin setzt ihn ins Profil, `testskin
+<Spieler> weg` nimmt ihn wieder heraus. Der Abschnitt `webkarte_spieler` gibt
+ihm so die Textur von `camera-head` und prüft das Gesicht auf Dynmap und
+squaremap - dafür muss der Testserver textures.minecraft.net erreichen.
 `fakebluemap hide <uuid>` versteckt einen Spieler, als hätte ein Absturz von
 CamFly ihn dort liegen lassen - der Abschnitt `webkarte_spieler` prüft damit,
 dass `playerdata/web-map-hidden.txt` ihn beim nächsten Start zurückgibt.

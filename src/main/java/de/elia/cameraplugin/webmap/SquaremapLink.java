@@ -15,13 +15,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
  * A layer of the plugin on squaremap, in every world it renders: an icon
  * for each pin, with its name on hovering and its text on a click. A spot,
  * a camera and a body each have an icon of their own, a round pin in a
- * colour of its own.
+ * colour of its own; a player in camera mode has the face of the skin
+ * instead where there is one, see {@link PlayerFaces}.
  *
  * <p>Checked against {@code xyz.jpenilla:squaremap-api} 1.4.3:</p>
  * <ul>
@@ -78,12 +80,20 @@ final class SquaremapLink implements MapLink {
     private List<MapPin> last;
     /** The players this layer took off squaremap; {@code null} for a layer that hides nobody. */
     private final HiddenPlayers taken;
+    /** The faces of the players; {@code null} for a layer without players. */
+    private final PlayerFaces faces;
+    /** The face each player's icon shows: the icons of faces this layer handed squaremap. */
+    private final Map<UUID, PlayerFaces.Face> faceIcons = new HashMap<>();
+    /** The faces shown last time. */
+    private Map<UUID, PlayerFaces.Face> lastFaces = Map.of();
 
     /**
      * @param taken the players this layer takes off squaremap, or {@code null}
      *              for a layer that hides nobody
+     * @param faces the faces of the players, or {@code null} for a layer
+     *              without players
      */
-    SquaremapLink(Plugin map, String id, String layer, boolean hidden, HiddenPlayers taken) {
+    SquaremapLink(Plugin map, String id, String layer, boolean hidden, HiddenPlayers taken, PlayerFaces faces) {
         this.map = map;
         // squaremap takes no ":" in a key.
         String base = id.replace(':', '_');
@@ -92,11 +102,17 @@ final class SquaremapLink implements MapLink {
         this.layer = layer;
         this.hidden = hidden;
         this.taken = taken;
+        this.faces = faces;
     }
 
     /** The key of the icon of a kind of pin, e.g. {@code camfly-spots_spot}. */
     private String iconKey(MapPin.Kind kind) {
         return iconBase + kind.name().toLowerCase(Locale.ROOT);
+    }
+
+    /** The key of the icon of a player's face, e.g. {@code camfly-players_face_<id without dashes>}. */
+    private String faceKey(UUID player) {
+        return iconBase + "face_" + player.toString().replace("-", "");
     }
 
     @Override
@@ -118,13 +134,23 @@ final class SquaremapLink implements MapLink {
             return;
         }
         Object squaremap = Calls.callStatic(type(PROVIDER), "get");
-        if (pins.equals(last) && stillThere(squaremap)) {
+        Map<UUID, PlayerFaces.Face> facesNow = faces == null ? Map.of() : faces.of(pins);
+        if (pins.equals(last) && facesNow.equals(lastFaces) && stillThere(squaremap)) {
             return;
         }
         Object registry = Calls.call(squaremap, "iconRegistry");
+        Map<String, String> icons = new HashMap<>();
         for (MapPin pin : pins) {
-            registerIcon(registry, iconKey(pin.kind()), COLORS.get(pin.kind()));
+            PlayerFaces.Face face = pin.player() == null ? null : facesNow.get(pin.player());
+            if (face != null) {
+                registerFace(registry, pin.player(), face);
+                icons.put(pin.id(), faceKey(pin.player()));
+            } else {
+                registerIcon(registry, iconKey(pin.kind()), COLORS.get(pin.kind()));
+                icons.put(pin.id(), iconKey(pin.kind()));
+            }
         }
+        removeFaces(registry, facesNow.keySet());
         Object layerId = key(layerKey);
         Map<String, Object> now = new HashMap<>();
         for (World world : Bukkit.getWorlds()) {
@@ -150,8 +176,7 @@ final class SquaremapLink implements MapLink {
             Object provider = Calls.call(builder, "build");
             for (MapPin pin : here) {
                 Object point = Calls.callStatic(type(POINT), "of", pin.x(), pin.z());
-                Object marker = Calls.callStatic(type(MARKER), "icon", point, key(iconKey(pin.kind())),
-                        ICON_SIZE);
+                Object marker = Calls.callStatic(type(MARKER), "icon", point, key(icons.get(pin.id())), ICON_SIZE);
                 Object options = Calls.callStatic(type(OPTIONS), "builder");
                 Calls.call(options, "hoverTooltip", escape(pin.label()));
                 Calls.call(options, "clickTooltip", pin.detail());
@@ -164,6 +189,35 @@ final class SquaremapLink implements MapLink {
         shown.clear();
         shown.putAll(now);
         last = List.copyOf(pins);
+        lastFaces = facesNow;
+    }
+
+    /** Hands squaremap the face of a player, or the new one when the skin changed. */
+    private void registerFace(Object icons, UUID player, PlayerFaces.Face face) throws ReflectiveOperationException {
+        Object id = key(faceKey(player));
+        boolean there = Boolean.TRUE.equals(Calls.call(icons, "hasEntry", id));
+        if (there && faceIcons.get(player) == face) {
+            return;
+        }
+        if (there) {
+            Calls.call(icons, "unregister", id);
+        }
+        Calls.call(icons, "register", id, face.image());
+        faceIcons.put(player, face);
+    }
+
+    /** Takes the faces of all players but these out of squaremap. */
+    private void removeFaces(Object icons, Set<UUID> keep) throws ReflectiveOperationException {
+        for (UUID player : List.copyOf(faceIcons.keySet())) {
+            if (keep.contains(player)) {
+                continue;
+            }
+            Object id = key(faceKey(player));
+            if (Boolean.TRUE.equals(Calls.call(icons, "hasEntry", id))) {
+                Calls.call(icons, "unregister", id);
+            }
+            faceIcons.remove(player);
+        }
     }
 
     @Override
@@ -224,6 +278,7 @@ final class SquaremapLink implements MapLink {
                     Calls.call(registry, "unregister", id);
                 }
             }
+            removeFaces(registry, Set.of());
             Object manager = taken == null ? null : Calls.call(squaremap, "playerManager");
             if (manager != null) {
                 for (UUID id : taken.ids()) {
@@ -234,6 +289,8 @@ final class SquaremapLink implements MapLink {
         }
         shown.clear();
         last = null;
+        faceIcons.clear();
+        lastFaces = Map.of();
     }
 
     /** The layers of a world squaremap renders, or {@code null} for one it leaves out. */
