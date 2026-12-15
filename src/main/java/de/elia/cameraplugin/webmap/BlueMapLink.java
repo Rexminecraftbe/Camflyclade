@@ -63,6 +63,14 @@ final class BlueMapLink implements MapLink {
     static final String NO_HEAD = "assets/steve.png";
     /** How big BlueMap draws the head of a player close up, in pixels; the middle of it stands on the spot. */
     private static final int HEAD_SIZE = 32;
+    /**
+     * How wide the see-through edge around the face is in a head of BlueMap,
+     * in pixels as drawn: 4 of its 48, what the second layer of the skin
+     * reaches over the face - {@code steve.png} has it as well. At 32 pixels
+     * a little under 3, rounded to whole pixels, as browsers place an outline
+     * on whole pixels.
+     */
+    private static final int EDGE = Math.round(HEAD_SIZE * 4 / 48f);
 
     private final Plugin map;
     private final String setId;
@@ -195,8 +203,12 @@ final class BlueMapLink implements MapLink {
      * The look is written into the pin and not borrowed from the classes of
      * BlueMap, which a new version of it may rename. Unlike its own players,
      * the pin keeps its size and name when the map is zoomed out. A frame
-     * goes around the head, outside of it, as thick as the one of the faces
-     * for the other maps, see {@link PlayerFaces#framed}.
+     * goes around the face, as thick as the one of the faces for the other
+     * maps, see {@link PlayerFaces#framed}: on the see-through edge BlueMap
+     * leaves around the face in its heads, right against the face, see
+     * {@link #EDGE} - outside the head it would stand off the face by that
+     * edge. What of the second layer of the skin reaches out beyond the frame
+     * is cut off.
      *
      * @param head  where the head is, or empty for the one BlueMap shows
      *              without one
@@ -208,7 +220,9 @@ final class BlueMapLink implements MapLink {
      */
     static String playerHtml(String head, String name, Integer frame, Integer color) {
         String size = HEAD_SIZE + "px";
-        String outline = frame == null ? "" : ";outline:" + PlayerFaces.FRAME + "px solid " + hex(frame);
+        String outline = frame == null ? ""
+                : ";outline:" + PlayerFaces.FRAME + "px solid " + hex(frame) + ";outline-offset:-" + EDGE + "px"
+                + ";clip-path:inset(" + (EDGE - PlayerFaces.FRAME) + "px)";
         return "<div style=\"position:relative;width:" + size + ";height:" + size
                 + ";filter:drop-shadow(1px 1px 3px #0008)\">"
                 + "<img src=\"" + CamWebMap.html(head.isEmpty() ? NO_HEAD : head) + "\" alt=\"\" draggable=\"false\""
