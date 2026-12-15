@@ -460,7 +460,11 @@ echo "fakebluemap dump" > ~/camfly-testenv/server/console.fifo
 Betrieb aus und wieder an, wie ein Plugin-Manager: So startet sie nach
 CamFly, wie eine Karte, die nachträglich dazukommt. Jede Attrappe fängt dann
 frisch an wie ihre Karte - die von Dynmap behält nur die Icons, die Plugins
-mitgebracht haben, die echte Dynmap hält sie in ihren Dateien.
+mitgebracht haben, die echte Dynmap hält sie in ihren Dateien. Paper schließt
+den Classloader eines abgeschalteten Plugins; wieder eingeschaltet, fände
+eine Attrappe keine Klasse mehr, die sie noch nicht geladen hatte (`zip file
+error`). Die Attrappen laden deshalb beim ersten Start alle ihre Klassen vor -
+ein Plugin-Manager gäbe der Karte einen neuen Classloader.
 
 Welche Spieler eine Karte nicht zeigt, schreiben die Attrappen mit auf:
 `KARTE bluemap versteckt <uuid>` (`WebApp.setPlayerVisibility`, das BlueMap

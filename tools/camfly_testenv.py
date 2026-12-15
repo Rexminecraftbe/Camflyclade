@@ -1668,8 +1668,43 @@ public final class FakeBlueMap extends JavaPlugin {
 
     private Api api;
 
+    /** Whether every class of the jar is loaded, see {@link #loadEveryClass}. */
+    private static boolean everyClassLoaded;
+
+    /**
+     * Paper closes the class loader of a plugin that is switched off.
+     * Switched on again in the running server (testplugin, for a map that
+     * starts after CamFly), it could load no class it had not loaded before
+     * - a plugin manager would give a map a new class loader. So every class
+     * of the jar is loaded at the first start, the ones of the real
+     * interface as well.
+     */
+    private void loadEveryClass() {
+        if (everyClassLoaded) {
+            return;
+        }
+        everyClassLoaded = true;
+        try (java.util.jar.JarFile jar = new java.util.jar.JarFile(getFile())) {
+            java.util.Enumeration<java.util.jar.JarEntry> entries = jar.entries();
+            while (entries.hasMoreElements()) {
+                String name = entries.nextElement().getName();
+                if (!name.endsWith(".class") || name.startsWith("META-INF/") || name.endsWith("module-info.class")) {
+                    continue;
+                }
+                try {
+                    Class.forName(name.substring(0, name.length() - 6).replace('/', '.'), false, getClassLoader());
+                } catch (Throwable ex) {
+                    // A class of the interface that needs something not there: never used.
+                }
+            }
+        } catch (java.io.IOException ex) {
+            getLogger().warning("Die Klassen der Attrappe sind nicht vorgeladen: " + ex);
+        }
+    }
+
     @Override
     public void onEnable() {
+        loadEveryClass();
         start();
     }
 
@@ -2031,6 +2066,45 @@ public final class FakeDynmap extends JavaPlugin {
         }
     }
 
+    /** Whether every class of the jar is loaded, see {@link #loadEveryClass}. */
+    private static boolean everyClassLoaded;
+
+    /**
+     * Paper closes the class loader of a plugin that is switched off.
+     * Switched on again in the running server (testplugin, for a map that
+     * starts after CamFly), it could load no class it had not loaded before
+     * - a plugin manager would give a map a new class loader. So every class
+     * of the jar is loaded at the first start, the ones of the real
+     * interface as well.
+     */
+    private void loadEveryClass() {
+        if (everyClassLoaded) {
+            return;
+        }
+        everyClassLoaded = true;
+        try (java.util.jar.JarFile jar = new java.util.jar.JarFile(getFile())) {
+            java.util.Enumeration<java.util.jar.JarEntry> entries = jar.entries();
+            while (entries.hasMoreElements()) {
+                String name = entries.nextElement().getName();
+                if (!name.endsWith(".class") || name.startsWith("META-INF/") || name.endsWith("module-info.class")) {
+                    continue;
+                }
+                try {
+                    Class.forName(name.substring(0, name.length() - 6).replace('/', '.'), false, getClassLoader());
+                } catch (Throwable ex) {
+                    // A class of the interface that needs something not there: never used.
+                }
+            }
+        } catch (java.io.IOException ex) {
+            getLogger().warning("Die Klassen der Attrappe sind nicht vorgeladen: " + ex);
+        }
+    }
+
+    @Override
+    public void onEnable() {
+        loadEveryClass();
+    }
+
     /**
      * Switched off, Dynmap forgets what was not to be kept: the marker sets
      * of plugins that are not persistent, and whom plugins asked to keep off
@@ -2359,8 +2433,43 @@ public final class FakeSquaremap extends JavaPlugin implements Squaremap {
         }
     };
 
+    /** Whether every class of the jar is loaded, see {@link #loadEveryClass}. */
+    private static boolean everyClassLoaded;
+
+    /**
+     * Paper closes the class loader of a plugin that is switched off.
+     * Switched on again in the running server (testplugin, for a map that
+     * starts after CamFly), it could load no class it had not loaded before
+     * - a plugin manager would give a map a new class loader. So every class
+     * of the jar is loaded at the first start, the ones of the real
+     * interface as well.
+     */
+    private void loadEveryClass() {
+        if (everyClassLoaded) {
+            return;
+        }
+        everyClassLoaded = true;
+        try (java.util.jar.JarFile jar = new java.util.jar.JarFile(getFile())) {
+            java.util.Enumeration<java.util.jar.JarEntry> entries = jar.entries();
+            while (entries.hasMoreElements()) {
+                String name = entries.nextElement().getName();
+                if (!name.endsWith(".class") || name.startsWith("META-INF/") || name.endsWith("module-info.class")) {
+                    continue;
+                }
+                try {
+                    Class.forName(name.substring(0, name.length() - 6).replace('/', '.'), false, getClassLoader());
+                } catch (Throwable ex) {
+                    // A class of the interface that needs something not there: never used.
+                }
+            }
+        } catch (java.io.IOException ex) {
+            getLogger().warning("Die Klassen der Attrappe sind nicht vorgeladen: " + ex);
+        }
+    }
+
     @Override
     public void onEnable() {
+        loadEveryClass();
         // Each start begins anew, as squaremap does: no layers, no icons of
         // plugins, nobody hidden that was not hidden for good.
         worlds.clear();
