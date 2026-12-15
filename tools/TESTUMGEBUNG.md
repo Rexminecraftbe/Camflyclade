@@ -455,7 +455,12 @@ echo "fakebluemap dump" > ~/camfly-testenv/server/console.fifo
 
 (ebenso `fakedynmap dump`, `fakesquaremap dump`) mit `KARTE` vorne ins Log.
 `fakebluemap reload` und `fakesquaremap reload` vergessen alle Ebenen, wie
-`/bluemap reload` und `/squaremap reload` es tun.
+`/bluemap reload` und `/squaremap reload` es tun. `testplugin aus <Plugin>` und
+`testplugin an <Plugin>` im Hilfsplugin schalten eine Karte im laufenden
+Betrieb aus und wieder an, wie ein Plugin-Manager: So startet sie nach
+CamFly, wie eine Karte, die nachträglich dazukommt. Jede Attrappe fängt dann
+frisch an wie ihre Karte - die von Dynmap behält nur die Icons, die Plugins
+mitgebracht haben, die echte Dynmap hält sie in ihren Dateien.
 
 Welche Spieler eine Karte nicht zeigt, schreiben die Attrappen mit auf:
 `KARTE bluemap versteckt <uuid>` (`WebApp.setPlayerVisibility`, das BlueMap

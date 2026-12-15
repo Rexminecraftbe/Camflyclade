@@ -1395,6 +1395,26 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
             sender.sendMessage("testtreffercam: ok");
             return true;
         }
+        if (command.getName().equalsIgnoreCase("testplugin")) {
+            // Schaltet ein Plugin im laufenden Betrieb aus und wieder an, wie
+            // es ein Plugin-Manager tut - fuer eine Karte, die erst nach
+            // CamFly startet.
+            if (args.length != 2 || !(args[0].equals("aus") || args[0].equals("an"))) {
+                return false;
+            }
+            org.bukkit.plugin.Plugin ziel = Bukkit.getPluginManager().getPlugin(args[1]);
+            if (ziel == null) {
+                sender.sendMessage("testplugin: kein Plugin " + args[1]);
+                return true;
+            }
+            if (args[0].equals("aus")) {
+                Bukkit.getPluginManager().disablePlugin(ziel);
+            } else {
+                Bukkit.getPluginManager().enablePlugin(ziel);
+            }
+            sender.sendMessage("testplugin: " + ziel.getName() + " ist " + (ziel.isEnabled() ? "an" : "aus"));
+            return true;
+        }
         if (command.getName().equalsIgnoreCase("testskin")) {
             // Gibt einem Spieler einen Skin ins Profil, wie ihn ein Server mit
             // Mojang beim Einloggen hat - "weg" nimmt ihn wieder heraus.
@@ -1461,6 +1481,8 @@ commands:
   testfrost:
     permission: camflytest.plugintp
   testskin:
+    permission: camflytest.plugintp
+  testplugin:
     permission: camflytest.plugintp
   testtod:
     permission: camflytest.plugintp
@@ -2009,6 +2031,18 @@ public final class FakeDynmap extends JavaPlugin {
         }
     }
 
+    /**
+     * Switched off, Dynmap forgets what was not to be kept: the marker sets
+     * of plugins that are not persistent, and whom plugins asked to keep off
+     * the map. The icons plugins brought along it keeps, in its files.
+     */
+    @Override
+    public void onDisable() {
+        sets.clear();
+        invisible.clear();
+        api = null;
+    }
+
     /** What the plugin of Dynmap answers, as {@code DynmapCommonAPI} has it. */
     public boolean markerAPIInitialized() {
         return true;
@@ -2327,6 +2361,11 @@ public final class FakeSquaremap extends JavaPlugin implements Squaremap {
 
     @Override
     public void onEnable() {
+        // Each start begins anew, as squaremap does: no layers, no icons of
+        // plugins, nobody hidden that was not hidden for good.
+        worlds.clear();
+        icons.entries.clear();
+        hidden.values().removeIf(persistent -> !persistent);
         for (World world : Bukkit.getWorlds()) {
             WorldIdentifier id = BukkitAdapter.worldIdentifier(world);
             worlds.put(id, new FakeWorld(id));
@@ -23142,7 +23181,10 @@ def webkarte_checks(env, bot):
 
     Startet BlueMap neu (die Attrappe vergisst ihre Ebenen wie /bluemap
     reload), ist die Nadel gleich wieder da; vergisst squaremap seine Ebenen,
-    bringt sie die naechste Aenderung zurueck. Wieder privat ist Karte von
+    bringt sie die naechste Aenderung zurueck. Starten die Karten erst nach
+    CamFly - alle drei im laufenden Betrieb aus, der Spot Spaeter wird
+    oeffentlich, die drei wieder an -, verbindet CamFly sich mit jeder, sagt
+    es in der Konsole, und jede zeigt Karte und Spaeter. Wieder privat ist Karte von
     allen drei Karten weg. web-map.hidden: true schaltet die Ebenen
     voreingestellt aus, min-likes: 5 laesst Karte weg. min-views - voreingestellt
     0 - laesst sie mit 1 ebenso weg, bis der Bot einmal hingesprungen ist;
@@ -23178,7 +23220,7 @@ def webkarte_checks(env, bot):
         if not FIND.test("Die drei Attrappen sind da, und die Konsole sagt fuer jede, dass sie die Spots zeigt",
                          not fehlt, f"fehlt: {fehlt}"):
             return
-        spots_loeschen(bot, "Karte", "Geheim")
+        spots_loeschen(bot, "Karte", "Geheim", "Spaeter")
         hinstellen(bot, x, y, z)
         befehl(bot, "/cam spot set Geheim")
         cam_on(bot)
@@ -23247,6 +23289,34 @@ def webkarte_checks(env, bot):
         FIND.test("Die naechste Aenderung bringt sie squaremap zurueck",
                   len(nadeln(karte_lesen(env, "fakesquaremap"))) == 1, "")
 
+        # Eine Karte, die erst nach CamFly startet - nachtraeglich
+        # installiert oder von einem Plugin-Manager geladen: Alle drei gehen
+        # aus, ein Spot wird oeffentlich, waehrend keine da ist, und dann
+        # gehen sie wieder an.
+        karten_namen = ("BlueMap", "dynmap", "squaremap")
+        for k in karten_namen:
+            console(env, f"testplugin aus {k}", pause=0.5)
+        hinstellen(bot, x + 3, y, z + 3)
+        befehl(bot, "/cam spot set Spaeter")
+        befehl(bot, "/cam spot share Spaeter all", warten=1.0)
+        hinstellen(bot, x, y, z)
+        vorher = len(server_log(env))
+        for k in karten_namen:
+            console(env, f"testplugin an {k}", pause=1.0)
+        time.sleep(1.0)
+        log = strip_colors(server_log(env)[vorher:])
+        fehlt = [k for k in karten_namen if f"The public spots are shown on {k}." not in log]
+        FIND.test("Karten, die nach CamFly starten: CamFly verbindet sich mit jeder und sagt es in der Konsole",
+                  not fehlt, f"fehlt: {fehlt}")
+        karten = alle()
+        spaeter = f"camfly-{uuid}-spaeter"
+        ohne = {k: [z for z in v if " marker " in f" {z}" and spaeter in z] for k, v in karten.items()}
+        FIND.test("... und jede zeigt alle oeffentlichen Spots: Karte von vorher und Spaeter, geteilt, als keine da war",
+                  all(len(nadeln(v)) == 1 for v in karten.values()) and all(len(v) == 1 for v in ohne.values())
+                  and all(f"Spaeter ({BOT_NAME})" in v[0] for v in ohne.values() if v),
+                  "\n".join(sum(karten.values(), [])))
+        spots_loeschen(bot, "Spaeter")
+
         befehl(bot, "/cam spot unshare Karte all", warten=1.0)
         karten = alle()
         FIND.test("Wieder privat ist Karte von allen drei Karten weg - auf squaremap bleibt die Ebene leer stehen, "
@@ -23307,7 +23377,9 @@ def webkarte_checks(env, bot):
             set_options(env, [("enabled", "true", "web-map"), ("hidden", "false", "web-map"),
                               ("min-likes", "0", "web-map"), ("min-views", "0", "web-map"),
                               ("link", '""', "web-map")])
-            spots_loeschen(bot, "Karte", "Geheim")
+            for k in ("BlueMap", "dynmap", "squaremap"):
+                console(env, f"testplugin an {k}", pause=0.3)
+            spots_loeschen(bot, "Karte", "Geheim", "Spaeter")
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Test der Web-Karten: {exc}")
