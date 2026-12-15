@@ -6936,6 +6936,8 @@ def stopp_checks(env, bot):
     camplugin.stop, und der Cam-Modus des anderen laeuft weiter. In der Liste
     steht hinter seiner Zeile ein Klick auf "/cam stop <Name>" - ohne das
     Recht nicht, auch wenn er die Liste mit cam-list.access: all sehen darf.
+    Den Reload, der cam-list.access umstellt, uebersteht kein Cam-Modus: Der
+    zweite Spieler startet danach neu, sonst bliebe die Liste leer.
     """
     if not FIND.test("Cam-Modus ist vor dem Test von /cam stop aus", cam_off(bot), ""):
         return
@@ -7009,6 +7011,10 @@ def stopp_checks(env, bot):
                   gesagt(zeilen, r"permission") and noch_im_cam_modus(), zeige(zeilen))
 
         set_option(env, "access", "all", "cam-list")
+        # Der Reload hinter set_option beendet den Cam-Modus von jedem
+        # (reload-exit) - sonst stuende der zweite Spieler gar nicht in der
+        # Liste, und "Nobody is in cam mode." sagte nichts ueber den Knopf.
+        FIND.test("Nach dem Reload ist der zweite Spieler wieder im Cam-Modus", kamera_an(), "")
         console(env, f"deop {BOT_NAME}", pause=1.5)
         pakete = pakete_seit_liste()
         console(env, f"op {BOT_NAME}", pause=1.5)
