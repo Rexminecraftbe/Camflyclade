@@ -66,6 +66,8 @@ mvn -B test -Dtest=ConfigUpdaterTest       # nur eine Klasse
 | `MirrorDamageSettingsTest` | `custom-damage-hearts` und `custom-armor-damage` unter `custom`: eine 0 wird gemeldet und auf 0.1 und 1 gehoben - nur in einer Datei von vor dem siebten Aufräumen, die der Updater nicht ändern konnte, heißt sie weiter „kein Schaden“. |
 | `MenuSettingsTest`   | `menu.access` und `menu.admin-access`: Ohne `/cam menu` (`access: command`) gilt `admin-access: menu` als `command`, mit einem Hinweis - `both` bleibt ohne einen. |
 | `TourTrailTest`      | Der Weg, dem die Kameras der Gäste beim Folgen zwei Ticks hinter dem Leiter nachfliegen (`TourTrail`): verlorene, doppelte und gesprungene Schritte, Anhalten, ein Weltwechsel. |
+| `ChunkAreaTest`      | Der Bereich von `camera-mode.chunk-loading: start` (`ChunkArea`): welche Chunks darin liegen - für jeden Radius genau die, die Paper einem Spieler schickt -, mindestens Radius 2, die Schlüssel der Chunks wie bei Paper, und wie weit der Client Chunks um die Mitte behält. |
+| `FrozenViewTest`     | Was der Filter von `chunk-loading: start` durchlässt (`FrozenView`): Chunks nur im Bereich, kein Wegwerfen, keine neue Mitte, Licht nur für Chunks, die der Client hat; nach einem Sprung ein neuer Bereich, nach einem Weltwechsel erst alles bis zum neuen Bereich, und nach dem Ende, welche Chunks dem Client fehlen und welche er zu viel hat. |
 
 Ohne Server kennt ein `Material` seine Eigenschaften nicht: `isBlock()` oder
 `isOccluding()` brauchen die Register des Servers und werfen sonst. Was davon

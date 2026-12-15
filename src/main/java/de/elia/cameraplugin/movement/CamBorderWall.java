@@ -358,6 +358,15 @@ public final class CamBorderWall implements Listener, PluginPart {
         Bukkit.getScheduler().runTask(plugin, () -> resendAround(player, clicked));
     }
 
+    /**
+     * Chunks around the player were sent once more, with the real blocks
+     * where the wall stood, under {@code camera-mode.chunk-loading: start}:
+     * the wall is sent anew.
+     */
+    public void chunksResent(Player player) {
+        rebuildNextTick(player);
+    }
+
     private void rebuildNextTick(Player player) {
         if (!walls.containsKey(player.getUniqueId())) {
             return;

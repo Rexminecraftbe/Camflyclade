@@ -10,6 +10,7 @@ import de.elia.cameraplugin.bedrock.BedrockPlayers;
 import de.elia.cameraplugin.body.BodyAlarm;
 import de.elia.cameraplugin.body.BodySpawner;
 import de.elia.cameraplugin.body.BodyWatch;
+import de.elia.cameraplugin.chunk.CamChunkFreeze;
 import de.elia.cameraplugin.command.CamCommandFilter;
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.ConfigFile;
@@ -192,6 +193,7 @@ public final class CameraPlugin extends JavaPlugin {
     private final CameraMode cameraMode = new CameraMode(this);
     private final CamWebMap webMap = new CamWebMap(this, log);
     private final CamOreHider oreHider = new CamOreHider(this);
+    private final CamChunkFreeze chunkFreeze = new CamChunkFreeze(this, log);
     private final CamProgressGuard progressGuard = new CamProgressGuard(this);
 
     private CamFireGuard camFireGuard;
@@ -367,6 +369,7 @@ public final class CameraPlugin extends JavaPlugin {
                 actionBar,
                 nightVision,
                 oreHider,
+                chunkFreeze,
                 ban,
                 sharedSpots,
                 spotViews,
@@ -816,6 +819,10 @@ public final class CameraPlugin extends JavaPlugin {
 
     public CamOreHider getOreHider() {
         return oreHider;
+    }
+
+    public CamChunkFreeze getChunkFreeze() {
+        return chunkFreeze;
     }
 
     public CamTour getTour() {

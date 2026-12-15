@@ -2,6 +2,7 @@ package de.elia.cameraplugin.movement;
 
 import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.camfly2.PluginPart;
+import de.elia.cameraplugin.chunk.CamChunkFreeze;
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.portal.PortalKind;
@@ -514,7 +515,10 @@ public final class CamMovementGuard implements Listener, PluginPart {
     private boolean putDown(Player player, CameraData data, Location target) {
         // A name sitting on him would turn the teleport down.
         plugin.getNameTag().takeOffForTeleport(player);
+        CamChunkFreeze chunks = plugin.getChunkFreeze();
+        chunks.beforeJump(player, target);
         boolean moved = plugin.getTeleportGuard().teleport(player, target);
+        chunks.afterJump(player, moved);
         if (moved && (target.getWorld() == null || target.getWorld().equals(data.getBody().getWorld()))) {
             // Back in the world of his body: whatever he was measured against
             // over there is done with. Not so for a guest of /cam follow put

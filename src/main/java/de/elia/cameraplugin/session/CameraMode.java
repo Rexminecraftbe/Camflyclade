@@ -317,6 +317,9 @@ public final class CameraMode {
         plugin.getSulfurCubeGuard().startFor(player);
         plugin.getInventoryGuard().startFor(player);
         plugin.getBorderWall().startFor(player);
+        // Where the player stands now: what the client has here is all the
+        // camera gets to see, under camera-mode.chunk-loading: start.
+        plugin.getChunkFreeze().startFor(player);
         // The entity taking the hits is the mannequin for both body types, so the
         // movement check always runs on it. Both calls look at the sensitivity
         // level and only one of them does anything.
@@ -430,6 +433,7 @@ public final class CameraMode {
             plugin.getSky().stopFor(player);
             plugin.getOreHider().stopFor(player);
             plugin.getLocatorBar().stopFor(player);
+            plugin.getChunkFreeze().stopFor(player);
             team.updateViewerTeam(player);
             plugin.getCamModeObjective().setScore(player, 0);
             return;
@@ -465,6 +469,9 @@ public final class CameraMode {
         // The name comes off before the teleport: while it sits on the
         // player as a passenger, Spigot turns the teleport down.
         plugin.getNameTag().stopFor(player);
+        // Before the teleport as well: what the server sends for the spot
+        // the player ends up at comes through again.
+        plugin.getChunkFreeze().stopFor(player);
         if (toBody && !plugin.getTeleportGuard().teleportHome(player, body.getLocation()) && !player.isDead()) {
             // A dead player is never teleported, SessionListener sees to his
             // things. Anybody else is only kept from his body by a plugin that
