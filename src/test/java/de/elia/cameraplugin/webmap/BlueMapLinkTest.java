@@ -43,7 +43,16 @@ class BlueMapLinkTest {
     @Test
     void frameInTheColourOfTheOutlineGoesAroundTheHead() {
         String html = BlueMapLink.playerHtml("head.png", "Alex's Cam", 0x55FFFF, null);
-        assertTrue(html.contains("image-rendering:pixelated;outline:2px solid #55ffff\""), html);
+        assertTrue(html.contains("image-rendering:pixelated;outline:2px solid #55ffff;"), html);
+    }
+
+    @Test
+    void frameLiesRightAgainstTheFace() {
+        // BlueMap's heads have an edge of 4 of 48 pixels around the face,
+        // a little under 3 of 32: the frame comes in by that, and what of
+        // the second layer would stand out beyond it is cut off.
+        String html = BlueMapLink.playerHtml("head.png", "Alex's Cam", 0x55FFFF, null);
+        assertTrue(html.contains("outline:2px solid #55ffff;outline-offset:-3px;clip-path:inset(1px)\""), html);
     }
 
     @Test
