@@ -2366,8 +2366,12 @@ public final class FakeSquaremap extends JavaPlugin implements Squaremap {
         return icons;
     }
 
+    /** How often a plugin asked for the players - CamFly does it in each of its rounds of the players. */
+    private int askedForPlayers;
+
     @Override
     public PlayerManager playerManager() {
+        askedForPlayers++;
         return players;
     }
 
@@ -2392,6 +2396,7 @@ public final class FakeSquaremap extends JavaPlugin implements Squaremap {
         }
         if (args.length == 1 && args[0].equals("dump")) {
             getLogger().info("KARTE squaremap anfang");
+            getLogger().info("KARTE squaremap gefragt spieler=" + askedForPlayers);
             for (Map.Entry<UUID, Boolean> player : hidden.entrySet()) {
                 getLogger().info("KARTE squaremap versteckt id=" + player.getKey() + " persistent=" + player.getValue());
             }
@@ -23369,6 +23374,14 @@ def webkarte_spieler_checks(env, bot):
         """Der Name, wie die Karte ihn schreibt: squaremap zeigt ihn als HTML."""
         return text.replace("'", "&#39;") if karte == "squaremap" else text
 
+    def gefragt():
+        """Wie oft CamFly squaremap bisher nach den Spielern gefragt hat."""
+        for zeile in karte_lesen(env, "fakesquaremap"):
+            m = re.match(r"squaremap gefragt spieler=(\d+)$", zeile)
+            if m:
+                return int(m.group(1))
+        return None
+
     if not FIND.test("Cam-Modus ist vor dem Test der Spieler auf der Web-Karte aus", cam_off(bot), ""):
         return
     heim = bot.server_pos()
@@ -23421,6 +23434,12 @@ def webkarte_spieler_checks(env, bot):
                   zeige_alle(karten))
         weg = versteckt(karten)
         FIND.test("Den eigenen Punkt des Spielers nimmt CamFly von allen drei Karten", all(weg.values()), str(weg))
+        vorher = gefragt()
+        time.sleep(2.5)
+        nachher = gefragt()
+        FIND.test("Im Cam-Modus laeuft die Runde der Spieler jede Sekunde",
+                  vorher is not None and nachher is not None and nachher >= vorher + 2,
+                  f"vorher {vorher}, nachher {nachher}")
         FIND.test("... und playerdata/web-map-hidden.txt haelt fest, wen BlueMap versteckt",
                   datei.exists() and uuid in datei.read_text(encoding="utf-8"), "")
 
@@ -23434,6 +23453,17 @@ def webkarte_spieler_checks(env, bot):
         FIND.test("... und auf squaremap bleibt die Ebene Cam mode leer stehen, so nimmt die Seite den Punkt ab",
                   any("layer world=minecraft:overworld id=camfly-players " in z for z in karten["squaremap"]),
                   zeige_alle(karten))
+
+        # Ruht die Runde der Spieler, wenn niemand im Cam-Modus ist? Die
+        # Attrappe von squaremap zaehlt, wie oft nach den Spielern gefragt
+        # wird - CamFly tut es in jeder Runde. Nach dem Ende laufen noch
+        # QUIET_ROUNDS (5) Runden, dann nichts mehr.
+        time.sleep(6.0)
+        vorher = gefragt()
+        time.sleep(3.0)
+        nachher = gefragt()
+        FIND.test("Ohne Cam-Modus ruht die Runde der Spieler: squaremap wird nicht mehr jede Sekunde gefragt",
+                  vorher is not None and vorher == nachher, f"vorher {vorher}, nachher {nachher}")
 
         # Mit einem Skin im Profil: das Gesicht als Icon auf Dynmap und
         # squaremap. Der Skin ist die Textur von camera-head - die gibt es

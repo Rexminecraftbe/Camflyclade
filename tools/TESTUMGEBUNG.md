@@ -464,7 +464,10 @@ sich über einen Neustart merkt - die Attrappe auch über `fakebluemap reload`),
 (`assertPlayerInvisibility`, je Plugin; ob eine Ebene von Dynmap die Namen
 immer zeigt, steht in ihrer Zeile `set` als `labels=`, ein Icon, das ein Plugin
 mitbringt, als `KARTE dynmap icon id=<id> size=<x>x<y>`) und `KARTE squaremap versteckt
-id=<uuid> persistent=<bool>` (`PlayerManager.hide`). Den Kopf eines Spielers,
+id=<uuid> persistent=<bool>` (`PlayerManager.hide`). Die Attrappe von squaremap
+zählt außerdem, wie oft nach dem `PlayerManager` gefragt wurde (`KARTE squaremap
+gefragt spieler=<n>`): CamFly tut es in jeder Runde der Spieler, so sieht der
+Abschnitt `webkarte_spieler`, dass die Runde ohne Cam-Modus ruht. Den Kopf eines Spielers,
 den BlueMap als `playerheads/<uuid>.png` ablegt, hat die Attrappe für jeden,
 der online ist; eine Markierung mit Icon endet mit `| icon=<adresse> <x>x<y>`,
 eine `HtmlMarker` - so zeichnet CamFly die Spieler dort - mit `| anchor=<x>x<y>

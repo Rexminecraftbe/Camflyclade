@@ -69,7 +69,8 @@ import java.util.logging.Level;
  * see {@link MapLink#hidePlayers}. The pins follow camera mode every
  * {@value #PLAYER_ROUND_TICKS} ticks, a second; the browser fetches them
  * only as often as the map is set to - Dynmap every two seconds, squaremap
- * every five, BlueMap every ten, and that one cannot be changed.</p>
+ * every five, BlueMap every ten, and that one cannot be changed. While
+ * nobody is in camera mode, the rounds rest, see {@link #playerTick}.</p>
  *
  * <p>A map that starts later than the plugin, or anew, gets everything as
  * soon as it is there. The plugin is not built against any of the maps, see
@@ -85,6 +86,14 @@ public final class CamWebMap implements Listener {
 
     /** How often the pins of the players in camera mode are brought up to date, in ticks. */
     static final long PLAYER_ROUND_TICKS = 20L;
+
+    /**
+     * How many rounds of the players still run after the last one left
+     * camera mode: for a map that missed the one that took the pins off -
+     * not ready at that moment, say. After them the rounds rest until camera
+     * mode begins again.
+     */
+    static final int QUIET_ROUNDS = 5;
 
     /** What the layers of the plugin are called inside each map. */
     private static final String LAYER_ID = "camfly-spots";
@@ -123,6 +132,8 @@ public final class CamWebMap implements Listener {
     private boolean queued;
     /** Whether a round of the players is asked for in the next tick already. */
     private boolean playersQueued;
+    /** How many rounds of the players in a row found nobody in camera mode, up to {@link #QUIET_ROUNDS}. */
+    private int quietRounds;
 
     public CamWebMap(CameraPlugin plugin, ConsoleLog log) {
         this.plugin = plugin;
@@ -150,6 +161,7 @@ public final class CamWebMap implements Listener {
             return;
         }
         running = true;
+        quietRounds = 0;
         for (Plugin map : Bukkit.getPluginManager().getPlugins()) {
             if (map.isEnabled()) {
                 link(map);
@@ -160,7 +172,7 @@ public final class CamWebMap implements Listener {
                     ROUND_SECONDS * 20L);
         }
         if (settings.webMap().camPlayers() != CamPlayerPins.OFF) {
-            playerRounds = Bukkit.getScheduler().runTaskTimer(plugin, this::playerRound, PLAYER_ROUND_TICKS,
+            playerRounds = Bukkit.getScheduler().runTaskTimer(plugin, this::playerTick, PLAYER_ROUND_TICKS,
                     PLAYER_ROUND_TICKS);
         }
         changed();
@@ -340,6 +352,21 @@ public final class CamWebMap implements Listener {
     }
 
     /**
+     * The round of the timer, left out while nobody is in camera mode and
+     * the last rounds found nobody either: then there is nothing to move and
+     * nothing to give back, and the maps are not asked every second whether
+     * the layer is still there. The start and the end of camera mode bring a
+     * round of their own, see {@link #playersChanged}, as does a map that
+     * starts anew.
+     */
+    private void playerTick() {
+        if (quietRounds >= QUIET_ROUNDS && plugin.getCameraPlayers().ids().isEmpty()) {
+            return;
+        }
+        playerRound();
+    }
+
+    /**
      * Puts the players in camera mode as they are now on every map, and
      * keeps their own points off it.
      */
@@ -349,6 +376,7 @@ public final class CamWebMap implements Listener {
         }
         Map<UUID, String> camPlayers = new LinkedHashMap<>();
         List<MapPin> pins = collectPlayers(camPlayers);
+        quietRounds = camPlayers.isEmpty() ? Math.min(quietRounds + 1, QUIET_ROUNDS) : 0;
         for (Iterator<MapLink> it = playerLinks.iterator(); it.hasNext(); ) {
             MapLink link = it.next();
             try {
