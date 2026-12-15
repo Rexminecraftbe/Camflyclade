@@ -23238,10 +23238,11 @@ def webkarte_checks(env, bot):
 
         befehl(bot, "/cam spot unshare Karte all", warten=1.0)
         karten = alle()
-        FIND.test("Wieder privat ist Karte von allen drei Karten weg",
+        FIND.test("Wieder privat ist Karte von allen drei Karten weg - auf squaremap bleibt die Ebene leer stehen, "
+                  "denn eine, die ganz weg ist, nimmt die Seite erst beim Neuladen ab",
                   not any(nadeln(k) for k in karten.values())
                   and not any(" set " in f" {z}" and "camfly-spots" in z for z in karten["bluemap"])
-                  and not any("layer " in z and "camfly-spots" in z for z in karten["squaremap"]),
+                  and any("layer " in z and "camfly-spots" in z for z in karten["squaremap"]),
                   "\n".join(sum(karten.values(), [])))
         befehl(bot, "/cam spot share Karte all", warten=1.0)
 
@@ -23430,6 +23431,9 @@ def webkarte_spieler_checks(env, bot):
         FIND.test("Nach dem Cam-Modus: kein Punkt mehr, jede Karte zeigt ihn wieder selbst, die Datei ist weg",
                   not any(punkte(karten).values()) and not any(weg.values()) and not datei.exists(),
                   f"{weg}\n{zeige_alle(karten)}")
+        FIND.test("... und auf squaremap bleibt die Ebene Cam mode leer stehen, so nimmt die Seite den Punkt ab",
+                  any("layer world=minecraft:overworld id=camfly-players " in z for z in karten["squaremap"]),
+                  zeige_alle(karten))
 
         # Mit einem Skin im Profil: das Gesicht als Icon auf Dynmap und
         # squaremap. Der Skin ist die Textur von camera-head - die gibt es

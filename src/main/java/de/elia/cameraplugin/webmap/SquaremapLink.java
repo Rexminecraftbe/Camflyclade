@@ -11,6 +11,7 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -48,6 +49,11 @@ import java.util.UUID;
  * <p>The layer is handed to squaremap ready made, and squaremap reads it
  * from threads of its own. {@code /squaremap reload} forgets it; the next
  * round of the plugin finds it gone and puts it there again.</p>
+ *
+ * <p>A layer whose last pin is gone stays, empty, in a world it had pins
+ * in: the page of squaremap brings up to date only the layers it still
+ * finds, and one that is gone it takes off only when it is loaded anew -
+ * until then the last pins would stay on it.</p>
  */
 final class SquaremapLink implements MapLink {
 
@@ -76,6 +82,8 @@ final class SquaremapLink implements MapLink {
     private final boolean hidden;
     /** The layer put into each world last time, by the name of the world, to see whether it is still there. */
     private final Map<String, Object> shown = new HashMap<>();
+    /** The worlds the layer had pins in since the start: there it stays once they are gone, see the head of the class. */
+    private final Set<String> used = new HashSet<>();
     /** The pins shown last time. */
     private List<MapPin> last;
     /** The players this layer took off squaremap; {@code null} for a layer that hides nobody. */
@@ -167,8 +175,11 @@ final class SquaremapLink implements MapLink {
             if (Boolean.TRUE.equals(Calls.call(layers, "hasEntry", layerId))) {
                 Calls.call(layers, "unregister", layerId);
             }
-            if (here.isEmpty()) {
+            if (here.isEmpty() && !used.contains(world.getName())) {
                 continue;
+            }
+            if (!here.isEmpty()) {
+                used.add(world.getName());
             }
             Object builder = Calls.callStatic(type(LAYER), "builder", layer);
             Calls.call(builder, "showControls", Boolean.TRUE);
@@ -288,6 +299,7 @@ final class SquaremapLink implements MapLink {
             }
         }
         shown.clear();
+        used.clear();
         last = null;
         faceIcons.clear();
         lastFaces = Map.of();
