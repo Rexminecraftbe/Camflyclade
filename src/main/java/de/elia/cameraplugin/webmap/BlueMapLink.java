@@ -15,9 +15,10 @@ import java.util.function.Consumer;
 
 /**
  * A layer of the plugin on BlueMap, as a marker set of its own on every map
- * of a world: a point of interest for each pin, with its text on a click. A
- * pin of camera mode shows the head of its player, the picture BlueMap
- * draws its own player points with, where it has one.
+ * of a world: a point of interest for each spot, with its text on a click. A
+ * pin of camera mode looks like the points BlueMap draws its own players
+ * with: the head of the player, and the name above it at all times, see
+ * {@link #playerHtml}.
  *
  * <p>Checked against {@code de.bluecolored:bluemap-api} 2.8.2:</p>
  * <ul>
@@ -32,7 +33,10 @@ import java.util.function.Consumer;
  *       {@code MarkerSet.getMarkers()}</li>
  *   <li>{@code POIMarker.builder()}, and on the builder {@code label(String)},
  *       {@code position(double, double, double)}, {@code detail(String)},
- *       {@code icon(String, int, int)}, {@code build()}</li>
+ *       {@code build()}</li>
+ *   <li>{@code HtmlMarker.builder()}, and on the builder {@code label(String)},
+ *       {@code position(double, double, double)}, {@code html(String)},
+ *       {@code anchor(int, int)}, {@code build()}</li>
  *   <li>{@code BlueMapMap.getAssetStorage()}, {@code AssetStorage.assetExists(String)},
  *       {@code getAssetUrl(String)} - the head of a player is the asset
  *       {@code playerheads/<uuid>.png} of each map, 48 pixels square, which
@@ -51,10 +55,13 @@ final class BlueMapLink implements MapLink {
     private static final String API = "de.bluecolored.bluemap.api.BlueMapAPI";
     private static final String MARKER_SET = "de.bluecolored.bluemap.api.markers.MarkerSet";
     private static final String POI_MARKER = "de.bluecolored.bluemap.api.markers.POIMarker";
+    private static final String HTML_MARKER = "de.bluecolored.bluemap.api.markers.HtmlMarker";
     /** How BlueMap names the head of a player among the assets of a map, the id coming after it. */
     private static final String HEAD = "playerheads/";
-    /** Half the size of a head: the middle of it stands on the spot. */
-    private static final int HEAD_ANCHOR = 24;
+    /** The head BlueMap shows for a player it has none of, part of its web page. */
+    static final String NO_HEAD = "assets/steve.png";
+    /** How big BlueMap draws the head of a player close up, in pixels; the middle of it stands on the spot. */
+    private static final int HEAD_SIZE = 32;
 
     private final Plugin map;
     private final String setId;
@@ -127,6 +134,7 @@ final class BlueMapLink implements MapLink {
         ClassLoader loader = map.getClass().getClassLoader();
         Class<?> markerSetType = Calls.load(loader, MARKER_SET);
         Class<?> poiType = Calls.load(loader, POI_MARKER);
+        Class<?> htmlType = Calls.load(loader, HTML_MARKER);
         Map<String, Object> now = new HashMap<>();
         Map<String, String> headsNow = new HashMap<>();
         for (World world : Bukkit.getWorlds()) {
@@ -146,18 +154,20 @@ final class BlueMapLink implements MapLink {
                 Object set = Calls.create(markerSetType, layer, Boolean.TRUE, hidden);
                 Map<String, Object> markers = markersOf(set);
                 for (MapPin pin : here) {
-                    Object builder = Calls.callStatic(poiType, "builder");
-                    Calls.call(builder, "label", pin.label());
-                    Calls.call(builder, "position", pin.x(), pin.y(), pin.z());
-                    Calls.call(builder, "detail", pin.detail());
-                    if (pin.player() != null) {
+                    Object builder;
+                    if (pin.player() == null) {
+                        builder = Calls.callStatic(poiType, "builder");
+                        Calls.call(builder, "detail", pin.detail());
+                    } else {
                         String key = mapId + "/" + pin.player();
                         String head = heads.containsKey(key) ? heads.get(key) : head(blueMap, pin.player());
                         headsNow.put(key, head);
-                        if (!head.isEmpty()) {
-                            Calls.call(builder, "icon", head, HEAD_ANCHOR, HEAD_ANCHOR);
-                        }
+                        builder = Calls.callStatic(htmlType, "builder");
+                        Calls.call(builder, "html", playerHtml(head, pin.label()));
+                        Calls.call(builder, "anchor", HEAD_SIZE / 2, HEAD_SIZE / 2);
                     }
+                    Calls.call(builder, "label", pin.label());
+                    Calls.call(builder, "position", pin.x(), pin.y(), pin.z());
                     markers.put(pin.id(), Calls.call(builder, "build"));
                 }
                 sets.put(setId, set);
@@ -172,10 +182,33 @@ final class BlueMapLink implements MapLink {
     }
 
     /**
+     * A pin of camera mode as BlueMap draws its own players close up (the
+     * class {@code bm-marker-player} in its {@code markers.scss}): the head
+     * 32 pixels square, and above it the name, white in a dark box - always
+     * there, where the text of a point of interest only comes on hovering.
+     * The look is written into the pin and not borrowed from the classes of
+     * BlueMap, which a new version of it may rename. Unlike its own players,
+     * the pin keeps its size and name when the map is zoomed out.
+     *
+     * @param head where the head is, or empty for the one BlueMap shows
+     *             without one
+     * @param name the text above the head, plain
+     */
+    static String playerHtml(String head, String name) {
+        String size = HEAD_SIZE + "px";
+        return "<div style=\"position:relative;width:" + size + ";height:" + size
+                + ";filter:drop-shadow(1px 1px 3px #0008)\">"
+                + "<img src=\"" + CamWebMap.html(head.isEmpty() ? NO_HEAD : head) + "\" alt=\"\" draggable=\"false\""
+                + " style=\"display:block;width:" + size + ";height:" + size + ";image-rendering:pixelated\">"
+                + "<div style=\"position:absolute;top:-0.5em;left:50%;transform:translate(-50%,-100%);"
+                + "padding:0.25em;background-color:#0008;color:#fff;white-space:nowrap\">"
+                + CamWebMap.html(name) + "</div></div>";
+    }
+
+    /**
      * The address of a player's head on one map, or empty where BlueMap has
      * none - it downloads the skin when the player joins, which an offline
-     * server, say, does not let it. Without a head the pin shows the icon
-     * BlueMap gives a point of interest.
+     * server, say, does not let it.
      */
     private static String head(Object blueMap, UUID player) throws ReflectiveOperationException {
         Object storage = Calls.call(blueMap, "getAssetStorage");

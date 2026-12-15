@@ -1368,6 +1368,7 @@ messages:
   # The players in cam mode on the web map (web-map.cam-players): web-map-players-layer names their layer on the page
   # of the map, web-map-player-body the pin where the body stands and web-map-player-camera the one where the camera
   # flies, plain text. A click on either shows web-map-player-detail, as HTML. {player} is the name of the player.
+  # BlueMap draws the pin like its own players instead: the head, with the text of the pin above it at all times.
   web-map-player-body: "{player}'s Body"
   web-map-player-camera: "{player}'s Cam"
   web-map-player-detail: "<b>{player}</b> is in cam mode"

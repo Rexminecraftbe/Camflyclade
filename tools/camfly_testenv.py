@@ -1582,6 +1582,7 @@ import de.bluecolored.bluemap.api.BlueMapMap;
 import de.bluecolored.bluemap.api.BlueMapWorld;
 import de.bluecolored.bluemap.api.RenderManager;
 import de.bluecolored.bluemap.api.WebApp;
+import de.bluecolored.bluemap.api.markers.HtmlMarker;
 import de.bluecolored.bluemap.api.markers.Marker;
 import de.bluecolored.bluemap.api.markers.MarkerSet;
 import de.bluecolored.bluemap.api.markers.POIMarker;
@@ -1675,9 +1676,11 @@ public final class FakeBlueMap extends JavaPlugin {
                         String detail = marker instanceof POIMarker poi ? poi.getDetail() : "-";
                         String icon = marker instanceof POIMarker poi ? poi.getIconAddress() + " "
                                 + poi.getAnchor().getX() + "x" + poi.getAnchor().getY() : "-";
+                        String html = marker instanceof HtmlMarker element ? " | anchor=" + element.getAnchor().getX()
+                                + "x" + element.getAnchor().getY() + " | html=" + element.getHtml() : "";
                         getLogger().info("KARTE bluemap marker map=" + map.id + " id=" + entry.getKey()
                                 + " | " + marker.getLabel() + " | " + at.getX() + " " + at.getY() + " " + at.getZ()
-                                + " | " + detail + " | icon=" + icon);
+                                + " | " + detail + " | icon=" + icon + html);
                     }
                 }
             }
@@ -23197,10 +23200,12 @@ def webkarte_spieler_checks(env, bot):
 
     Im Cam-Modus hat jede Karte eine Ebene "Cam mode" mit dem Punkt
     camfly-player-<uuid> "CamFlyTester's Body" am Koerper, auch wenn die
-    Kamera wegfliegt; ein Klick sagt "<b>CamFlyTester</b> is in cam mode".
-    BlueMap zeigt den Kopf des Spielers (maps/world/assets/playerheads/<uuid>.png,
-    die Mitte auf dem Ort), Dynmap das Icon walk, squaremap das eigene gelbe
-    Icon des Koerpers. Den eigenen Punkt des Spielers nimmt CamFly von jeder
+    Kamera wegfliegt. Auf BlueMap ist er eine HtmlMarker, die aussieht wie
+    die eigenen Spieler dort: der Kopf (maps/world/assets/playerheads/<uuid>.png)
+    32 Pixel gross, die Mitte auf dem Ort, darueber immer der Name, geschrieben
+    fuer HTML. Auf Dynmap und squaremap sagt ein Klick "<b>CamFlyTester</b> is
+    in cam mode"; Dynmap zeigt das Icon walk, squaremap das eigene gelbe Icon
+    des Koerpers. Den eigenen Punkt des Spielers nimmt CamFly von jeder
     Karte: BlueMap versteckt ihn, und playerdata/web-map-hidden.txt haelt das
     fest; Dynmap hat die Bitte von CamFly, squaremap versteckt ihn, nicht
     dauerhaft.
@@ -23281,16 +23286,20 @@ def webkarte_spieler_checks(env, bot):
                   and any("set id=camfly-players label=Cam mode hidden=false" in z for z in karten["dynmap"])
                   and any("layer world=minecraft:overworld id=camfly-players label=Cam mode hidden=false" in z
                           for z in karten["squaremap"]), zeige_alle(karten))
-        FIND.test("... mit einem Punkt CamFlyTester's Body je Karte und dem Text des Klicks",
+        FIND.test("... mit einem Punkt CamFlyTester's Body je Karte, auf Dynmap und squaremap mit dem Text des Klicks",
                   all(len(v) == 1 for v in p.values())
                   and all(name(k, f"{BOT_NAME}'s Body") in v[0] for k, v in p.items())
-                  and all(f"<b>{BOT_NAME}</b> is in cam mode" in v[0] for v in p.values()), zeige_alle(karten))
+                  and all(f"<b>{BOT_NAME}</b> is in cam mode" in p[k][0] for k in ("dynmap", "squaremap")
+                          if p[k]), zeige_alle(karten))
         b = p["bluemap"][0] if p["bluemap"] else ""
         da = ort(b)
         FIND.test("Der Punkt steht am Koerper, nicht an der weggeflogenen Kamera",
                   da is not None and abs(da[0] - x) < 1.0 and abs(da[2] - z) < 1.0, b)
-        FIND.test("BlueMap zeigt den Kopf des Spielers, die Mitte auf dem Ort",
-                  f"icon=maps/world/assets/playerheads/{uuid}.png 24x24" in b, b)
+        FIND.test("BlueMap zeichnet ihn wie einen eigenen Spieler: der Kopf 32 Pixel gross, die Mitte auf dem Ort, "
+                  "darueber immer der Name",
+                  f'<img src="maps/world/assets/playerheads/{uuid}.png"' in b and "| anchor=16x16 |" in b
+                  and "width:32px;height:32px;image-rendering:pixelated" in b
+                  and f"white-space:nowrap\">{BOT_NAME}&#39;s Body</div>" in b, b)
         FIND.test("Dynmap nimmt das Icon walk, squaremap das eigene des Koerpers",
                   bool(p["dynmap"]) and "icon=walk" in p["dynmap"][0]
                   and bool(p["squaremap"]) and "icon=camfly-players_body 16x16" in p["squaremap"][0]

@@ -43,6 +43,7 @@ mvn -B test -Dtest=ConfigUpdaterTest       # nur eine Klasse
 | `MessageKeysTest`    | Jeder Text, den der Code mit festem Schlüssel aus `Messages` holt, steht in der `en.yml` - ein Tippfehler im Schlüssel fiele sonst nie auf, die Meldung bliebe nur leer. |
 | `SignalPathTest`     | Die Stärke des Funksignals und welche Blöcke zwischen Körper und Kamera es durchquert, in einer Testwelt. |
 | `CallsTest`          | Wie die Anbindung an BlueMap, Dynmap und squaremap Methoden per Name findet und aufruft. |
+| `BlueMapLinkTest`    | Wie ein Spieler im Cam-Modus auf BlueMap aussieht: der Kopf 32 Pixel wie bei BlueMaps eigenen Spielern, der Name darüber in einer Zeile, ohne Kopf der von Steve; Text und Adresse sind für HTML geschrieben. |
 | `HiddenPlayersTest`  | Die Spieler, die CamFly für den Cam-Modus von BlueMap genommen hat (`playerdata/web-map-hidden.txt`): Sie kommen nach einem Neustart aus der Datei zurück, die Datei geht mit dem letzten, eine Zeile ohne UUID versteckt niemanden, und ein Fehler beim Schreiben wird einmal gemeldet. |
 | `BatteryChargeTest`  | Die Rechnung des Akkus (`BatteryCharge`): Entladen im Flug, Laden bis zur Kapazität, eine Uhr, die zurückspringt, die Wartezeit bis `min-start`, der Füllstand der Bossbar, kein Start mit leerem Akku. |
 | `CamTimeLimitTest`   | Wie die Texte eine Dauer schreiben (`formatDuration`, `formatSeconds`), wie lange ein Cooldown noch läuft - auch nach einem neuen `cooldown.seconds` -, und seine Bossbar. |
@@ -462,7 +463,9 @@ sich über einen Neustart merkt - die Attrappe auch über `fakebluemap reload`),
 (`assertPlayerInvisibility`, je Plugin) und `KARTE squaremap versteckt
 id=<uuid> persistent=<bool>` (`PlayerManager.hide`). Den Kopf eines Spielers,
 den BlueMap als `playerheads/<uuid>.png` ablegt, hat die Attrappe für jeden,
-der online ist; eine Markierung mit Icon endet mit `| icon=<adresse> <x>x<y>`.
+der online ist; eine Markierung mit Icon endet mit `| icon=<adresse> <x>x<y>`,
+eine `HtmlMarker` - so zeichnet CamFly die Spieler dort - mit `| anchor=<x>x<y>
+| html=<html>`.
 `fakebluemap hide <uuid>` versteckt einen Spieler, als hätte ein Absturz von
 CamFly ihn dort liegen lassen - der Abschnitt `webkarte_spieler` prüft damit,
 dass `playerdata/web-map-hidden.txt` ihn beim nächsten Start zurückgibt.

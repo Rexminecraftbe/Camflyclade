@@ -1153,7 +1153,7 @@ web-map:
   # Wo ein Spieler im Cam-Modus auf der Karte steht. Die Karten blenden unsichtbare Spieler aus (BlueMap:
   # hide-invisible, Dynmap: hide-if-invisiblity-potion, squaremap: player-tracker.hide.invisible, alle voreingestellt
   # an) - ohne das hier sähe er dort so lange wie offline aus. Statt dessen bekommt er auf einer eigenen Ebene (Text:
-  # web-map-players-layer) einen Punkt mit seinem Namen, auf BlueMap mit seinem Kopf:
+  # web-map-players-layer) einen Punkt mit seinem Namen - auf BlueMap wie dort jeder Spieler: sein Kopf, der Name darüber:
   #   body   = wo sein Körper steht (Text: web-map-player-body) - da, wo er für die Karte vorher auch war
   #   camera = wo seine Kamera fliegt (Text: web-map-player-camera). CamFly setzt den Punkt jede Sekunde neu, die
   #            Karte im Browser holt ihn sich aber nur so oft, wie sie eingestellt ist - der Punkt springt hinterher.
