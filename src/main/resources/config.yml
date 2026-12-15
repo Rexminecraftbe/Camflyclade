@@ -111,9 +111,10 @@ camera-mode:
   # black, dark_blue, dark_green, dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red,
   # light_purple, yellow oder white
   # Der Umriss nimmt die Farbe des Teams, in dem der Spieler steht. In derselben Farbe steht deshalb im Cam-Modus auch
-  # sein Name in der Tab-Liste und in Meldungen des Spiels (z. B. /msg). Ohne Umriss (glowing-outline: false) bleibt
-  # alles ohne Farbe. Bedrock-Spieler sehen den Umriss in derselben Farbe, mit bedrock.glow-particle: outline, und auf
-  # der Web-Karte (web-map.cam-players) hat sein Kopf einen Rahmen in dieser Farbe.
+  # sein Name in der Tab-Liste und in Meldungen des Spiels (z. B. /msg), ebenso der Name über ihm (camera-mode.name),
+  # solange dessen Text keinen eigenen Farbcode hat. Ohne Umriss (glowing-outline: false) bleibt alles ohne Farbe.
+  # Bedrock-Spieler sehen den Umriss in derselben Farbe, mit bedrock.glow-particle: outline, und auf der Web-Karte
+  # (web-map.cam-players) hat sein Kopf einen Rahmen in dieser Farbe.
   outline-color: aqua
 
   # Name über dem Spieler im Cam-Modus, an Stelle seines Namensschilds - so steht er auch über dem unsichtbaren Spieler,
@@ -130,7 +131,8 @@ camera-mode:
   name-mode: move
 
   # Aussehen des Namens. Der Text steht in der Sprachdatei unter messages.player.name-format, \n beginnt eine neue
-  # Zeile. Die Farbe ist ein Farbcode am Anfang des Texts, z. B. "&b{player}'s Cam" - ohne einen ist er weiß.
+  # Zeile. Die Farbe ist ein Farbcode am Anfang des Texts, z. B. "&f{player}'s Cam" für weiß - ohne einen hat er die
+  # Farbe des Umrisses (outline-color), ohne Umriss (glowing-outline: false) ist er weiß.
   name:
     # Durch Wände sichtbar (false = nur bei freier Sicht, der Name verrät nicht, wo der Spieler ist)
     through-walls: false
@@ -1155,7 +1157,8 @@ web-map:
   # hide-invisible, Dynmap: hide-if-invisiblity-potion, squaremap: player-tracker.hide.invisible, alle voreingestellt
   # an) - ohne das hier sähe er dort so lange wie offline aus. Statt dessen bekommt er auf einer eigenen Ebene (Text:
   # web-map-players-layer) einen Punkt mit seinem Namen - auf BlueMap wie dort jeder Spieler: sein Kopf, der Name darüber.
-  # Auf BlueMap und Dynmap hat der Name die Farbe seines Namens im Spiel (über dem Körper gelb, über der Kamera weiß).
+  # Auf BlueMap und Dynmap hat der Name die Farbe seines Namens im Spiel (über dem Körper gelb, über der Kamera
+  # in der Farbe des Umrisses).
   # Auf Dynmap und squaremap zeigt der Punkt sein Gesicht; den Skin dafür lädt CamFly von textures.minecraft.net, nur
   # von dort. Ohne Skin (ein Server, der die Spieler nicht bei Mojang prüft) bleibt es bei einem Symbol. Solange er im
   # Spiel leuchtet (camera-mode.glowing-outline), hat der Kopf einen Rahmen in der Farbe des Umrisses (outline-color):

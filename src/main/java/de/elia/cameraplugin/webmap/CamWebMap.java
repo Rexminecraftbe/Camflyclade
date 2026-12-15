@@ -515,8 +515,8 @@ public final class CamWebMap implements Listener {
     /**
      * The colour of the name on the map: the one the name over the body or
      * over the camera has in the game - by default yellow over the body and
-     * white over the camera, or the colour code at the start of its
-     * {@code name-format} -, see {@link NameDisplay#colorOf}.
+     * that of the outline over the camera, or the colour code at the start
+     * of its {@code name-format} -, see {@link NameDisplay#colorOf}.
      */
     private Integer nameColor(MapPin.Kind kind, String name) {
         boolean body = kind == MapPin.Kind.BODY;

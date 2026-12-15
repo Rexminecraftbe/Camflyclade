@@ -950,7 +950,12 @@ final class ConfigMigrations {
             "cam-area.structures-cache-chunks",
             "viewpoints.create-page", "viewpoints.options.enabled");
 
-    /** The sections of the names that had a colour of their own, each with its default colour. */
+    /**
+     * The sections of the names that had a colour of their own, each with the
+     * default colour it had then. Over the camera that has been the colour of
+     * the outline since, see {@code CameraModeSettings}: a key that named
+     * white only said what the file said anyway.
+     */
     private static final String[][] NAME_COLORS = {{"camera-mode.name", "white"}, {"body.name", "yellow"}};
 
     /** The four switches that {@code follow.mirror-item-details} took the place of. */

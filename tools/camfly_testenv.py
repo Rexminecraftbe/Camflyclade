@@ -17030,6 +17030,7 @@ SPIELERNAME_VOREINSTELLUNG = [
     ("view-distance", "64", "camera-mode"), ("background", "true", "camera-mode"),
     ("shadow", "false", "camera-mode"), ("scale", "1.0", "camera-mode"),
     ("player-visibility", "true"), ("invisible", "true", "camera-mode"),
+    ("glowing-outline", "true", "camera-mode"), ("outline-color", "aqua", "camera-mode"),
     ("nether", "false", "portals"), ("nether", "false", "cam-area"),
     ("player.name-format", '"{player}\'s Cam"', "messages"),
 ]
@@ -17289,8 +17290,8 @@ def spielername_checks(env, bot):
         text = spielername_daten(bot, "text")
         FIND.test("Der Name traegt den Text aus player.name-format",
                   bool(text) and f"{BOT_NAME}'s Cam" in text, text or "keine Antwort")
-        FIND.test("Voreingestellt ist der Spielername weiss",
-                  bool(text) and 'color: "white"' in text, text or "keine Antwort")
+        FIND.test("Voreingestellt hat der Spielername die Farbe des Umrisses (outline-color: aqua)",
+                  bool(text) and 'color: "aqua"' in text, text or "keine Antwort")
         # Nachgesehen und nicht gesetzt, wie beim Namen ueber dem Koerper.
         for name, nbt in (("Voreingestellt ist der Spielername nicht durch Waende zu sehen",
                            "{see_through:0b}"),
@@ -17341,7 +17342,7 @@ def spielername_checks(env, bot):
             FIND.test("Der Text ist frei: Cam von {player}",
                       bool(text) and f"Cam von {BOT_NAME}" in text, text or "keine Antwort")
             FIND.test("&c vorn in player.name-format faerbt den Spielernamen rot",
-                      bool(text) and 'color: "red"' in text and '"white"' not in text,
+                      bool(text) and 'color: "red"' in text and '"aqua"' not in text,
                       text or "keine Antwort")
             FIND.test("\\n im Spielernamen beginnt eine neue Zeile, ihr Farbcode gilt",
                       bool(text) and ("\\n" in text or "\n" in text) and "Kamera" in text
@@ -17363,11 +17364,20 @@ def spielername_checks(env, bot):
             cam_off(bot)
             time.sleep(1.0)
 
-        # Ohne Farbcode vorn ist der Spielername weiss.
-        set_options(env, SPIELERNAME_VOREINSTELLUNG)
+        # Ohne Farbcode vorn hat der Spielername die Farbe des Umrisses, auch
+        # eine andere - ohne Umriss ist er weiss, wie das Team ohne Farbe.
+        set_options(env, SPIELERNAME_VOREINSTELLUNG + [("outline-color", "gold", "camera-mode")])
         if start() is not None:
             text = spielername_daten(bot, "text")
-            FIND.test("Ohne Farbcode vorn in player.name-format ist der Spielername weiss",
+            FIND.test("Ohne Farbcode vorn in player.name-format hat der Spielername die Farbe des Umrisses "
+                      "(outline-color: gold)",
+                      bool(text) and 'color: "gold"' in text and '"aqua"' not in text, text or "keine Antwort")
+            cam_off(bot)
+            time.sleep(1.0)
+        set_options(env, SPIELERNAME_VOREINSTELLUNG + [("glowing-outline", "false", "camera-mode")])
+        if start() is not None:
+            text = spielername_daten(bot, "text")
+            FIND.test("Ohne Umriss (glowing-outline: false) ist der Spielername weiss",
                       bool(text) and 'color: "white"' in text, text or "keine Antwort")
             cam_off(bot)
             time.sleep(1.0)
@@ -23754,9 +23764,9 @@ def webkarte_spieler_checks(env, bot):
                   all(len(v) == 1 and name(k, f"{BOT_NAME}'s Cam") in v[0] for k, v in p.items()) and da is not None
                   and da[0] == _floor(x + 20) + 0.5 and da[1] == _floor(y + 6) and da[2] == _floor(z + 3) + 0.5,
                   zeige_alle(karten))
-        FIND.test("... der Name in der Farbe des Namens ueber der Kamera im Spiel (weiss)",
-                  bool(p["bluemap"]) and f'color:#ffffff;white-space:nowrap">{BOT_NAME}&#39;s Cam</div>' in p["bluemap"][0]
-                  and bool(p["dynmap"]) and f'<span style="color:#ffffff">{BOT_NAME}&#39;s Cam</span>' in p["dynmap"][0],
+        FIND.test("... der Name in der Farbe des Namens ueber der Kamera im Spiel (die des Umrisses, aqua)",
+                  bool(p["bluemap"]) and f'color:#55ffff;white-space:nowrap">{BOT_NAME}&#39;s Cam</div>' in p["bluemap"][0]
+                  and bool(p["dynmap"]) and f'<span style="color:#55ffff">{BOT_NAME}&#39;s Cam</span>' in p["dynmap"][0],
                   zeige_alle(karten))
         FIND.test("... Dynmap nimmt das Icon camera, squaremap das eigene der Kamera",
                   bool(p["dynmap"]) and "icon=camera" in p["dynmap"][0]
