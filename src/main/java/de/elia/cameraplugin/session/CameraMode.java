@@ -343,6 +343,8 @@ public final class CameraMode {
         plugin.getAfk().startFor(player);
         plugin.getCamLog().started(player, cameraData);
         plugin.getTrail().startFor(player, playerLocation);
+        // The pin on the web map, in place of the player's own point there.
+        plugin.getWebMap().playersChanged();
         settings.sounds().start().play(player);
     }
 
@@ -528,6 +530,8 @@ public final class CameraMode {
         plugin.getProgressGuard().stopFor(player, cameraData);
 
         cameraPlayers.remove(player.getUniqueId());
+        // The player's own point back on the web map, at the body.
+        plugin.getWebMap().playersChanged();
         // Takes him out of the team - or the whole team away, when he was the
         // last camera player.
         team.updateViewerTeam(player);

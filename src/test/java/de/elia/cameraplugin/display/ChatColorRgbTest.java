@@ -29,4 +29,23 @@ class ChatColorRgbTest {
         assertNull(ChatColorRgb.of(ChatColor.RESET));
         assertNull(ChatColorRgb.of(null));
     }
+
+    @Test
+    void runOfColourCodesEndsInItsLastColour() {
+        assertEquals(0xFFFF55, ChatColorRgb.ofCodes("§e"));
+        assertEquals(0xFFFF55, ChatColorRgb.ofCodes("§c§e"));
+        // Bold changes no colour.
+        assertEquals(0xFFFF55, ChatColorRgb.ofCodes("§e§l"));
+        assertEquals(0xFF0080, ChatColorRgb.ofCodes("§x§F§F§0§0§8§0"));
+        assertEquals(0xFF0080, ChatColorRgb.ofCodes("§e§x§f§f§0§0§8§0"));
+    }
+
+    @Test
+    void resetOrNoColourIsNone() {
+        assertNull(ChatColorRgb.ofCodes(""));
+        assertNull(ChatColorRgb.ofCodes("§l"));
+        assertNull(ChatColorRgb.ofCodes("§e§r"));
+        // A hex colour cut short is read code by code, as the game does: §F is white.
+        assertEquals(0xFFFFFF, ChatColorRgb.ofCodes("§x§F§F"));
+    }
 }

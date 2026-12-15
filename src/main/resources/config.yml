@@ -112,7 +112,8 @@ camera-mode:
   # light_purple, yellow oder white
   # Der Umriss nimmt die Farbe des Teams, in dem der Spieler steht. In derselben Farbe steht deshalb im Cam-Modus auch
   # sein Name in der Tab-Liste und in Meldungen des Spiels (z. B. /msg). Ohne Umriss (glowing-outline: false) bleibt
-  # alles ohne Farbe. Bedrock-Spieler sehen den Umriss in derselben Farbe, mit bedrock.glow-particle: outline.
+  # alles ohne Farbe. Bedrock-Spieler sehen den Umriss in derselben Farbe, mit bedrock.glow-particle: outline, und auf
+  # der Web-Karte (web-map.cam-players) hat sein Kopf einen Rahmen in dieser Farbe.
   outline-color: aqua
 
   # Name über dem Spieler im Cam-Modus, an Stelle seines Namensschilds - so steht er auch über dem unsichtbaren Spieler,
@@ -1114,24 +1115,27 @@ viewpoints:
   # Symbol, Aufrufe, Likes und Teilen bleiben. Hieß früher options.move, das geht weiter.
   move: false
 
-# Die öffentlichen Punkte auf der Web-Karte des Servers: BlueMap, Dynmap und squaremap, welche davon da ist. Jede
-# bekommt eine eigene Ebene (Text: web-map-layer), die man auf der Seite der Karte ein- und ausschalten kann, mit einer
-# Nadel für jeden öffentlichen Punkt. Ein Klick darauf zeigt, wem er gehört, wie oft er geliked und angesehen wurde, was
-# er zeigt (Zeit, Wetter, Nachtsicht) und wie man im Spiel hinkommt (Texte: web-map-...): den Befehl, der hinspringt,
-# oder bei menu.access: menu den Weg durchs Menü. Wo er liegt, zeigt die Nadel selbst. Im Spiel geht von der Karte aus
-# nichts: Eine Webseite kann für einen Spieler keine Befehle schicken.
+# Der Cam-Modus auf der Web-Karte des Servers: BlueMap, Dynmap und squaremap, welche davon da ist. Jede bekommt bis zu
+# zwei eigene Ebenen, die man auf der Seite der Karte ein- und ausschalten kann: die öffentlichen Punkte und die Spieler
+# im Cam-Modus (cam-players).
+# Die öffentlichen Punkte (Text: web-map-layer): eine Nadel für jeden. Ein Klick darauf zeigt, wem er gehört, wie oft er
+# geliked und angesehen wurde, was er zeigt (Zeit, Wetter, Nachtsicht) und wie man im Spiel hinkommt (Texte:
+# web-map-...): den Befehl, der hinspringt, oder bei menu.access: menu den Weg durchs Menü. Wo er liegt, zeigt die Nadel
+# selbst. Im Spiel geht von der Karte aus nichts: Eine Webseite kann für einen Spieler keine Befehle schicken.
 # Nur öffentliche Punkte (/cam spot share <Name> all): Private und die, die nur einzelnen Spielern angeboten sind,
-# kommen nie auf die Karte - die Seite einer Karte ist oft für jeden im Internet offen, nicht nur für die Spieler. Von
-# der Kamera und vom Körper zeigt die Karte nie etwas. Sperrt die Admin-Seite der Punkte für alle das Ansehen
-# öffentlicher Punkte, ist die Ebene leer.
+# kommen nie auf die Karte - die Seite einer Karte ist oft für jeden im Internet offen, nicht nur für die Spieler.
+# Sperrt die Admin-Seite der Punkte für alle das Ansehen öffentlicher Punkte, ist die Ebene leer. Die Punkte gehen nur
+# mit viewpoints.sharing: true.
 # Die Nadeln folgen den Punkten: Wird einer öffentlich, kommt er dazu; wird er privat, abgenommen oder gelöscht, ist er
 # weg; wird er verschoben, wandert er mit. Likes und Aufrufe werden alle 30 Sekunden neu eingetragen - ein Punkt, der
-# min-likes oder min-views erreicht, kommt spätestens dann dazu. Startet eine Karte nach CamFly oder neu (z. B. /bluemap reload), bekommt sie die Punkte, sobald sie
-# bereit ist. CamFly braucht keine der Karten und wird auch ohne sie gebaut; passt eine neue Version einer Karte nicht
-# mehr, sagt die Konsole das einmal, und nur diese Karte bekommt keine Punkte. Geht nur mit viewpoints.sharing: true.
+# min-likes oder min-views erreicht, kommt spätestens dann dazu. Startet eine Karte nach CamFly oder neu (z. B.
+# /bluemap reload), bekommt sie alles, sobald sie bereit ist. CamFly braucht keine der Karten und wird auch ohne sie
+# gebaut; passt eine neue Version einer Karte nicht mehr, sagt die Konsole das einmal, und nur diese Karte bekommt
+# davon nichts.
 web-map:
+  # Ob überhaupt etwas vom Cam-Modus auf die Karte kommt (false = weder Punkte noch Spieler)
   enabled: true
-  # Ob die Ebene der Punkte auf der Seite der Karte erst ausgeschaltet ist, bis ein Besucher sie einschaltet
+  # Ob die Ebenen von CamFly auf der Seite der Karte erst ausgeschaltet sind, bis ein Besucher sie einschaltet
   hidden: false
   # Wie viele Likes ein öffentlicher Punkt mindestens haben muss, um auf die Karte zu kommen (0 = alle)
   min-likes: 0
@@ -1147,6 +1151,30 @@ web-map:
   # Bei BlueMap steht vor dem ersten : die ID der Karte aus ihrer Einstellung, nicht immer der Name der Welt.
   # "" = kein Knopf.
   link: ""
+  # Wo ein Spieler im Cam-Modus auf der Karte steht. Die Karten blenden unsichtbare Spieler aus (BlueMap:
+  # hide-invisible, Dynmap: hide-if-invisiblity-potion, squaremap: player-tracker.hide.invisible, alle voreingestellt
+  # an) - ohne das hier sähe er dort so lange wie offline aus. Statt dessen bekommt er auf einer eigenen Ebene (Text:
+  # web-map-players-layer) einen Punkt mit seinem Namen - auf BlueMap wie dort jeder Spieler: sein Kopf, der Name darüber.
+  # Auf BlueMap und Dynmap hat der Name die Farbe seines Namens im Spiel (über dem Körper gelb, über der Kamera weiß).
+  # Auf Dynmap und squaremap zeigt der Punkt sein Gesicht; den Skin dafür lädt CamFly von textures.minecraft.net, nur
+  # von dort. Ohne Skin (ein Server, der die Spieler nicht bei Mojang prüft) bleibt es bei einem Symbol. Solange er im
+  # Spiel leuchtet (camera-mode.glowing-outline), hat der Kopf einen Rahmen in der Farbe des Umrisses (outline-color):
+  #   body   = wo sein Körper steht (Text: web-map-player-body) - da, wo er für die Karte vorher auch war
+  #   camera = wo seine Kamera fliegt (Text: web-map-player-camera). CamFly setzt den Punkt jede Sekunde neu, die
+  #            Karte im Browser holt ihn sich aber nur so oft, wie sie eingestellt ist - der Punkt springt hinterher.
+  #            Dynmap: alle 2 Sekunden (updaterate: 2000 in ihrer configuration.txt, 1000 = jede Sekunde),
+  #            squaremap: alle 5 (map.markers.update-interval-seconds in ihrer config.yml), BlueMap: fest alle 10.
+  #   false  = kein Punkt, die Karte zeigt ihn, wie sie es selbst tut
+  # Keinen Punkt bekommt, wen niemand sehen soll: bei body ein unsichtbarer Körper (body.visible: false), bei camera
+  # eine Kamera, die nicht alle sehen (camera-mode.player-visibility: cam oder false). Ebenso, wen die Karte schon vor
+  # dem Cam-Modus nicht zeigte - unsichtbar durch einen Trank oder im Zuschauermodus -, und wen ein Vanish-Plugin
+  # versteckt. Bei body und camera nimmt CamFly den eigenen Punkt des Spielers für die Dauer des Cam-Modus von der
+  # Karte, egal wie die Karte eingestellt ist: So steht er nie doppelt da und nie dort, wo er nach dieser Einstellung
+  # nicht stehen soll. BlueMap merkt sich das über einen Neustart hinweg; CamFly hält deshalb in
+  # playerdata/web-map-hidden.txt fest, wen es dort versteckt, und gibt ihn nach einem Absturz zurück.
+  # Zeigt die Karte gar keine Spieler (BlueMap: live-player-markers: false, squaremap: player-tracker.enabled: false),
+  # hier false nehmen - sonst stünde dort der Spieler im Cam-Modus, und nur er.
+  cam-players: body
 
 # Folgen: /cam follow - die Kameras anderer folgen einem Spieler, dem Leader: z. B. durch den Bau, den er zeigt, oder
 # beim Bauen und im Kampf, wenn er nicht im Cam-Modus ist (lead-without-cam). Hieß früher /cam tour - der alte Befehl

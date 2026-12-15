@@ -43,6 +43,9 @@ mvn -B test -Dtest=ConfigUpdaterTest       # nur eine Klasse
 | `MessageKeysTest`    | Jeder Text, den der Code mit festem Schlüssel aus `Messages` holt, steht in der `en.yml` - ein Tippfehler im Schlüssel fiele sonst nie auf, die Meldung bliebe nur leer. |
 | `SignalPathTest`     | Die Stärke des Funksignals und welche Blöcke zwischen Körper und Kamera es durchquert, in einer Testwelt. |
 | `CallsTest`          | Wie die Anbindung an BlueMap, Dynmap und squaremap Methoden per Name findet und aufruft. |
+| `BlueMapLinkTest`    | Wie ein Spieler im Cam-Modus auf BlueMap aussieht: der Kopf 32 Pixel wie bei BlueMaps eigenen Spielern, der Name darüber in einer Zeile, ohne Kopf der von Steve; Text und Adresse sind für HTML geschrieben. |
+| `PlayerFacesTest`    | Das Gesicht eines Spielers für Dynmap und squaremap (`PlayerFaces`): 32 Pixel aus dem Gesicht des Skins, die zweite Schicht darüber mit scharfen Pixeln, ein alter Skin mit voller zweiter Schicht zeigt das Gesicht, ein Skin in hoher Auflösung dasselbe; ein Bild, das kein Skin ist oder zu groß, wird abgewiesen, bevor es Speicher braucht. Geladen wird nur von textures.minecraft.net, über https. |
+| `HiddenPlayersTest`  | Die Spieler, die CamFly für den Cam-Modus von BlueMap genommen hat (`playerdata/web-map-hidden.txt`): Sie kommen nach einem Neustart aus der Datei zurück, die Datei geht mit dem letzten, eine Zeile ohne UUID versteckt niemanden, und ein Fehler beim Schreiben wird einmal gemeldet. |
 | `BatteryChargeTest`  | Die Rechnung des Akkus (`BatteryCharge`): Entladen im Flug, Laden bis zur Kapazität, eine Uhr, die zurückspringt, die Wartezeit bis `min-start`, der Füllstand der Bossbar, kein Start mit leerem Akku. |
 | `CamTimeLimitTest`   | Wie die Texte eine Dauer schreiben (`formatDuration`, `formatSeconds`), wie lange ein Cooldown noch läuft - auch nach einem neuen `cooldown.seconds` -, und seine Bossbar. |
 | `BanTimeTest`        | Die Zeiten von `/cam ban` (`BanTime`): was als Zeit gilt und was schon zum Grund gehört, die Einheiten, die Obergrenze von hundert Jahren, und welcher Text sagt, wie sich ein Bann geändert hat. Dazu wann ein `BanList.Ban` noch gilt. |
@@ -436,7 +439,9 @@ Repository: Was ihr fehlt, kommt aus der englischen Datei.
 
 ## Die Web-Karten
 
-`web-map` legt die öffentlichen Spots auf BlueMap, Dynmap und squaremap. Die
+`web-map` legt die öffentlichen Spots auf BlueMap, Dynmap und squaremap, und
+mit `cam-players` die Spieler im Cam-Modus: eine Nadel am Körper oder an der
+Kamera, statt des eigenen Punkts der Karte, den CamFly dafür versteckt. Die
 echten Karten rendern Kacheln und brauchen ihre Version von Minecraft; auf dem
 Testserver stehen deshalb drei **Attrappen** unter denselben Namen
 (`KARTEN_ATTRAPPEN` im Skript, gebaut von `karten_attrappen_bauen` im Schritt
@@ -450,9 +455,46 @@ echo "fakebluemap dump" > ~/camfly-testenv/server/console.fifo
 
 (ebenso `fakedynmap dump`, `fakesquaremap dump`) mit `KARTE` vorne ins Log.
 `fakebluemap reload` und `fakesquaremap reload` vergessen alle Ebenen, wie
-`/bluemap reload` und `/squaremap reload` es tun. Weil CamFly die Karten per
-Name aufruft (`webmap/Calls`), fällt der Abschnitt `webkarte` durch, sobald es
-etwas aufruft, das die echte Schnittstelle nicht hat; die Attrappe von Dynmap
+`/bluemap reload` und `/squaremap reload` es tun. `testplugin aus <Plugin>` und
+`testplugin an <Plugin>` im Hilfsplugin schalten eine Karte im laufenden
+Betrieb aus und wieder an, wie ein Plugin-Manager: So startet sie nach
+CamFly, wie eine Karte, die nachträglich dazukommt. Jede Attrappe fängt dann
+frisch an wie ihre Karte - die von Dynmap behält nur die Icons, die Plugins
+mitgebracht haben, die echte Dynmap hält sie in ihren Dateien. Paper schließt
+den Classloader eines abgeschalteten Plugins; wieder eingeschaltet, fände
+eine Attrappe keine Klasse mehr, die sie noch nicht geladen hatte (`zip file
+error`). Die Attrappen laden deshalb beim ersten Start alle ihre Klassen vor -
+ein Plugin-Manager gäbe der Karte einen neuen Classloader.
+
+Welche Spieler eine Karte nicht zeigt, schreiben die Attrappen mit auf:
+`KARTE bluemap versteckt <uuid>` (`WebApp.setPlayerVisibility`, das BlueMap
+sich über einen Neustart merkt - die Attrappe auch über `fakebluemap reload`),
+`KARTE dynmap unsichtbar name=<name> plugins=<ids>`
+(`assertPlayerInvisibility`, je Plugin; ob eine Ebene von Dynmap die Namen
+immer zeigt, steht in ihrer Zeile `set` als `labels=`, ein Icon, das ein Plugin
+mitbringt, als `KARTE dynmap icon id=<id> size=<x>x<y> corner=<#rrggbb>` -
+mit der Farbe der Ecke, an der ein Rahmen zu sehen wäre; die Icons von squaremap
+haben `corner=` ebenso) und `KARTE squaremap versteckt
+id=<uuid> persistent=<bool>` (`PlayerManager.hide`). Die Attrappe von squaremap
+zählt außerdem, wie oft nach dem `PlayerManager` gefragt wurde (`KARTE squaremap
+gefragt spieler=<n>`): CamFly tut es in jeder Runde der Spieler, so sieht der
+Abschnitt `webkarte_spieler`, dass die Runde ohne Cam-Modus ruht. Den Kopf eines Spielers,
+den BlueMap als `playerheads/<uuid>.png` ablegt, hat die Attrappe für jeden,
+der online ist; eine Markierung mit Icon endet mit `| icon=<adresse> <x>x<y>`,
+eine `HtmlMarker` - so zeichnet CamFly die Spieler dort - mit `| anchor=<x>x<y>
+| html=<html>`.
+Einen Skin hat der Bot nicht, der Server prüft niemanden bei Mojang:
+`testskin <Spieler> <Adresse>` im Hilfsplugin setzt ihn ins Profil, `testskin
+<Spieler> weg` nimmt ihn wieder heraus. Der Abschnitt `webkarte_spieler` gibt
+ihm so die Textur von `camera-head` und prüft das Gesicht auf Dynmap und
+squaremap - dafür muss der Testserver textures.minecraft.net erreichen.
+`fakebluemap hide <uuid>` versteckt einen Spieler, als hätte ein Absturz von
+CamFly ihn dort liegen lassen - der Abschnitt `webkarte_spieler` prüft damit,
+dass `playerdata/web-map-hidden.txt` ihn beim nächsten Start zurückgibt.
+
+Weil CamFly die Karten per Name aufruft (`webmap/Calls`), fallen die
+Abschnitte `webkarte` und `webkarte_spieler` durch, sobald es etwas aufruft,
+das die echte Schnittstelle nicht hat; die Attrappe von Dynmap
 antwortet über Proxys der echten Schnittstellen und wirft bei allem, was sie
 nicht kennt. Geprüft gegen bluemap-api 2.8.2, DynmapCoreAPI 3.8 und
 squaremap-api 1.4.3 - für eine neue Version reicht es, sie in `KARTEN_API`

@@ -197,10 +197,14 @@ public final class NoEffectNotes {
         when(off("camera-mode.glowing-outline").or(off("camera-mode.player-visibility")), "bedrock.glow-particle");
         when(off("follow.enabled").or(off("follow.leader-view")), "bedrock.follow-view");
 
-        // Spots, the web map and tours.
-        when(off("viewpoints.enabled"), "viewpoints", "web-map");
+        // Spots, the web map and tours. The players in camera mode go on the
+        // web map without spots as well, the spots only with sharing.
+        when(off("viewpoints.enabled"), "viewpoints", "web-map.min-likes", "web-map.min-views", "web-map.link");
         when(off("viewpoints.sharing").or(off("viewpoints.guestbook")), "viewpoints.guestbook-interval-minutes");
-        when(off("viewpoints.sharing").or(off("web-map.enabled")), "web-map");
+        when(off("web-map.enabled"), "web-map");
+        when(off("viewpoints.sharing"), "web-map.min-likes", "web-map.min-views", "web-map.link");
+        when(off("viewpoints.enabled").or(off("viewpoints.sharing")).and(off("web-map.cam-players")),
+                "web-map.hidden");
         // The link is a button of /cam spot list, which only the menu has then.
         when(is("menu.access", "menu"), "web-map.link");
         when(off("follow.enabled"), "follow");

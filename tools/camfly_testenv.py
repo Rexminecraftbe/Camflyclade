@@ -1395,6 +1395,46 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
             sender.sendMessage("testtreffercam: ok");
             return true;
         }
+        if (command.getName().equalsIgnoreCase("testplugin")) {
+            // Schaltet ein Plugin im laufenden Betrieb aus und wieder an, wie
+            // es ein Plugin-Manager tut - fuer eine Karte, die erst nach
+            // CamFly startet.
+            if (args.length != 2 || !(args[0].equals("aus") || args[0].equals("an"))) {
+                return false;
+            }
+            org.bukkit.plugin.Plugin ziel = Bukkit.getPluginManager().getPlugin(args[1]);
+            if (ziel == null) {
+                sender.sendMessage("testplugin: kein Plugin " + args[1]);
+                return true;
+            }
+            if (args[0].equals("aus")) {
+                Bukkit.getPluginManager().disablePlugin(ziel);
+            } else {
+                Bukkit.getPluginManager().enablePlugin(ziel);
+            }
+            sender.sendMessage("testplugin: " + ziel.getName() + " ist " + (ziel.isEnabled() ? "an" : "aus"));
+            return true;
+        }
+        if (command.getName().equalsIgnoreCase("testskin")) {
+            // Gibt einem Spieler einen Skin ins Profil, wie ihn ein Server mit
+            // Mojang beim Einloggen hat - "weg" nimmt ihn wieder heraus.
+            Player wer = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
+            if (wer == null) {
+                return false;
+            }
+            com.destroystokyo.paper.profile.PlayerProfile profil = wer.getPlayerProfile();
+            org.bukkit.profile.PlayerTextures texturen = profil.getTextures();
+            try {
+                texturen.setSkin(args[1].equals("weg") ? null : java.net.URI.create(args[1]).toURL());
+            } catch (java.net.MalformedURLException | IllegalArgumentException ex) {
+                sender.sendMessage("testskin: " + ex);
+                return true;
+            }
+            profil.setTextures(texturen);
+            wer.setPlayerProfile(profil);
+            sender.sendMessage("testskin: ok");
+            return true;
+        }
         if (command.getName().equalsIgnoreCase("testfrost")) {
             Player wer = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
             if (wer == null) {
@@ -1439,6 +1479,10 @@ commands:
   plugintp:
     permission: camflytest.plugintp
   testfrost:
+    permission: camflytest.plugintp
+  testskin:
+    permission: camflytest.plugintp
+  testplugin:
     permission: camflytest.plugintp
   testtod:
     permission: camflytest.plugintp
@@ -1582,6 +1626,7 @@ import de.bluecolored.bluemap.api.BlueMapMap;
 import de.bluecolored.bluemap.api.BlueMapWorld;
 import de.bluecolored.bluemap.api.RenderManager;
 import de.bluecolored.bluemap.api.WebApp;
+import de.bluecolored.bluemap.api.markers.HtmlMarker;
 import de.bluecolored.bluemap.api.markers.Marker;
 import de.bluecolored.bluemap.api.markers.MarkerSet;
 import de.bluecolored.bluemap.api.markers.POIMarker;
@@ -1592,12 +1637,17 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.awt.image.BufferedImage;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
@@ -1605,14 +1655,56 @@ import java.util.function.Predicate;
  * Stands in for BlueMap on the test server: the real interface of BlueMap,
  * with one map for each world, that keeps what a plugin puts there and
  * writes it into the log on /fakebluemap dump. /fakebluemap reload starts it
- * anew as /bluemap reload does: every marker set of a plugin is gone.
+ * anew as /bluemap reload does: every marker set of a plugin is gone - but
+ * not whom it hides, which the real one keeps in its own file, over a
+ * restart as well. /fakebluemap hide <uuid> hides a player as a plugin
+ * would, for a crash in the middle of camera mode. Each map has the head of
+ * every player online, as BlueMap writes it when a player joins.
  */
 public final class FakeBlueMap extends JavaPlugin {
 
+    /** Whom the web app hides, as BlueMap keeps it in its file. */
+    static final Set<UUID> HIDDEN = ConcurrentHashMap.newKeySet();
+
     private Api api;
+
+    /** Whether every class of the jar is loaded, see {@link #loadEveryClass}. */
+    private static boolean everyClassLoaded;
+
+    /**
+     * Paper closes the class loader of a plugin that is switched off.
+     * Switched on again in the running server (testplugin, for a map that
+     * starts after CamFly), it could load no class it had not loaded before
+     * - a plugin manager would give a map a new class loader. So every class
+     * of the jar is loaded at the first start, the ones of the real
+     * interface as well.
+     */
+    private void loadEveryClass() {
+        if (everyClassLoaded) {
+            return;
+        }
+        everyClassLoaded = true;
+        try (java.util.jar.JarFile jar = new java.util.jar.JarFile(getFile())) {
+            java.util.Enumeration<java.util.jar.JarEntry> entries = jar.entries();
+            while (entries.hasMoreElements()) {
+                String name = entries.nextElement().getName();
+                if (!name.endsWith(".class") || name.startsWith("META-INF/") || name.endsWith("module-info.class")) {
+                    continue;
+                }
+                try {
+                    Class.forName(name.substring(0, name.length() - 6).replace('/', '.'), false, getClassLoader());
+                } catch (Throwable ex) {
+                    // A class of the interface that needs something not there: never used.
+                }
+            }
+        } catch (java.io.IOException ex) {
+            getLogger().warning("Die Klassen der Attrappe sind nicht vorgeladen: " + ex);
+        }
+    }
 
     @Override
     public void onEnable() {
+        loadEveryClass();
         start();
     }
 
@@ -1641,8 +1733,16 @@ public final class FakeBlueMap extends JavaPlugin {
             getLogger().info("KARTE bluemap neu geladen");
             return true;
         }
+        if (args.length == 2 && args[0].equals("hide")) {
+            HIDDEN.add(UUID.fromString(args[1]));
+            getLogger().info("KARTE bluemap versteckt jetzt " + args[1]);
+            return true;
+        }
         if (args.length == 1 && args[0].equals("dump")) {
             getLogger().info("KARTE bluemap anfang");
+            for (UUID hidden : HIDDEN) {
+                getLogger().info("KARTE bluemap versteckt " + hidden);
+            }
             for (FakeMap map : api.maps.values()) {
                 for (Map.Entry<String, MarkerSet> set : map.sets.entrySet()) {
                     MarkerSet markers = set.getValue();
@@ -1653,9 +1753,13 @@ public final class FakeBlueMap extends JavaPlugin {
                         Marker marker = entry.getValue();
                         Vector3d at = marker.getPosition();
                         String detail = marker instanceof POIMarker poi ? poi.getDetail() : "-";
+                        String icon = marker instanceof POIMarker poi ? poi.getIconAddress() + " "
+                                + poi.getAnchor().getX() + "x" + poi.getAnchor().getY() : "-";
+                        String html = marker instanceof HtmlMarker element ? " | anchor=" + element.getAnchor().getX()
+                                + "x" + element.getAnchor().getY() + " | html=" + element.getHtml() : "";
                         getLogger().info("KARTE bluemap marker map=" + map.id + " id=" + entry.getKey()
                                 + " | " + marker.getLabel() + " | " + at.getX() + " " + at.getY() + " " + at.getZ()
-                                + " | " + detail);
+                                + " | " + detail + " | icon=" + icon + html);
                     }
                 }
             }
@@ -1664,6 +1768,48 @@ public final class FakeBlueMap extends JavaPlugin {
         }
         return false;
     }
+
+    /** The web app: whom it hides, the rest is not asked for. */
+    static final WebApp WEB_APP = new WebApp() {
+        @Override
+        public Path getWebRoot() {
+            return null;
+        }
+
+        @Override
+        public void setPlayerVisibility(UUID player, boolean visible) {
+            if (visible) {
+                HIDDEN.remove(player);
+            } else {
+                HIDDEN.add(player);
+            }
+        }
+
+        @Override
+        public boolean getPlayerVisibility(UUID player) {
+            return !HIDDEN.contains(player);
+        }
+
+        @Override
+        public void registerStyle(String url) {
+            throw new UnsupportedOperationException("registerStyle");
+        }
+
+        @Override
+        public void registerScript(String url) {
+            throw new UnsupportedOperationException("registerScript");
+        }
+
+        @Override
+        public String createImage(BufferedImage image, String path) {
+            throw new UnsupportedOperationException("createImage");
+        }
+
+        @Override
+        public Map<String, String> availableImages() {
+            throw new UnsupportedOperationException("availableImages");
+        }
+    };
 
     /** The interface of BlueMap, with a map of the same name for each world. */
     static final class Api extends BlueMapAPI {
@@ -1696,7 +1842,7 @@ public final class FakeBlueMap extends JavaPlugin {
 
         @Override
         public WebApp getWebApp() {
-            return null;
+            return WEB_APP;
         }
 
         @Override
@@ -1793,8 +1939,40 @@ public final class FakeBlueMap extends JavaPlugin {
 
         @Override
         public AssetStorage getAssetStorage() {
-            return null;
+            return assets;
         }
+
+        /** The assets of the map: the head of each player online, as BlueMap writes it at the join. */
+        private final AssetStorage assets = new AssetStorage() {
+            @Override
+            public OutputStream writeAsset(String name) {
+                throw new UnsupportedOperationException("writeAsset");
+            }
+
+            @Override
+            public Optional<InputStream> readAsset(String name) {
+                throw new UnsupportedOperationException("readAsset");
+            }
+
+            @Override
+            public boolean assetExists(String name) {
+                if (!name.startsWith("playerheads/") || !name.endsWith(".png")) {
+                    return false;
+                }
+                String id = name.substring("playerheads/".length(), name.length() - ".png".length());
+                return Bukkit.getOnlinePlayers().stream().anyMatch(p -> p.getUniqueId().toString().equals(id));
+            }
+
+            @Override
+            public String getAssetUrl(String name) {
+                return "maps/" + id + "/assets/" + name;
+            }
+
+            @Override
+            public void deleteAsset(String name) {
+                throw new UnsupportedOperationException("deleteAsset");
+            }
+        };
 
         @Override
         public Map<String, MarkerSet> getMarkerSets() {
@@ -1842,10 +2020,15 @@ import org.dynmap.markers.MarkerAPI;
 import org.dynmap.markers.MarkerIcon;
 import org.dynmap.markers.MarkerSet;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -1854,13 +2037,85 @@ import java.util.Set;
  * markers, each answered by a handler that keeps what a plugin puts there.
  * A method the handlers do not know throws - so a call CamFly makes that
  * Dynmap does not have, or one of another shape, shows up as an error.
- * /fakedynmap dump writes the markers into the log.
+ * /fakedynmap dump writes the markers into the log, and whom plugins asked
+ * to keep off the map.
  */
 public final class FakeDynmap extends JavaPlugin {
 
     private final Map<String, SetState> sets = new LinkedHashMap<>();
     private final Map<String, MarkerIcon> icons = new LinkedHashMap<>();
+    /** The icons plugins brought along, as Dynmap keeps them: with the size of the picture. */
+    private final Map<String, IconState> ownIcons = new LinkedHashMap<>();
+    /** Whom plugins asked to keep off the map, by the name in small letters, as Dynmap keeps it: with the plugins. */
+    private final Map<String, Set<String>> invisible = new LinkedHashMap<>();
     private MarkerAPI api;
+
+    /** What the plugin of Dynmap answers, as {@code DynmapCommonAPI} has it: kept apart for each plugin. */
+    public void assertPlayerInvisibility(String player, boolean isInvisible, String pluginId) {
+        String name = player.toLowerCase(Locale.ROOT);
+        if (isInvisible) {
+            invisible.computeIfAbsent(name, n -> new LinkedHashSet<>()).add(pluginId);
+        } else {
+            Set<String> ids = invisible.get(name);
+            if (ids != null) {
+                ids.remove(pluginId);
+                if (ids.isEmpty()) {
+                    invisible.remove(name);
+                }
+            }
+        }
+    }
+
+    /** Whether every class of the jar is loaded, see {@link #loadEveryClass}. */
+    private static boolean everyClassLoaded;
+
+    /**
+     * Paper closes the class loader of a plugin that is switched off.
+     * Switched on again in the running server (testplugin, for a map that
+     * starts after CamFly), it could load no class it had not loaded before
+     * - a plugin manager would give a map a new class loader. So every class
+     * of the jar is loaded at the first start, the ones of the real
+     * interface as well.
+     */
+    private void loadEveryClass() {
+        if (everyClassLoaded) {
+            return;
+        }
+        everyClassLoaded = true;
+        try (java.util.jar.JarFile jar = new java.util.jar.JarFile(getFile())) {
+            java.util.Enumeration<java.util.jar.JarEntry> entries = jar.entries();
+            while (entries.hasMoreElements()) {
+                String name = entries.nextElement().getName();
+                if (!name.endsWith(".class") || name.startsWith("META-INF/") || name.endsWith("module-info.class")) {
+                    continue;
+                }
+                try {
+                    Class.forName(name.substring(0, name.length() - 6).replace('/', '.'), false, getClassLoader());
+                } catch (Throwable ex) {
+                    // A class of the interface that needs something not there: never used.
+                }
+            }
+        } catch (java.io.IOException ex) {
+            getLogger().warning("Die Klassen der Attrappe sind nicht vorgeladen: " + ex);
+        }
+    }
+
+    @Override
+    public void onEnable() {
+        loadEveryClass();
+    }
+
+    /**
+     * Switched off, Dynmap forgets what was not to be kept: the marker sets
+     * of plugins that are not persistent, and whom plugins asked to keep off
+     * the map. The icons plugins brought along it keeps, in its files.
+     */
+    @Override
+    public void onDisable() {
+        sets.clear();
+        invisible.clear();
+        api = null;
+    }
 
     /** What the plugin of Dynmap answers, as {@code DynmapCommonAPI} has it. */
     public boolean markerAPIInitialized() {
@@ -1883,11 +2138,86 @@ public final class FakeDynmap extends JavaPlugin {
                     sets.put(set.id, set);
                     yield set.proxy;
                 }
-                case "getMarkerIcon" -> icons.computeIfAbsent((String) args[0], FakeDynmap::icon);
+                case "getMarkerIcon" -> {
+                    String id = (String) args[0];
+                    IconState own = ownIcons.get(id);
+                    // Any other id counts as one of the icons Dynmap brings
+                    // along - but CamFly's own ones are there only once made.
+                    yield own != null ? own.proxy : id.startsWith("camfly") ? null
+                            : icons.computeIfAbsent(id, FakeDynmap::icon);
+                }
+                case "getMarkerIcons" -> {
+                    Set<MarkerIcon> all = new LinkedHashSet<>(icons.values());
+                    for (IconState own : ownIcons.values()) {
+                        all.add(own.proxy);
+                    }
+                    yield all;
+                }
+                case "createMarkerIcon" -> {
+                    String id = (String) args[0];
+                    if (ownIcons.containsKey(id) || icons.containsKey(id)) {
+                        yield null;
+                    }
+                    IconState own = new IconState(id, (String) args[1]);
+                    yield own.read((InputStream) args[2]) ? put(own) : null;
+                }
                 default -> basic(self, method.getName(), args);
             });
         }
         return api;
+    }
+
+    private MarkerIcon put(IconState own) {
+        ownIcons.put(own.id, own);
+        return own.proxy;
+    }
+
+    /** An icon a plugin brought along. */
+    private final class IconState {
+        final String id;
+        String label;
+        int width;
+        int height;
+        /** The colour of the top left pixel, where a frame would be. */
+        int corner;
+        final MarkerIcon proxy;
+
+        IconState(String id, String label) {
+            this.id = id;
+            this.label = label;
+            this.proxy = proxy(MarkerIcon.class, (self, method, args) -> switch (method.getName()) {
+                case "getMarkerIconID" -> this.id;
+                case "getMarkerIconLabel" -> this.label;
+                case "isBuiltIn" -> false;
+                case "setMarkerIconImage" -> {
+                    read((InputStream) args[0]);
+                    yield null;
+                }
+                case "deleteIcon" -> {
+                    ownIcons.remove(this.id);
+                    yield null;
+                }
+                case "getMarkerIconSize" -> width <= 8 ? MarkerIcon.MarkerSize.MARKER_8x8
+                        : width > 16 ? MarkerIcon.MarkerSize.MARKER_32x32 : MarkerIcon.MarkerSize.MARKER_16x16;
+                default -> basic(self, method.getName(), args);
+            });
+        }
+
+        /** Reads the picture, as Dynmap does, to see how big it is. */
+        boolean read(InputStream in) {
+            try {
+                BufferedImage image = ImageIO.read(in);
+                if (image == null) {
+                    return false;
+                }
+                width = image.getWidth();
+                height = image.getHeight();
+                corner = image.getRGB(0, 0) & 0xFFFFFF;
+                return true;
+            } catch (IOException ex) {
+                return false;
+            }
+        }
     }
 
     private static MarkerIcon icon(String id) {
@@ -1915,6 +2245,8 @@ public final class FakeDynmap extends JavaPlugin {
         final String id;
         String label;
         boolean hidden;
+        /** Whether the names stand beside the icons at all times; null = as Dynmap is set to. */
+        Boolean labelShow;
         final Map<String, MarkerState> markers = new LinkedHashMap<>();
         final MarkerSet proxy;
 
@@ -1947,6 +2279,11 @@ public final class FakeDynmap extends JavaPlugin {
                     this.hidden = (Boolean) args[0];
                     yield null;
                 }
+                case "setLabelShow" -> {
+                    this.labelShow = (Boolean) args[0];
+                    yield null;
+                }
+                case "getLabelShow" -> this.labelShow;
                 case "deleteMarkerSet" -> {
                     sets.remove(this.id);
                     yield null;
@@ -2002,8 +2339,17 @@ public final class FakeDynmap extends JavaPlugin {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 1 && args[0].equals("dump")) {
             getLogger().info("KARTE dynmap anfang");
+            for (Map.Entry<String, Set<String>> player : invisible.entrySet()) {
+                getLogger().info("KARTE dynmap unsichtbar name=" + player.getKey() + " plugins="
+                        + String.join(",", player.getValue()));
+            }
+            for (IconState own : ownIcons.values()) {
+                getLogger().info("KARTE dynmap icon id=" + own.id + " size=" + own.width + "x" + own.height
+                        + " corner=" + String.format("#%06x", own.corner) + " label=" + own.label);
+            }
             for (SetState set : sets.values()) {
-                getLogger().info("KARTE dynmap set id=" + set.id + " label=" + set.label + " hidden=" + set.hidden);
+                getLogger().info("KARTE dynmap set id=" + set.id + " label=" + set.label + " hidden=" + set.hidden
+                        + " labels=" + (set.labelShow == null ? "-" : set.labelShow));
                 for (MarkerState marker : set.markers.values()) {
                     getLogger().info("KARTE dynmap marker id=" + marker.id + " | " + marker.label + " | "
                             + marker.world + " " + marker.x + " " + marker.y + " " + marker.z + " | icon="
@@ -2049,21 +2395,89 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Stands in for squaremap on the test server: the real interface of
  * squaremap, with every world rendered, whose registries refuse a key twice
- * like the real ones. /fakesquaremap dump writes the layers and icons into
- * the log, /fakesquaremap reload forgets every layer as /squaremap reload
- * does.
+ * like the real ones. /fakesquaremap dump writes the layers, the icons and
+ * the hidden players into the log, /fakesquaremap reload forgets every layer
+ * as /squaremap reload does.
  */
 public final class FakeSquaremap extends JavaPlugin implements Squaremap {
 
     private final Map<WorldIdentifier, FakeWorld> worlds = new LinkedHashMap<>();
     private final FakeRegistry<BufferedImage> icons = new FakeRegistry<>();
+    /** Whom the map hides, and whether for good. */
+    private final Map<UUID, Boolean> hidden = new LinkedHashMap<>();
+    private final PlayerManager players = new PlayerManager() {
+        @Override
+        public void hide(UUID uuid, boolean persistent) {
+            hidden.put(uuid, persistent);
+        }
+
+        @Override
+        public void show(UUID uuid, boolean persistent) {
+            hidden.remove(uuid);
+        }
+
+        @Override
+        public void hidden(UUID uuid, boolean hide, boolean persistent) {
+            if (hide) {
+                hide(uuid, persistent);
+            } else {
+                show(uuid, persistent);
+            }
+        }
+
+        @Override
+        public boolean hidden(UUID uuid) {
+            return hidden.containsKey(uuid);
+        }
+    };
+
+    /** Whether every class of the jar is loaded, see {@link #loadEveryClass}. */
+    private static boolean everyClassLoaded;
+
+    /**
+     * Paper closes the class loader of a plugin that is switched off.
+     * Switched on again in the running server (testplugin, for a map that
+     * starts after CamFly), it could load no class it had not loaded before
+     * - a plugin manager would give a map a new class loader. So every class
+     * of the jar is loaded at the first start, the ones of the real
+     * interface as well.
+     */
+    private void loadEveryClass() {
+        if (everyClassLoaded) {
+            return;
+        }
+        everyClassLoaded = true;
+        try (java.util.jar.JarFile jar = new java.util.jar.JarFile(getFile())) {
+            java.util.Enumeration<java.util.jar.JarEntry> entries = jar.entries();
+            while (entries.hasMoreElements()) {
+                String name = entries.nextElement().getName();
+                if (!name.endsWith(".class") || name.startsWith("META-INF/") || name.endsWith("module-info.class")) {
+                    continue;
+                }
+                try {
+                    Class.forName(name.substring(0, name.length() - 6).replace('/', '.'), false, getClassLoader());
+                } catch (Throwable ex) {
+                    // A class of the interface that needs something not there: never used.
+                }
+            }
+        } catch (java.io.IOException ex) {
+            getLogger().warning("Die Klassen der Attrappe sind nicht vorgeladen: " + ex);
+        }
+    }
 
     @Override
     public void onEnable() {
+        loadEveryClass();
+        // Each start begins anew, as squaremap does: no layers, no icons of
+        // plugins, nobody hidden that was not hidden for good.
+        worlds.clear();
+        icons.entries.clear();
+        hidden.values().removeIf(persistent -> !persistent);
         for (World world : Bukkit.getWorlds()) {
             WorldIdentifier id = BukkitAdapter.worldIdentifier(world);
             worlds.put(id, new FakeWorld(id));
@@ -2103,9 +2517,13 @@ public final class FakeSquaremap extends JavaPlugin implements Squaremap {
         return icons;
     }
 
+    /** How often a plugin asked for the players - CamFly does it in each of its rounds of the players. */
+    private int askedForPlayers;
+
     @Override
     public PlayerManager playerManager() {
-        return null;
+        askedForPlayers++;
+        return players;
     }
 
     @Override
@@ -2129,9 +2547,14 @@ public final class FakeSquaremap extends JavaPlugin implements Squaremap {
         }
         if (args.length == 1 && args[0].equals("dump")) {
             getLogger().info("KARTE squaremap anfang");
+            getLogger().info("KARTE squaremap gefragt spieler=" + askedForPlayers);
+            for (Map.Entry<UUID, Boolean> player : hidden.entrySet()) {
+                getLogger().info("KARTE squaremap versteckt id=" + player.getKey() + " persistent=" + player.getValue());
+            }
             for (Map.Entry<Key, BufferedImage> icon : icons.entries.entrySet()) {
                 getLogger().info("KARTE squaremap icon id=" + icon.getKey().getKey() + " size="
-                        + icon.getValue().getWidth() + "x" + icon.getValue().getHeight());
+                        + icon.getValue().getWidth() + "x" + icon.getValue().getHeight()
+                        + " corner=" + String.format("#%06x", icon.getValue().getRGB(0, 0) & 0xFFFFFF));
             }
             for (FakeWorld world : worlds.values()) {
                 for (Map.Entry<Key, LayerProvider> entry : world.layers.entries.entrySet()) {
@@ -6665,6 +7088,8 @@ def stopp_checks(env, bot):
     camplugin.stop, und der Cam-Modus des anderen laeuft weiter. In der Liste
     steht hinter seiner Zeile ein Klick auf "/cam stop <Name>" - ohne das
     Recht nicht, auch wenn er die Liste mit cam-list.access: all sehen darf.
+    Den Reload, der cam-list.access umstellt, uebersteht kein Cam-Modus: Der
+    zweite Spieler startet danach neu, sonst bliebe die Liste leer.
     """
     if not FIND.test("Cam-Modus ist vor dem Test von /cam stop aus", cam_off(bot), ""):
         return
@@ -6741,6 +7166,10 @@ def stopp_checks(env, bot):
         # auch den zweiten Spieler - ohne ihn wieder hinein waere die Liste
         # leer ("Nobody is in cam mode.").
         set_option(env, "access", "all", "cam-list")
+        # Der Reload hinter set_option beendet den Cam-Modus von jedem
+        # (reload-exit) - sonst stuende der zweite Spieler gar nicht in der
+        # Liste, und "Nobody is in cam mode." sagte nichts ueber den Knopf.
+        FIND.test("Nach dem Reload ist der zweite Spieler wieder im Cam-Modus", kamera_an(), "")
         console(env, f"deop {BOT_NAME}", pause=1.5)
         kamera_an()
         pakete = pakete_seit_liste()
@@ -22869,7 +23298,10 @@ def webkarte_checks(env, bot):
 
     Startet BlueMap neu (die Attrappe vergisst ihre Ebenen wie /bluemap
     reload), ist die Nadel gleich wieder da; vergisst squaremap seine Ebenen,
-    bringt sie die naechste Aenderung zurueck. Wieder privat ist Karte von
+    bringt sie die naechste Aenderung zurueck. Starten die Karten erst nach
+    CamFly - alle drei im laufenden Betrieb aus, der Spot Spaeter wird
+    oeffentlich, die drei wieder an -, verbindet CamFly sich mit jeder, sagt
+    es in der Konsole, und jede zeigt Karte und Spaeter. Wieder privat ist Karte von
     allen drei Karten weg. web-map.hidden: true schaltet die Ebenen
     voreingestellt aus, min-likes: 5 laesst Karte weg. min-views - voreingestellt
     0 - laesst sie mit 1 ebenso weg, bis der Bot einmal hingesprungen ist;
@@ -22897,7 +23329,7 @@ def webkarte_checks(env, bot):
     try:
         aus = ausgeliefert(env)
         FIND.test("Voreingestellt steht web-map an - fuer jede Karte, die da ist, ohne Schalter je Karte",
-                  re.search(r"(?m)^web-map:\s*\n\s*enabled:\s*true\s*$", aus) is not None
+                  re.search(r"(?m)^web-map:\s*\n(?:\s*#.*\n)*\s*enabled:\s*true\s*$", aus) is not None
                   and not any(re.search(rf"(?m)^\s+{k}:", aus) for k in ("bluemap", "dynmap", "squaremap")),
                   "")
         log = strip_colors(server_log(env))
@@ -22905,7 +23337,7 @@ def webkarte_checks(env, bot):
         if not FIND.test("Die drei Attrappen sind da, und die Konsole sagt fuer jede, dass sie die Spots zeigt",
                          not fehlt, f"fehlt: {fehlt}"):
             return
-        spots_loeschen(bot, "Karte", "Geheim")
+        spots_loeschen(bot, "Karte", "Geheim", "Spaeter")
         hinstellen(bot, x, y, z)
         befehl(bot, "/cam spot set Geheim")
         cam_on(bot)
@@ -22920,8 +23352,8 @@ def webkarte_checks(env, bot):
         FIND.test("BlueMap: die Ebene Spots, sichtbar und abschaltbar",
                   any("set map=world id=camfly-spots label=Spots hidden=false toggleable=true" in z for z in blue),
                   "\n".join(blue))
-        FIND.test("Dynmap: die Ebene Spots, sichtbar",
-                  any("set id=camfly-spots label=Spots hidden=false" in z for z in dyn), "\n".join(dyn))
+        FIND.test("Dynmap: die Ebene Spots, sichtbar, die Namen nur beim Drueberfahren",
+                  any("set id=camfly-spots label=Spots hidden=false labels=-" in z for z in dyn), "\n".join(dyn))
         FIND.test("squaremap: die Ebene Spots in der Oberwelt, sichtbar, mit Schalter",
                   any("layer world=minecraft:overworld id=camfly-spots label=Spots hidden=false controls=true" in z
                       for z in square), "\n".join(square))
@@ -22974,12 +23406,41 @@ def webkarte_checks(env, bot):
         FIND.test("Die naechste Aenderung bringt sie squaremap zurueck",
                   len(nadeln(karte_lesen(env, "fakesquaremap"))) == 1, "")
 
+        # Eine Karte, die erst nach CamFly startet - nachtraeglich
+        # installiert oder von einem Plugin-Manager geladen: Alle drei gehen
+        # aus, ein Spot wird oeffentlich, waehrend keine da ist, und dann
+        # gehen sie wieder an.
+        karten_namen = ("BlueMap", "dynmap", "squaremap")
+        for k in karten_namen:
+            console(env, f"testplugin aus {k}", pause=0.5)
+        hinstellen(bot, x + 3, y, z + 3)
+        befehl(bot, "/cam spot set Spaeter")
+        befehl(bot, "/cam spot share Spaeter all", warten=1.0)
+        hinstellen(bot, x, y, z)
+        vorher = len(server_log(env))
+        for k in karten_namen:
+            console(env, f"testplugin an {k}", pause=1.0)
+        time.sleep(1.0)
+        log = strip_colors(server_log(env)[vorher:])
+        fehlt = [k for k in karten_namen if f"The public spots are shown on {k}." not in log]
+        FIND.test("Karten, die nach CamFly starten: CamFly verbindet sich mit jeder und sagt es in der Konsole",
+                  not fehlt, f"fehlt: {fehlt}")
+        karten = alle()
+        spaeter = f"camfly-{uuid}-spaeter"
+        ohne = {k: [z for z in v if " marker " in f" {z}" and spaeter in z] for k, v in karten.items()}
+        FIND.test("... und jede zeigt alle oeffentlichen Spots: Karte von vorher und Spaeter, geteilt, als keine da war",
+                  all(len(nadeln(v)) == 1 for v in karten.values()) and all(len(v) == 1 for v in ohne.values())
+                  and all(f"Spaeter ({BOT_NAME})" in v[0] for v in ohne.values() if v),
+                  "\n".join(sum(karten.values(), [])))
+        spots_loeschen(bot, "Spaeter")
+
         befehl(bot, "/cam spot unshare Karte all", warten=1.0)
         karten = alle()
-        FIND.test("Wieder privat ist Karte von allen drei Karten weg",
+        FIND.test("Wieder privat ist Karte von allen drei Karten weg - auf squaremap bleibt die Ebene leer stehen, "
+                  "denn eine, die ganz weg ist, nimmt die Seite erst beim Neuladen ab",
                   not any(nadeln(k) for k in karten.values())
                   and not any(" set " in f" {z}" and "camfly-spots" in z for z in karten["bluemap"])
-                  and not any("layer " in z and "camfly-spots" in z for z in karten["squaremap"]),
+                  and any("layer " in z and "camfly-spots" in z for z in karten["squaremap"]),
                   "\n".join(sum(karten.values(), [])))
         befehl(bot, "/cam spot share Karte all", warten=1.0)
 
@@ -23033,10 +23494,357 @@ def webkarte_checks(env, bot):
             set_options(env, [("enabled", "true", "web-map"), ("hidden", "false", "web-map"),
                               ("min-likes", "0", "web-map"), ("min-views", "0", "web-map"),
                               ("link", '""', "web-map")])
-            spots_loeschen(bot, "Karte", "Geheim")
+            for k in ("BlueMap", "dynmap", "squaremap"):
+                console(env, f"testplugin an {k}", pause=0.3)
+            spots_loeschen(bot, "Karte", "Geheim", "Spaeter")
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Test der Web-Karten: {exc}")
+
+
+def webkarte_spieler_checks(env, bot):
+    """web-map.cam-players: die Spieler im Cam-Modus auf BlueMap, Dynmap und
+    squaremap, auf den Attrappen (karten_attrappen_bauen).
+
+    Voreingestellt steht cam-players: body da - nachgesehen in der
+    ausgelieferten Datei -, und beim Start sagt die Konsole fuer jede Karte,
+    dass sie die Spieler im Cam-Modus am Koerper zeigt. Ohne Cam-Modus steht
+    kein Punkt des Bots auf den Karten, und keine versteckt ihn.
+
+    Im Cam-Modus hat jede Karte eine Ebene "Cam mode" mit dem Punkt
+    camfly-player-<uuid> "CamFlyTester's Body" am Koerper, auch wenn die
+    Kamera wegfliegt. Auf BlueMap ist er eine HtmlMarker, die aussieht wie
+    die eigenen Spieler dort: der Kopf (maps/world/assets/playerheads/<uuid>.png)
+    32 Pixel gross, die Mitte auf dem Ort, darueber immer der Name, geschrieben
+    fuer HTML. Der Name hat auf BlueMap und Dynmap die Farbe des Namens im
+    Spiel: gelb ueber dem Koerper, weiss ueber der Kamera. Auf Dynmap und squaremap sagt ein Klick "<b>CamFlyTester</b> is
+    in cam mode"; Dynmap zeigt das Icon walk und den Namen immer daneben
+    (setLabelShow), squaremap das eigene gelbe Icon des Koerpers. Den eigenen Punkt des Spielers nimmt CamFly von jeder
+    Karte: BlueMap versteckt ihn, und playerdata/web-map-hidden.txt haelt das
+    fest; Dynmap hat die Bitte von CamFly, squaremap versteckt ihn, nicht
+    dauerhaft. Um den Kopf steht ein Rahmen in der Farbe des Umrisses
+    (aqua) - mit glowing-outline: false keiner.
+
+    Mit cam-players: camera steht der Punkt "CamFlyTester's Cam" an der
+    Kamera, auf der Mitte ihres Blocks, und folgt ihr nach der naechsten
+    Runde (eine Sekunde); Dynmap nimmt das Icon camera. body.visible: false
+    aendert daran nichts. Mit camera-mode.player-visibility: cam gibt es keinen
+    Punkt, versteckt ist der Spieler trotzdem. Mit cam-players: body und
+    body.visible: false ebenso. Wer vor dem Cam-Modus unsichtbar war, bekommt
+    keinen Punkt.
+
+    Nach dem Cam-Modus ist der Punkt weg, und jede Karte zeigt den Spieler
+    wieder selbst; die Datei ist weg. Mit cam-players: false und mit
+    web-map.enabled: false gibt es keinen Punkt, und keine Karte versteckt
+    ihn. Hat ein Absturz BlueMap mit dem Spieler versteckt hinterlassen - die
+    Datei nennt ihn noch -, gibt CamFly ihn beim naechsten Start zurueck, auch
+    mit cam-players: false.
+    """
+    uuid = offline_uuid(BOT_NAME)
+    punkt = f"camfly-player-{uuid}"
+    datei = env.server / "plugins" / "CamFly" / "playerdata" / "web-map-hidden.txt"
+
+    def alle():
+        return {"bluemap": karte_lesen(env, "fakebluemap"), "dynmap": karte_lesen(env, "fakedynmap"),
+                "squaremap": karte_lesen(env, "fakesquaremap")}
+
+    def punkte(karten):
+        return {k: [z for z in zeilen if " marker " in f" {z}" and punkt in z] for k, zeilen in karten.items()}
+
+    def versteckt(karten):
+        """Auf welchen Karten der eigene Punkt des Bots weg ist."""
+        return {
+            "bluemap": any(z == f"bluemap versteckt {uuid}" for z in karten["bluemap"]),
+            "dynmap": any(z.startswith(f"dynmap unsichtbar name={BOT_NAME.lower()} ") and "CamFly" in z
+                          for z in karten["dynmap"]),
+            "squaremap": any(z == f"squaremap versteckt id={uuid} persistent=false" for z in karten["squaremap"]),
+        }
+
+    def ort(zeile):
+        m = re.search(r"\| (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) \|", zeile)
+        return (float(m.group(1)), float(m.group(2)), float(m.group(3))) if m else None
+
+    def zeige_alle(karten):
+        return "\n".join(sum(karten.values(), []))
+
+    def name(karte, text):
+        """Der Name, wie die Karte ihn schreibt: squaremap zeigt ihn als HTML,
+        Dynmap bekommt ihn in seiner Farbe als HTML."""
+        return text.replace("'", "&#39;") if karte in ("squaremap", "dynmap") else text
+
+    def rahmen(karten, ohne, farbe="#55ffff"):
+        """Auf welcher Karte der Kopf des Bots einen Rahmen in dieser Farbe hat:
+        BlueMap per CSS am Bild, Dynmap und squaremap in der Ecke des Icons."""
+        blue = [z for z in punkte(karten)["bluemap"]]
+        return {
+            "bluemap": bool(blue) and f"outline:2px solid {farbe}" in blue[0],
+            "dynmap": any(z.startswith(f"dynmap icon id=camfly_face_{ohne} ") and f" corner={farbe} " in z
+                          for z in karten["dynmap"]),
+            "squaremap": any(z.startswith(f"squaremap icon id=camfly-players_face_{ohne} ")
+                             and z.endswith(f" corner={farbe}") for z in karten["squaremap"]),
+        }
+
+    def gefragt():
+        """Wie oft CamFly squaremap bisher nach den Spielern gefragt hat."""
+        for zeile in karte_lesen(env, "fakesquaremap"):
+            m = re.match(r"squaremap gefragt spieler=(\d+)$", zeile)
+            if m:
+                return int(m.group(1))
+        return None
+
+    if not FIND.test("Cam-Modus ist vor dem Test der Spieler auf der Web-Karte aus", cam_off(bot), ""):
+        return
+    heim = bot.server_pos()
+    if heim is None:
+        return
+    x, y, z = _floor(heim[0]) + 0.5, BODEN_Y + 1, _floor(heim[2]) + 0.5
+    try:
+        FIND.test("Voreingestellt steht web-map.cam-players: body",
+                  re.search(r"(?m)^\s+cam-players:\s*body\s*$", ausgeliefert(env)) is not None, "")
+        log = strip_colors(server_log(env))
+        fehlt = [k for k in ("BlueMap", "dynmap", "squaremap")
+                 if f"The players in cam mode are shown on {k}, at their body." not in log]
+        if not FIND.test("Die Konsole sagt fuer jede Karte, dass sie die Spieler im Cam-Modus am Koerper zeigt",
+                         not fehlt, f"fehlt: {fehlt}"):
+            return
+        hinstellen(bot, x, y, z)
+        karten = alle()
+        FIND.test("Ohne Cam-Modus: kein Punkt des Bots, keine Karte versteckt ihn",
+                  not any(punkte(karten).values()) and not any(versteckt(karten).values()), zeige_alle(karten))
+
+        cam_on(bot)
+        console(env, f"tp {BOT_NAME} {x + 20} {y + 6} {z + 3}", pause=2.5)
+        karten = alle()
+        p = punkte(karten)
+        FIND.test("Im Cam-Modus: auf jeder Karte die Ebene Cam mode, sichtbar - auf Dynmap mit den Namen immer "
+                  "neben dem Icon, wie bei den eigenen Spielern dort",
+                  any("set map=world id=camfly-players label=Cam mode hidden=false toggleable=true" in z
+                      for z in karten["bluemap"])
+                  and any("set id=camfly-players label=Cam mode hidden=false labels=true" in z for z in karten["dynmap"])
+                  and any("layer world=minecraft:overworld id=camfly-players label=Cam mode hidden=false" in z
+                          for z in karten["squaremap"]), zeige_alle(karten))
+        FIND.test("... mit einem Punkt CamFlyTester's Body je Karte, auf Dynmap und squaremap mit dem Text des Klicks",
+                  all(len(v) == 1 for v in p.values())
+                  and all(name(k, f"{BOT_NAME}'s Body") in v[0] for k, v in p.items())
+                  and all(f"<b>{BOT_NAME}</b> is in cam mode" in p[k][0] for k in ("dynmap", "squaremap")
+                          if p[k]), zeige_alle(karten))
+        b = p["bluemap"][0] if p["bluemap"] else ""
+        da = ort(b)
+        FIND.test("Der Punkt steht am Koerper, nicht an der weggeflogenen Kamera",
+                  da is not None and abs(da[0] - x) < 1.0 and abs(da[2] - z) < 1.0, b)
+        FIND.test("BlueMap zeichnet ihn wie einen eigenen Spieler: der Kopf 32 Pixel gross, die Mitte auf dem Ort, "
+                  "darueber immer der Name",
+                  f'<img src="maps/world/assets/playerheads/{uuid}.png"' in b and "| anchor=16x16 |" in b
+                  and "width:32px;height:32px;image-rendering:pixelated" in b
+                  and f"white-space:nowrap\">{BOT_NAME}&#39;s Body</div>" in b, b)
+        FIND.test("Ohne Skin (Server ohne Mojang): Dynmap nimmt das Icon walk, squaremap das eigene des Koerpers",
+                  bool(p["dynmap"]) and "icon=walk" in p["dynmap"][0]
+                  and bool(p["squaremap"]) and "icon=camfly-players_body 16x16" in p["squaremap"][0]
+                  and any("icon id=camfly-players_body size=16x16" in z for z in karten["squaremap"]),
+                  zeige_alle(karten))
+        FIND.test("Der Name in der Farbe des Namens ueber dem Koerper im Spiel (gelb): auf BlueMap und Dynmap - "
+                  "squaremap zeigt ihn nur beim Drueberfahren auf Weiss und bleibt bei seiner",
+                  bool(p["bluemap"]) and f'color:#ffff55;white-space:nowrap">{BOT_NAME}&#39;s Body</div>' in p["bluemap"][0]
+                  and bool(p["dynmap"]) and f'<span style="color:#ffff55">{BOT_NAME}&#39;s Body</span>' in p["dynmap"][0]
+                  and bool(p["squaremap"]) and "color:" not in p["squaremap"][0], zeige_alle(karten))
+        weg = versteckt(karten)
+        FIND.test("Den eigenen Punkt des Spielers nimmt CamFly von allen drei Karten", all(weg.values()), str(weg))
+        vorher = gefragt()
+        time.sleep(2.5)
+        nachher = gefragt()
+        FIND.test("Im Cam-Modus laeuft die Runde der Spieler jede Sekunde",
+                  vorher is not None and nachher is not None and nachher >= vorher + 2,
+                  f"vorher {vorher}, nachher {nachher}")
+        FIND.test("... und playerdata/web-map-hidden.txt haelt fest, wen BlueMap versteckt",
+                  datei.exists() and uuid in datei.read_text(encoding="utf-8"), "")
+
+        cam_off(bot)
+        time.sleep(0.5)
+        karten = alle()
+        weg = versteckt(karten)
+        FIND.test("Nach dem Cam-Modus: kein Punkt mehr, jede Karte zeigt ihn wieder selbst, die Datei ist weg",
+                  not any(punkte(karten).values()) and not any(weg.values()) and not datei.exists(),
+                  f"{weg}\n{zeige_alle(karten)}")
+        FIND.test("... und auf squaremap bleibt die Ebene Cam mode leer stehen, so nimmt die Seite den Punkt ab",
+                  any("layer world=minecraft:overworld id=camfly-players " in z for z in karten["squaremap"]),
+                  zeige_alle(karten))
+
+        # Ruht die Runde der Spieler, wenn niemand im Cam-Modus ist? Die
+        # Attrappe von squaremap zaehlt, wie oft nach den Spielern gefragt
+        # wird - CamFly tut es in jeder Runde. Nach dem Ende laufen noch
+        # QUIET_ROUNDS (5) Runden, dann nichts mehr.
+        time.sleep(6.0)
+        vorher = gefragt()
+        time.sleep(3.0)
+        nachher = gefragt()
+        FIND.test("Ohne Cam-Modus ruht die Runde der Spieler: squaremap wird nicht mehr jede Sekunde gefragt",
+                  vorher is not None and vorher == nachher, f"vorher {vorher}, nachher {nachher}")
+
+        # Mit einem Skin im Profil: das Gesicht als Icon auf Dynmap und
+        # squaremap. Der Skin ist die Textur von camera-head - die gibt es
+        # sicher auf textures.minecraft.net.
+        textur = re.search(r'texture:\s*"(http://textures\.minecraft\.net/texture/[0-9a-fA-F]+)"', ausgeliefert(env))
+        if FIND.test("Fuer das Gesicht: die Textur von camera-head als Skin des Bots", textur is not None, ""):
+            ohne = uuid.replace("-", "")
+            console(env, f"testskin {BOT_NAME} {textur.group(1)}", pause=1.5)
+            hinstellen(bot, x, y, z)
+            cam_on(bot)
+            console(env, f"tp {BOT_NAME} {x + 20} {y + 6} {z + 3}", pause=0.5)
+            karten = alle()
+            for _ in range(5):
+                if any(f"dynmap icon id=camfly_face_{ohne} " in z for z in karten["dynmap"]):
+                    break
+                time.sleep(1.0)
+                karten = alle()
+            p = punkte(karten)
+            FIND.test("Mit Skin: Dynmap zeigt das Gesicht als eigenes Icon, 32 Pixel, statt walk",
+                      bool(p["dynmap"]) and f"icon=camfly_face_{ohne} " in p["dynmap"][0]
+                      and any(z.startswith(f"dynmap icon id=camfly_face_{ohne} size=32x32") for z in karten["dynmap"]),
+                      zeige_alle(karten))
+            FIND.test("Mit Skin: squaremap zeigt das Gesicht als eigenes Icon, 16 Pixel auf der Karte",
+                      bool(p["squaremap"]) and f"icon=camfly-players_face_{ohne} 16x16" in p["squaremap"][0]
+                      and any(z.startswith(f"squaremap icon id=camfly-players_face_{ohne} size=32x32 ")
+                              for z in karten["squaremap"]), zeige_alle(karten))
+            FIND.test("Mit Skin: BlueMap bleibt bei seinem eigenen Kopf",
+                      bool(p["bluemap"]) and f"playerheads/{uuid}.png" in p["bluemap"][0], zeige_alle(karten))
+            FIND.test("Um den Kopf ein Rahmen in der Farbe des Umrisses (aqua): auf BlueMap per CSS, auf Dynmap "
+                      "und squaremap im Bild",
+                      rahmen(karten, ohne) == {"bluemap": True, "dynmap": True, "squaremap": True},
+                      f"{rahmen(karten, ohne)}\n{zeige_alle(karten)}")
+            cam_off(bot)
+            time.sleep(1.5)
+            karten = alle()
+            FIND.test("Nach dem Cam-Modus: das Icon des Gesichts ist auf Dynmap und squaremap wieder weg",
+                      not any(z.startswith("dynmap icon id=camfly_face_") for z in karten["dynmap"])
+                      and not any(z.startswith("squaremap icon id=camfly-players_face_") for z in karten["squaremap"]),
+                      zeige_alle(karten))
+
+            # Ohne Umriss (glowing-outline: false) leuchtet niemand im Spiel -
+            # dann auch kein Rahmen auf der Karte.
+            set_option(env, "glowing-outline", "false", "camera-mode")
+            try:
+                hinstellen(bot, x, y, z)
+                cam_on(bot)
+                karten = alle()
+                for _ in range(5):
+                    if any(f"dynmap icon id=camfly_face_{ohne} " in z for z in karten["dynmap"]):
+                        break
+                    time.sleep(1.0)
+                    karten = alle()
+                FIND.test("glowing-outline: false - kein Rahmen, auf keiner der drei Karten",
+                          rahmen(karten, ohne) == {"bluemap": False, "dynmap": False, "squaremap": False}
+                          and bool(punkte(karten)["bluemap"])
+                          and any(f"dynmap icon id=camfly_face_{ohne} " in z for z in karten["dynmap"])
+                          and any(z.startswith(f"squaremap icon id=camfly-players_face_{ohne} ")
+                                  for z in karten["squaremap"]),
+                          f"{rahmen(karten, ohne)}\n{zeige_alle(karten)}")
+                cam_off(bot)
+            finally:
+                set_option(env, "glowing-outline", "true", "camera-mode")
+            console(env, f"testskin {BOT_NAME} weg", pause=1.5)
+
+        set_option(env, "cam-players", "camera", "web-map")
+        hinstellen(bot, x, y, z)
+        cam_on(bot)
+        console(env, f"tp {BOT_NAME} {x + 20} {y + 6} {z + 3}", pause=2.5)
+        karten = alle()
+        p = punkte(karten)
+        da = ort(p["bluemap"][0]) if p["bluemap"] else None
+        FIND.test("cam-players: camera - der Punkt CamFlyTester's Cam steht an der Kamera, auf der Mitte ihres Blocks",
+                  all(len(v) == 1 and name(k, f"{BOT_NAME}'s Cam") in v[0] for k, v in p.items()) and da is not None
+                  and da[0] == _floor(x + 20) + 0.5 and da[1] == _floor(y + 6) and da[2] == _floor(z + 3) + 0.5,
+                  zeige_alle(karten))
+        FIND.test("... der Name in der Farbe des Namens ueber der Kamera im Spiel (weiss)",
+                  bool(p["bluemap"]) and f'color:#ffffff;white-space:nowrap">{BOT_NAME}&#39;s Cam</div>' in p["bluemap"][0]
+                  and bool(p["dynmap"]) and f'<span style="color:#ffffff">{BOT_NAME}&#39;s Cam</span>' in p["dynmap"][0],
+                  zeige_alle(karten))
+        FIND.test("... Dynmap nimmt das Icon camera, squaremap das eigene der Kamera",
+                  bool(p["dynmap"]) and "icon=camera" in p["dynmap"][0]
+                  and bool(p["squaremap"]) and "icon=camfly-players_camera 16x16" in p["squaremap"][0],
+                  zeige_alle(karten))
+        console(env, f"tp {BOT_NAME} {x - 15} {y + 4} {z}", pause=1.5)
+        karten = alle()
+        p = punkte(karten)
+        da = ort(p["bluemap"][0]) if p["bluemap"] else None
+        FIND.test("... und folgt ihr nach der naechsten Runde",
+                  da is not None and da[0] == _floor(x - 15) + 0.5 and da[2] == _floor(z) + 0.5,
+                  zeige_alle(karten))
+        cam_off(bot)
+
+        set_option(env, "visible", "false", "body")
+        cam_on(bot)
+        time.sleep(1.0)
+        karten = alle()
+        FIND.test("cam-players: camera mit body.visible: false - der Punkt der Kamera bleibt",
+                  all(len(v) == 1 for v in punkte(karten).values()), zeige_alle(karten))
+        cam_off(bot)
+
+        set_options(env, [("visible", "true", "body"), ("player-visibility", "cam", "camera-mode")])
+        cam_on(bot)
+        time.sleep(1.0)
+        karten = alle()
+        weg = versteckt(karten)
+        FIND.test("camera-mode.player-visibility: cam - kein Punkt, versteckt ist der Spieler trotzdem",
+                  not any(punkte(karten).values()) and all(weg.values()), f"{weg}\n{zeige_alle(karten)}")
+        cam_off(bot)
+
+        set_options(env, [("player-visibility", "true", "camera-mode"), ("cam-players", "body", "web-map"),
+                          ("visible", "false", "body")])
+        cam_on(bot)
+        time.sleep(1.0)
+        karten = alle()
+        weg = versteckt(karten)
+        FIND.test("cam-players: body mit body.visible: false - kein Punkt, versteckt ist der Spieler trotzdem",
+                  not any(punkte(karten).values()) and all(weg.values()), f"{weg}\n{zeige_alle(karten)}")
+        cam_off(bot)
+        set_option(env, "visible", "true", "body")
+
+        console(env, f"effect give {BOT_NAME} minecraft:invisibility 60 0 true", pause=0.5)
+        cam_on(bot)
+        time.sleep(1.0)
+        karten = alle()
+        FIND.test("Vor dem Cam-Modus unsichtbar - kein Punkt am Koerper",
+                  not any(punkte(karten).values()) and all(versteckt(karten).values()), zeige_alle(karten))
+        cam_off(bot)
+        console(env, f"effect clear {BOT_NAME} minecraft:invisibility", pause=0.5)
+
+        set_option(env, "cam-players", "false", "web-map")
+        cam_on(bot)
+        time.sleep(1.0)
+        karten = alle()
+        FIND.test("cam-players: false - kein Punkt, keine Karte versteckt den Spieler",
+                  not any(punkte(karten).values()) and not any(versteckt(karten).values()), zeige_alle(karten))
+        cam_off(bot)
+
+        set_options(env, [("cam-players", "body", "web-map"), ("enabled", "false", "web-map")])
+        cam_on(bot)
+        time.sleep(1.0)
+        karten = alle()
+        FIND.test("web-map.enabled: false - kein Punkt, keine Karte versteckt den Spieler",
+                  not any(punkte(karten).values()) and not any(versteckt(karten).values()), zeige_alle(karten))
+        cam_off(bot)
+
+        # Wie nach einem Absturz mitten im Cam-Modus: BlueMap versteckt ihn
+        # noch, und die Datei nennt ihn.
+        console(env, f"fakebluemap hide {uuid}", pause=0.3)
+        datei.parent.mkdir(parents=True, exist_ok=True)
+        datei.write_text(f"# nach einem Absturz\n{uuid}\n", encoding="utf-8")
+        set_options(env, [("enabled", "true", "web-map"), ("cam-players", "false", "web-map")])
+        time.sleep(0.5)
+        karten = alle()
+        FIND.test("Nach einem Absturz gibt CamFly BlueMap den Spieler beim Start zurueck, auch mit cam-players: "
+                  "false, und die Datei ist weg",
+                  not versteckt(karten)["bluemap"] and not datei.exists(), zeige_alle(karten))
+    finally:
+        try:
+            cam_off(bot)
+            console(env, f"effect clear {BOT_NAME} minecraft:invisibility", pause=0.3)
+            console(env, f"testskin {BOT_NAME} weg", pause=0.5)
+            set_options(env, [("enabled", "true", "web-map"), ("cam-players", "body", "web-map"),
+                              ("visible", "true", "body"), ("player-visibility", "true", "camera-mode")])
+            hinstellen(bot, heim[0], heim[1], heim[2])
+        except Exception as exc:
+            FIND.problem(f"Aufraeumen nach dem Test der Spieler auf der Web-Karte: {exc}")
 
 
 def erze_checks(env, bot):
@@ -23306,6 +24114,8 @@ ABSCHNITTE = [
               "storage/PlayerFile"),
     Abschnitt("webkarte", webkarte_checks,
               "webmap spot/SharedSpots spot/CamSpots spot/SpotSharing spot/SpotList spot/SpotViews"),
+    Abschnitt("webkarte_spieler", webkarte_spieler_checks,
+              "webmap session/CameraMode visibility body/BodySettings"),
     Abschnitt("erze", erze_checks, "ore session/CameraMode"),
     Abschnitt("anstupsen", anstups_checks, "nudge", koerpertypen=True),
     Abschnitt("funk", funk_checks, "signal"),
@@ -23736,7 +24546,7 @@ DAUER_VORGABE = {
     "weiter_himmel": 45, "alle_einladen": 70, "fuehrung_himmel": 80, "ausspaehen": 50,
     "menue": 163, "menue_live": 95, "bedrock": 90, "spotreiter": 125, "spotmoderation": 130, "spotoptionen": 150,
     "tourmoderation": 99,
-    "spot_nur_im_cam": 28, "spot_ansicht": 91, "webkarte": 75, "erze": 69, "anstupsen": 81,
+    "spot_nur_im_cam": 28, "spot_ansicht": 91, "webkarte": 75, "webkarte_spieler": 90, "erze": 69, "anstupsen": 81,
     "funk": 77, "traenke": 58, "treffergrund": 77, "anfassen": 79, "sulfur_cube": 59,
     "ruestung": 10, "rueckstoss": 560, "rueckstoss_mob": 183, "schieben": 45, "waerter_ziel": 80,
     "uebergabe": 89, "blick": 56, "name": 87, "spielername": 152, "spielmodus": 116, "medium": 204,

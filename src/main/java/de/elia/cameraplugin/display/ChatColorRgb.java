@@ -42,4 +42,55 @@ public final class ChatColorRgb {
             default -> null;
         };
     }
+
+    /**
+     * The colour a run of colour codes leaves a text in, as the game reads
+     * them one after the other: one of the sixteen ({@code §e}), a hex colour
+     * ({@code §x§r§r§g§g§b§b}), or none after {@code §r}. Formats like bold
+     * change no colour.
+     *
+     * @return the colour as {@code 0xRRGGBB}, or {@code null} for none
+     */
+    public static Integer ofCodes(String codes) {
+        Integer rgb = null;
+        for (int i = 0; i + 1 < codes.length(); i++) {
+            if (codes.charAt(i) != ChatColor.COLOR_CHAR) {
+                continue;
+            }
+            char code = Character.toLowerCase(codes.charAt(i + 1));
+            if (code == 'x') {
+                Integer hex = hex(codes, i + 2);
+                if (hex != null) {
+                    rgb = hex;
+                    i += 13;
+                    continue;
+                }
+            } else if (code == 'r') {
+                rgb = null;
+            } else {
+                ChatColor color = ChatColor.getByChar(code);
+                if (color != null && color.isColor()) {
+                    rgb = of(color);
+                }
+            }
+            i++;
+        }
+        return rgb;
+    }
+
+    /** The six digits of a hex colour after {@code §x}, each behind a {@code §}, or {@code null}. */
+    private static Integer hex(String codes, int from) {
+        if (from + 12 > codes.length()) {
+            return null;
+        }
+        StringBuilder digits = new StringBuilder(6);
+        for (int i = from; i < from + 12; i += 2) {
+            char digit = codes.charAt(i + 1);
+            if (codes.charAt(i) != ChatColor.COLOR_CHAR || Character.digit(digit, 16) < 0) {
+                return null;
+            }
+            digits.append(digit);
+        }
+        return Integer.parseInt(digits.toString(), 16);
+    }
 }

@@ -4,112 +4,225 @@ import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.log.ConsoleLog;
+import de.elia.cameraplugin.display.ChatColorRgb;
+import de.elia.cameraplugin.display.NameDisplay;
+import de.elia.cameraplugin.session.CameraData;
+import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.spot.CamSpots;
 import de.elia.cameraplugin.spot.Share;
 import de.elia.cameraplugin.spot.Spot;
 import de.elia.cameraplugin.spot.SpotBans;
+import de.elia.cameraplugin.visibility.VisibilityMode;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.event.server.PluginEnableEvent;
+import org.bukkit.metadata.MetadataValue;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.logging.Level;
 
 /**
- * The public spots on the web map of the server, {@code web-map}: BlueMap,
- * Dynmap and squaremap, whichever of them is there. Each gets a layer of its
- * own - it can be switched off on the page of the map - with a pin for every
- * public spot; a click on it says whose it is, how often it was liked and
- * looked at, what it shows of its own and how to get there in the game -
- * where it is, the pin shows.
+ * Camera mode on the web map of the server, {@code web-map}: BlueMap, Dynmap
+ * and squaremap, whichever of them is there. Each gets up to two layers of
+ * its own - each can be switched off on the page of the map -: one with a
+ * pin for every public spot, one with the players in camera mode.
  *
- * <p>Only public spots, {@code /cam spot share <spot> all}: what is private,
- * or shared with single players, is for them alone, and the page of a map is
- * often open to anybody on the internet, not only to the players. Nothing
- * else of camera mode gets there either - no camera, no body.</p>
+ * <p>A click on the pin of a spot says whose it is, how often it was liked
+ * and looked at, what it shows of its own and how to get there in the game -
+ * where it is, the pin shows. Only public spots, {@code /cam spot share
+ * <spot> all}: what is private, or shared with single players, is for them
+ * alone, and the page of a map is often open to anybody on the internet, not
+ * only to the players.</p>
  *
  * <p>The pins follow the spots: one that becomes public appears, one that is
  * made private, taken down or deleted is gone, one that moves moves along -
  * the round after the change, see {@link #changed()}. The likes and views on
- * them are brought up to date every {@value #ROUND_SECONDS} seconds. A map that starts later than the plugin,
- * or anew, gets them as soon as it is there.</p>
+ * them are brought up to date every {@value #ROUND_SECONDS} seconds.</p>
  *
- * <p>The plugin is not built against any of the maps, see {@link Calls}: a
- * server without them needs nothing of theirs. Should a new version of a map
- * have changed what is called, the console says so once, and that map simply
- * gets no spots until the plugin is brought up to date - everything else
- * goes on.</p>
+ * <p>The maps hide a player with the invisibility of camera mode, each by a
+ * setting of its own that is on as they come, and the player looks offline
+ * there for as long as camera mode runs. {@code web-map.cam-players} puts a
+ * pin in their place: where the body stands, or where the camera flies -
+ * with the head of the player, which BlueMap has itself and the plugin makes
+ * for Dynmap and squaremap from the skin, see {@link PlayerFaces}, in a
+ * frame of the colour of their outline while anybody sees one. Not where
+ * nobody is to see it: a
+ * body with {@code body.visible: false}, a camera only some see or none
+ * ({@code camera-mode.player-visibility} other than {@code true}), nor a
+ * player the map hid before camera mode began - invisible, a spectator - or
+ * a vanish plugin hides. The map's own point of each of them stays off it
+ * for as long as camera mode runs, whatever the map itself is set to, so it
+ * is never there twice, and never where the setting says it is not to be,
+ * see {@link MapLink#hidePlayers}. The pins follow camera mode every
+ * {@value #PLAYER_ROUND_TICKS} ticks, a second; the browser fetches them
+ * only as often as the map is set to - Dynmap every two seconds, squaremap
+ * every five, BlueMap every ten, and that one cannot be changed. While
+ * nobody is in camera mode, the rounds rest, see {@link #playerTick}.</p>
+ *
+ * <p>A map that starts later than the plugin, or anew, gets everything as
+ * soon as it is there. The plugin is not built against any of the maps, see
+ * {@link Calls}: a server without them needs nothing of theirs. Should a new
+ * version of a map have changed what is called, the console says so once,
+ * and that map simply gets no pins of that layer until the plugin is brought
+ * up to date - everything else goes on.</p>
  */
 public final class CamWebMap implements Listener {
 
-    /** How often the pins are brought up to date, in seconds: their likes and views. */
+    /** How often the pins of the spots are brought up to date, in seconds: their likes and views. */
     static final long ROUND_SECONDS = 30L;
 
-    /** What the layer of the plugin is called inside each map. */
+    /** How often the pins of the players in camera mode are brought up to date, in ticks. */
+    static final long PLAYER_ROUND_TICKS = 20L;
+
+    /**
+     * How many rounds of the players still run after the last one left
+     * camera mode: for a map that missed the one that took the pins off -
+     * not ready at that moment, say. After them the rounds rest until camera
+     * mode begins again.
+     */
+    static final int QUIET_ROUNDS = 5;
+
+    /** What the layers of the plugin are called inside each map. */
     private static final String LAYER_ID = "camfly-spots";
+    private static final String PLAYER_LAYER_ID = "camfly-players";
+
+    /** The list of the players BlueMap hides for camera mode, see {@link HiddenPlayers}. */
+    private static final String TAKEN_FILE = "playerdata/web-map-hidden.txt";
 
     /** The plugins of the maps, as the server knows them. */
     private static final String BLUEMAP = "BlueMap";
     private static final String DYNMAP = "dynmap";
     private static final String SQUAREMAP = "squaremap";
 
+    /** The metadata vanish plugins put on whom they hide, which the maps read as well. */
+    private static final String VANISHED = "vanished";
+
     private final CameraPlugin plugin;
     private final CamSettings settings;
     private final Messages messages;
     private final ConsoleLog log;
-    /** The maps the spots are on right now. */
+    /** The layers of the spots, one on each map that shows them right now. */
     private final List<MapLink> links = new ArrayList<>();
+    /** The layers of the players in camera mode, one on each map that shows them right now. */
+    private final List<MapLink> playerLinks = new ArrayList<>();
+    /** Whom BlueMap hides for camera mode, kept over a crash; read anew by each start. */
+    private HiddenPlayers blueMapTaken;
+    /** The faces of the players in camera mode, for Dynmap and squaremap; kept over a reload. */
+    private final PlayerFaces faces;
+    /** Whether a map that draws the faces of the plugin shows the players: then they are loaded. */
+    private boolean facesWanted;
+    /**
+     * The colour of the frame around the heads of the players in camera
+     * mode, as {@code 0xRRGGBB}: that of their outline, while anybody sees
+     * one - or {@code null}. Read by each start.
+     */
+    private Integer frame;
     private BukkitTask rounds;
-    /** Whether a round is asked for in the next tick already. */
+    private BukkitTask playerRounds;
+    /** Whether the plugin is linked up with the maps, between start() and stop(). */
+    private boolean running;
+    /** Whether a round of the spots is asked for in the next tick already. */
     private boolean queued;
+    /** Whether a round of the players is asked for in the next tick already. */
+    private boolean playersQueued;
+    /** How many rounds of the players in a row found nobody in camera mode, up to {@link #QUIET_ROUNDS}. */
+    private int quietRounds;
 
     public CamWebMap(CameraPlugin plugin, ConsoleLog log) {
         this.plugin = plugin;
         this.settings = plugin.getSettings();
         this.messages = plugin.getMessages();
         this.log = log;
+        this.faces = new PlayerFaces(plugin, this::playersChanged, problem -> log.log(Level.WARNING, problem));
     }
 
     /**
      * At the start and after a reload: links up with every map that is
-     * there and switched on in {@code web-map}, and puts the spots on them.
+     * there, and puts on them what {@code web-map} asks for.
+     *
+     * <p>The layer of the players goes on a map as well while BlueMap still
+     * hides anybody for an earlier camera mode, cut short by a crash - with
+     * {@code web-map.cam-players: false} as well -: it shows them again, and
+     * nothing else.</p>
      */
     public void start() {
         stop();
-        if (!settings.webMap().enabled()) {
+        blueMapTaken = new HiddenPlayers(plugin.getDataFolder().toPath().resolve(TAKEN_FILE),
+                problem -> log.log(Level.WARNING, problem));
+        faces.newStart();
+        frame = settings.cameraMode().showsOutline() ? ChatColorRgb.of(settings.cameraMode().outlineColor()) : null;
+        faces.frame(frame);
+        if (!settings.webMap().spots() && !playerLayer()) {
             return;
         }
+        running = true;
+        quietRounds = 0;
         for (Plugin map : Bukkit.getPluginManager().getPlugins()) {
             if (map.isEnabled()) {
                 link(map);
             }
         }
-        rounds = Bukkit.getScheduler().runTaskTimer(plugin, this::round, ROUND_SECONDS * 20L, ROUND_SECONDS * 20L);
+        if (settings.webMap().spots()) {
+            rounds = Bukkit.getScheduler().runTaskTimer(plugin, this::round, ROUND_SECONDS * 20L,
+                    ROUND_SECONDS * 20L);
+        }
+        if (settings.webMap().camPlayers() != CamPlayerPins.OFF) {
+            playerRounds = Bukkit.getScheduler().runTaskTimer(plugin, this::playerTick, PLAYER_ROUND_TICKS,
+                    PLAYER_ROUND_TICKS);
+        }
         changed();
+        playersChanged();
     }
 
-    /** Takes the spots off every map, at the end and before a reload. */
+    /** Whether the maps get the layer of the players: for the pins, or to give back what a crash left hidden. */
+    private boolean playerLayer() {
+        return settings.webMap().camPlayers() != CamPlayerPins.OFF || !blueMapTaken.isEmpty();
+    }
+
+    /**
+     * Takes everything of the plugin off every map, at the end and before a
+     * reload, and shows the players again it hid there.
+     */
     public void stop() {
+        running = false;
+        facesWanted = false;
         if (rounds != null) {
             rounds.cancel();
             rounds = null;
         }
-        for (MapLink link : links) {
+        if (playerRounds != null) {
+            playerRounds.cancel();
+            playerRounds = null;
+        }
+        stopAll(links, "The spots");
+        stopAll(playerLinks, "The players in cam mode");
+    }
+
+    private void stopAll(List<MapLink> list, String what) {
+        for (MapLink link : list) {
             try {
                 link.stop();
             } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
-                log.log(Level.WARNING, "The spots could not be taken off " + link.plugin() + ": " + ex);
+                log.log(Level.WARNING, what + " could not be taken off " + link.plugin() + ": " + ex);
             }
         }
-        links.clear();
+        list.clear();
     }
 
     /**
@@ -128,55 +241,108 @@ public final class CamWebMap implements Listener {
         });
     }
 
-    /** A map that starts after the plugin, or anew, is linked up and gets the spots. */
+    /**
+     * Camera mode began or ended for somebody: the maps hear about it in the
+     * next tick, rather than with the next round of the players.
+     */
+    public void playersChanged() {
+        if (playersQueued || playerLinks.isEmpty() || !plugin.isEnabled()) {
+            return;
+        }
+        playersQueued = true;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            playersQueued = false;
+            playerRound();
+        });
+    }
+
+    /** A map that starts after the plugin, or anew, is linked up and gets the pins. */
     @EventHandler
     public void onPluginEnable(PluginEnableEvent event) {
-        if (rounds != null && link(event.getPlugin())) {
+        if (running && link(event.getPlugin())) {
             changed();
+            playersChanged();
         }
     }
 
     /** A map that stops is no longer called. */
     @EventHandler
     public void onPluginDisable(PluginDisableEvent event) {
-        links.removeIf(link -> link.plugin().equals(event.getPlugin().getName()));
+        String name = event.getPlugin().getName();
+        links.removeIf(link -> link.plugin().equals(name));
+        playerLinks.removeIf(link -> link.plugin().equals(name));
     }
 
     /**
      * Links up with a plugin if it is one of the maps. Each one that is
-     * there gets the spots: a switch for each, which {@code web-map} had,
+     * there gets the layers: a switch for each, which {@code web-map} had,
      * hardly ever had anything to choose, a server has one map.
      *
      * @return whether it is linked up now
      */
     private boolean link(Plugin map) {
         String name = map.getName();
+        if (!name.equals(BLUEMAP) && !name.equals(DYNMAP) && !name.equals(SQUAREMAP)) {
+            return false;
+        }
         for (MapLink link : links) {
             if (link.plugin().equals(name)) {
                 return false;
             }
         }
-        String layer = ChatColor.stripColor(messages.getMessage("web-map-layer"));
-        boolean hidden = settings.webMap().hidden();
-        MapLink link;
-        if (name.equals(BLUEMAP)) {
-            link = new BlueMapLink(plugin, map, LAYER_ID, layer, hidden, this::changed);
-        } else if (name.equals(DYNMAP)) {
-            link = new DynmapLink(map, LAYER_ID, layer, hidden);
-        } else if (name.equals(SQUAREMAP)) {
-            link = new SquaremapLink(map, LAYER_ID, layer, hidden);
-        } else {
-            return false;
+        for (MapLink link : playerLinks) {
+            if (link.plugin().equals(name)) {
+                return false;
+            }
         }
+        boolean hidden = settings.webMap().hidden();
+        boolean linked = false;
+        if (settings.webMap().spots()) {
+            String layer = ChatColor.stripColor(messages.getMessage("web-map-layer"));
+            MapLink link = switch (name) {
+                case BLUEMAP -> new BlueMapLink(plugin, map, LAYER_ID, layer, hidden, this::changed, null, null);
+                case DYNMAP -> new DynmapLink(map, LAYER_ID, layer, hidden, false, plugin.getName(), null, null);
+                default -> new SquaremapLink(map, LAYER_ID, layer, hidden, null, null);
+            };
+            if (start(link, "The public spots")) {
+                links.add(link);
+                log.log(Level.INFO, "The public spots are shown on " + name + ".");
+                linked = true;
+            }
+        }
+        if (playerLayer()) {
+            String layer = ChatColor.stripColor(messages.getMessage("web-map-players-layer"));
+            MapLink link = switch (name) {
+                case BLUEMAP -> new BlueMapLink(plugin, map, PLAYER_LAYER_ID, layer, hidden, this::playersChanged,
+                        blueMapTaken, frame);
+                case DYNMAP -> new DynmapLink(map, PLAYER_LAYER_ID, layer, hidden, true, plugin.getName(),
+                        new HiddenPlayers(), faces);
+                default -> new SquaremapLink(map, PLAYER_LAYER_ID, layer, hidden, new HiddenPlayers(), faces);
+            };
+            if (start(link, "The players in cam mode")) {
+                playerLinks.add(link);
+                // BlueMap has the heads of the players itself.
+                facesWanted |= !name.equals(BLUEMAP);
+                CamPlayerPins where = settings.webMap().camPlayers();
+                if (where != CamPlayerPins.OFF) {
+                    log.log(Level.INFO, "The players in cam mode are shown on " + name + ", at their "
+                            + (where == CamPlayerPins.BODY ? "body." : "camera."));
+                }
+                linked = true;
+            }
+        }
+        return linked;
+    }
+
+    /** Starts a link, or says why it could not be. */
+    private boolean start(MapLink link, String what) {
         try {
             link.start();
+            return true;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
-            broken(link, ex);
+            broken(link, what, ex);
             return false;
         }
-        links.add(link);
-        log.log(Level.INFO, "The public spots are shown on " + name + ".");
-        return true;
     }
 
     /** Puts the spots as they are now on every map. */
@@ -184,22 +350,60 @@ public final class CamWebMap implements Listener {
         if (links.isEmpty()) {
             return;
         }
-        List<MapSpot> spots = collect();
+        List<MapPin> spots = collect();
         for (Iterator<MapLink> it = links.iterator(); it.hasNext(); ) {
             MapLink link = it.next();
             try {
                 link.show(spots);
             } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
                 it.remove();
-                broken(link, ex);
+                broken(link, "The public spots", ex);
             }
         }
     }
 
-    /** Says once that a map could not be given the spots, and why; it gets none from now on. */
-    private void broken(MapLink link, Throwable reason) {
-        log.log(Level.WARNING, "The public spots cannot be shown on " + link.plugin()
-                + " - its version may not fit this one of CamFly. It gets no spots until /cam reload: " + reason);
+    /**
+     * The round of the timer, left out while nobody is in camera mode and
+     * the last rounds found nobody either: then there is nothing to move and
+     * nothing to give back, and the maps are not asked every second whether
+     * the layer is still there. The start and the end of camera mode bring a
+     * round of their own, see {@link #playersChanged}, as does a map that
+     * starts anew.
+     */
+    private void playerTick() {
+        if (quietRounds >= QUIET_ROUNDS && plugin.getCameraPlayers().ids().isEmpty()) {
+            return;
+        }
+        playerRound();
+    }
+
+    /**
+     * Puts the players in camera mode as they are now on every map, and
+     * keeps their own points off it.
+     */
+    private void playerRound() {
+        if (playerLinks.isEmpty()) {
+            return;
+        }
+        Map<UUID, String> camPlayers = new LinkedHashMap<>();
+        List<MapPin> pins = collectPlayers(camPlayers);
+        quietRounds = camPlayers.isEmpty() ? Math.min(quietRounds + 1, QUIET_ROUNDS) : 0;
+        for (Iterator<MapLink> it = playerLinks.iterator(); it.hasNext(); ) {
+            MapLink link = it.next();
+            try {
+                link.hidePlayers(camPlayers);
+                link.show(pins);
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
+                it.remove();
+                broken(link, "The players in cam mode", ex);
+            }
+        }
+    }
+
+    /** Says once that a map could not be given a layer, and why; it gets none of it from now on. */
+    private void broken(MapLink link, String what, Throwable reason) {
+        log.log(Level.WARNING, what + " cannot be shown on " + link.plugin()
+                + " - its version may not fit this one of CamFly. It gets none until /cam reload: " + reason);
     }
 
     /**
@@ -209,14 +413,14 @@ public final class CamWebMap implements Listener {
      * least {@code web-map.min-views} times and lying in a world that is
      * there.
      */
-    private List<MapSpot> collect() {
+    private List<MapPin> collect() {
         CamSpots spots = plugin.getSpots();
         SpotBans.Ban everybody = plugin.getSpotModeration().everybodyBan();
         if (!settings.spots().sharing()
                 || everybody != null && everybody.stage(SpotBans.Kind.PUBLIC) == SpotBans.Stage.NO_LOOK) {
             return List.of();
         }
-        List<MapSpot> list = new ArrayList<>();
+        List<MapPin> list = new ArrayList<>();
         for (Share share : spots.publicSpots()) {
             Spot spot = share.getSpot();
             if (share.likes() < settings.webMap().minLikes()
@@ -225,10 +429,128 @@ public final class CamWebMap implements Listener {
                 continue;
             }
             String label = ChatColor.stripColor(fill(messages.getMessage("web-map-label"), share, spots, false));
-            list.add(new MapSpot("camfly-" + share.getOwner() + "-" + idPart(spot.key()), spot.world(),
+            list.add(MapPin.spot("camfly-" + share.getOwner() + "-" + idPart(spot.key()), spot.world(),
                     spot.x(), spot.y(), spot.z(), label, detail(share, spots)));
         }
         return list;
+    }
+
+    /**
+     * The pins of the players in camera mode, after
+     * {@code web-map.cam-players}, and into {@code camPlayers} every player
+     * in camera mode the maps are to keep their own point of off them - with
+     * or without a pin of the plugin.
+     */
+    private List<MapPin> collectPlayers(Map<UUID, String> camPlayers) {
+        CamPlayerPins where = settings.webMap().camPlayers();
+        if (where == CamPlayerPins.OFF) {
+            return List.of();
+        }
+        CameraPlayers cameraPlayers = plugin.getCameraPlayers();
+        List<MapPin> list = new ArrayList<>();
+        for (UUID id : cameraPlayers.ids()) {
+            Player player = Bukkit.getPlayer(id);
+            CameraData data = cameraPlayers.get(id);
+            if (player == null || data == null) {
+                continue;
+            }
+            camPlayers.put(id, player.getName());
+            MapPin pin = pinOf(player, data, where);
+            if (pin != null) {
+                list.add(pin);
+                if (facesWanted) {
+                    faces.ask(player);
+                }
+            }
+        }
+        List<UUID> pinned = new ArrayList<>();
+        for (MapPin pin : list) {
+            pinned.add(pin.player());
+        }
+        faces.keepOnly(pinned);
+        return list;
+    }
+
+    /**
+     * The pin of one player in camera mode, or {@code null} where none is to
+     * be: see the head of this class.
+     *
+     * <p>A camera stands on the middle of its block, a body where it is: the
+     * pins change only when the camera has flown into another block, and the
+     * maps are not handed something new in every round.</p>
+     */
+    private MapPin pinOf(Player player, CameraData data, CamPlayerPins where) {
+        if (hiddenBefore(data) || vanished(player)) {
+            return null;
+        }
+        Location at;
+        MapPin.Kind kind;
+        if (where == CamPlayerPins.BODY) {
+            LivingEntity body = data.getBody();
+            if (!settings.body().visible() || body == null || !body.isValid()) {
+                return null;
+            }
+            at = body.getLocation();
+            kind = MapPin.Kind.BODY;
+        } else {
+            if (settings.cameraMode().visibilityMode() != VisibilityMode.ALL) {
+                return null;
+            }
+            Location camera = player.getLocation();
+            at = new Location(camera.getWorld(), camera.getBlockX() + 0.5, camera.getBlockY(),
+                    camera.getBlockZ() + 0.5);
+            kind = MapPin.Kind.CAMERA;
+        }
+        if (at.getWorld() == null) {
+            return null;
+        }
+        String name = player.getName();
+        String label = strip(messages.getMessage(kind == MapPin.Kind.BODY ? "web-map-player-body"
+                : "web-map-player-camera").replace("{player}", name));
+        String detail = strip(messages.getMessage("web-map-player-detail").replace("{player}", html(name)));
+        return new MapPin("camfly-player-" + player.getUniqueId(), at.getWorld().getName(), at.getX(), at.getY(),
+                at.getZ(), label, detail, kind, player.getUniqueId(), nameColor(kind, name));
+    }
+
+    /**
+     * The colour of the name on the map: the one the name over the body or
+     * over the camera has in the game - by default yellow over the body and
+     * white over the camera, or the colour code at the start of its
+     * {@code name-format} -, see {@link NameDisplay#colorOf}.
+     */
+    private Integer nameColor(MapPin.Kind kind, String name) {
+        boolean body = kind == MapPin.Kind.BODY;
+        String format = messages.getMessage(body ? "armorstand.name-format" : "player.name-format")
+                .replace("{player}", name);
+        return ChatColorRgb.ofCodes(NameDisplay.colorOf(format,
+                body ? settings.body().nameStyle() : settings.cameraMode().nameStyle()));
+    }
+
+    /**
+     * Whether the maps hid the player before camera mode began, and so are to
+     * go on doing it: invisible, or a spectator - as the maps come, they hide
+     * both. Read from what camera mode paused and changed at its start.
+     */
+    private static boolean hiddenBefore(CameraData data) {
+        if (data.getOriginalGameMode() == GameMode.SPECTATOR) {
+            return true;
+        }
+        for (PotionEffect effect : data.getPausedEffects()) {
+            if (PotionEffectType.INVISIBILITY.equals(effect.getType())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether a vanish plugin hides the player: the metadata they put on whom they hide, which the maps read as well. */
+    private static boolean vanished(Player player) {
+        for (MetadataValue value : player.getMetadata(VANISHED)) {
+            if (value.asBoolean()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** What a click on a pin shows, as HTML: {@code web-map-detail} with its parts. */
@@ -324,7 +646,7 @@ public final class CamWebMap implements Listener {
      */
     public String linkTo(Spot spot) {
         String link = settings.webMap().link();
-        if (!settings.webMap().enabled() || link.isEmpty()) {
+        if (!settings.webMap().spots() || link.isEmpty()) {
             return null;
         }
         return link.replace("{world}", spot.world())
