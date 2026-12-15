@@ -11,7 +11,9 @@ import java.util.UUID;
 /**
  * A layer of the plugin on Dynmap, as a marker set of its own: a marker for
  * each pin, and its text on a click - with the camera icon for a spot and a
- * camera, with the walking man for a body.
+ * camera, with the walking man for a body. The players in camera mode have
+ * their name beside the icon at all times, as Dynmap shows its own players;
+ * a spot has it only on hovering, where there may be many.
  *
  * <p>Checked against {@code us.dynmap:DynmapCoreAPI} and {@code dynmap-api}
  * 3.8; the plugin itself is the {@code DynmapAPI}:</p>
@@ -21,7 +23,7 @@ import java.util.UUID;
  *       {@code createMarkerSet(String id, String label, Set icons, boolean persistent)},
  *       {@code getMarkerIcon(String)}</li>
  *   <li>{@code MarkerSet.setMarkerSetLabel(String)}, {@code setHideByDefault(boolean)},
- *       {@code getMarkers()}, {@code deleteMarkerSet()},
+ *       {@code setLabelShow(Boolean)}, {@code getMarkers()}, {@code deleteMarkerSet()},
  *       {@code createMarker(String id, String label, boolean markup, String world,
  *       double x, double y, double z, MarkerIcon icon, boolean persistent)}</li>
  *   <li>{@code Marker.setDescription(String)}, {@code deleteMarker()}</li>
@@ -48,6 +50,8 @@ final class DynmapLink implements MapLink {
     private final String setId;
     private final String layer;
     private final boolean hidden;
+    /** Whether the names stand beside the icons at all times, not only on hovering. */
+    private final boolean namesShown;
     /** The marker set filled last time, to see whether it is still there. */
     private Object shownSet;
     /** The pins shown last time. */
@@ -58,15 +62,20 @@ final class DynmapLink implements MapLink {
     private final HiddenPlayers taken;
 
     /**
-     * @param owner the name of this plugin
-     * @param taken the players this layer takes off Dynmap, or {@code null}
-     *              for a layer that hides nobody
+     * @param namesShown whether the names stand beside the icons at all
+     *                   times; otherwise as Dynmap is set to, by default on
+     *                   hovering
+     * @param owner      the name of this plugin
+     * @param taken      the players this layer takes off Dynmap, or
+     *                   {@code null} for a layer that hides nobody
      */
-    DynmapLink(Plugin map, String setId, String layer, boolean hidden, String owner, HiddenPlayers taken) {
+    DynmapLink(Plugin map, String setId, String layer, boolean hidden, boolean namesShown, String owner,
+               HiddenPlayers taken) {
         this.map = map;
         this.setId = setId;
         this.layer = layer;
         this.hidden = hidden;
+        this.namesShown = namesShown;
         this.owner = owner;
         this.taken = taken;
     }
@@ -94,6 +103,9 @@ final class DynmapLink implements MapLink {
         }
         Calls.call(set, "setMarkerSetLabel", layer);
         Calls.call(set, "setHideByDefault", hidden);
+        if (namesShown) {
+            Calls.call(set, "setLabelShow", Boolean.TRUE);
+        }
         Object markers = Calls.call(set, "getMarkers");
         if (markers instanceof Collection<?> old) {
             for (Object marker : new ArrayList<>(old)) {

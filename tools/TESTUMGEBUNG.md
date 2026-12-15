@@ -460,7 +460,8 @@ Welche Spieler eine Karte nicht zeigt, schreiben die Attrappen mit auf:
 `KARTE bluemap versteckt <uuid>` (`WebApp.setPlayerVisibility`, das BlueMap
 sich über einen Neustart merkt - die Attrappe auch über `fakebluemap reload`),
 `KARTE dynmap unsichtbar name=<name> plugins=<ids>`
-(`assertPlayerInvisibility`, je Plugin) und `KARTE squaremap versteckt
+(`assertPlayerInvisibility`, je Plugin; ob eine Ebene von Dynmap die Namen
+immer zeigt, steht in ihrer Zeile `set` als `labels=`) und `KARTE squaremap versteckt
 id=<uuid> persistent=<bool>` (`PlayerManager.hide`). Den Kopf eines Spielers,
 den BlueMap als `playerheads/<uuid>.png` ablegt, hat die Attrappe für jeden,
 der online ist; eine Markierung mit Icon endet mit `| icon=<adresse> <x>x<y>`,

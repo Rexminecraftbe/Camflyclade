@@ -2034,6 +2034,8 @@ public final class FakeDynmap extends JavaPlugin {
         final String id;
         String label;
         boolean hidden;
+        /** Whether the names stand beside the icons at all times; null = as Dynmap is set to. */
+        Boolean labelShow;
         final Map<String, MarkerState> markers = new LinkedHashMap<>();
         final MarkerSet proxy;
 
@@ -2066,6 +2068,11 @@ public final class FakeDynmap extends JavaPlugin {
                     this.hidden = (Boolean) args[0];
                     yield null;
                 }
+                case "setLabelShow" -> {
+                    this.labelShow = (Boolean) args[0];
+                    yield null;
+                }
+                case "getLabelShow" -> this.labelShow;
                 case "deleteMarkerSet" -> {
                     sets.remove(this.id);
                     yield null;
@@ -2126,7 +2133,8 @@ public final class FakeDynmap extends JavaPlugin {
                         + String.join(",", player.getValue()));
             }
             for (SetState set : sets.values()) {
-                getLogger().info("KARTE dynmap set id=" + set.id + " label=" + set.label + " hidden=" + set.hidden);
+                getLogger().info("KARTE dynmap set id=" + set.id + " label=" + set.label + " hidden=" + set.hidden
+                        + " labels=" + (set.labelShow == null ? "-" : set.labelShow));
                 for (MarkerState marker : set.markers.values()) {
                     getLogger().info("KARTE dynmap marker id=" + marker.id + " | " + marker.label + " | "
                             + marker.world + " " + marker.x + " " + marker.y + " " + marker.z + " | icon="
@@ -23070,8 +23078,8 @@ def webkarte_checks(env, bot):
         FIND.test("BlueMap: die Ebene Spots, sichtbar und abschaltbar",
                   any("set map=world id=camfly-spots label=Spots hidden=false toggleable=true" in z for z in blue),
                   "\n".join(blue))
-        FIND.test("Dynmap: die Ebene Spots, sichtbar",
-                  any("set id=camfly-spots label=Spots hidden=false" in z for z in dyn), "\n".join(dyn))
+        FIND.test("Dynmap: die Ebene Spots, sichtbar, die Namen nur beim Drueberfahren",
+                  any("set id=camfly-spots label=Spots hidden=false labels=-" in z for z in dyn), "\n".join(dyn))
         FIND.test("squaremap: die Ebene Spots in der Oberwelt, sichtbar, mit Schalter",
                   any("layer world=minecraft:overworld id=camfly-spots label=Spots hidden=false controls=true" in z
                       for z in square), "\n".join(square))
@@ -23204,8 +23212,8 @@ def webkarte_spieler_checks(env, bot):
     die eigenen Spieler dort: der Kopf (maps/world/assets/playerheads/<uuid>.png)
     32 Pixel gross, die Mitte auf dem Ort, darueber immer der Name, geschrieben
     fuer HTML. Auf Dynmap und squaremap sagt ein Klick "<b>CamFlyTester</b> is
-    in cam mode"; Dynmap zeigt das Icon walk, squaremap das eigene gelbe Icon
-    des Koerpers. Den eigenen Punkt des Spielers nimmt CamFly von jeder
+    in cam mode"; Dynmap zeigt das Icon walk und den Namen immer daneben
+    (setLabelShow), squaremap das eigene gelbe Icon des Koerpers. Den eigenen Punkt des Spielers nimmt CamFly von jeder
     Karte: BlueMap versteckt ihn, und playerdata/web-map-hidden.txt haelt das
     fest; Dynmap hat die Bitte von CamFly, squaremap versteckt ihn, nicht
     dauerhaft.
@@ -23280,10 +23288,11 @@ def webkarte_spieler_checks(env, bot):
         console(env, f"tp {BOT_NAME} {x + 20} {y + 6} {z + 3}", pause=2.5)
         karten = alle()
         p = punkte(karten)
-        FIND.test("Im Cam-Modus: auf jeder Karte die Ebene Cam mode, sichtbar",
+        FIND.test("Im Cam-Modus: auf jeder Karte die Ebene Cam mode, sichtbar - auf Dynmap mit den Namen immer "
+                  "neben dem Icon, wie bei den eigenen Spielern dort",
                   any("set map=world id=camfly-players label=Cam mode hidden=false toggleable=true" in z
                       for z in karten["bluemap"])
-                  and any("set id=camfly-players label=Cam mode hidden=false" in z for z in karten["dynmap"])
+                  and any("set id=camfly-players label=Cam mode hidden=false labels=true" in z for z in karten["dynmap"])
                   and any("layer world=minecraft:overworld id=camfly-players label=Cam mode hidden=false" in z
                           for z in karten["squaremap"]), zeige_alle(karten))
         FIND.test("... mit einem Punkt CamFlyTester's Body je Karte, auf Dynmap und squaremap mit dem Text des Klicks",

@@ -269,7 +269,7 @@ public final class CamWebMap implements Listener {
             String layer = ChatColor.stripColor(messages.getMessage("web-map-layer"));
             MapLink link = switch (name) {
                 case BLUEMAP -> new BlueMapLink(plugin, map, LAYER_ID, layer, hidden, this::changed, null);
-                case DYNMAP -> new DynmapLink(map, LAYER_ID, layer, hidden, plugin.getName(), null);
+                case DYNMAP -> new DynmapLink(map, LAYER_ID, layer, hidden, false, plugin.getName(), null);
                 default -> new SquaremapLink(map, LAYER_ID, layer, hidden, null);
             };
             if (start(link, "The public spots")) {
@@ -283,7 +283,7 @@ public final class CamWebMap implements Listener {
             MapLink link = switch (name) {
                 case BLUEMAP -> new BlueMapLink(plugin, map, PLAYER_LAYER_ID, layer, hidden, this::playersChanged,
                         blueMapTaken);
-                case DYNMAP -> new DynmapLink(map, PLAYER_LAYER_ID, layer, hidden, plugin.getName(),
+                case DYNMAP -> new DynmapLink(map, PLAYER_LAYER_ID, layer, hidden, true, plugin.getName(),
                         new HiddenPlayers());
                 default -> new SquaremapLink(map, PLAYER_LAYER_ID, layer, hidden, new HiddenPlayers());
             };
