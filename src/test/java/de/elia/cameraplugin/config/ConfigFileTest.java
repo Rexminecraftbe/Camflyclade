@@ -208,8 +208,15 @@ class ConfigFileTest {
         Files.writeString(file, text, StandardCharsets.UTF_8);
     }
 
+    /**
+     * A file of the data folder, with its lines ending in \n as those of
+     * {@link BuiltIn#text}: on a checkout on Windows the files of the jar end
+     * their lines in \r\n, and the plugin copies them as they are, or writes
+     * a file anew with the line ending of config.yml. That each file keeps
+     * its own is tested in ConfigPartsTest.
+     */
     private String read(String path) throws IOException {
-        return Files.readString(folder.resolve(path), StandardCharsets.UTF_8);
+        return Files.readString(folder.resolve(path), StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
 
     private boolean exists(String path) {
