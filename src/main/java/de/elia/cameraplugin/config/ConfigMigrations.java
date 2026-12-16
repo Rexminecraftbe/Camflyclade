@@ -118,7 +118,8 @@ final class ConfigMigrations {
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::ownPicture),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::colours),
             new ConfigUpdater.Migration(ConfigParts.IN_PARTS, ConfigMigrations::inParts),
-            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::inOrder));
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::inOrder),
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::together));
     }
 
     /**
@@ -165,6 +166,30 @@ final class ConfigMigrations {
         file.renameValue(CameraModeSettings.APPEARANCE + ".name-mode", value -> NameMode.oldValues().get(value));
         file.move(CamSafetySettings.OLD_START_WITH_EFFECTS, CamSafetySettings.START_WITH_EFFECTS);
         for (Map.Entry<String, String> comment : IN_ORDER_COMMENTS.entrySet()) {
+            file.rewordComment(comment.getKey(), comment.getValue());
+        }
+    }
+
+    /**
+     * The twelfth tidying up: what belongs together stands together. The
+     * time and the weather of one's own stand next to the night vision, as
+     * a spot, {@code /cam resume} and a leader take the three along together;
+     * the portals next to {@code cam-area}, whose dimensions they depend on;
+     * where a camera player counts for the spawning of mobs next to
+     * {@code progress-guard}, as both keep the camera from counting for the
+     * player; and in {@code camera-mode} the mode of the distance ahead of
+     * the distance, as every other mode stands ahead of its values. The group
+     * that tells about {@code /cam stop} and {@code /cam ban} says so in its
+     * name.
+     *
+     * <p>No key changes its name, and an update does not sort a file of the
+     * owner anew: only the lines of the table of contents that name the old
+     * places say it anew, where the file still has them as the jar had them.
+     * Run after {@link #inOrder}, which says it anew for a file of before the
+     * eleventh tidying up already.</p>
+     */
+    private static void together(ConfigUpdater file) {
+        for (Map.Entry<String, String> comment : TOGETHER_COMMENTS.entrySet()) {
             file.rewordComment(comment.getKey(), comment.getValue());
         }
     }
@@ -1086,9 +1111,11 @@ final class ConfigMigrations {
     /**
      * The lines of comments that named the places of before the eleventh
      * tidying up, see {@link #inOrder}, as the jar had them until then - and
-     * as they read since: the groups of the table of contents that changed,
+     * as they read now: the groups of the table of contents that changed,
      * the comment of {@code cam-safety}, which says more than the fight now,
-     * and the one that named the colour of the outline.
+     * and the one that named the colour of the outline. The two groups that
+     * the twelfth tidying up changed again go straight to their words of
+     * now, see {@link #TOGETHER_COMMENTS}.
      */
     static final Map<String, String> IN_ORDER_COMMENTS = Map.of(
             "#   Aussehen ............ camera-particles, camera-head, fireguard",
@@ -1098,15 +1125,36 @@ final class ConfigMigrations {
             "#   Limits .............. flight-limit, time-limit, battery, end-warning, afk, cooldown",
             "#   Limits .............. flight-limit, time-limit, battery, end-warning, afk",
             "#   Funktionen .......... cam-list, statistics, cam-log, viewpoints, follow, cam-trail",
-            "#   Überblick ........... cam-list, statistics, cam-log, cam-trail",
+            "#   Admin & Überblick ... cam-list, statistics, cam-log, cam-trail",
             "#   Befehle ............. back-command, resume-command, photo-mode, cam-time, cam-weather",
-            "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command, photo-mode, cam-time, "
-                    + "cam-weather",
+            "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command, photo-mode",
             "# Kein Cam-Modus direkt nach einem Kampf - damit niemand in den Cam-Modus flüchtet.",
             "# Damit niemand in den Cam-Modus flüchtet: kein Start direkt nach einem Kampf, mit anderen Spielern in "
                     + "der Nähe oder mit schädlichen Effekten.",
             "#   outline     = Staub in der Farbe des Umrisses (camera-mode.outline-color)",
             "#   outline     = Staub in der Farbe des Umrisses (appearance.outline-color)");
+
+    /**
+     * The lines of the table of contents that named the places of before the
+     * twelfth tidying up, see {@link #together}, as the jar had them from the
+     * eleventh tidying up on - and as they read since. A file of before the
+     * eleventh has its own words in two of the groups, which
+     * {@link #IN_ORDER_COMMENTS} brings to these straight away.
+     */
+    static final Map<String, String> TOGETHER_COMMENTS = Map.of(
+            "#   Kamera & Flug ....... camera-mode, signal, portals, teleports, flight-speed, night-vision, action-bar",
+            "#   Kamera & Flug ....... camera-mode, signal, teleports, flight-speed, night-vision, cam-time, "
+                    + "cam-weather, action-bar",
+            "#   Körper .............. body, body-alarm, nudge, mirror-damage, mob-spawning",
+            "#   Körper .............. body, body-alarm, nudge, mirror-damage",
+            "#   Schutz .............. cam-area, cam-commands, anti-scouting, hide-ores, progress-guard",
+            "#   Schutz .............. cam-area, portals, cam-commands, anti-scouting, hide-ores, progress-guard, "
+                    + "mob-spawning",
+            "#   Überblick ........... cam-list, statistics, cam-log, cam-trail",
+            "#   Admin & Überblick ... cam-list, statistics, cam-log, cam-trail",
+            "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command, photo-mode, cam-time, "
+                    + "cam-weather",
+            "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command, photo-mode");
 
     /** What is no setting any more. */
     private static final List<String> REMOVED = List.of(
