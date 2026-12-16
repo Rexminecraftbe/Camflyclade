@@ -3,14 +3,14 @@
 
 # Inhalt - mit Strg+F nach dem Namen suchen:
 #   Grundlagen .......... language, storage
-#   Kamera & Flug ....... camera-mode, signal, flight-speed, night-vision, cam-time, cam-weather, photo-mode, action-bar
-#   Aussehen ............ appearance, camera-particles, camera-head, fireguard
+#   Kamera & Flug ....... camera-mode, signal, flight-speed, night-vision, cam-time, cam-weather, photo-mode, fireguard, action-bar
+#   Aussehen ............ appearance, camera-particles, camera-head
 #   Körper .............. body, body-alarm, nudge, mirror-damage
 #   Starten & Beenden ... cam-safety, cooldown, start-delay, start-cost, exit-key, exit-click-guard
-#   Limits .............. flight-limit, time-limit, battery, end-warning, afk
+#   Limits .............. flight-limit, time-limit, battery, end-warning
 #   Schutz .............. cam-area, portals, teleports, cam-commands, anti-scouting, hide-ores, progress-guard, mob-spawning
 #   Springen & Folgen ... viewpoints, back-command, resume-command, follow
-#   Admin & Überblick ... cam-list, statistics, cam-log, cam-trail
+#   Admin & Überblick ... cam-list, afk, statistics, cam-log, cam-trail
 #   Andere Plugins ...... bedrock, web-map
 # In eigenen Dateien daneben:
 #   menu.yml ............. das Menü (/cam menu)
@@ -78,10 +78,6 @@ camera-mode:
   # Aus dem Zuschauermodus startet der Cam-Modus nie.
   gamemode: adventure
 
-  # Ob Mobs den Spieler im Cam-Modus anschauen (false = sie schauen an ihm vorbei). Nur auf Paper.
-  # Dorfbewohner, Piglins, Ziegen und Axolotl schauen ihn trotzdem an.
-  mobs-look-at-player: false
-
 # Funksignal (nur bei camera-mode.max-distance-mode: signal): reicht in freier Luft max-distance Blöcke weit, Blöcke dazwischen kosten Reichweite.
 # Reißt es ab, hat die Kamera lost-seconds Zeit, zurückzufliegen. Die Action-Bar zeigt die Stärke als Balken.
 signal:
@@ -117,13 +113,13 @@ signal:
 
 # Fluggeschwindigkeit im Cam-Modus (1 = normal, wie im Kreativmodus)
 flight-speed:
+  # Langsamste und schnellste Geschwindigkeit (0.1 bis 5 - schneller lädt die Welt nicht rechtzeitig nach)
+  min: 0.5
+  max: 3.0
   # Geschwindigkeit beim Start, zwischen min und max
   start: 1.0
   # Der nächste Flug beginnt so schnell, wie der letzte aufgehört hat (false = immer mit start)
   remember: true
-  # Langsamste und schnellste Geschwindigkeit (0.1 bis 5 - schneller lädt die Welt nicht rechtzeitig nach)
-  min: 0.5
-  max: 3.0
   # Mit dem Mausrad ändern: hoch = schneller, runter = langsamer (wie im Zuschauermodus)
   # Die Zifferntasten ändern dann auch das Tempo - der Server kann sie nicht vom Mausrad unterscheiden.
   mouse-wheel: true
@@ -164,6 +160,13 @@ cam-weather:
 photo-mode:
   enabled: true
 
+# Feuer im Cam-Modus - nur die Optik, Schaden durch Feuer nimmt der Spieler im Cam-Modus nie.
+fireguard:
+  # Der Spieler brennt nicht sichtbar, weder auf seinem Bildschirm noch für andere (false = Flammen, an ihm auch, wenn er unsichtbar ist)
+  hide-burning: true
+  # Feuer direkt um den Spieler für ihn ausblenden
+  hide-fire: true
+
 # Anzeige in der Action-Bar
 action-bar:
   # Was dort im Cam-Modus steht:
@@ -176,7 +179,7 @@ action-bar:
   # Wie lange actionbar-on zu Beginn steht, in Sekunden, z. B. 2.5 (0 = gar nicht)
   on-seconds: 3
 
-# Wie andere den Spieler im Cam-Modus sehen: wer ihn sieht, Unsichtbarkeit, Umriss und Name
+# Wie andere den Spieler im Cam-Modus sehen: wer ihn sieht, Unsichtbarkeit, Umriss, Name und ob Mobs ihn anschauen
 appearance:
   # Wer den Spieler im Cam-Modus sehen darf:
   #   cam   = nur Spieler, die selbst im Cam-Modus sind
@@ -222,6 +225,10 @@ appearance:
     # Größe (1 = wie ein Namensschild, 0.1 bis 10)
     scale: 1.0
 
+  # Ob Mobs den Spieler im Cam-Modus anschauen (false = sie schauen an ihm vorbei). Nur auf Paper.
+  # Dorfbewohner, Piglins, Ziegen und Axolotl schauen ihn trotzdem an.
+  mobs-look-at-player: false
+
 # Partikel um den Spieler im Cam-Modus (nur andere sehen sie)
 camera-particles:
   # Welche Partikel, z. B. soul_fire_flame, flame, end_rod oder heart (keine dust- oder Block-Partikel)
@@ -238,13 +245,6 @@ camera-head:
   enabled: false
   # Skin des Kopfs (auch des Menü-Knopfs camera_head in der menu.yml): Adresse von textures.minecraft.net, die lange Zahl am Ende oder der Base64-"Value" von Seiten wie minecraft-heads.com
   texture: "http://textures.minecraft.net/texture/bfef5141d0d29154efa496144e117d18c257b4705ad10d29ba07ec7f45fcabc3"
-
-# Feuer im Cam-Modus - nur die Optik, Schaden durch Feuer nimmt der Spieler im Cam-Modus nie.
-fireguard:
-  # Der Spieler brennt nicht sichtbar (false = Flammen an ihm, auch wenn er unsichtbar ist)
-  hide-burning: true
-  # Feuer direkt um den Spieler für ihn ausblenden
-  hide-fire: true
 
 # Körper, der im Cam-Modus an der Stelle des Spielers bleibt
 body:
@@ -449,16 +449,6 @@ battery:
 end-warning:
   # Bei wie vielen Sekunden Rest gewarnt wird, z. B. [60, 30, 10] ([] = keine Warnung)
   seconds: [30, 10]
-
-# AFK im Cam-Modus: Wer seconds lang nichts tut, ist AFK - seine Zeit zählt dann nicht mehr in der Statistik.
-# Wer bei /cam follow folgt, zählt als aktiv.
-afk:
-  # Nach wie vielen Sekunden ohne etwas zu tun, z. B. 300 (0 = nie, sonst mindestens 10)
-  seconds: 0
-  # Ob der Cam-Modus dann endet (false = er läuft weiter, nur die Zeit zählt nicht)
-  end: false
-  # Nur mit end: true - wie viele Sekunden vor dem Ende gewarnt wird (0 = gar nicht, höchstens seconds - 1)
-  warning-seconds: 60
 
 # Wo der Cam-Modus erlaubt ist
 cam-area:
@@ -669,16 +659,16 @@ follow:
   enabled: true
   # Wie nah die Kamera eines anderen der eigenen sein muss, damit man ihn einladen kann, in Blöcken (1 bis 128)
   radius: 16.0
-  # Wie nah ein Spieler ohne Cam-Modus dem Leader sein muss, um ihm zu folgen, in Blöcken (0 bis 128, 0 = nur wer schon im Cam-Modus ist)
-  start-distance: 16
-  # Wie viele Sekunden der Leader außer Reichweite eines Followers sein darf, bevor das Folgen für ihn endet (1 bis 60)
-  out-of-reach-seconds: 5
   # Wie viele Follower einem Leader höchstens folgen (0 = kein Limit, bis 100)
   max-followers: 5
   # Wie lange eine Einladung gilt, in Sekunden (5 bis 3600)
   invitation-seconds: 60
   # Wie lange ein Leader denselben Spieler nicht erneut einladen kann, in Sekunden (0 bis 3600, 0 = sofort)
   invite-cooldown-seconds: 60
+  # Wie nah ein Spieler ohne Cam-Modus dem Leader sein muss, um ihm zu folgen, in Blöcken (0 bis 128, 0 = nur wer schon im Cam-Modus ist)
+  start-distance: 16
+  # Wie viele Sekunden der Leader außer Reichweite eines Followers sein darf, bevor das Folgen für ihn endet (1 bis 60)
+  out-of-reach-seconds: 5
   # Ob ein Follower durch die Augen des Leaders sieht, flüssig wie im Zuschauermodus (jeder kann mit /cam follow view auf frei umschalten)
   # Geht nur auf Paper - auf Spigot sehen sich Follower immer frei um.
   leader-view: true
@@ -716,6 +706,16 @@ cam-list:
   #   admin = wer das Recht camplugin.list hat (Operatoren von selbst)
   #   all   = jeder, der /cam benutzen darf
   access: admin
+
+# AFK im Cam-Modus: Wer seconds lang nichts tut, ist AFK - seine Zeit zählt dann nicht mehr in der Statistik.
+# Wer bei /cam follow folgt, zählt als aktiv.
+afk:
+  # Nach wie vielen Sekunden ohne etwas zu tun, z. B. 300 (0 = nie, sonst mindestens 10)
+  seconds: 0
+  # Ob der Cam-Modus dann endet (false = er läuft weiter, nur die Zeit zählt nicht)
+  end: false
+  # Nur mit end: true - wie viele Sekunden vor dem Ende gewarnt wird (0 = gar nicht, höchstens seconds - 1)
+  warning-seconds: 60
 
 # Statistik: Flüge, Flugzeit, Strecke, längster Flug - mit /cam stats, /cam stats player <Name> und /cam stats reset [Name] (für andere: camplugin.stats.reset).
 # Der weiteste Abstand zum Körper steht nur bei camera-mode.max-distance-mode: false da. AFK-Zeit zählt nicht mit (Abschnitt afk).

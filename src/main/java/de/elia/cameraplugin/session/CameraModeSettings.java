@@ -24,7 +24,7 @@ import java.util.Map;
  * gets and what holds it back, where it flies and in which game mode - and
  * the section {@code appearance}, who sees the camera player, his outline and
  * his name, which {@code camera-mode} had as well until the eleventh tidying
- * up. Read anew with every load, see {@link de.elia.cameraplugin.config.CamSettings#cameraMode()}.
+ * up, and whether mobs look at him, which it had until the fifteenth. Read anew with every load, see {@link de.elia.cameraplugin.config.CamSettings#cameraMode()}.
  */
 public final class CameraModeSettings {
 
@@ -60,9 +60,10 @@ public final class CameraModeSettings {
 
     /**
      * How the others see a camera player: who does, his invisibility, his
-     * outline and his name. Part of {@link #OLD_APPEARANCE} until the eleventh
-     * tidying up gave it a section of its own, next to the other things the
-     * others see of him - his particles, the camera head, the fire.
+     * outline and his name - and since the fifteenth tidying up whether mobs
+     * look at him, see {@link #MOBS_LOOK}. Part of {@link #OLD_APPEARANCE}
+     * until the eleventh tidying up gave it a section of its own, next to the
+     * other things the others see of him - his particles and the camera head.
      */
     public static final String APPEARANCE = "appearance";
 
@@ -78,6 +79,21 @@ public final class CameraModeSettings {
     public static final List<String> APPEARANCE_KEYS = List.of("player-visibility", "invisible", "glowing-outline",
             "outline-color", "name-visible", "name-mode", "name.through-walls", "name.view-distance",
             "name.background", "name.shadow", "name.scale");
+
+    /**
+     * Whether mobs look at a camera player. In {@link #APPEARANCE} since the
+     * fifteenth tidying up, next to who else sees him: a mob that turns its
+     * head to an invisible camera shows the others where it is. Until then it
+     * stood in {@link #OLD_APPEARANCE}, at {@link #OLD_MOBS_LOOK}.
+     */
+    public static final String MOBS_LOOK = APPEARANCE + ".mobs-look-at-player";
+
+    /**
+     * Where {@link #MOBS_LOOK} stood until the fifteenth tidying up. The
+     * update of the file moves it; only a file it could not change still has
+     * it there, and is read as it was written.
+     */
+    public static final String OLD_MOBS_LOOK = OLD_APPEARANCE + ".mobs-look-at-player";
 
     /**
      * The block of the wall when {@code camera-mode.border-block} names one
@@ -139,7 +155,7 @@ public final class CameraModeSettings {
     private boolean allowPowderSnowFlight;
     /** The mode the camera player flies in, {@code camera-mode.gamemode}. */
     private CamGameMode camGameMode;
-    /** Whether mobs look at a camera player, {@code camera-mode.mobs-look-at-player}. */
+    /** Whether mobs look at a camera player, {@code appearance.mobs-look-at-player}, see {@link #MOBS_LOOK}. */
     private boolean mobsLookAtPlayer;
 
     /**
@@ -235,7 +251,7 @@ public final class CameraModeSettings {
             case "keep" -> CamGameMode.KEEP;
             default -> CamGameMode.ADVENTURE;
         };
-        mobsLookAtPlayer = config.getBoolean("camera-mode.mobs-look-at-player", false);
+        mobsLookAtPlayer = config.getBoolean(config.renamed(MOBS_LOOK, OLD_MOBS_LOOK), false);
     }
 
     /**

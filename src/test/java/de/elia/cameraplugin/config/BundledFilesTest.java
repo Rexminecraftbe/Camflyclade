@@ -71,11 +71,14 @@ class BundledFilesTest {
         return EleventhTidyUp.renamed(BuiltIn.text(file));
     }
 
-    /** These renames and those of the eleventh tidying up in this file, see {@link #inOrderRenamed}. */
+    /**
+     * These renames and those of the eleventh and the fifteenth tidying up in
+     * this file, see {@link #inOrderRenamed} and {@link FifteenthTidyUp#renamed}.
+     */
     private static Map<String, String> withInOrder(Map<String, String> renamed, String file) {
         Map<String, String> all = new LinkedHashMap<>(renamed);
         all.putAll(inOrderRenamed(file));
-        return all;
+        return FifteenthTidyUp.with(all, BuiltIn.text(file));
     }
 
     /**
@@ -2036,7 +2039,7 @@ class BundledFilesTest {
         // The colour of the outline comes with the section appearance, which the eleventh tidying up writes whole.
         assertEquals(List.of(CAM_PLAYERS), result.added());
         assertEquals(List.of(), result.removed());
-        assertEquals(inOrderRenamed(BEFORE_OUTLINE_COLOR), result.renamed());
+        assertEquals(withInOrder(Map.of(), BEFORE_OUTLINE_COLOR), result.renamed());
         assertEquals("aqua", BuiltIn.yaml(result.text()).getString(OUTLINE_COLOR));
         assertEquals(COLOURS, result.values());
         // The older file as it was, comments and all - the updater changes none. Only the keys it writes anew
@@ -2052,9 +2055,9 @@ class BundledFilesTest {
         expected = withTableOfContents(expected, text).replace("config-version: 3", "config-version: 4");
         // And the eleventh tidying up: the comments that named the old places say it anew, and what it moves
         // stands at its new place as the jar has it there - the values of before are the defaults of now -, next
-        // to the keys it stands next to in the jar.
+        // to the keys it stands next to in the jar. So does the key of the mobs, which the fifteenth moves.
         expected = EleventhTidyUp.reworded(expected, ConfigMigrations.IN_ORDER_COMMENTS);
-        assertEquals(EleventhTidyUp.without(expected, EleventhTidyUp.oldPlaces()),
+        assertEquals(EleventhTidyUp.without(expected, FifteenthTidyUp.withOldPlace(EleventhTidyUp.oldPlaces())),
                 EleventhTidyUp.without(result.text(), EleventhTidyUp.newPlaces()));
         for (String place : EleventhTidyUp.newPlaces()) {
             assertEquals(blockOf(text, place), blockOf(result.text(), place), place);
@@ -2130,10 +2133,11 @@ class BundledFilesTest {
 
         ConfigUpdater.Result result = afterEleventhTidyUp();
 
-        // Nothing added, nothing taken out, no value given a new name: only moved.
+        // Nothing added, nothing taken out, no value given a new name: only moved - with the key of the mobs,
+        // which the fifteenth tidying up moves into the same section.
         assertEquals(List.of(), result.added());
         assertEquals(List.of(), result.removed());
-        assertEquals(ELEVENTH_TIDY_UP_RENAMED, result.renamed());
+        assertEquals(FifteenthTidyUp.with(ELEVENTH_TIDY_UP_RENAMED, before), result.renamed());
         assertEquals(Map.of(), result.values());
         // Every default of before is the default of now.
         YamlConfiguration expected = BuiltIn.yaml(text);
@@ -2151,7 +2155,7 @@ class BundledFilesTest {
         // anew.
         String reworded = playersFirst(EleventhTidyUp.reworded(
                 EleventhTidyUp.reworded(before, ConfigMigrations.IN_ORDER_COMMENTS), ConfigMigrations.TOGETHER_COMMENTS));
-        assertEquals(EleventhTidyUp.without(reworded, EleventhTidyUp.oldPlaces()),
+        assertEquals(EleventhTidyUp.without(reworded, FifteenthTidyUp.withOldPlace(EleventhTidyUp.oldPlaces())),
                 EleventhTidyUp.without(result.text(), EleventhTidyUp.newPlaces()));
         for (String place : EleventhTidyUp.newPlaces()) {
             assertEquals(blockOf(text, place), blockOf(result.text(), place), place);
@@ -2300,10 +2304,11 @@ class BundledFilesTest {
                 ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        // No key changed its name or its value: nothing added, taken out or renamed.
+        // No key changed its name or its value: nothing added or taken out, and only the key of the mobs moved,
+        // which the fifteenth tidying up takes from camera-mode to appearance.
         assertEquals(List.of(), result.added());
         assertEquals(List.of(), result.removed());
-        assertEquals(Map.of(), result.renamed());
+        assertEquals(FifteenthTidyUp.RENAMED, result.renamed());
         assertEquals(Map.of(), result.values());
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -2315,8 +2320,10 @@ class BundledFilesTest {
         }
         // The file as it was, its sections in its own order - no update sorts a file anew -, but for the lines of
         // the table of contents that named the old places: those say the new ones, as the jar has them - in the
-        // words of the thirteenth tidying up straight away, with the players ahead of the admins.
-        assertEquals(playersFirst(EleventhTidyUp.reworded(before, ConfigMigrations.TOGETHER_COMMENTS)), result.text());
+        // words of the thirteenth tidying up straight away, with the players ahead of the admins, and in those of
+        // the fifteenth, which also has the comment of appearance name the mobs it moves there.
+        FifteenthTidyUp.assertMoved(EleventhTidyUp.reworded(playersFirst(EleventhTidyUp.reworded(before,
+                ConfigMigrations.TOGETHER_COMMENTS)), ConfigMigrations.EACH_IN_ITS_GROUP_COMMENTS), result.text());
         assertEquals(tableOfContents(text), tableOfContents(result.text()));
         assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
                 .changed());
@@ -2385,10 +2392,11 @@ class BundledFilesTest {
 
         ConfigUpdater.Result result = afterThirteenthTidyUp();
 
-        // No key changed its name or its value: nothing added, taken out or renamed.
+        // No key changed its name or its value: nothing added or taken out, and only the key of the mobs moved,
+        // which the fifteenth tidying up takes from camera-mode to appearance.
         assertEquals(List.of(), result.added());
         assertEquals(List.of(), result.removed());
-        assertEquals(Map.of(), result.renamed());
+        assertEquals(FifteenthTidyUp.RENAMED, result.renamed());
         assertEquals(Map.of(), result.values());
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -2400,9 +2408,13 @@ class BundledFilesTest {
         }
         // The file as it was, its sections in its own order - no update sorts a file anew -, but for the lines of
         // the table of contents: they say the new places, and the players stand ahead of the admins, as in the jar -
-        // and the protection, which the thirteenth tidying up left, has the teleports of the fourteenth.
-        assertEquals(playersFirst(EleventhTidyUp.reworded(EleventhTidyUp.reworded(before,
-                ConfigMigrations.VIEW_TOGETHER_COMMENTS), ConfigMigrations.JUMPS_AND_TELEPORTS_COMMENTS)),
+        // and the protection, which the thirteenth tidying up left, has the teleports of the fourteenth, and the
+        // look, the limits and the overview, which both left, say what the fifteenth moved, with the key of the
+        // mobs in appearance.
+        // The two groups trade places first, as the thirteenth tidying up has them in the words the jar had then.
+        FifteenthTidyUp.assertMoved(EleventhTidyUp.reworded(EleventhTidyUp.reworded(
+                EleventhTidyUp.reworded(playersFirst(before), ConfigMigrations.VIEW_TOGETHER_COMMENTS),
+                ConfigMigrations.JUMPS_AND_TELEPORTS_COMMENTS), ConfigMigrations.EACH_IN_ITS_GROUP_COMMENTS),
                 result.text());
         assertEquals(tableOfContents(text), tableOfContents(result.text()));
         List<String> sections = new ArrayList<>(actual.getKeys(false));
@@ -2423,13 +2435,14 @@ class BundledFilesTest {
         assertEquals(before, old.subList(old.indexOf(before.getFirst()), old.indexOf(before.getFirst()) + 2));
         List<String> players = ConfigMigrations.PLAYERS_FIRST;
         assertEquals(players, now.subList(now.indexOf(players.getFirst()), now.indexOf(players.getFirst()) + 2));
-        assertEquals(List.of(before.getFirst(), ConfigMigrations.VIEW_TOGETHER_COMMENTS.get(before.get(1))),
-                ConfigMigrations.PLAYERS_FIRST_BEFORE.get(1));
+        // The second pair is the first in the words of now, those of the fifteenth tidying up for the admins.
+        assertEquals(List.of(ConfigMigrations.EACH_IN_ITS_GROUP_COMMENTS.get(before.getFirst()),
+                ConfigMigrations.VIEW_TOGETHER_COMMENTS.get(before.get(1))), ConfigMigrations.PLAYERS_FIRST_BEFORE.get(1));
     }
 
     @Test
     void groupOfTheAdminsThatTheOwnerChangedStaysAheadOfThePlayers() {
-        String admins = ConfigMigrations.PLAYERS_FIRST.get(1);
+        String admins = ConfigMigrations.PLAYERS_FIRST_BEFORE.getFirst().getFirst();
         String own = admins + " - und /cam stop";
 
         List<String> actual = lines(afterThirteenthTidyUp(admins + "\n", own + "\n").text());
@@ -2439,6 +2452,7 @@ class BundledFilesTest {
         assertTrue(at >= 0, "the line of the owner went");
         assertEquals(ConfigMigrations.PLAYERS_FIRST.getFirst(), actual.get(at + 1));
         assertFalse(actual.contains(admins));
+        assertFalse(actual.contains(ConfigMigrations.PLAYERS_FIRST.get(1)));
     }
 
     @Test
@@ -2494,10 +2508,11 @@ class BundledFilesTest {
 
         ConfigUpdater.Result result = afterFourteenthTidyUp();
 
-        // No key changed its name or its value: nothing added, taken out or renamed.
+        // No key changed its name or its value: nothing added or taken out, and only the key of the mobs moved,
+        // which the fifteenth tidying up takes from camera-mode to appearance.
         assertEquals(List.of(), result.added());
         assertEquals(List.of(), result.removed());
-        assertEquals(Map.of(), result.renamed());
+        assertEquals(FifteenthTidyUp.RENAMED, result.renamed());
         assertEquals(Map.of(), result.values());
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -2508,8 +2523,11 @@ class BundledFilesTest {
             }
         }
         // The file as it was, its sections and keys in its own order - no update sorts a file anew -, but for the
-        // lines of the table of contents: they say the new places, as the jar has them.
-        assertEquals(EleventhTidyUp.reworded(before, ConfigMigrations.JUMPS_AND_TELEPORTS_COMMENTS), result.text());
+        // lines of the table of contents: they say the new places, as the jar has them - and for the fifteenth
+        // tidying up, which moves the key of the mobs and says so in the comments.
+        FifteenthTidyUp.assertMoved(EleventhTidyUp.reworded(EleventhTidyUp.reworded(before,
+                ConfigMigrations.JUMPS_AND_TELEPORTS_COMMENTS), ConfigMigrations.EACH_IN_ITS_GROUP_COMMENTS),
+                result.text());
         assertEquals(tableOfContents(text), tableOfContents(result.text()));
         List<String> sections = new ArrayList<>(actual.getKeys(false));
         assertTrue(sections.indexOf("teleports") < sections.indexOf("flight-speed"), "the file was sorted anew");
@@ -2557,6 +2575,174 @@ class BundledFilesTest {
         List<String> follow = new ArrayList<>(jar.getConfigurationSection("follow").getKeys(false));
         assertEquals(List.of("leader-view", "fine-hold", "leader-look", "lead-without-cam"),
                 follow.subList(follow.indexOf("leader-view"), follow.indexOf("leader-view") + 4));
+    }
+
+    /**
+     * The config file as the jar had it before the fifteenth tidying up,
+     * which put each in its group: the fire next to the photo mode, whether
+     * mobs look at a camera player into {@code appearance}, AFK ahead of the
+     * statistics, the slowest and the fastest speed ahead of the one at the
+     * start, and in {@code follow} the inviting ahead of the following. The
+     * menu and the sounds are those of the jar here.
+     */
+    private static final String BEFORE_FIFTEENTH_TIDY_UP = "config-before-fifteenth-tidy-up.yml";
+
+    /** The config file from before the fifteenth tidying up, with a line in place of another, and its parts, as one. */
+    private static String beforeFifteenthTidyUp(String... replacements) {
+        String main = BuiltIn.text(BEFORE_FIFTEENTH_TIDY_UP);
+        for (int i = 0; i < replacements.length; i += 2) {
+            assertEquals(1, main.split(java.util.regex.Pattern.quote(replacements[i]), -1).length - 1,
+                    "the test does not find its line once: " + replacements[i]);
+            main = main.replace(replacements[i], replacements[i + 1]);
+        }
+        Map<String, String> files = BuiltIn.configFiles();
+        files.put(BuiltIn.CONFIG, main);
+        return ConfigParts.builtInWhole(files);
+    }
+
+    /** The same after the update, which leaves nothing to do for the next one. */
+    private static ConfigUpdater.Result afterFifteenthTidyUp(String... replacements) {
+        String text = BuiltIn.config();
+        ConfigUpdater.Result result = ConfigUpdater.update(beforeFifteenthTidyUp(replacements), text,
+                CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
+        assertNull(result.failure());
+        assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
+                .changed());
+        return result;
+    }
+
+    /** The line of the key of the mobs in camera-mode, where the file from before has it. */
+    private static final String OLD_MOBS_LOOK_LINE = "  mobs-look-at-player: false\n\n# Funksignal";
+
+    @Test
+    void fileFromBeforeTheFifteenthTidyUpSaysWhatTheNewOneSays() {
+        String text = BuiltIn.config();
+        String before = beforeFifteenthTidyUp();
+
+        ConfigUpdater.Result result = afterFifteenthTidyUp();
+
+        // Only the key of the mobs moved, with its value: nothing added or taken out, and no value renamed.
+        assertEquals(List.of(), result.added());
+        assertEquals(List.of(), result.removed());
+        assertEquals(FifteenthTidyUp.RENAMED, result.renamed());
+        assertEquals(Map.of(), result.values());
+        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+        assertEquals(expected.getKeys(true), actual.getKeys(true));
+        for (String path : expected.getKeys(true)) {
+            if (!expected.isConfigurationSection(path)) {
+                assertEquals(expected.get(path), actual.get(path), path);
+            }
+        }
+        // The file as it was, its sections and keys in its own order - no update sorts a file anew -, but for the
+        // key of the mobs, which stands at the end of appearance as the jar has it, and the lines of the table of
+        // contents and the comment of appearance: they say the new places, as the jar has them.
+        FifteenthTidyUp.assertMoved(EleventhTidyUp.reworded(before, ConfigMigrations.EACH_IN_ITS_GROUP_COMMENTS),
+                result.text());
+        assertEquals(tableOfContents(text), tableOfContents(result.text()));
+        List<String> sections = new ArrayList<>(actual.getKeys(false));
+        assertTrue(sections.indexOf("fireguard") > sections.indexOf("camera-head"), "the file was sorted anew");
+        assertTrue(sections.indexOf("afk") < sections.indexOf("cam-area"), "the file was sorted anew");
+        assertEquals("start", actual.getConfigurationSection("flight-speed").getKeys(false).iterator().next(),
+                "the file was sorted anew");
+        List<String> follow = new ArrayList<>(actual.getConfigurationSection("follow").getKeys(false));
+        assertTrue(follow.indexOf("start-distance") < follow.indexOf("max-followers"), "the file was sorted anew");
+    }
+
+    @Test
+    void linesOfTheTableOfContentsOfTheFifteenthTidyUpReadAsTheJarHadThemAndHasThemNow() {
+        List<String> old = lines(BuiltIn.text(BEFORE_FIFTEENTH_TIDY_UP));
+        List<String> now = lines(BuiltIn.text(BuiltIn.CONFIG));
+        for (Map.Entry<String, String> comment : ConfigMigrations.EACH_IN_ITS_GROUP_COMMENTS.entrySet()) {
+            assertTrue(old.contains(comment.getKey()), comment.getKey());
+            assertTrue(now.contains(comment.getValue()), comment.getValue());
+            assertFalse(now.contains(comment.getKey()), comment.getKey());
+        }
+        // The players still stand ahead of the admins, in the words of now.
+        List<String> players = ConfigMigrations.PLAYERS_FIRST;
+        assertEquals(players, now.subList(now.indexOf(players.getFirst()), now.indexOf(players.getFirst()) + 2));
+    }
+
+    @Test
+    void lineOfTheTableOfContentsOfTheFifteenthTidyUpThatTheOwnerChangedStays() {
+        String limits = "#   Limits .............. flight-limit, time-limit, battery, end-warning, afk";
+        String own = limits + " - und cooldown";
+
+        List<String> actual = lines(afterFifteenthTidyUp(limits + "\n", own + "\n").text());
+
+        assertTrue(actual.contains(own), "the line of the owner went");
+        assertFalse(actual.contains(ConfigMigrations.EACH_IN_ITS_GROUP_COMMENTS.get(limits)));
+        // The other lines say the new places all the same.
+        assertTrue(actual.contains(ConfigMigrations.PLAYERS_FIRST.get(1)));
+    }
+
+    @Test
+    void valueOfTheMobsOfTheOwnerMovesAlongIntoAppearance() {
+        ConfigUpdater.Result result = afterFifteenthTidyUp(OLD_MOBS_LOOK_LINE,
+                OLD_MOBS_LOOK_LINE.replace("false", "true"));
+
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+        assertTrue(actual.getBoolean(CameraModeSettings.MOBS_LOOK, false));
+        assertFalse(actual.contains(CameraModeSettings.OLD_MOBS_LOOK));
+        assertEquals(FifteenthTidyUp.RENAMED, result.renamed());
+        // The rest of camera-mode stays where it was.
+        assertEquals("adventure", actual.getString("camera-mode.gamemode"));
+    }
+
+    @Test
+    void keyOfTheMobsAlreadyInAppearanceLeavesTheOldOneOnlyToGo() {
+        String text = BuiltIn.config();
+        String own = text.replace("  max-distance-mode: fixed\n",
+                "  max-distance-mode: fixed\n  mobs-look-at-player: true\n");
+        assertFalse(own.equals(text), "the test no longer finds its line");
+
+        ConfigUpdater.Result result = ConfigUpdater.update(own, text, CamSettings.UNLISTED_KEYS,
+                ConfigMigrations.CONFIG);
+
+        // The one in appearance is the newer: it stays as it is, and the old one only goes.
+        assertNull(result.failure());
+        assertEquals(List.of(CameraModeSettings.OLD_MOBS_LOOK), result.removed());
+        assertEquals(text, result.text());
+    }
+
+    @Test
+    void fileTheUpdateCouldNotChangeHasNoUnknownKeyWhereCameraModeHadTheMobs() {
+        YamlConfiguration file = BuiltIn.yaml(beforeFifteenthTidyUp());
+        file.setDefaults(BuiltIn.yaml(BuiltIn.config()));
+        ConfigReader reader = new ConfigReader(file);
+
+        reader.warnUnknownKeys(CamSettings.UNLISTED_KEYS);
+
+        assertEquals(List.of(), describe(reader.getWarnings()));
+        // And it is read there, as it was written.
+        assertEquals(CameraModeSettings.OLD_MOBS_LOOK,
+                reader.renamed(CameraModeSettings.MOBS_LOOK, CameraModeSettings.OLD_MOBS_LOOK));
+    }
+
+    @Test
+    void eachStandsInItsGroupInTheJar() {
+        YamlConfiguration jar = BuiltIn.yaml(BuiltIn.text(BuiltIn.CONFIG));
+        List<String> sections = new ArrayList<>(jar.getKeys(false));
+        // The fire with what a camera player sees for himself, ahead of the action bar.
+        assertEquals(List.of("photo-mode", "fireguard", "action-bar", "appearance"),
+                sections.subList(sections.indexOf("photo-mode"), sections.indexOf("photo-mode") + 4));
+        // The look ends with the mobs, after the name.
+        List<String> appearance = new ArrayList<>(jar.getConfigurationSection("appearance").getKeys(false));
+        assertEquals(List.of("name", "mobs-look-at-player"), appearance.subList(appearance.size() - 2,
+                appearance.size()));
+        assertFalse(jar.getConfigurationSection("camera-mode").contains("mobs-look-at-player"));
+        // The limits are those of flight-limit, and AFK stands ahead of the statistics.
+        assertEquals(List.of("flight-limit", "time-limit", "battery", "end-warning", "cam-area"),
+                sections.subList(sections.indexOf("flight-limit"), sections.indexOf("flight-limit") + 5));
+        assertEquals(List.of("cam-list", "afk", "statistics"),
+                sections.subList(sections.indexOf("cam-list"), sections.indexOf("cam-list") + 3));
+        // The slowest and the fastest speed ahead of the one at the start.
+        assertEquals(List.of("min", "max", "start", "remember", "mouse-wheel", "step"),
+                new ArrayList<>(jar.getConfigurationSection("flight-speed").getKeys(false)));
+        // Inviting ahead of following.
+        List<String> follow = new ArrayList<>(jar.getConfigurationSection("follow").getKeys(false));
+        assertEquals(List.of("enabled", "radius", "max-followers", "invitation-seconds", "invite-cooldown-seconds",
+                "start-distance", "out-of-reach-seconds", "leader-view"), follow.subList(0, 8));
     }
 
     /**

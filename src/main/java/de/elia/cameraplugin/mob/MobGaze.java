@@ -34,7 +34,7 @@ import java.util.logging.Level;
 
 /**
  * Keeps mobs from looking at a camera player, after
- * {@code camera-mode.mobs-look-at-player}.
+ * {@code appearance.mobs-look-at-player}.
  *
  * <p>Looking is a goal of its own in a mob, apart from whom it goes for: a cow
  * turns its head to the nearest player it notices, a wandering trader to

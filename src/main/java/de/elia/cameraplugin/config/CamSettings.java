@@ -257,6 +257,9 @@ public final class CamSettings {
         }
         keys.addAll(List.of(CameraModeSettings.APPEARANCE + ".name." + NameStyle.OLD_COLOR,
                 CamSafetySettings.OLD_START_WITH_EFFECTS));
+        // The fifteenth tidying up: whether mobs look at a camera player, read where camera-mode had it in a
+        // file the update could not change.
+        keys.add(CameraModeSettings.OLD_MOBS_LOOK);
         return Set.copyOf(keys);
     }
 
