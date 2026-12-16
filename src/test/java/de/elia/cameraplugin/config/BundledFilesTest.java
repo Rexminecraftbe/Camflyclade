@@ -1985,44 +1985,50 @@ class BundledFilesTest {
         assertEquals(List.of(), result.removed());
         assertEquals(Map.of(), result.renamed());
         assertEquals(COLOURS, result.values());
-        // The file of the jar, comments and all: the colour of the outline comes with its comment, the colours
-        // of the bossbars and the particle of the outline for Bedrock with the comments of now. Only web-map
-        // keeps the comments it had - the updater changes none - and gets cam-players with its own, and so does
-        // the name over the camera, which says white where it has the colour of the outline now.
+        // The older file as it was, comments and all - the updater changes none. Only the keys it writes anew
+        // come as the jar has them, with the comments of now: the colour of the outline and cam-players, which
+        // it adds, and the colours of the bossbars and the particle of the outline for Bedrock, whose values it
+        // renames in place.
         String older = BuiltIn.text(BEFORE_OUTLINE_COLOR);
-        assertEquals(withCamNameCommentOf(older, withWebMapCommentsOf(older, text)), result.text());
+        String expected = older;
+        for (String renamed : COLOURS.keySet()) {
+            expected = withBlock(expected, renamed, blockOf(text, renamed));
+        }
+        List<String> outlineColor = new ArrayList<>(List.of(""));
+        outlineColor.addAll(blockOf(text, OUTLINE_COLOR));
+        expected = withLinesAfter(expected, "camera-mode.glowing-outline", outlineColor);
+        expected = withLinesAfter(expected, "web-map.link", blockOf(text, CAM_PLAYERS));
+        assertEquals(expected, result.text());
     }
 
-    /**
-     * The file of the jar with the comment over {@code camera-mode.name} as
-     * an older file has it: from before the name took the colour of the
-     * outline, when it was white without a colour code.
-     */
-    private static String withCamNameCommentOf(String older, String now) {
-        String start = "  # Aussehen des Namens. Der Text steht in der Sprachdatei unter messages.player.name-format";
-        String name = "  name:\n    # Durch Wände sichtbar (false = nur bei freier Sicht, der Name verrät nicht, wo der Spieler";
-        int olderStart = older.indexOf(start);
-        int nowStart = now.indexOf(start);
-        assertTrue(olderStart >= 0 && nowStart >= 0, "the comment over camera-mode.name");
-        int olderEnd = older.indexOf(name, olderStart);
-        int nowEnd = now.indexOf(name, nowStart);
-        assertTrue(olderEnd >= 0 && nowEnd >= 0, "camera-mode.name");
-        return now.substring(0, nowStart) + older.substring(olderStart, olderEnd) + now.substring(nowEnd);
+    /** The lines of a key in a text: the comment above it, its own line and everything below it. */
+    private static List<String> blockOf(String text, String path) {
+        List<String> lines = lines(text);
+        YamlOutline outline = YamlOutline.of(lines);
+        YamlOutline.Node node = outline.node(path);
+        assertTrue(node != null, "not in the file: " + path);
+        return new ArrayList<>(lines.subList(outline.commentStart(node), node.end + 1));
     }
 
-    /**
-     * The file of the jar with the section {@code web-map} up to its
-     * {@code link} as an older file has it: the comments of before
-     * {@link #CAM_PLAYERS}, which spoke of the spots alone.
-     */
-    private static String withWebMapCommentsOf(String older, String now) {
-        String link = "  link: \"\"\n";
-        int olderStart = older.indexOf("# Die öffentlichen Punkte auf der Web-Karte");
-        int nowStart = now.indexOf("# Der Cam-Modus auf der Web-Karte");
-        assertTrue(olderStart >= 0 && nowStart >= 0, "the head of web-map");
-        int olderEnd = older.indexOf(link, olderStart) + link.length();
-        int nowEnd = now.indexOf(link, nowStart) + link.length();
-        return now.substring(0, nowStart) + older.substring(olderStart, olderEnd) + now.substring(nowEnd);
+    /** A text with these lines in place of the lines of a key, see {@link #blockOf}. */
+    private static String withBlock(String text, String path, List<String> block) {
+        List<String> lines = lines(text);
+        YamlOutline outline = YamlOutline.of(lines);
+        YamlOutline.Node node = outline.node(path);
+        assertTrue(node != null, "not in the file: " + path);
+        List<String> changed = new ArrayList<>(lines.subList(0, outline.commentStart(node)));
+        changed.addAll(block);
+        changed.addAll(lines.subList(node.end + 1, lines.size()));
+        return String.join("\n", changed);
+    }
+
+    /** A text with these lines right after the last line of a key. */
+    private static String withLinesAfter(String text, String path, List<String> added) {
+        List<String> lines = lines(text);
+        YamlOutline.Node node = YamlOutline.of(lines).node(path);
+        assertTrue(node != null, "not in the file: " + path);
+        lines.addAll(node.end + 1, added);
+        return String.join("\n", lines);
     }
 
     @Test
