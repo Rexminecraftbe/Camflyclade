@@ -117,7 +117,8 @@ final class ConfigMigrations {
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::oneAfkTime),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::ownPicture),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::colours),
-            new ConfigUpdater.Migration(ConfigParts.IN_PARTS, ConfigMigrations::inParts));
+            new ConfigUpdater.Migration(ConfigParts.IN_PARTS, ConfigMigrations::inParts),
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::inOrder));
     }
 
     /**
@@ -131,6 +132,55 @@ final class ConfigMigrations {
         file.addComment(ConfigParts.TABLE_OF_CONTENTS);
         for (Map.Entry<String, String> comment : IN_PARTS_COMMENTS.entrySet()) {
             file.rewordComment(comment.getKey(), comment.getValue());
+        }
+    }
+
+    /**
+     * The eleventh tidying up: everything where one looks for it. What the
+     * others see of a camera player - who does, his invisibility, his outline
+     * and his name - leaves {@code camera-mode} for a section of its own,
+     * {@code appearance}, next to his particles, the camera head and the
+     * fire; and the effects he may start with go to {@code cam-safety}, with
+     * the rest of what keeps somebody from fleeing into camera mode. Run
+     * last, as the newest names come last: one of before that a change ahead
+     * of this one moved there already gives way to the one the file had in
+     * {@code camera-mode}, see {@link #moveToAppearance}.
+     *
+     * <p>The sections of the jar stand in the order of the table of contents
+     * since. An update does not sort a file of the owner anew, it only puts
+     * what the file lacks next to its neighbours; the lines of the table of
+     * contents and of the comments that named the old places say it anew,
+     * where the file still has them as the jar had them.</p>
+     */
+    private static void inOrder(ConfigUpdater file) {
+        for (String key : CameraModeSettings.APPEARANCE_KEYS) {
+            file.move(CameraModeSettings.OLD_APPEARANCE + "." + key, CameraModeSettings.APPEARANCE + "." + key);
+        }
+        // The colour of the name of before goes along where it is not the
+        // default and stays, see fewerSwitches.
+        file.moveOutside(CameraModeSettings.OLD_APPEARANCE + ".name." + NameStyle.OLD_COLOR,
+                CameraModeSettings.APPEARANCE + ".name." + NameStyle.OLD_COLOR);
+        // Numbers became words in the first tidying up: here, where the key
+        // stands now, so that its comment is the one of its new place.
+        file.renameValue(CameraModeSettings.APPEARANCE + ".name-mode", value -> NameMode.oldValues().get(value));
+        file.move(CamSafetySettings.OLD_START_WITH_EFFECTS, CamSafetySettings.START_WITH_EFFECTS);
+        for (Map.Entry<String, String> comment : IN_ORDER_COMMENTS.entrySet()) {
+            file.rewordComment(comment.getKey(), comment.getValue());
+        }
+    }
+
+    /**
+     * Moves a key of what the others see of a camera player from a name it
+     * had in {@code camera-mode} early on to its place in {@code appearance} -
+     * unless the file has it under the name it had in {@code camera-mode}
+     * until the eleventh tidying up as well. That one is the newer, which
+     * {@link #inOrder} moves; the old one only goes, as it went until then.
+     */
+    private static void moveToAppearance(ConfigUpdater file, String old, String key) {
+        if (file.has(CameraModeSettings.OLD_APPEARANCE + "." + key)) {
+            file.remove(old);
+        } else {
+            file.move(old, CameraModeSettings.APPEARANCE + "." + key);
         }
     }
 
@@ -157,10 +207,12 @@ final class ConfigMigrations {
         for (String gone : REMOVED) {
             file.remove(gone);
         }
-        // Keys with underscores got hyphens like all the others.
-        file.move("camera-mode.player_visibility_mode", "camera-mode.player-visibility");
+        // Keys with underscores got hyphens like all the others - and those of
+        // what the others see of him went into appearance in the eleventh
+        // tidying up, see inOrder.
+        moveToAppearance(file, "camera-mode.player_visibility_mode", "player-visibility");
         // Its name with hyphens went in the third tidying up as well, see noTraps.
-        file.move("camera-mode.allow_invisibility_potion", "camera-mode.invisible");
+        moveToAppearance(file, "camera-mode.allow_invisibility_potion", "invisible");
         file.move("camera-mode.allow_lava_flight", "camera-mode.allow-lava-flight");
         file.move("camera-mode.allow_water_flight", "camera-mode.allow-water-flight");
         file.move("camera-mode.allow_powder_snow_flight", "camera-mode.allow-powder-snow-flight");
@@ -168,8 +220,8 @@ final class ConfigMigrations {
         // three - fixed in the code since the seventh tidying up, see slimmer.
         file.remove("cam-area.warning-cooldown");
         file.remove("portals.warning-cooldown");
-        // Numbers became words.
-        file.renameValue("camera-mode.name-mode", value -> NameMode.oldValues().get(value));
+        // Numbers became words - those of name-mode where it stands since the
+        // eleventh tidying up, see inOrder.
         file.renameValue("body.movement-sensitivity", value -> MovementSensitivity.oldValues().get(value));
         file.renameValue("cam-area.level", value -> AreaRuleLevel.oldValues().get(value));
         // action-bar.display: false of before is start-only, see leanerValues:
@@ -245,7 +297,7 @@ final class ConfigMigrations {
         for (String gone : NO_TRAPS) {
             file.remove(gone);
         }
-        file.move(CameraModeSettings.OLD_INVISIBLE, "camera-mode.invisible");
+        moveToAppearance(file, CameraModeSettings.OLD_INVISIBLE, "invisible");
         // No border at all was border-mode: false, or a wall built nowhere
         // around the player, border-radius: 0. The same is said by
         // max-distance-mode: false - nothing holds the camera at the distance -
@@ -899,6 +951,21 @@ final class ConfigMigrations {
                     "\"&7Hides what is in the way\\n&7of a picture, for you alone.\""));
 
     /**
+     * The lines of the comment of {@code player.name-format} in the language
+     * file that named the keys of {@code appearance} under {@code camera-mode},
+     * as they came until the eleventh tidying up and as they read since.
+     */
+    static final Map<String, String> IN_ORDER_LANGUAGE_COMMENTS = Map.of(
+            "# The name over the camera player (camera-mode.name-visible), \\n starting a new line. Its colour is "
+                    + "the colour code",
+            "# The name over the camera player (appearance.name-visible), \\n starting a new line. Its colour is "
+                    + "the colour code",
+            "# at its start; without one it has the colour of the outline (camera-mode.outline-color), white without "
+                    + "an outline.",
+            "# at its start; without one it has the colour of the outline (appearance.outline-color), white without "
+                    + "an outline.");
+
+    /**
      * The changes of {@code lang/en.yml}: the texts of the ways of the spot
      * menu that went with {@code viewpoints.create-page} and
      * {@code viewpoints.options.enabled} - the note of
@@ -910,7 +977,8 @@ final class ConfigMigrations {
      * seventh - and the texts that said what a player picks is kept until he
      * leaves, which {@code storage: memory} keeps until a restart since the
      * eighth, and those of photo mode that named everything it hides, which
-     * each player picks since the tenth.
+     * each player picks since the tenth - and the comment that named two keys
+     * of {@code appearance} where they stood until the eleventh.
      */
     static final List<ConfigUpdater.Migration> LANGUAGE = List.of(
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, file -> {
@@ -949,6 +1017,12 @@ final class ConfigMigrations {
                 for (Map.Entry<String, List<String>> text : OWN_PICTURE_TEXTS.entrySet()) {
                     file.renameValue("messages." + text.getKey(),
                             value -> value.equals(text.getValue().get(0)) ? text.getValue().get(1) : null);
+                }
+                // Since the eleventh what the others see of a camera player has
+                // a section of its own in config.yml: the comment that names two
+                // of its keys says where, as long as it reads as it came.
+                for (Map.Entry<String, String> comment : IN_ORDER_LANGUAGE_COMMENTS.entrySet()) {
+                    file.rewordComment(comment.getKey(), comment.getValue());
                 }
             }));
 
@@ -1008,6 +1082,31 @@ final class ConfigMigrations {
                     + "die lange Zahl am Ende oder der Base64-\"Value\" von Seiten wie minecraft-heads.com",
             "# Jeder Knopf tut dasselbe wie sein Befehl; was in dieser Datei aus ist, fehlt im Menü.",
             "# Jeder Knopf tut dasselbe wie sein Befehl; was in der config.yml aus ist, fehlt im Menü.");
+
+    /**
+     * The lines of comments that named the places of before the eleventh
+     * tidying up, see {@link #inOrder}, as the jar had them until then - and
+     * as they read since: the groups of the table of contents that changed,
+     * the comment of {@code cam-safety}, which says more than the fight now,
+     * and the one that named the colour of the outline.
+     */
+    static final Map<String, String> IN_ORDER_COMMENTS = Map.of(
+            "#   Aussehen ............ camera-particles, camera-head, fireguard",
+            "#   Aussehen ............ appearance, camera-particles, camera-head, fireguard",
+            "#   Starten & Beenden ... cam-safety, start-delay, start-cost, exit-key, exit-click-guard",
+            "#   Starten & Beenden ... cam-safety, cooldown, start-delay, start-cost, exit-key, exit-click-guard",
+            "#   Limits .............. flight-limit, time-limit, battery, end-warning, afk, cooldown",
+            "#   Limits .............. flight-limit, time-limit, battery, end-warning, afk",
+            "#   Funktionen .......... cam-list, statistics, cam-log, viewpoints, follow, cam-trail",
+            "#   Überblick ........... cam-list, statistics, cam-log, cam-trail",
+            "#   Befehle ............. back-command, resume-command, photo-mode, cam-time, cam-weather",
+            "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command, photo-mode, cam-time, "
+                    + "cam-weather",
+            "# Kein Cam-Modus direkt nach einem Kampf - damit niemand in den Cam-Modus flüchtet.",
+            "# Damit niemand in den Cam-Modus flüchtet: kein Start direkt nach einem Kampf, mit anderen Spielern in "
+                    + "der Nähe oder mit schädlichen Effekten.",
+            "#   outline     = Staub in der Farbe des Umrisses (camera-mode.outline-color)",
+            "#   outline     = Staub in der Farbe des Umrisses (appearance.outline-color)");
 
     /** What is no setting any more. */
     private static final List<String> REMOVED = List.of(

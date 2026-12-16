@@ -93,15 +93,15 @@ class NoEffectNotesTest {
 
     @Test
     void notInvisibleWhileNobodySeesTheCameraHasNoEffect() {
-        assertEquals(List.of("config-no-effect camera-mode.invisible: false | camera-mode.player-visibility: false"),
-                notes("camera-mode.player-visibility", false, "camera-mode.invisible", false));
+        assertEquals(List.of("config-no-effect appearance.invisible: false | appearance.player-visibility: false"),
+                notes("appearance.player-visibility", false, "appearance.invisible", false));
     }
 
     @Test
     void colourOfTheOutlineWithoutAnOutlineHasNoEffect() {
-        assertEquals(List.of("config-no-effect camera-mode.outline-color: red | camera-mode.glowing-outline: false"),
-                notes("camera-mode.glowing-outline", false, "camera-mode.outline-color", "red"));
-        assertEquals(List.of(), notes("camera-mode.glowing-outline", "sight", "camera-mode.outline-color", "red"));
+        assertEquals(List.of("config-no-effect appearance.outline-color: red | appearance.glowing-outline: false"),
+                notes("appearance.glowing-outline", false, "appearance.outline-color", "red"));
+        assertEquals(List.of(), notes("appearance.glowing-outline", "sight", "appearance.outline-color", "red"));
     }
 
     @Test

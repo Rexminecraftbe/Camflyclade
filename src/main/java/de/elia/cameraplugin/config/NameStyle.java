@@ -5,7 +5,7 @@ import org.bukkit.ChatColor;
 /**
  * How a name the plugin puts up looks: the switches that stand under
  * {@code body.name} for the name over the body and under
- * {@code camera-mode.name} for the name over the camera player.
+ * {@code appearance.name} for the name over the camera player.
  *
  * <p>Its colour is not among them: that is a colour code at the start of the
  * text in the language file, like the colour of every other text. Without

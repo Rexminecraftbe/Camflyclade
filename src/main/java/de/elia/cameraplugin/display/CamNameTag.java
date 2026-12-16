@@ -34,8 +34,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The name over the camera player, {@code camera-mode.name-visible},
- * {@code camera-mode.name-mode} and {@code camera-mode.name}.
+ * The name over the camera player, {@code appearance.name-visible},
+ * {@code appearance.name-mode} and {@code appearance.name}.
  *
  * <p>It takes the place of his own name tag, which the team
  * {@code cam_no_push} switches off, see

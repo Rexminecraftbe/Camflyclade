@@ -4,7 +4,7 @@ package de.elia.cameraplugin.display;
  * How the name over the camera player keeps to him, see {@link CamNameTag}.
  *
  * <p>The word in brackets is the value used for
- * {@code camera-mode.name-mode} in the config file. Before, they were
+ * {@code appearance.name-mode} in the config file. Before, they were
  * numbers, 1 and 2, which an older file may still have.</p>
  */
 public enum NameMode {

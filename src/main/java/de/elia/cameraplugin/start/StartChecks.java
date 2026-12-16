@@ -259,7 +259,7 @@ public final class StartChecks implements Listener {
 
     /**
      * Checks whether the player may start camera mode with the effects he is
-     * carrying, as {@code camera-mode.start-with-effects} has it.
+     * carrying, as {@code cam-safety.start-with-effects} has it.
      *
      * <p>There is something to keep him from here: camera mode takes his
      * effects off him and gives them back when he leaves, so a poisoned player
@@ -275,13 +275,13 @@ public final class StartChecks implements Listener {
      * @return whether he may start; if not, he has been told why
      */
     public boolean checkCamEffects(Player player) {
-        if (settings.cameraMode().startWithEffects() == EffectStart.ANY) {
+        if (settings.camSafety().startWithEffects() == EffectStart.ANY) {
             return true;
         }
         List<String> blocking = new ArrayList<>();
         for (PotionEffect effect : player.getActivePotionEffects()) {
             PotionEffectType type = effect.getType();
-            if (settings.cameraMode().startWithEffects() == EffectStart.POSITIVE
+            if (settings.camSafety().startWithEffects() == EffectStart.POSITIVE
                     && type.getCategory() != PotionEffectTypeCategory.HARMFUL) {
                 continue;
             }

@@ -432,8 +432,8 @@ class JavaDatei:
         """Die Zeilen der ganzen Anweisung um eine Zeile herum, und wo sie eine
         lokale Variable setzt, die Zeilen danach, die sie benutzen:
 
-            String effects = config.getChoice("camera-mode.start-with-effects", ...);
-            startWithEffects = switch (effects) { ...
+            String camMode = config.getChoice("camera-mode.gamemode", ...);
+            camGameMode = switch (camMode) { ...
 
         Was gelesen wird, steht in der ersten Zeile, wohin es geht, erst in
         der zweiten."""
@@ -1132,7 +1132,7 @@ def bereich_passt(bereich, klasse):
 
 
 def schluessel_passt(a, b):
-    """config:camera-mode.name passt zu config:camera-mode.name.through-walls und umgekehrt."""
+    """config:appearance.name passt zu config:appearance.name.through-walls und umgekehrt."""
     return a == b or a.startswith(b + ".") or b.startswith(a + ".")
 
 

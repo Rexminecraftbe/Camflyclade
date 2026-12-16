@@ -248,6 +248,15 @@ public final class CamSettings {
         // The ninth tidying up: the two times of before for AFK players, the end and the statistics,
         // still read in a file the update could not change.
         keys.addAll(List.of(AfkSettings.OLD_END_SECTION, AfkSettings.OLD_STATISTICS_SECONDS));
+        // The eleventh tidying up: what the others see of a camera player and the effects he may start with,
+        // read where camera-mode had them in a file the update could not change - and the colour of the name
+        // of before, which a move takes along where it is not the default.
+        for (String key : CameraModeSettings.APPEARANCE_KEYS) {
+            // Those of the name by their section, which takes in everything below it.
+            keys.add(CameraModeSettings.OLD_APPEARANCE + "." + key.split("\\.")[0]);
+        }
+        keys.addAll(List.of(CameraModeSettings.APPEARANCE + ".name." + NameStyle.OLD_COLOR,
+                CamSafetySettings.OLD_START_WITH_EFFECTS));
         return Set.copyOf(keys);
     }
 

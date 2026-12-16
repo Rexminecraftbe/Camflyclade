@@ -15,6 +15,7 @@ import de.elia.cameraplugin.resume.ResumeSettings;
 import de.elia.cameraplugin.session.CameraModeSettings;
 import de.elia.cameraplugin.sound.SoundSettings;
 import de.elia.cameraplugin.spot.SpotSettings;
+import de.elia.cameraplugin.start.CamSafetySettings;
 import de.elia.cameraplugin.stats.StatsSettings;
 import de.elia.cameraplugin.timelimit.TimeLimitSettings;
 import de.elia.cameraplugin.tour.FollowSettings;
@@ -58,10 +59,24 @@ class BundledFilesTest {
     private static final String HEAD_TEXTURE = "camera-head.texture";
 
     /**
-     * The colour of the outline, which came after the tenth tidying up: every
-     * file from before gets it, in front of the texture of the camera head.
+     * The colour of the outline, which came after the tenth tidying up. A
+     * file from before gets it with the section {@code appearance} since the
+     * eleventh, which the first key moved there brings whole: it is no longer
+     * among the keys added, see {@link #inOrderRenamed}.
      */
-    private static final String OUTLINE_COLOR = "camera-mode.outline-color";
+    private static final String OUTLINE_COLOR = CameraModeSettings.APPEARANCE + ".outline-color";
+
+    /** What the eleventh tidying up moves in a file as the jar had it until then, see {@link EleventhTidyUp#renamed}. */
+    private static Map<String, String> inOrderRenamed(String file) {
+        return EleventhTidyUp.renamed(BuiltIn.text(file));
+    }
+
+    /** These renames and those of the eleventh tidying up in this file, see {@link #inOrderRenamed}. */
+    private static Map<String, String> withInOrder(Map<String, String> renamed, String file) {
+        Map<String, String> all = new LinkedHashMap<>(renamed);
+        all.putAll(inOrderRenamed(file));
+        return all;
+    }
 
     /**
      * Where the web map shows a player in camera mode, which came after the
@@ -241,7 +256,7 @@ class BundledFilesTest {
         assertNull(result.failure());
         // The four switches of the items of the leader were all off, which the one that took their place is
         // anyway. Around them what the fifth tidying up writes anew.
-        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, SettingValues.STORAGE, OUTLINE_COLOR,
+        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, SettingValues.STORAGE,
                 HEAD_TEXTURE, "follow.mirror-hands", "follow.mirror-item-details", "follow.leader-look",
                 ResumeSettings.LOOK, CAM_PLAYERS), result.added());
         assertTrue(result.removed().containsAll(List.of("crash-protection", "action-bar.off-duration",
@@ -251,7 +266,8 @@ class BundledFilesTest {
         assertTrue(result.removed().containsAll(List.of(TimeLimitSettings.OLDER_COOLDOWN_SWITCH,
                 "time-limit.cooldown-seconds")), result.removed().toString());
         assertFalse(result.renamed().containsKey(TimeLimitSettings.OLDER_COOLDOWN_SWITCH));
-        assertEquals("camera-mode.player-visibility", result.renamed().get("camera-mode.player_visibility_mode"));
+        // Straight to where it stands since the eleventh tidying up.
+        assertEquals("appearance.player-visibility", result.renamed().get("camera-mode.player_visibility_mode"));
         assertEquals(List.of("2", "always"), result.values().get("cam-area.level"));
         // Every default of before is the default of now, under its new name.
         YamlConfiguration expected = BuiltIn.yaml(text);
@@ -304,9 +320,9 @@ class BundledFilesTest {
 
         assertNull(result.failure());
         YamlConfiguration actual = BuiltIn.yaml(result.text());
-        assertEquals("cam", actual.getString("camera-mode.player-visibility"));
+        assertEquals("cam", actual.getString("appearance.player-visibility"));
         assertFalse(actual.getBoolean("camera-mode.allow-lava-flight"));
-        assertEquals("ride", actual.getString("camera-mode.name-mode"));
+        assertEquals("ride", actual.getString("appearance.name-mode"));
         assertEquals("fixed", actual.getString("body.movement-sensitivity"));
         assertEquals("start-only", actual.getString("action-bar.display"));
         // The one wait at the borders went into the code in the seventh tidying up, whatever it was.
@@ -341,7 +357,7 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, OUTLINE_COLOR, HEAD_TEXTURE,
+        assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, HEAD_TEXTURE,
                 "follow.mirror-hands", "follow.mirror-item-details", "follow.leader-look", ResumeSettings.LOOK,
                 CAM_PLAYERS), result.added());
         assertTrue(result.removed().containsAll(List.of("exit-click-guard.seconds", "web-map.bluemap",
@@ -350,8 +366,8 @@ class BundledFilesTest {
                 "sounds.start.enabled", "sounds.follow-reach.enabled", "follow.mirror-count", "follow.mirror-name")),
                 result.removed().toString());
         assertEquals(valuesSinceFourth(), result.values());
-        // Renamed in the third, the fifth and the seventh tidying up, which run on it as well.
-        assertEquals(renamedSinceThird(), result.renamed());
+        // Renamed in the third, the fifth, the seventh and the eleventh tidying up, which run on it as well.
+        assertEquals(withInOrder(renamedSinceThird(), BEFORE_FEWER_SWITCHES), result.renamed());
         // Every default of before is the default of now.
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -457,7 +473,7 @@ class BundledFilesTest {
         removed.addAll(NINTH_TIDY_UP_REMOVED_PERCENT);
         removed.addAll(TENTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
-        assertEquals(renamedSinceThird(), result.renamed());
+        assertEquals(withInOrder(renamedSinceThird(), BEFORE_THIRD_TIDY_UP), result.renamed());
         // The border of the file out of the box is one that holds: nothing about it changes. What does are
         // the switches that were off, in the fourth, the sixth and the seventh tidying up that run on it as well.
         assertEquals(valuesSinceFourth(), result.values());
@@ -480,7 +496,7 @@ class BundledFilesTest {
         YamlConfiguration actual = afterThirdTidyUp(
                 "  allow-invisibility-potion: true", "  allow-invisibility-potion: false");
 
-        assertFalse(actual.getBoolean("camera-mode.invisible", true));
+        assertFalse(actual.getBoolean("appearance.invisible", true));
         assertFalse(actual.contains(CameraModeSettings.OLD_INVISIBLE));
     }
 
@@ -495,8 +511,8 @@ class BundledFilesTest {
                 ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals("camera-mode.invisible", result.renamed().get("camera-mode.allow_invisibility_potion"));
-        assertFalse(BuiltIn.yaml(result.text()).getBoolean("camera-mode.invisible", true));
+        assertEquals("appearance.invisible", result.renamed().get("camera-mode.allow_invisibility_potion"));
+        assertFalse(BuiltIn.yaml(result.text()).getBoolean("appearance.invisible", true));
     }
 
     @Test
@@ -663,7 +679,7 @@ class BundledFilesTest {
         removed.addAll(NINTH_TIDY_UP_REMOVED_PERCENT);
         removed.addAll(TENTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
-        assertEquals(renamedSinceFifth(), result.renamed());
+        assertEquals(withInOrder(renamedSinceFifth(), BEFORE_FOURTH_TIDY_UP), result.renamed());
         assertEquals(valuesSinceFourth(), result.values());
         // Every default of before is the default of now.
         YamlConfiguration expected = BuiltIn.yaml(text);
@@ -876,12 +892,11 @@ class BundledFilesTest {
      * one of the look of the leader under the name of the tenth tidying up.
      * The warning of the AFK end in seconds comes with the section of the
      * ninth tidying up, which is written whole, see
-     * {@link #NINTH_TIDY_UP_ADDED}; the colour of the outline and the
-     * texture of the camera head of the tenth stand between them, where the
-     * file has them.
+     * {@link #NINTH_TIDY_UP_ADDED}; the texture of the camera head of the
+     * tenth stands between them, where the file has it.
      */
     private static final List<String> FIFTH_TIDY_UP_ADDED = List.of("action-bar.on-seconds",
-            AfkSettings.SECTION, OUTLINE_COLOR, HEAD_TEXTURE, "follow.mirror-hands", "follow.leader-look",
+            AfkSettings.SECTION, HEAD_TEXTURE, "follow.mirror-hands", "follow.leader-look",
             ResumeSettings.LOOK, CAM_PLAYERS);
 
     /**
@@ -899,7 +914,7 @@ class BundledFilesTest {
     /** What the third, the fifth, the seventh and the tenth tidying up rename in a file from before all of them. */
     private static Map<String, String> renamedSinceThird() {
         Map<String, String> renamed = renamedSinceFifth();
-        renamed.put(CameraModeSettings.OLD_INVISIBLE, "camera-mode.invisible");
+        renamed.put(CameraModeSettings.OLD_INVISIBLE, "appearance.invisible");
         return renamed;
     }
 
@@ -919,7 +934,7 @@ class BundledFilesTest {
         removed.addAll(NINTH_TIDY_UP_REMOVED_PERCENT);
         removed.addAll(TENTH_TIDY_UP_REMOVED);
         assertEquals(removed, result.removed());
-        assertEquals(renamedSinceFifth(), result.renamed());
+        assertEquals(withInOrder(renamedSinceFifth(), BEFORE_FIFTH_TIDY_UP), result.renamed());
         // The sixth and the seventh tidying up run on it as well.
         assertEquals(valuesSinceSixth(), result.values());
         // Every default of before is the default of now: 60 ticks are 3 seconds, and 80 percent of 300
@@ -1177,7 +1192,7 @@ class BundledFilesTest {
         Map<String, String> renamed = new LinkedHashMap<>(SEVENTH_TIDY_UP_RENAMED);
         renamed.put(AfkSettings.OLD_WARNING, AfkSettings.WARNING);
         renamed.putAll(TENTH_TIDY_UP_RENAMED);
-        assertEquals(renamed, result.renamed());
+        assertEquals(withInOrder(renamed, BEFORE_SIXTH_TIDY_UP), result.renamed());
         assertEquals(valuesSinceSixth(), result.values());
         // Every default of before is the default of now, and the version is the new one.
         YamlConfiguration expected = BuiltIn.yaml(text);
@@ -1328,8 +1343,8 @@ class BundledFilesTest {
 
         assertFalse(actual.contains("stop-command"));
         assertEquals("water", actual.getString("camera-mode.border-block-water"));
-        assertTrue(actual.getBoolean("camera-mode.name.shadow"));
-        assertEquals(2.0, actual.getDouble("camera-mode.name.scale"));
+        assertTrue(actual.getBoolean("appearance.name.shadow"));
+        assertEquals(2.0, actual.getDouble("appearance.name.scale"));
     }
 
     @Test
@@ -1405,7 +1420,7 @@ class BundledFilesTest {
         Map<String, String> renamed = new LinkedHashMap<>(SEVENTH_TIDY_UP_RENAMED);
         renamed.put(AfkSettings.OLD_WARNING, AfkSettings.WARNING);
         renamed.putAll(TENTH_TIDY_UP_RENAMED);
-        assertEquals(renamed, result.renamed());
+        assertEquals(withInOrder(renamed, BEFORE_SEVENTH_TIDY_UP), result.renamed());
         assertEquals(COLOURS, result.values());
         // Every default of before is the default of now, and the version is the new one.
         YamlConfiguration expected = BuiltIn.yaml(text);
@@ -1630,7 +1645,7 @@ class BundledFilesTest {
         assertEquals(removed, result.removed());
         Map<String, String> renamed = new LinkedHashMap<>(NINTH_TIDY_UP_RENAMED);
         renamed.putAll(TENTH_TIDY_UP_RENAMED);
-        assertEquals(renamed, result.renamed());
+        assertEquals(withInOrder(renamed, BEFORE_EIGHTH_TIDY_UP), result.renamed());
         assertEquals(COLOURS, result.values());
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -1794,7 +1809,7 @@ class BundledFilesTest {
         assertEquals(removed, result.removed());
         Map<String, String> renamed = new LinkedHashMap<>(NINTH_TIDY_UP_RENAMED);
         renamed.putAll(TENTH_TIDY_UP_RENAMED);
-        assertEquals(renamed, result.renamed());
+        assertEquals(withInOrder(renamed, BEFORE_NINTH_TIDY_UP), result.renamed());
         assertEquals(COLOURS, result.values());
         YamlConfiguration expected = BuiltIn.yaml(text);
         YamlConfiguration actual = BuiltIn.yaml(result.text());
@@ -1867,10 +1882,13 @@ class BundledFilesTest {
     /** What the tenth tidying up writes in a file as the jar had it: the texture of the camera head. */
     private static final List<String> TENTH_TIDY_UP_ADDED = List.of(HEAD_TEXTURE);
 
-    /** What the tenth tidying up and the colour of the outline write in such a file, in the order of the file. */
+    /**
+     * What the tenth tidying up and the web map write in such a file, in the
+     * order of the file - the colour of the outline comes with the section
+     * appearance, see {@link #OUTLINE_COLOR}.
+     */
     private static List<String> sinceTenthAdded() {
-        List<String> added = new ArrayList<>(List.of(OUTLINE_COLOR));
-        added.addAll(TENTH_TIDY_UP_ADDED);
+        List<String> added = new ArrayList<>(TENTH_TIDY_UP_ADDED);
         added.add(CAM_PLAYERS);
         return added;
     }
@@ -1897,7 +1915,7 @@ class BundledFilesTest {
         assertNull(result.failure());
         assertEquals(sinceTenthAdded(), result.added());
         assertEquals(TENTH_TIDY_UP_REMOVED, result.removed());
-        assertEquals(TENTH_TIDY_UP_RENAMED, result.renamed());
+        assertEquals(withInOrder(TENTH_TIDY_UP_RENAMED, BEFORE_TENTH_TIDY_UP), result.renamed());
         assertEquals(COLOURS, result.values());
         // Every default of before is the default of now.
         YamlConfiguration expected = BuiltIn.yaml(text);
@@ -2015,26 +2033,253 @@ class BundledFilesTest {
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
 
         assertNull(result.failure());
-        assertEquals(List.of(OUTLINE_COLOR, CAM_PLAYERS), result.added());
+        // The colour of the outline comes with the section appearance, which the eleventh tidying up writes whole.
+        assertEquals(List.of(CAM_PLAYERS), result.added());
         assertEquals(List.of(), result.removed());
-        assertEquals(Map.of(), result.renamed());
+        assertEquals(inOrderRenamed(BEFORE_OUTLINE_COLOR), result.renamed());
+        assertEquals("aqua", BuiltIn.yaml(result.text()).getString(OUTLINE_COLOR));
         assertEquals(COLOURS, result.values());
         // The older file as it was, comments and all - the updater changes none. Only the keys it writes anew
-        // come as the jar has them, with the comments of now: the colour of the outline and cam-players, which
-        // it adds, and the colours of the bossbars and the particle of the outline for Bedrock, whose values it
-        // renames in place.
+        // come as the jar has them, with the comments of now: cam-players, which it adds, and the colours of the
+        // bossbars and the particle of the outline for Bedrock, whose values it renames in place.
         String older = BuiltIn.text(BEFORE_OUTLINE_COLOR);
         String expected = older;
         for (String renamed : COLOURS.keySet()) {
             expected = withBlock(expected, renamed, blockOf(text, renamed));
         }
-        List<String> outlineColor = new ArrayList<>(List.of(""));
-        outlineColor.addAll(blockOf(text, OUTLINE_COLOR));
-        expected = withLinesAfter(expected, "camera-mode.glowing-outline", outlineColor);
         expected = withLinesAfter(expected, "web-map.link", blockOf(text, CAM_PLAYERS));
         // And since the menu and the sounds have files of their own: the table of contents, once, and the version.
         expected = withTableOfContents(expected, text).replace("config-version: 3", "config-version: 4");
-        assertEquals(expected, result.text());
+        // And the eleventh tidying up: the comments that named the old places say it anew, and what it moves
+        // stands at its new place as the jar has it there - the values of before are the defaults of now -, next
+        // to the keys it stands next to in the jar.
+        expected = EleventhTidyUp.reworded(expected, ConfigMigrations.IN_ORDER_COMMENTS);
+        assertEquals(EleventhTidyUp.without(expected, EleventhTidyUp.oldPlaces()),
+                EleventhTidyUp.without(result.text(), EleventhTidyUp.newPlaces()));
+        for (String place : EleventhTidyUp.newPlaces()) {
+            assertEquals(blockOf(text, place), blockOf(result.text(), place), place);
+        }
+        assertEquals("action-bar", EleventhTidyUp.keyBefore(result.text(), CameraModeSettings.APPEARANCE));
+        assertEquals("cam-safety.nearby-radius",
+                EleventhTidyUp.keyBefore(result.text(), CamSafetySettings.START_WITH_EFFECTS));
+        // No gap of two blank lines where the keys went.
+        assertFalse(result.text().contains("\n\n\n"), "two blank lines in a row");
+    }
+
+    /**
+     * The config file as the jar had it before the eleventh tidying up, which
+     * gave what the others see of a camera player a section of its own,
+     * {@code appearance}, put the effects he may start with into
+     * {@code cam-safety} and brought the sections of the jar into the order
+     * of the table of contents: what every server has until its first start
+     * with this one. The menu and the sounds have files of their own since
+     * config-version 4, which are those of the jar here.
+     */
+    private static final String BEFORE_ELEVENTH_TIDY_UP = "config-before-eleventh-tidy-up.yml";
+
+    /** What the eleventh tidying up moves in such a file: every key under the same name, in its new section. */
+    private static final Map<String, String> ELEVENTH_TIDY_UP_RENAMED = eleventhTidyUpRenamed();
+
+    private static Map<String, String> eleventhTidyUpRenamed() {
+        Map<String, String> renamed = new LinkedHashMap<>();
+        for (String key : List.of("player-visibility", "invisible", "glowing-outline", "outline-color",
+                "name-visible", "name-mode", "name.through-walls", "name.view-distance", "name.background",
+                "name.shadow", "name.scale")) {
+            renamed.put("camera-mode." + key, "appearance." + key);
+        }
+        renamed.put("camera-mode.start-with-effects", "cam-safety.start-with-effects");
+        return renamed;
+    }
+
+    /**
+     * The config file from before the eleventh tidying up with these lines
+     * changed - each pair the line as it stands and what it becomes -, with
+     * the files of its parts as the jar has them, as one, the way the updater
+     * sees them.
+     */
+    private static String beforeEleventhTidyUp(String... replacements) {
+        String main = BuiltIn.text(BEFORE_ELEVENTH_TIDY_UP);
+        for (int i = 0; i < replacements.length; i += 2) {
+            assertEquals(1, main.split(java.util.regex.Pattern.quote(replacements[i]), -1).length - 1,
+                    "the test does not find its line once: " + replacements[i]);
+            main = main.replace(replacements[i], replacements[i + 1]);
+        }
+        Map<String, String> files = BuiltIn.configFiles();
+        files.put(BuiltIn.CONFIG, main);
+        return ConfigParts.builtInWhole(files);
+    }
+
+    /** The same after the update, which leaves nothing to do for the next one. */
+    private static ConfigUpdater.Result afterEleventhTidyUp(String... replacements) {
+        String text = BuiltIn.config();
+        ConfigUpdater.Result result = ConfigUpdater.update(beforeEleventhTidyUp(replacements), text,
+                CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
+        assertNull(result.failure());
+        assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
+                .changed());
+        return result;
+    }
+
+    /** The line of the name over the camera in the section of the name, which body.name has with other words. */
+    private static final String CAMERA_THROUGH_WALLS = "wo der Spieler ist)\n    through-walls: false";
+
+    @Test
+    void fileFromBeforeTheEleventhTidyUpSaysWhatTheNewOneSays() {
+        String text = BuiltIn.config();
+        String before = beforeEleventhTidyUp();
+
+        ConfigUpdater.Result result = afterEleventhTidyUp();
+
+        // Nothing added, nothing taken out, no value given a new name: only moved.
+        assertEquals(List.of(), result.added());
+        assertEquals(List.of(), result.removed());
+        assertEquals(ELEVENTH_TIDY_UP_RENAMED, result.renamed());
+        assertEquals(Map.of(), result.values());
+        // Every default of before is the default of now.
+        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+        assertEquals(expected.getKeys(true), actual.getKeys(true));
+        for (String path : expected.getKeys(true)) {
+            if (!expected.isConfigurationSection(path)) {
+                assertEquals(expected.get(path), actual.get(path), path);
+            }
+        }
+        // The file as it was but for that: what moved stands where the jar has it, as it has it there, next to
+        // the keys it stands next to in the jar, and the table of contents and the comments that named the old
+        // places say it anew. The sections themselves stay where the file has them: no update sorts a file anew.
+        assertEquals(EleventhTidyUp.without(EleventhTidyUp.reworded(before, ConfigMigrations.IN_ORDER_COMMENTS),
+                        EleventhTidyUp.oldPlaces()),
+                EleventhTidyUp.without(result.text(), EleventhTidyUp.newPlaces()));
+        for (String place : EleventhTidyUp.newPlaces()) {
+            assertEquals(blockOf(text, place), blockOf(result.text(), place), place);
+        }
+        assertEquals("action-bar", EleventhTidyUp.keyBefore(result.text(), CameraModeSettings.APPEARANCE));
+        assertEquals("cam-safety.nearby-radius",
+                EleventhTidyUp.keyBefore(result.text(), CamSafetySettings.START_WITH_EFFECTS));
+        assertEquals(tableOfContents(text), tableOfContents(result.text()));
+        assertFalse(result.text().contains("\n\n\n"), "two blank lines in a row");
+    }
+
+    @Test
+    void valuesOfTheOwnerMoveAlongToTheirNewPlaces() {
+        YamlConfiguration actual = BuiltIn.yaml(afterEleventhTidyUp(
+                "  player-visibility: true", "  player-visibility: cam",
+                "  outline-color: aqua", "  outline-color: gold",
+                "  name-mode: move", "  name-mode: ride",
+                CAMERA_THROUGH_WALLS, CAMERA_THROUGH_WALLS.replace("false", "true"),
+                "  start-with-effects: positive", "  start-with-effects: false").text());
+
+        assertEquals("cam", actual.getString("appearance.player-visibility"));
+        assertEquals("gold", actual.getString("appearance.outline-color"));
+        assertEquals("ride", actual.getString("appearance.name-mode"));
+        assertTrue(actual.getBoolean("appearance.name.through-walls"));
+        assertEquals("false", actual.getString("cam-safety.start-with-effects"));
+        // Nothing of it is left in camera-mode, whose own keys stay - and the name over the body keeps its own.
+        for (String old : ELEVENTH_TIDY_UP_RENAMED.keySet()) {
+            assertFalse(actual.contains(old), old);
+        }
+        assertFalse(actual.contains("camera-mode.name"));
+        assertEquals(100.0, actual.getDouble("camera-mode.max-distance"));
+        assertFalse(actual.getBoolean("body.name.through-walls", true));
+    }
+
+    @Test
+    void colourOfTheNameOfBeforeGoesAlongWhereItIsNotTheDefault() {
+        ConfigUpdater.Result red = afterEleventhTidyUp(CAMERA_THROUGH_WALLS,
+                CAMERA_THROUGH_WALLS + "\n    color: red");
+        ConfigUpdater.Result white = afterEleventhTidyUp(CAMERA_THROUGH_WALLS,
+                CAMERA_THROUGH_WALLS + "\n    color: white");
+
+        YamlConfiguration actual = BuiltIn.yaml(red.text());
+        assertEquals("red", actual.getString("appearance.name.color"));
+        assertEquals("appearance.name.color", red.renamed().get("camera-mode.name.color"));
+        assertFalse(actual.contains("camera-mode.name"));
+        // The default colour says nothing the text does not say: it goes, as it went in the second tidying up.
+        assertEquals(List.of("camera-mode.name.color"), white.removed());
+        assertFalse(BuiltIn.yaml(white.text()).contains("appearance.name.color"));
+    }
+
+    @Test
+    void keyAlreadyAtItsNewPlaceLeavesTheOldOneOnlyToGo() {
+        String text = BuiltIn.config();
+        String own = text.replace("  max-distance-mode: fixed\n", "  max-distance-mode: fixed\n  invisible: false\n");
+        assertFalse(own.equals(text), "the test no longer finds its line");
+
+        ConfigUpdater.Result result = ConfigUpdater.update(own, text, CamSettings.UNLISTED_KEYS,
+                ConfigMigrations.CONFIG);
+
+        assertNull(result.failure());
+        assertEquals(List.of("camera-mode.invisible"), result.removed());
+        assertEquals(text, result.text());
+    }
+
+    @Test
+    void commentsOfTheOldPlacesReadAsTheJarHadThemAndHasThemNow() {
+        List<String> old = lines(BuiltIn.text(BEFORE_ELEVENTH_TIDY_UP));
+        List<String> now = lines(BuiltIn.text(BuiltIn.CONFIG));
+        for (Map.Entry<String, String> comment : ConfigMigrations.IN_ORDER_COMMENTS.entrySet()) {
+            assertTrue(old.stream().anyMatch(line -> line.strip().equals(comment.getKey())), comment.getKey());
+            assertTrue(now.stream().anyMatch(line -> line.strip().equals(comment.getValue())), comment.getValue());
+            assertFalse(now.stream().anyMatch(line -> line.strip().equals(comment.getKey())), comment.getKey());
+        }
+        List<String> language = lines(BuiltIn.text(BuiltIn.LANGUAGE));
+        for (Map.Entry<String, String> comment : ConfigMigrations.IN_ORDER_LANGUAGE_COMMENTS.entrySet()) {
+            assertTrue(language.stream().anyMatch(line -> line.strip().equals(comment.getValue())),
+                    comment.getValue());
+            assertFalse(language.stream().anyMatch(line -> line.strip().equals(comment.getKey())), comment.getKey());
+        }
+    }
+
+    @Test
+    void lineOfTheTableOfContentsThatTheOwnerChangedStays() {
+        String own = "#   Aussehen ............ camera-particles, camera-head, fireguard - und die Namen";
+
+        ConfigUpdater.Result result = afterEleventhTidyUp(
+                "#   Aussehen ............ camera-particles, camera-head, fireguard\n", own + "\n");
+
+        assertTrue(lines(result.text()).contains(own));
+        assertFalse(lines(result.text()).contains("#   Aussehen ............ appearance, camera-particles, "
+                + "camera-head, fireguard"));
+    }
+
+    @Test
+    void languageFileSaysAnewWhereTheNameOverTheCameraIsSet() {
+        String text = BuiltIn.text(BuiltIn.LANGUAGE);
+        String before = text;
+        for (Map.Entry<String, String> comment : ConfigMigrations.IN_ORDER_LANGUAGE_COMMENTS.entrySet()) {
+            before = before.replace(comment.getValue(), comment.getKey());
+        }
+        assertFalse(before.equals(text), "the test no longer finds its lines");
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.LANGUAGE);
+
+        assertNull(result.failure());
+        assertEquals(text, result.text());
+        assertFalse(ConfigUpdater.update(result.text(), text, Set.of(), ConfigMigrations.LANGUAGE).changed());
+    }
+
+    @Test
+    void fileTheUpdateCouldNotChangeHasNoUnknownKeysWhereCameraModeHadThem() {
+        YamlConfiguration file = BuiltIn.yaml(beforeEleventhTidyUp(CAMERA_THROUGH_WALLS,
+                CAMERA_THROUGH_WALLS + "\n    color: red"));
+        file.setDefaults(BuiltIn.yaml(BuiltIn.config()));
+        ConfigReader reader = new ConfigReader(file);
+
+        reader.warnUnknownKeys(CamSettings.UNLISTED_KEYS);
+
+        assertEquals(List.of(), describe(reader.getWarnings()));
+    }
+
+    /** The lines of the table of contents of a config file, without the blank line below them. */
+    private static List<String> tableOfContents(String text) {
+        List<String> lines = lines(text);
+        int start = lines.indexOf(ConfigParts.TABLE_OF_CONTENTS);
+        assertTrue(start >= 0, "no table of contents");
+        int end = start;
+        while (lines.get(end + 1).startsWith("#")) {
+            end++;
+        }
+        return lines.subList(start, end + 1);
     }
 
     /**

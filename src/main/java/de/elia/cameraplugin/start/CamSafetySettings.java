@@ -5,7 +5,9 @@ import de.elia.cameraplugin.mob.MobTargeting;
 
 /**
  * The section {@code cam-safety} of the config file: what keeps camera mode
- * from starting in the middle of a fight. See {@link de.elia.cameraplugin.config.CamSettings#camSafety()}.
+ * from being a way out - a start in the middle of a fight, with another
+ * player close by, or with harmful effects, which pause while it lasts. See
+ * {@link de.elia.cameraplugin.config.CamSettings#camSafety()}.
  */
 public final class CamSafetySettings {
 
@@ -23,6 +25,17 @@ public final class CamSafetySettings {
      */
     public static final String OLD_NEARBY_SWITCH = "cam-safety.nearby-players";
 
+    /** What effects a player may start with, see {@link EffectStart}. */
+    public static final String START_WITH_EFFECTS = "cam-safety.start-with-effects";
+
+    /**
+     * Where {@link #START_WITH_EFFECTS} stood until the eleventh tidying up:
+     * among the rest of camera mode, where it was easily missed for what it
+     * is - one more way of keeping somebody from fleeing into camera mode.
+     * Still read in a file the update could not change.
+     */
+    public static final String OLD_START_WITH_EFFECTS = "camera-mode.start-with-effects";
+
     /** How long he waits after a hit, in seconds, {@code cam-safety.delay}; 0 for no wait. */
     private int camSafetyDelay;
     /** Whether a hit on another player makes him wait as well, {@code cam-safety.after-attack.players}. */
@@ -36,6 +49,8 @@ public final class CamSafetySettings {
      * {@code cam-safety.nearby-radius}; 0 for nobody.
      */
     private double camSafetyNearbyRadius;
+    /** What effects a player may start with, {@code cam-safety.start-with-effects}. */
+    private EffectStart startWithEffects;
 
     /**
      * Reads the section from the config file. What does not fit is replaced
@@ -52,6 +67,13 @@ public final class CamSafetySettings {
         if (!on || !config.getBoolean(OLD_NEARBY_SWITCH, true)) {
             camSafetyNearbyRadius = 0.0;
         }
+        String effects = config.getChoice(config.renamed(START_WITH_EFFECTS, OLD_START_WITH_EFFECTS),
+                "positive", "true", "false", "positive").toLowerCase();
+        startWithEffects = switch (effects) {
+            case "true" -> EffectStart.ANY;
+            case "false" -> EffectStart.NONE;
+            default -> EffectStart.POSITIVE;
+        };
     }
 
     /** How long a player waits after a hit before camera mode starts, in seconds; 0 for no wait. */
@@ -78,5 +100,10 @@ public final class CamSafetySettings {
 
     public double nearbyRadius() {
         return camSafetyNearbyRadius;
+    }
+
+    /** What effects a player may start camera mode with. */
+    public EffectStart startWithEffects() {
+        return startWithEffects;
     }
 }

@@ -82,7 +82,7 @@ public final class NoCollisionTeam implements PluginPart {
 
     /**
      * The colour of the team, which the client gives the glowing outline of
-     * its members: that of {@code camera-mode.outline-color} - as long as
+     * its members: that of {@code appearance.outline-color} - as long as
      * there is an outline. The colour of a team is on the names of its
      * members as well, in the tab list and in messages of the game, and
      * without an outline it would only be that.
