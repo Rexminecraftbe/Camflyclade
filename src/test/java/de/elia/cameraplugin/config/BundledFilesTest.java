@@ -257,8 +257,8 @@ class BundledFilesTest {
         // The four switches of the items of the leader were all off, which the one that took their place is
         // anyway. Around them what the fifth tidying up writes anew.
         assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, SettingValues.STORAGE,
-                HEAD_TEXTURE, "follow.mirror-hands", "follow.mirror-item-details", "follow.leader-look",
-                ResumeSettings.LOOK, CAM_PLAYERS), result.added());
+                HEAD_TEXTURE, ResumeSettings.LOOK, "follow.leader-look", "follow.mirror-hands",
+                "follow.mirror-item-details", CAM_PLAYERS), result.added());
         assertTrue(result.removed().containsAll(List.of("crash-protection", "action-bar.off-duration",
                 "viewpoints.create-page", "viewpoints.options.enabled", "portals.forget-radius",
                 "cam-area.warning-cooldown", "time-limit.storage", "viewpoints.storage")), result.removed().toString());
@@ -358,7 +358,7 @@ class BundledFilesTest {
 
         assertNull(result.failure());
         assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, HEAD_TEXTURE,
-                "follow.mirror-hands", "follow.mirror-item-details", "follow.leader-look", ResumeSettings.LOOK,
+                ResumeSettings.LOOK, "follow.leader-look", "follow.mirror-hands", "follow.mirror-item-details",
                 CAM_PLAYERS), result.added());
         assertTrue(result.removed().containsAll(List.of("exit-click-guard.seconds", "web-map.bluemap",
                 "web-map.dynmap", "web-map.squaremap", "bedrock.map-icons", "body.mob-target-heads", "menu.ban-shift-step",
@@ -896,8 +896,8 @@ class BundledFilesTest {
      * tenth stands between them, where the file has it.
      */
     private static final List<String> FIFTH_TIDY_UP_ADDED = List.of("action-bar.on-seconds",
-            AfkSettings.SECTION, HEAD_TEXTURE, "follow.mirror-hands", "follow.leader-look",
-            ResumeSettings.LOOK, CAM_PLAYERS);
+            AfkSettings.SECTION, HEAD_TEXTURE, ResumeSettings.LOOK, "follow.leader-look",
+            "follow.mirror-hands", CAM_PLAYERS);
 
     /**
      * What the fifth, the seventh and the tenth tidying up rename in a file
@@ -2399,8 +2399,10 @@ class BundledFilesTest {
             }
         }
         // The file as it was, its sections in its own order - no update sorts a file anew -, but for the lines of
-        // the table of contents: they say the new places, and the players stand ahead of the admins, as in the jar.
-        assertEquals(playersFirst(EleventhTidyUp.reworded(before, ConfigMigrations.VIEW_TOGETHER_COMMENTS)),
+        // the table of contents: they say the new places, and the players stand ahead of the admins, as in the jar -
+        // and the protection, which the thirteenth tidying up left, has the teleports of the fourteenth.
+        assertEquals(playersFirst(EleventhTidyUp.reworded(EleventhTidyUp.reworded(before,
+                ConfigMigrations.VIEW_TOGETHER_COMMENTS), ConfigMigrations.JUMPS_AND_TELEPORTS_COMMENTS)),
                 result.text());
         assertEquals(tableOfContents(text), tableOfContents(result.text()));
         List<String> sections = new ArrayList<>(actual.getKeys(false));
@@ -2450,6 +2452,111 @@ class BundledFilesTest {
         assertTrue(at >= 1, "the line of the owner went");
         assertEquals(ConfigMigrations.PLAYERS_FIRST.get(1), actual.get(at - 1));
         assertFalse(actual.contains(ConfigMigrations.PLAYERS_FIRST.getFirst()));
+    }
+
+    /**
+     * The config file as the jar had it before the fourteenth tidying up,
+     * which put the teleports next to the portals, {@code /cam back} and
+     * {@code /cam resume} next to the spots in a group that says so, and the
+     * look of the leader next to his view. The menu and the sounds are those
+     * of the jar here.
+     */
+    private static final String BEFORE_FOURTEENTH_TIDY_UP = "config-before-fourteenth-tidy-up.yml";
+
+    /** The config file from before the fourteenth tidying up, with a line in place of another, and its parts, as one. */
+    private static String beforeFourteenthTidyUp(String... replacements) {
+        String main = BuiltIn.text(BEFORE_FOURTEENTH_TIDY_UP);
+        for (int i = 0; i < replacements.length; i += 2) {
+            assertEquals(1, main.split(java.util.regex.Pattern.quote(replacements[i]), -1).length - 1,
+                    "the test does not find its line once: " + replacements[i]);
+            main = main.replace(replacements[i], replacements[i + 1]);
+        }
+        Map<String, String> files = BuiltIn.configFiles();
+        files.put(BuiltIn.CONFIG, main);
+        return ConfigParts.builtInWhole(files);
+    }
+
+    /** The same after the update, which leaves nothing to do for the next one. */
+    private static ConfigUpdater.Result afterFourteenthTidyUp(String... replacements) {
+        String text = BuiltIn.config();
+        ConfigUpdater.Result result = ConfigUpdater.update(beforeFourteenthTidyUp(replacements), text,
+                CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
+        assertNull(result.failure());
+        assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
+                .changed());
+        return result;
+    }
+
+    @Test
+    void fileFromBeforeTheFourteenthTidyUpSaysWhatTheNewOneSays() {
+        String text = BuiltIn.config();
+        String before = beforeFourteenthTidyUp();
+
+        ConfigUpdater.Result result = afterFourteenthTidyUp();
+
+        // No key changed its name or its value: nothing added, taken out or renamed.
+        assertEquals(List.of(), result.added());
+        assertEquals(List.of(), result.removed());
+        assertEquals(Map.of(), result.renamed());
+        assertEquals(Map.of(), result.values());
+        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+        assertEquals(expected.getKeys(true), actual.getKeys(true));
+        for (String path : expected.getKeys(true)) {
+            if (!expected.isConfigurationSection(path)) {
+                assertEquals(expected.get(path), actual.get(path), path);
+            }
+        }
+        // The file as it was, its sections and keys in its own order - no update sorts a file anew -, but for the
+        // lines of the table of contents: they say the new places, as the jar has them.
+        assertEquals(EleventhTidyUp.reworded(before, ConfigMigrations.JUMPS_AND_TELEPORTS_COMMENTS), result.text());
+        assertEquals(tableOfContents(text), tableOfContents(result.text()));
+        List<String> sections = new ArrayList<>(actual.getKeys(false));
+        assertTrue(sections.indexOf("teleports") < sections.indexOf("flight-speed"), "the file was sorted anew");
+        assertTrue(sections.indexOf("follow") < sections.indexOf("back-command"), "the file was sorted anew");
+        List<String> follow = new ArrayList<>(actual.getConfigurationSection("follow").getKeys(false));
+        assertEquals("leader-look", follow.getLast(), "the file was sorted anew");
+    }
+
+    @Test
+    void linesOfTheTableOfContentsOfTheFourteenthTidyUpReadAsTheJarHadThemAndHasThemNow() {
+        List<String> old = lines(BuiltIn.text(BEFORE_FOURTEENTH_TIDY_UP));
+        List<String> now = lines(BuiltIn.text(BuiltIn.CONFIG));
+        for (Map.Entry<String, String> comment : ConfigMigrations.JUMPS_AND_TELEPORTS_COMMENTS.entrySet()) {
+            assertTrue(old.contains(comment.getKey()), comment.getKey());
+            assertTrue(now.contains(comment.getValue()), comment.getValue());
+            assertFalse(now.contains(comment.getKey()), comment.getKey());
+        }
+        // The players still stand ahead of the admins, in the words of now.
+        List<String> players = ConfigMigrations.PLAYERS_FIRST;
+        assertEquals(players, now.subList(now.indexOf(players.getFirst()), now.indexOf(players.getFirst()) + 2));
+    }
+
+    @Test
+    void lineOfTheTableOfContentsOfTheFourteenthTidyUpThatTheOwnerChangedStays() {
+        String safety = "#   Schutz .............. cam-area, portals, cam-commands, anti-scouting, hide-ores, "
+                + "progress-guard, mob-spawning";
+        String own = safety + " - und Teleports";
+
+        List<String> actual = lines(afterFourteenthTidyUp(safety + "\n", own + "\n").text());
+
+        assertTrue(actual.contains(own), "the line of the owner went");
+        assertFalse(actual.contains(ConfigMigrations.JUMPS_AND_TELEPORTS_COMMENTS.get(safety)));
+        // The other lines say the new places all the same.
+        assertTrue(actual.contains(ConfigMigrations.PLAYERS_FIRST.getFirst()));
+    }
+
+    @Test
+    void whatTakesTheCameraElsewhereStandsTogetherInTheJar() {
+        YamlConfiguration jar = BuiltIn.yaml(BuiltIn.text(BuiltIn.CONFIG));
+        List<String> sections = new ArrayList<>(jar.getKeys(false));
+        assertEquals(sections.indexOf("portals") + 1, sections.indexOf("teleports"));
+        assertEquals(sections.indexOf("teleports") + 1, sections.indexOf("cam-commands"));
+        assertEquals(List.of("viewpoints", "back-command", "resume-command", "follow"),
+                sections.subList(sections.indexOf("viewpoints"), sections.indexOf("viewpoints") + 4));
+        List<String> follow = new ArrayList<>(jar.getConfigurationSection("follow").getKeys(false));
+        assertEquals(List.of("leader-view", "fine-hold", "leader-look", "lead-without-cam"),
+                follow.subList(follow.indexOf("leader-view"), follow.indexOf("leader-view") + 4));
     }
 
     /**
