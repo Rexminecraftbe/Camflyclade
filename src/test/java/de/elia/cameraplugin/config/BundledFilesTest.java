@@ -242,8 +242,8 @@ class BundledFilesTest {
         // The four switches of the items of the leader were all off, which the one that took their place is
         // anyway. Around them what the fifth tidying up writes anew.
         assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, SettingValues.STORAGE, OUTLINE_COLOR,
-                HEAD_TEXTURE, ResumeSettings.LOOK, CAM_PLAYERS, "follow.mirror-hands", "follow.mirror-item-details",
-                "follow.leader-look"), result.added());
+                HEAD_TEXTURE, "follow.mirror-hands", "follow.mirror-item-details", "follow.leader-look",
+                ResumeSettings.LOOK, CAM_PLAYERS), result.added());
         assertTrue(result.removed().containsAll(List.of("crash-protection", "action-bar.off-duration",
                 "viewpoints.create-page", "viewpoints.options.enabled", "portals.forget-radius",
                 "cam-area.warning-cooldown", "time-limit.storage", "viewpoints.storage")), result.removed().toString());
@@ -342,8 +342,8 @@ class BundledFilesTest {
 
         assertNull(result.failure());
         assertEquals(List.of("action-bar.on-seconds", AfkSettings.SECTION, OUTLINE_COLOR, HEAD_TEXTURE,
-                ResumeSettings.LOOK, CAM_PLAYERS, "follow.mirror-hands", "follow.mirror-item-details",
-                "follow.leader-look"), result.added());
+                "follow.mirror-hands", "follow.mirror-item-details", "follow.leader-look", ResumeSettings.LOOK,
+                CAM_PLAYERS), result.added());
         assertTrue(result.removed().containsAll(List.of("exit-click-guard.seconds", "web-map.bluemap",
                 "web-map.dynmap", "web-map.squaremap", "bedrock.map-icons", "body.mob-target-heads", "menu.ban-shift-step",
                 "signal.levels", "camera-mode.max-distance-enabled", "camera-mode.name.color", "body.name.color",
@@ -881,8 +881,8 @@ class BundledFilesTest {
      * file has them.
      */
     private static final List<String> FIFTH_TIDY_UP_ADDED = List.of("action-bar.on-seconds",
-            AfkSettings.SECTION, OUTLINE_COLOR, HEAD_TEXTURE, ResumeSettings.LOOK, CAM_PLAYERS, "follow.mirror-hands",
-            "follow.leader-look");
+            AfkSettings.SECTION, OUTLINE_COLOR, HEAD_TEXTURE, "follow.mirror-hands", "follow.leader-look",
+            ResumeSettings.LOOK, CAM_PLAYERS);
 
     /**
      * What the fifth, the seventh and the tenth tidying up rename in a file

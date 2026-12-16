@@ -163,7 +163,9 @@ class ConfigPartsTest {
         String config = files.get(MAIN);
         List<String> lines = lines(config);
         YamlOutline outline = YamlOutline.of(lines);
-        int[] last = range(outline, "cam-commands");
+        // The last section of config.yml: the files of the parts come right behind it.
+        String section = outline.root().children.getLast().key;
+        int[] last = range(outline, section);
         List<String> block = new ArrayList<>(lines.subList(last[0], last[1] + 1));
         lines.subList(last[0], last[1] + 1).clear();
         files.put(MAIN, String.join("\n", lines) + "\n");
@@ -172,7 +174,7 @@ class ConfigPartsTest {
 
         assertNull(update.problem());
         assertEquals(Set.of(MAIN), update.write().keySet());
-        assertEquals(List.of("cam-commands"), update.result().added());
+        assertEquals(List.of(section), update.result().added());
         assertTrue(update.write().get(MAIN).endsWith(String.join("\n", trimmed(block)) + "\n"));
     }
 
