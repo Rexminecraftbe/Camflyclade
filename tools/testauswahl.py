@@ -14,8 +14,9 @@ ist, sich geaendert hat oder davon betroffen sein kann:
   * die Sammeldateien unter camfly2 und config (CameraPlugin, CamCommand,
     CamSettings, Messages ...): was in den geaenderten Zeilen steht - Felder
     und Getter, Klassen, Schluessel der config.yml und Texte
-  * config.yml und lang/en.yml: die Schluessel der geaenderten Zeilen, ueber
-    die Stellen im Code, die sie lesen, und die Abschnitte, die sie setzen
+  * config.yml, menu.yml, sounds.yml, message-settings.yml und lang/en.yml:
+    die Schluessel der geaenderten Zeilen, ueber die Stellen im Code, die sie
+    lesen, und die Abschnitte, die sie setzen
   * das Testskript: die Abschnitte, deren Eintrag, Code oder Helfer sich
     geaendert hat
 
@@ -40,7 +41,14 @@ from pathlib import Path
 # Wo was liegt, relativ zum Repository.
 JAVA_WURZEL = "src/main/java/de/elia/cameraplugin/"
 CONFIG = "src/main/resources/config.yml"
+# Die Dateien neben der config.yml, seit config-version 4: Ihre Schluessel
+# sind Schluessel der Konfiguration wie die der config.yml, mit denselben
+# Pfaden (menu.buttons.back).
+CONFIG_TEILE = ("src/main/resources/menu.yml", "src/main/resources/sounds.yml")
 SPRACHE = "src/main/resources/lang/en.yml"
+# Die Schalter der Meldungen (message-settings), bis config-version 4 in der
+# Sprachdatei: Der Code nennt sie wie die Texte, ohne den Abschnitt.
+SCHALTER = "src/main/resources/message-settings.yml"
 SKRIPT = "tools/camfly_testenv.py"
 PLUGIN_YML = "src/main/resources/plugin.yml"
 
@@ -1153,8 +1161,8 @@ def auswaehlen(repo, abschnitte, seit=None):
         datei = repo / pfad
         return datei.read_text(encoding="utf-8", errors="replace") if datei.is_file() else ""
 
-    config_pfade = {p for p in yaml_pfade(lesen(CONFIG)) if p}
-    sprach_schluessel = {p.split(".", 1)[1] for p in yaml_pfade(lesen(SPRACHE))
+    config_pfade = {p for datei in (CONFIG,) + CONFIG_TEILE for p in yaml_pfade(lesen(datei)) if p}
+    sprach_schluessel = {p.split(".", 1)[1] for datei in (SPRACHE, SCHALTER) for p in yaml_pfade(lesen(datei))
                          if p and p.startswith(("messages.", "message-settings."))}
     java = [JavaDatei(str(p.relative_to(repo)), p.read_text(encoding="utf-8", errors="replace"))
             for p in sorted((repo / JAVA_WURZEL).rglob("*.java"))]
@@ -1167,12 +1175,12 @@ def auswaehlen(repo, abschnitte, seit=None):
             continue
         if pfad.startswith(JAVA_WURZEL) and pfad.endswith(".java"):
             b = folger.java(pfad, alt, neu)
-        elif pfad in (CONFIG, SPRACHE):
+        elif pfad in (CONFIG, SPRACHE, SCHALTER) + CONFIG_TEILE:
             b = Betroffen()
             vorhanden = {p for p in yaml_pfade(neu or "") if p}
             for teile in sorted(yaml_aenderungen(alt, neu)):
                 p = ".".join(teile)
-                b.dazu(folger.yaml(pfad == SPRACHE, p, p in vorhanden))
+                b.dazu(folger.yaml(pfad in (SPRACHE, SCHALTER), p, p in vorhanden))
         elif pfad == PLUGIN_YML:
             b = plugin_yml(folger, alt, neu)
         elif pfad == SKRIPT:

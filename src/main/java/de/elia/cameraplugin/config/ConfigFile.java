@@ -22,21 +22,24 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 
 /**
- * The config file and the language file it names: reading them, and saying
+ * The config files - config.yml and the files of its parts, see
+ * {@link ConfigParts} -, the file of the switches of the messages and the
+ * language file config.yml names: reading them, completing them, and saying
  * what is wrong with them.
  */
 public final class ConfigFile {
 
     /** The config file, in the data folder of the plugin and in the jar. */
-    private static final String CONFIG_FILE = "config.yml";
+    private static final String CONFIG_FILE = ConfigParts.MAIN;
 
     /** The folder of the language files, in the data folder of the plugin and in the jar. */
     static final String LANGUAGE_FOLDER = "lang";
@@ -105,13 +108,35 @@ public final class ConfigFile {
     }
 
     /**
-     * Writes the English language file into the data folder unless it is there
-     * already, the way {@link JavaPlugin#saveDefaultConfig()} does it for the
+     * Writes the files of the plugin into the data folder that are not there
+     * yet, the way {@link JavaPlugin#saveDefaultConfig()} does it for the
      * config file.
+     *
+     * <p>The files next to config.yml only on a server that has no config.yml
+     * yet - the switches of the messages only if it has no English language
+     * file either. Anywhere else they come out of the files that held them
+     * until now, see {@link #readConfigInto}: written here, a file with the
+     * default values would be there before the owner's own settings are taken
+     * out of config.yml, and those would never be read again.</p>
      */
-    public void saveDefaultLanguage() {
-        String path = languagePath(DEFAULT_LANGUAGE);
-        if (!new File(plugin.getDataFolder(), path).exists()) {
+    public void saveDefaultFiles() {
+        File folder = plugin.getDataFolder();
+        boolean noConfig = !new File(folder, CONFIG_FILE).exists();
+        boolean noLanguage = !new File(folder, languagePath(DEFAULT_LANGUAGE)).exists();
+        if (noConfig) {
+            for (String part : ConfigParts.PARTS.values()) {
+                saveIfMissing(part);
+            }
+            if (noLanguage) {
+                saveIfMissing(Messages.SWITCHES_FILE);
+            }
+        }
+        plugin.saveDefaultConfig();
+        saveIfMissing(languagePath(DEFAULT_LANGUAGE));
+    }
+
+    private void saveIfMissing(String path) {
+        if (!new File(plugin.getDataFolder(), path).exists() && plugin.getResource(path) != null) {
             plugin.saveResource(path, false);
         }
     }
@@ -125,8 +150,9 @@ public final class ConfigFile {
     }
 
     /**
-     * Reads the config file and the language file it names, and puts both in
-     * place.
+     * Reads the config files - config.yml and the files of its parts, see
+     * {@link ConfigParts} -, the file of the switches of the messages and the
+     * language file config.yml names, and puts them in place.
      *
      * <p>A file that cannot be read leaves the settings exactly as they are - a
      * forgotten dash must not put the whole server back to the default values.
@@ -134,22 +160,38 @@ public final class ConfigFile {
      * values built into the jar have to carry it; that is what the two
      * different messages say.</p>
      *
-     * <p>The two files count as one here: a mistake in either leaves both as
-     * they are, just as a mistake among the texts did while they still stood
-     * in the config file.</p>
+     * <p>The files count as one here: a mistake in any of them leaves all of
+     * them as they are, just as a mistake among the texts did while they still
+     * stood in the config file. The settings hang together too much for half
+     * of them to change.</p>
      *
      * @param initiator the player who asked for the reload, told about a broken
      *                  file as well, or {@code null} for the console alone
-     * @return whether both files could be read
+     * @return whether every file could be read
      */
     public boolean readConfigInto(CommandSender initiator) {
-        YamlConfiguration loaded = new YamlConfiguration();
-        String broken = CONFIG_FILE;
-        Exception problem = load(loaded, new File(plugin.getDataFolder(), CONFIG_FILE));
+        Map<String, YamlConfiguration> files = new LinkedHashMap<>();
+        String broken = null;
+        Exception problem = null;
+        List<String> names = new ArrayList<>(ConfigParts.files());
+        names.add(Messages.SWITCHES_FILE);
+        for (String name : names) {
+            File file = new File(plugin.getDataFolder(), name);
+            if (!file.exists()) {
+                continue;
+            }
+            YamlConfiguration loaded = new YamlConfiguration();
+            problem = load(loaded, file);
+            if (problem != null) {
+                broken = name;
+                break;
+            }
+            files.put(name, loaded);
+        }
         YamlConfiguration language = null;
         String languagePath = null;
         if (problem == null) {
-            languagePath = languagePath(languageOf(loaded));
+            languagePath = languagePath(languageOf(files.getOrDefault(CONFIG_FILE, new YamlConfiguration())));
             File languageFile = new File(plugin.getDataFolder(), languagePath);
             // Without a file the built-in English one is used, see Messages#use.
             if (languageFile.isFile()) {
@@ -163,20 +205,33 @@ public final class ConfigFile {
             return false;
         }
         if (problem == null) {
-            loaded = complete(CONFIG_FILE, CONFIG_FILE, loaded, ConfigMigrations.CONFIG,
-                    CamSettings.UNLISTED_KEYS, initiator);
+            completeConfig(files, initiator);
+            String switchesFrom = completeSwitches(files, language, languagePath, initiator);
+            boolean switchesSafe = files.containsKey(Messages.SWITCHES_FILE);
             // Only the English file, which the plugin writes whole: another
             // language may well be a file with a few texts on purpose, the rest
             // coming from the English one - filled up, it would be that no more.
-            if (language != null && languagePath.equals(languagePath(DEFAULT_LANGUAGE))) {
-                language = complete(languagePath, languagePath, language, ConfigMigrations.LANGUAGE, Set.of(),
+            boolean english = language != null && languagePath.equals(languagePath(DEFAULT_LANGUAGE));
+            if (english) {
+                List<ConfigUpdater.Migration> migrations = ConfigMigrations.LANGUAGE;
+                if (switchesSafe) {
+                    migrations = new ArrayList<>(migrations);
+                    migrations.add(ConfigMigrations.SWITCHES_MOVED_OUT);
+                }
+                language = complete(languagePath, languagePath, language, migrations, Set.of(), switchesFrom,
                         initiator);
             }
+            if (switchesSafe) {
+                takeSwitchesOut(english ? languagePath : null, switchesFrom, initiator);
+            }
         }
-        InputStream defaults = plugin.getResource(CONFIG_FILE);
-        if (defaults != null) {
-            loaded.setDefaults(YamlConfiguration.loadConfiguration(
-                    new InputStreamReader(defaults, StandardCharsets.UTF_8)));
+        YamlConfiguration loaded = ConfigParts.merge(files);
+        Map<String, String> builtIn = builtInConfig();
+        if (builtIn != null) {
+            YamlConfiguration defaults = ConfigParts.parse(ConfigParts.builtInWhole(builtIn));
+            if (defaults != null) {
+                loaded.setDefaults(defaults);
+            }
         }
         config = loaded;
         if (problem != null) {
@@ -184,7 +239,283 @@ public final class ConfigFile {
             return false;
         }
         messages.use(language);
+        YamlConfiguration switches = files.get(Messages.SWITCHES_FILE);
+        messages.useSwitches(switches != null ? switches : ConfigParts.copyOf(language, Messages.SWITCHES));
         return true;
+    }
+
+    /**
+     * Completes config.yml and the files of its parts as one, and moves each
+     * section into the file it belongs in, see {@link ConfigParts#update} -
+     * and says what was done. The files written are read anew into
+     * {@code files}.
+     *
+     * <p>Run each time the files are read, at the start and with
+     * {@code /cam reload}: a new version of the plugin brings its new settings
+     * into the files at the first start, and a key that was deleted by mistake
+     * comes back with the next reload.</p>
+     */
+    private void completeConfig(Map<String, YamlConfiguration> files, CommandSender initiator) {
+        Map<String, String> builtIn = builtInConfig();
+        if (builtIn == null) {
+            return;
+        }
+        Map<String, String> texts = new LinkedHashMap<>();
+        String notUtf8 = null;
+        for (String name : ConfigParts.files()) {
+            Path file = plugin.getDataFolder().toPath().resolve(name);
+            if (!Files.isRegularFile(file)) {
+                continue;
+            }
+            try {
+                byte[] bytes = Files.readAllBytes(file);
+                String text = decode(bytes);
+                if (text == null) {
+                    notUtf8 = notUtf8 == null ? name : notUtf8;
+                    text = new String(bytes, StandardCharsets.UTF_8);
+                }
+                texts.put(name, text);
+            } catch (IOException ex) {
+                return;
+            }
+        }
+        if (!texts.containsKey(CONFIG_FILE)) {
+            return;
+        }
+        ConfigParts.Update update = ConfigParts.update(texts, builtIn, CamSettings.UNLISTED_KEYS,
+                ConfigMigrations.CONFIG);
+        if (notUtf8 != null) {
+            // Written back, its umlauts would be lost for good, see decode.
+            if (!update.write().isEmpty() || update.problem() != null) {
+                reportUpdate("config-update-failed", notUtf8, initiator, "{error}",
+                        messages.configMessage("config-update-encoding"));
+            }
+            return;
+        }
+        if (update.problem() != null) {
+            reportProblem(update.problem(), initiator);
+            return;
+        }
+        for (Map.Entry<String, String> file : update.write().entrySet()) {
+            try {
+                write(file.getKey(), file.getValue(), texts.containsKey(file.getKey()));
+                YamlConfiguration written = ConfigParts.parse(ConfigParts.Lines.of(file.getValue()).body());
+                if (written != null) {
+                    files.put(file.getKey(), written);
+                }
+            } catch (IOException ex) {
+                // The files of the parts come first: what was written so far
+                // still says what the files said, see ConfigParts#update.
+                reportUpdate("config-update-failed", file.getKey(), initiator, "{error}",
+                        messages.configMessage("config-update-write").replace("{error}",
+                                String.valueOf(ex.getMessage())));
+                return;
+            }
+        }
+        reportUpdate(update, texts.keySet(), initiator);
+    }
+
+    /** Says why {@link ConfigParts#update} left the files as they are. */
+    private void reportProblem(ConfigParts.Problem problem, CommandSender initiator) {
+        if (problem.kind() == ConfigParts.Kind.TWO_FILES) {
+            reportUpdate("config-in-two-files", problem.file(), initiator, "{section}", problem.section(),
+                    "{other}", problem.other());
+            return;
+        }
+        String reason = problem.kind() == ConfigParts.Kind.LAYOUT
+                ? messages.configMessage("config-update-layout")
+                : messages.configMessage("config-update-check").replace("{path}", String.valueOf(problem.path()));
+        if (problem.moving() && problem.section() != null) {
+            reportUpdate("config-move-failed", problem.file(), initiator, "{section}", problem.section(),
+                    "{old}", problem.file(), "{new}", ConfigParts.home(problem.section()), "{error}", reason);
+        } else {
+            reportUpdate("config-update-failed", problem.file(), initiator, "{error}", reason);
+        }
+    }
+
+    /**
+     * Says what {@link ConfigParts#update} did: the sections it moved, the
+     * files it wrote anew and, file by file, what the updater changed.
+     *
+     * @param existed the files that were there before
+     */
+    private void reportUpdate(ConfigParts.Update update, java.util.Collection<String> existed,
+                              CommandSender initiator) {
+        for (ConfigParts.Moved moved : update.moved()) {
+            reportUpdate("config-moved", moved.to(), initiator, "{section}", moved.section(), "{old}", moved.from(),
+                    "{new}", moved.to(), "{backup}", moved.from() + BACKUP_ENDING);
+        }
+        for (String created : update.created()) {
+            reportUpdate("config-created", created, initiator);
+        }
+        ConfigUpdater.Result result = update.result();
+        if (result == null || !result.changed()) {
+            return;
+        }
+        for (String file : ConfigParts.files()) {
+            ConfigUpdater.Result own = only(result, path -> ConfigParts.Update.fileOf(path).equals(file)
+                    && !update.created().contains(ConfigParts.Update.fileOf(path)));
+            // A file that is new came out of config.yml, whose old self is kept.
+            String backup = (existed.contains(file) ? file : CONFIG_FILE) + BACKUP_ENDING;
+            reportResult(file, own, backup, null, initiator);
+        }
+    }
+
+    /** What an update did with the keys this says yes to. */
+    private static ConfigUpdater.Result only(ConfigUpdater.Result result, Predicate<String> keep) {
+        Map<String, String> renamed = new LinkedHashMap<>();
+        result.renamed().forEach((old, now) -> {
+            if (keep.test(now)) {
+                renamed.put(old, now);
+            }
+        });
+        Map<String, List<String>> values = new LinkedHashMap<>();
+        result.values().forEach((path, value) -> {
+            if (keep.test(path)) {
+                values.put(path, value);
+            }
+        });
+        return new ConfigUpdater.Result(result.text(), result.added().stream().filter(keep).toList(), renamed,
+                result.removed().stream().filter(keep).toList(), values, result.failure());
+    }
+
+    /**
+     * Completes the file of the switches of the messages - and where there is
+     * none yet, writes it first: with the switches of the language in use,
+     * which stood in its file until they got one of their own, or with the
+     * built-in ones. The file written is read anew into {@code files}.
+     *
+     * @return the language file the switches were taken out of, or {@code null}
+     */
+    private String completeSwitches(Map<String, YamlConfiguration> files, YamlConfiguration language,
+                                    String languagePath, CommandSender initiator) {
+        String builtIn = resource(Messages.SWITCHES_FILE);
+        if (builtIn == null) {
+            return null;
+        }
+        Path file = plugin.getDataFolder().toPath().resolve(Messages.SWITCHES_FILE);
+        boolean existed = Files.isRegularFile(file);
+        String text = builtIn;
+        String movedFrom = null;
+        if (existed) {
+            text = readText(Messages.SWITCHES_FILE);
+            if (text == null) {
+                ConfigUpdater.Result lacking = ConfigUpdater.update(lenientText(Messages.SWITCHES_FILE), builtIn,
+                        Set.of(), ConfigMigrations.SWITCHES);
+                if (lacking.changed() || lacking.failure() != null) {
+                    reportUpdate("config-update-failed", Messages.SWITCHES_FILE, initiator, "{error}",
+                            messages.configMessage("config-update-encoding"));
+                }
+                return null;
+            }
+        } else if (language != null && language.contains(Messages.SWITCHES)) {
+            String languageText = readText(languagePath);
+            List<String> section = languageText == null ? null : ConfigParts.sectionLines(languageText,
+                    Messages.SWITCHES);
+            if (section == null) {
+                reportUpdate("config-move-failed", languagePath, initiator, "{section}", Messages.SWITCHES,
+                        "{old}", languagePath, "{new}", Messages.SWITCHES_FILE, "{error}", messages.configMessage(
+                                languageText == null ? "config-update-encoding" : "config-update-layout"));
+                return null;
+            }
+            text = ConfigParts.withSection(builtIn, Messages.SWITCHES, section);
+            movedFrom = languagePath;
+        }
+        ConfigUpdater.Result result = ConfigUpdater.update(text, builtIn, Set.of(), ConfigMigrations.SWITCHES);
+        if (result.failure() != null) {
+            String reason = result.failure().equals(ConfigUpdater.Result.LAYOUT)
+                    ? messages.configMessage("config-update-layout")
+                    : messages.configMessage("config-update-check").replace("{path}", result.failure());
+            if (movedFrom != null) {
+                reportUpdate("config-move-failed", movedFrom, initiator, "{section}", Messages.SWITCHES,
+                        "{old}", movedFrom, "{new}", Messages.SWITCHES_FILE, "{error}", reason);
+            } else {
+                reportUpdate("config-update-failed", Messages.SWITCHES_FILE, initiator, "{error}", reason);
+            }
+            return null;
+        }
+        if (existed && !result.changed()) {
+            return null;
+        }
+        String now = result.changed() ? result.text() : text;
+        YamlConfiguration written = ConfigParts.parse(ConfigParts.Lines.of(now).body());
+        if (written == null) {
+            return null;
+        }
+        try {
+            write(Messages.SWITCHES_FILE, now, existed);
+        } catch (IOException ex) {
+            reportUpdate("config-update-failed", Messages.SWITCHES_FILE, initiator, "{error}",
+                    messages.configMessage("config-update-write").replace("{error}", String.valueOf(ex.getMessage())));
+            return null;
+        }
+        files.put(Messages.SWITCHES_FILE, written);
+        if (!existed && movedFrom == null) {
+            reportUpdate("config-created", Messages.SWITCHES_FILE, initiator);
+            return null;
+        }
+        reportResult(Messages.SWITCHES_FILE, result, (existed ? Messages.SWITCHES_FILE : movedFrom) + BACKUP_ENDING,
+                null, initiator);
+        return movedFrom;
+    }
+
+    /**
+     * Takes the switches of the messages out of every language file but the
+     * English one in use, which {@link #complete} takes care of - they have a
+     * file of their own now, and left where they were they would look as if
+     * they still applied.
+     *
+     * @param done   the language file that is done already, or {@code null}
+     * @param source the language file whose switches were taken over, or {@code null}
+     */
+    private void takeSwitchesOut(String done, String source, CommandSender initiator) {
+        File[] files = new File(plugin.getDataFolder(), LANGUAGE_FOLDER).listFiles();
+        if (files == null) {
+            return;
+        }
+        java.util.Arrays.sort(files);
+        for (File file : files) {
+            String name = file.getName();
+            if (!file.isFile() || !name.endsWith(LANGUAGE_FILE_ENDING)) {
+                continue;
+            }
+            String path = LANGUAGE_FOLDER + "/" + name;
+            if (path.equals(done)) {
+                continue;
+            }
+            String text = readText(path);
+            if (text == null) {
+                continue;
+            }
+            ConfigUpdater.Result result = ConfigUpdater.without(text, Messages.SWITCHES);
+            if (result.failure() != null) {
+                String reason = result.failure().equals(ConfigUpdater.Result.LAYOUT)
+                        ? messages.configMessage("config-update-layout")
+                        : messages.configMessage("config-update-check").replace("{path}", result.failure());
+                reportUpdate("config-take-out-failed", path, initiator, "{section}", Messages.SWITCHES,
+                        "{old}", path, "{new}", Messages.SWITCHES_FILE, "{error}", reason);
+                continue;
+            }
+            if (!result.changed()) {
+                continue;
+            }
+            try {
+                write(path, result.text(), true);
+            } catch (IOException ex) {
+                reportUpdate("config-update-failed", path, initiator, "{error}",
+                        messages.configMessage("config-update-write").replace("{error}",
+                                String.valueOf(ex.getMessage())));
+                continue;
+            }
+            reportSwitchesOut(path, source, initiator);
+        }
+    }
+
+    /** Says that the switches went out of a language file: taken over, or not in use there. */
+    private void reportSwitchesOut(String path, String source, CommandSender initiator) {
+        reportUpdate(path.equals(source) ? "config-moved" : "config-moved-unused", Messages.SWITCHES_FILE, initiator,
+                "{section}", Messages.SWITCHES, "{old}", path, "{new}", Messages.SWITCHES_FILE,
+                "{backup}", path + BACKUP_ENDING);
     }
 
     /**
@@ -192,48 +523,32 @@ public final class ConfigFile {
      * {@link ConfigUpdater}, and says so. The file as it was stays next to it,
      * with {@link #BACKUP_ENDING} behind its name.
      *
-     * <p>Run each time the files are read, at the start and with
-     * {@code /cam reload}: a new version of the plugin brings its new settings
-     * into the file at the first start, and a key that was deleted by mistake
-     * comes back with the next reload.</p>
-     *
      * @param path       the file, the way it stands below the data folder
      * @param builtIn    the file in the jar to complete it from
      * @param read       the file as it was just read
      * @param migrations changes for files of older versions, see {@link ConfigMigrations}
      * @param ownKeys    sections whose keys the file chooses itself
+     * @param switchesFrom the language file the switches of the messages were taken over from, or {@code null} - for
+     *                   the report, should the switches go out of this file, see {@link #takeSwitchesOut}
      * @return the file as it is now: the one read, or the completed one
      */
     private YamlConfiguration complete(String path, String builtIn, YamlConfiguration read,
                                        List<ConfigUpdater.Migration> migrations, Set<String> ownKeys,
-                                       CommandSender initiator) {
+                                       String switchesFrom, CommandSender initiator) {
+        String model = resource(builtIn);
         Path file = plugin.getDataFolder().toPath().resolve(path);
-        String text;
-        String model;
-        try (InputStream stream = plugin.getResource(builtIn)) {
-            if (stream == null || !Files.isRegularFile(file)) {
-                return read;
+        if (model == null || !Files.isRegularFile(file)) {
+            return read;
+        }
+        String text = readText(path);
+        if (text == null) {
+            String lenient = lenientText(path);
+            ConfigUpdater.Result lacking = lenient == null ? null
+                    : ConfigUpdater.update(lenient, model, ownKeys, migrations);
+            if (lacking != null && (lacking.changed() || lacking.failure() != null)) {
+                reportUpdate("config-update-failed", path, initiator, "{error}",
+                        messages.configMessage("config-update-encoding"));
             }
-            model = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-            byte[] bytes = Files.readAllBytes(file);
-            try {
-                // Strictly: Bukkit reads a file in another encoding all the
-                // same, with a question mark for each umlaut it cannot make
-                // sense of. Written back, those would be lost for good.
-                text = StandardCharsets.UTF_8.newDecoder()
-                        .onMalformedInput(CodingErrorAction.REPORT)
-                        .onUnmappableCharacter(CodingErrorAction.REPORT)
-                        .decode(ByteBuffer.wrap(bytes)).toString();
-            } catch (CharacterCodingException ex) {
-                ConfigUpdater.Result lacking = ConfigUpdater.update(new String(bytes, StandardCharsets.UTF_8), model,
-                        ownKeys, migrations);
-                if (lacking.changed() || lacking.failure() != null) {
-                    reportUpdate("config-update-failed", path, initiator, "{error}",
-                            messages.configMessage("config-update-encoding"));
-                }
-                return read;
-            }
-        } catch (IOException ex) {
             return read;
         }
         ConfigUpdater.Result result = ConfigUpdater.update(text, model, ownKeys, migrations);
@@ -247,49 +562,138 @@ public final class ConfigFile {
         if (!result.changed()) {
             return read;
         }
-        YamlConfiguration updated = new YamlConfiguration();
-        Path backup = file.resolveSibling(file.getFileName() + BACKUP_ENDING);
-        Path temp = file.resolveSibling(file.getFileName() + ".tmp");
+        YamlConfiguration updated = ConfigParts.parse(ConfigParts.Lines.of(result.text()).body());
+        if (updated == null) {
+            return read;
+        }
         try {
-            updated.loadFromString(result.text());
-            Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
-            Files.writeString(temp, result.text(), StandardCharsets.UTF_8);
-            try {
-                Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException ex) {
-                Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } catch (IOException | InvalidConfigurationException ex) {
+            write(path, result.text(), true);
+        } catch (IOException ex) {
             reportUpdate("config-update-failed", path, initiator, "{error}",
                     messages.configMessage("config-update-write").replace("{error}", String.valueOf(ex.getMessage())));
             return read;
         }
-        String backupName = path + BACKUP_ENDING;
+        reportResult(path, result, path + BACKUP_ENDING, switchesFrom, initiator);
+        return updated;
+    }
+
+    /**
+     * Says what the updater did with a file, change by change.
+     *
+     * @param backup       the file that keeps how it was before
+     * @param switchesFrom see {@link #complete}
+     */
+    private void reportResult(String path, ConfigUpdater.Result result, String backup, String switchesFrom,
+                              CommandSender initiator) {
         for (Map.Entry<String, String> rename : result.renamed().entrySet()) {
             reportUpdate("config-renamed", path, initiator, "{old}", rename.getKey(), "{new}", rename.getValue(),
-                    "{backup}", backupName);
+                    "{backup}", backup);
         }
-        Collection<String> removed = result.removed();
+        List<String> removed = new ArrayList<>(result.removed());
+        if (removed.remove(Messages.SWITCHES)) {
+            reportSwitchesOut(path, switchesFrom, initiator);
+        }
         if (removed.size() == 1) {
-            reportUpdate("config-removed-single", path, initiator, "{keys}", removed.iterator().next(),
-                    "{backup}", backupName);
+            reportUpdate("config-removed-single", path, initiator, "{keys}", removed.getFirst(), "{backup}", backup);
         } else if (!removed.isEmpty()) {
             reportUpdate("config-removed", path, initiator, "{count}", String.valueOf(removed.size()),
-                    "{keys}", String.join(", ", removed), "{backup}", backupName);
+                    "{keys}", String.join(", ", removed), "{backup}", backup);
         }
         for (Map.Entry<String, List<String>> value : result.values().entrySet()) {
             reportUpdate("config-value-renamed", path, initiator, "{path}", value.getKey(),
-                    "{old}", value.getValue().get(0), "{new}", value.getValue().get(1), "{backup}", backupName);
+                    "{old}", value.getValue().get(0), "{new}", value.getValue().get(1), "{backup}", backup);
         }
-        Collection<String> added = result.added();
+        List<String> added = result.added();
         if (added.size() == 1) {
-            reportUpdate("config-updated-single", path, initiator, "{keys}", added.iterator().next(),
-                    "{backup}", backupName);
+            reportUpdate("config-updated-single", path, initiator, "{keys}", added.getFirst(), "{backup}", backup);
         } else if (!added.isEmpty()) {
             reportUpdate("config-updated", path, initiator, "{count}", String.valueOf(added.size()),
-                    "{keys}", String.join(", ", added), "{backup}", backupName);
+                    "{keys}", String.join(", ", added), "{backup}", backup);
         }
-        return updated;
+    }
+
+    /**
+     * Writes a file anew: first into a file of its own next to it, which then
+     * takes its place, so that a server that goes down on the way leaves the
+     * old file or the new one but never half of either.
+     *
+     * @param backup whether the file as it was is kept, with {@link #BACKUP_ENDING} behind its name
+     */
+    private void write(String path, String text, boolean backup) throws IOException {
+        Path file = plugin.getDataFolder().toPath().resolve(path);
+        Path temp = file.resolveSibling(file.getFileName() + ".tmp");
+        if (backup) {
+            Files.copy(file, file.resolveSibling(file.getFileName() + BACKUP_ENDING),
+                    StandardCopyOption.REPLACE_EXISTING);
+        }
+        Files.createDirectories(file.getParent());
+        Files.writeString(temp, text, StandardCharsets.UTF_8);
+        try {
+            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException ex) {
+            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /**
+     * A file below the data folder as text, read strictly as UTF-8, or
+     * {@code null} when it cannot be read so, see {@link #decode}.
+     */
+    private String readText(String path) {
+        try {
+            return decode(Files.readAllBytes(plugin.getDataFolder().toPath().resolve(path)));
+        } catch (IOException ex) {
+            return null;
+        }
+    }
+
+    /** A file below the data folder as text, the way Bukkit reads it whatever its encoding. */
+    private String lenientText(String path) {
+        try {
+            return new String(Files.readAllBytes(plugin.getDataFolder().toPath().resolve(path)),
+                    StandardCharsets.UTF_8);
+        } catch (IOException ex) {
+            return null;
+        }
+    }
+
+    /**
+     * The bytes of a file as text, or {@code null} when they are no UTF-8.
+     * Strictly: Bukkit reads a file in another encoding all the same, with a
+     * question mark for each umlaut it cannot make sense of. Written back,
+     * those would be lost for good.
+     */
+    private static String decode(byte[] bytes) {
+        try {
+            return StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes)).toString();
+        } catch (CharacterCodingException ex) {
+            return null;
+        }
+    }
+
+    /** A file of the jar as text, or {@code null} when the jar has none such. */
+    private String resource(String path) {
+        try (InputStream stream = plugin.getResource(path)) {
+            return stream == null ? null : new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException ex) {
+            return null;
+        }
+    }
+
+    /** config.yml and the files of its parts as the jar has them, or {@code null} when one is missing. */
+    private Map<String, String> builtInConfig() {
+        Map<String, String> builtIn = new LinkedHashMap<>();
+        for (String name : ConfigParts.files()) {
+            String text = resource(name);
+            if (text == null) {
+                return null;
+            }
+            builtIn.put(name, text);
+        }
+        return builtIn;
     }
 
     /**

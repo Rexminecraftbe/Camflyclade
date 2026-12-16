@@ -12,6 +12,9 @@ import java.nio.charset.StandardCharsets;
 final class BuiltIn {
 
     static final String CONFIG = "config.yml";
+    static final String MENU = "menu.yml";
+    static final String SOUNDS = "sounds.yml";
+    static final String SWITCHES = "message-settings.yml";
     static final String LANGUAGE = "lang/en.yml";
 
     private BuiltIn() {
@@ -32,6 +35,24 @@ final class BuiltIn {
         } catch (IOException ex) {
             throw new UncheckedIOException(ex);
         }
+    }
+
+    /** config.yml and the files of its parts, by their names, as the jar has them. */
+    static java.util.Map<String, String> configFiles() {
+        java.util.Map<String, String> files = new java.util.LinkedHashMap<>();
+        for (String name : ConfigParts.files()) {
+            files.put(name, text(name));
+        }
+        return files;
+    }
+
+    /**
+     * config.yml and the files of its parts as one, the way the updater sees
+     * them, see {@link ConfigParts#update}: what config.yml was before the
+     * menu and the sounds got files of their own.
+     */
+    static String config() {
+        return ConfigParts.builtInWhole(configFiles());
     }
 
     /** A text read as Bukkit reads a config file; a text it cannot read fails the test. */

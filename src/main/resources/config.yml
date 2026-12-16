@@ -1,9 +1,26 @@
 # CamFly - Konfiguration. Neu laden mit /cam reload.
 # Ungültige Werte meldet die Konsole, zusammen mit dem Wert, der statt dessen gilt.
 
+# Inhalt - mit Strg+F nach dem Namen suchen:
+#   Grundlagen .......... language, storage
+#   Kamera & Flug ....... camera-mode, signal, portals, teleports, flight-speed, night-vision, action-bar
+#   Aussehen ............ camera-particles, camera-head, fireguard
+#   Körper .............. body, body-alarm, nudge, mirror-damage, mob-spawning
+#   Starten & Beenden ... cam-safety, start-delay, start-cost, exit-key, exit-click-guard
+#   Limits .............. flight-limit, time-limit, battery, end-warning, afk, cooldown
+#   Schutz .............. cam-area, cam-commands, anti-scouting, hide-ores, progress-guard
+#   Funktionen .......... cam-list, statistics, cam-log, viewpoints, follow, cam-trail
+#   Befehle ............. back-command, resume-command, photo-mode, cam-time, cam-weather
+#   Andere Plugins ...... bedrock, web-map
+# In eigenen Dateien daneben:
+#   menu.yml ............. das Menü (/cam menu)
+#   sounds.yml ........... die Töne
+#   message-settings.yml . welche Meldung an ist und wohin sie geht
+#   lang/en.yml .......... die Texte (welche Sprache, sagt language)
+
 # Version des Aufbaus dieser Datei - nicht ändern.
-# Fehlende Einstellungen trägt das Plugin beim Start und bei /cam reload selbst ein (die alte Datei liegt dann als config.yml.bak daneben); eigene Werte und Kommentare bleiben.
-config-version: 3
+# Fehlende Einstellungen trägt das Plugin beim Start und bei /cam reload selbst ein, auch in die Dateien daneben (die alte Datei liegt dann mit .bak am Ende daneben); eigene Werte und Kommentare bleiben.
+config-version: 4
 
 # Sprache der Texte: der Name einer Datei im Ordner lang, ohne .yml.
 # Mitgeliefert wird nur en. Für eine andere Sprache lang/en.yml kopieren (z. B. als lang/de.yml), übersetzen und hier de eintragen.
@@ -22,7 +39,7 @@ action-bar:
   #   text       = die ganze Zeit der Text actionbar-on
   #   start-only = nur zu Beginn actionbar-on, danach nichts
   #   false      = nichts
-  # Warnungen und Meldungen, die in der Sprachdatei unter message-settings auf actionbar stehen, kommen auch bei false.
+  # Warnungen und Meldungen, die in der message-settings.yml auf actionbar stehen, kommen auch bei false.
   display: distance
   # Wie lange actionbar-on zu Beginn steht, in Sekunden, z. B. 2.5 (0 = gar nicht)
   on-seconds: 3
@@ -227,7 +244,7 @@ body:
   # Reichweite für mob-target: custom, in Blöcken (1 bis 64)
   mob-target-radius: 16.0
 
-# Alarm, wenn dem Körper Gefahr droht: ein Ton (sounds.body-alarm) und eine Zeile in der Action-Bar
+# Alarm, wenn dem Körper Gefahr droht: ein Ton (body-alarm in der sounds.yml) und eine Zeile in der Action-Bar
 body-alarm:
   # Bei Mobs, die hinter dem Körper her sind (nur mit body.mob-target: vanilla oder custom)
   mobs: true
@@ -236,7 +253,7 @@ body-alarm:
   # Sekunden zwischen zwei Alarmen
   cooldown: 5
 
-# Anstupsen: Ein anderer Spieler klickt den Körper mit Rechtsklick an, und der Spieler im Cam-Modus hört sounds.nudge.
+# Anstupsen: Ein anderer Spieler klickt den Körper mit Rechtsklick an, und der Spieler im Cam-Modus hört den Ton nudge aus der sounds.yml.
 # Ein Linksklick bleibt ein Treffer auf den Körper.
 nudge:
   enabled: true
@@ -296,87 +313,6 @@ night-vision:
   # Ob jeder Spieler selbst wählt (false = für alle gilt mode):
   #   /cam nightvision on | off | dark | reset   = immer, nie, nur im Dunkeln, wieder wie mode
   player-choice: true
-
-# Töne im Cam-Modus - nur der Spieler selbst hört sie.
-#   sound  = der Name wie bei /playsound, z. B. block.beacon.activate (auch aus einem Ressourcenpaket)
-#   volume = Lautstärke, 0 bis 1 (0 = Ton aus)
-#   pitch  = Tonhöhe, 0.5 (tief) bis 2 (hoch), 1 = wie er ist
-sounds:
-  # Start des Cam-Modus
-  start:
-    sound: block.beacon.activate
-    volume: 1.0
-    pitch: 1.0
-  # Ende mit /cam (oder einem Klick auf den eigenen Körper)
-  end:
-    sound: block.beacon.deactivate
-    volume: 1.0
-    pitch: 1.0
-  # Ende, weil dem Körper etwas passiert ist: angegriffen, beschädigt, verschoben, ertrinkt, erstickt, Trank
-  end-body:
-    sound: entity.illusioner.mirror_move
-    volume: 1.0
-    pitch: 1.0
-  # Ende von außen: /cam reload, stop, ban, Zeitlimit, Akku leer, AFK, Teleport, Funksignal weg
-  end-forced:
-    sound: block.respawn_anchor.deplete
-    volume: 1.0
-    pitch: 1.0
-  # An einer Grenze (höchstens alle 5 Sekunden)
-  border:
-    sound: block.note_block.bass
-    volume: 1.0
-    pitch: 0.5
-  # Sprung zurück zum Körper: /cam back und wenn das Funksignal weg bleibt
-  back:
-    sound: entity.enderman.teleport
-    volume: 1.0
-    pitch: 1.0
-  # Kurz vor dem Ende durch Zeitlimit, Akku oder AFK
-  end-warning:
-    sound: item.lodestone_compass.lock
-    volume: 1.0
-    pitch: 1.0
-  # Wenn dem Körper Gefahr droht (body-alarm)
-  body-alarm:
-    sound: entity.warden.nearby_close
-    volume: 1.0
-    pitch: 1.0
-  # Jede Sekunde der Wartezeit vor dem Start (start-delay)
-  start-delay:
-    sound: block.note_block.hat
-    volume: 1.0
-    pitch: 1.0
-  # Wenn ein anderer Spieler den Körper anstupst (nudge)
-  nudge:
-    sound: block.note_block.chime
-    volume: 1.0
-    pitch: 1.0
-  # Wenn das Funksignal abreißt
-  signal-lost:
-    sound: block.conduit.deactivate
-    volume: 1.0
-    pitch: 1.0
-  # Wenn die Kamera rechtzeitig zurück ins Funksignal fliegt (auch ein Follower in die Reichweite seines Leaders)
-  signal-back:
-    sound: block.conduit.activate
-    volume: 1.0
-    pitch: 1.0
-  # Sprung zu einem Aussichtspunkt und mit /cam resume
-  spot:
-    sound: item.chorus_fruit.teleport
-    volume: 1.0
-    pitch: 1.0
-  # Wenn einen jemand einlädt, ihm zu folgen (follow)
-  follow-invite:
-    sound: block.note_block.bell
-    volume: 1.0
-    pitch: 1.0
-  # Wenn der Leader aus der Reichweite eines Followers fliegt - beide hören ihn
-  follow-reach:
-    sound: block.conduit.deactivate
-    volume: 1.0
-    pitch: 1.0
 
 # Befehle für Admins (Operatoren haben die Rechte; ausschalten: das Recht niemandem geben):
 #   /cam stop <Name|all>                 = den Cam-Modus eines Spielers oder aller beenden (camplugin.stop)
@@ -441,7 +377,7 @@ battery:
   # Farbe beider Bossbars: blue, green, pink, purple, red, white oder yellow
   bossbar-color: green
 
-# Warnung kurz vor dem Ende durch Zeitlimit oder Akku: ein Ton (sounds.end-warning) und eine Zeile in der Action-Bar
+# Warnung kurz vor dem Ende durch Zeitlimit oder Akku: ein Ton (end-warning in der sounds.yml) und eine Zeile in der Action-Bar
 end-warning:
   # Bei wie vielen Sekunden Rest gewarnt wird, z. B. [60, 30, 10] ([] = keine Warnung)
   seconds: [30, 10]
@@ -520,104 +456,8 @@ fireguard:
 # Kamera-Kopf auf dem Spieler im Cam-Modus (auch zu sehen, wenn der Spieler unsichtbar ist)
 camera-head:
   enabled: false
-  # Skin des Kopfs (auch des Menü-Knopfs camera_head): Adresse von textures.minecraft.net, die lange Zahl am Ende oder der Base64-"Value" von Seiten wie minecraft-heads.com
+  # Skin des Kopfs (auch des Menü-Knopfs camera_head in der menu.yml): Adresse von textures.minecraft.net, die lange Zahl am Ende oder der Base64-"Value" von Seiten wie minecraft-heads.com
   texture: "http://textures.minecraft.net/texture/bfef5141d0d29154efa496144e117d18c257b4705ad10d29ba07ec7f45fcabc3"
-
-# /cam menu: ein Menü zum Anklicken statt Befehlen zum Tippen, mit einer eigenen Seite für Admins.
-# Jeder Knopf tut dasselbe wie sein Befehl; was in dieser Datei aus ist, fehlt im Menü.
-menu:
-  # Wie die Spieler an back, resume, spot, follow, photo, time, weather, nightvision und stats kommen (/cam selbst geht immer):
-  #   menu    = nur über das Menü
-  #   both    = über Menü und Befehle
-  #   command = nur über Befehle, /cam menu ist aus
-  access: menu
-  # Wie Admins an list, stats player, stats reset, stop, ban, unban, banlist, trail und tp kommen - Werte wie bei access.
-  # Bei access: command gibt es keine Admin-Seite, menu gilt dann als command.
-  admin-access: menu
-  # Die Knöpfe der ersten Seite (drei Reihen zu je neun Plätzen):
-  #   item = was der Knopf zeigt: ein Item wie bei /give, dazu camera_head und night_vision_potion
-  #   slot = wo er steht: 0 bis 26, 0 = oben links, 9 = erster Platz der zweiten Reihe
-  # Jeder Knopf braucht einen eigenen Platz, nur start und end teilen sich einen.
-  buttons:
-    # Cam-Modus starten (ohne Cam-Modus) und beenden (im Cam-Modus)
-    start:
-      item: camera_head
-      slot: 22
-    end:
-      item: barrier
-      slot: 22
-    # /cam nightvision (nur bei night-vision.player-choice: true)
-    nightvision:
-      item: night_vision_potion
-      slot: 17
-    # /cam back
-    back:
-      item: ender_pearl
-      slot: 11
-    # /cam resume
-    resume:
-      item: recovery_compass
-      slot: 12
-    # Die Aussichtspunkte (/cam spot)
-    spots:
-      item: filled_map
-      slot: 10
-    # Folgen (/cam follow)
-    follow:
-      item: saddle
-      slot: 9
-    # /cam photo
-    photo:
-      item: painting
-      slot: 14
-    # /cam time
-    time:
-      item: clock
-      slot: 15
-    # /cam weather
-    weather:
-      item: sunflower
-      slot: 16
-    # Die eigene Statistik (/cam stats)
-    stats:
-      item: book
-      slot: 21
-    # Die Seite für Admins (nur für Spieler mit einem ihrer Rechte, und nur bei admin-access: menu oder both)
-    admin:
-      item: command_block
-      slot: 23
-  # Die Knöpfe der Admin-Seite, wie bei buttons. Fehlt das Recht oder ist die Funktion aus, fehlt der Knopf.
-  admin-buttons:
-    # Wer gerade im Cam-Modus ist, wie /cam list (camplugin.list, zum Hinteleportieren camplugin.teleport)
-    list:
-      item: spyglass
-      slot: 10
-    # Spieler stoppen und sperren, wie /cam stop und /cam ban (camplugin.stop, camplugin.ban)
-    players:
-      item: iron_bars
-      slot: 12
-    # Die Statistik der Spieler online (statistics.view-others, zurücksetzen mit camplugin.stats.reset)
-    stats:
-      item: bookshelf
-      slot: 14
-    # Die Flugspuren (cam-trail, camplugin.trail)
-    trails:
-      item: feather
-      slot: 16
-    # Die Punkte aller Spieler verwalten und Spieler bei den Punkten einschränken (camplugin.spotadmin, nur mit viewpoints.enabled)
-    # Wer camplugin.spotadmin.bypass hat, ist von einer Einschränkung für alle ausgenommen.
-    spots:
-      item: filled_map
-      slot: 20
-    # Spielern das Führen oder Folgen verbieten (camplugin.followadmin, nur mit follow.enabled)
-    # Wer camplugin.followadmin.bypass hat, ist vom Verbot für alle ausgenommen. Die alten Rechte camplugin.touradmin(.bypass) gelten weiter.
-    follow:
-      item: saddle
-      slot: 24
-    # Zurück zur ersten Seite
-    back:
-      item: arrow
-      slot: 22
 
 # Den Cam-Modus mit der Taste zum Händetauschen beenden (voreingestellt F), wie mit /cam.
 # Bedrock hat die Taste nicht - dort beendet ein Emote den Cam-Modus, mit emote-offhand-workaround: "emotes-and-offhand" in der Config von Geyser.

@@ -2704,6 +2704,9 @@ def prepare_server_files(env):
     # Zu holen gibt es dort ohnehin nichts: Maven kopiert die Datei nur.
     source = env.repo / "src" / "main" / "resources" / "config.yml"
     text = source.read_text(encoding="utf-8")
+    # Das Menue hat seit config-version 4 eine Datei fuer sich, ebenso die
+    # Toene und die Schalter der Meldungen.
+    menu_text = (env.repo / "src" / "main" / "resources" / TEIL_DATEIEN["menu"]).read_text(encoding="utf-8")
     # Partikel aus. Der Bot liest ein Partikelpaket nur bis vor den Partikel -
     # minecraft-data 26.1 kennt die 26.2-IDs nicht, und frueher starb er daran -,
     # aber die eines Cam-Spielers mischten sich sonst unter die, die der Test
@@ -2728,13 +2731,13 @@ def prepare_server_files(env):
     # Voreingestellt gehen spot, photo, time und die anderen nur ueber das
     # Menue. Die Abschnitte tippen sie als Befehle; nur menue_checks stellt
     # menu.access fuer sich um.
-    text, n = replace_option(text, "access", "both", "menu")
+    menu_text, n = replace_option(menu_text, "access", "both", "menu")
     if n != 1:
-        Log.warn("menu.access nicht in der Konfiguration gefunden")
+        Log.warn("menu.access nicht in der menu.yml gefunden")
     # Ebenso list, stop, ban, trail und die anderen fuer Admins.
-    text, n = replace_option(text, "admin-access", "both", "menu")
+    menu_text, n = replace_option(menu_text, "admin-access", "both", "menu")
     if n != 1:
-        Log.warn("menu.admin-access nicht in der Konfiguration gefunden")
+        Log.warn("menu.admin-access nicht in der menu.yml gefunden")
     # /cam trail ist voreingestellt an. Die Abschnitte schalten es fuer sich
     # ein und pruefen dabei auch, was es ausgeschaltet sagt; der Testserver
     # startet es deshalb aus, und cam-trail zeichnet nicht die Fluege aller
@@ -2764,9 +2767,14 @@ def prepare_server_files(env):
     data_dir = plugins / "CamFly"
     data_dir.mkdir(exist_ok=True)
     (data_dir / "config.yml").write_text(text, encoding="utf-8")
-    # Die Sprachdatei ebenso, aus demselben Grund. Das Plugin legt sie zwar
-    # selbst an, aber nur, wenn sie fehlt - was ein abgebrochener Lauf an
-    # ihren Schaltern gedreht hat, bliebe sonst fuer den naechsten stehen.
+    (data_dir / TEIL_DATEIEN["menu"]).write_text(menu_text, encoding="utf-8")
+    # Die anderen Dateien ebenso, aus demselben Grund. Das Plugin legt sie
+    # zwar selbst an, aber nur, wenn sie fehlen - was ein abgebrochener Lauf an
+    # ihren Werten und Schaltern gedreht hat, bliebe sonst fuer den naechsten
+    # stehen.
+    shutil.copy2(env.repo / "src" / "main" / "resources" / TEIL_DATEIEN["sounds"],
+                 data_dir / TEIL_DATEIEN["sounds"])
+    shutil.copy2(env.repo / "src" / "main" / "resources" / SCHALTER_DATEI, data_dir / SCHALTER_DATEI)
     (data_dir / "lang").mkdir(exist_ok=True)
     shutil.copy2(env.repo / "src" / "main" / "resources" / SPRACHDATEI, data_dir / SPRACHDATEI)
     return text
@@ -4423,27 +4431,57 @@ UNGELISTET = {("bedrock", "apply-to")}
 # src/main/resources wie unter plugins/CamFly.
 SPRACHDATEI = "lang/en.yml"
 
-# Die Abschnitte, die nicht in der config.yml stehen, sondern in der
-# Sprachdatei: die Texte und ihre Schalter.
-SPRACH_ABSCHNITTE = ("messages", "message-settings")
+# Die Abschnitte, die seit config-version 4 nicht in der config.yml stehen,
+# sondern in einer Datei fuer sich daneben, und diese Datei.
+TEIL_DATEIEN = {"menu": "menu.yml", "sounds": "sounds.yml"}
+
+# Die Datei der Schalter der Meldungen (message-settings). Bis config-version 4
+# standen sie in der Sprachdatei.
+SCHALTER_DATEI = "message-settings.yml"
+
+# Die Dateien der Konfiguration, in denen ein Schluessel ohne Abschnitt
+# gesucht wird: die config.yml zuerst.
+KONFIG_DATEIEN = ("config.yml",) + tuple(TEIL_DATEIEN.values())
+
+
+def datei_von(section):
+    """Die Datei, in der ein Abschnitt der obersten Ebene steht: die Texte
+    in der Sprachdatei, ihre Schalter, das Menue und die Toene in ihrer
+    eigenen, alles andere in der config.yml."""
+    if section == "messages":
+        return SPRACHDATEI
+    if section == "message-settings":
+        return SCHALTER_DATEI
+    return TEIL_DATEIEN.get(section, "config.yml")
 
 
 def set_options(env, changes):
     """Mehrere Werte in der Konfiguration des Testservers setzen und einmal
     neu laden. Jede Aenderung ist (Schluessel, Wert) oder, wo der Name
-    mehrdeutig ist, (Schluessel, Wert, Abschnitt). Was unter messages oder
-    message-settings steht, kommt in die Sprachdatei, alles andere in die
-    config.yml - fuer einen Text braucht es deshalb immer den Abschnitt.
-    storage gibt es nur einmal, ganz oben fuer alles. Eingefuegt wird, was in
-    UNGELISTET steht."""
+    mehrdeutig ist, (Schluessel, Wert, Abschnitt). Jeder Abschnitt kommt in
+    seine Datei, siehe datei_von - fuer einen Text braucht es deshalb immer
+    den Abschnitt. Ein Schluessel ohne Abschnitt wird in der config.yml
+    gesucht und, steht er dort nicht, in den Dateien daneben. storage gibt es
+    nur einmal, ganz oben fuer alles. Eingefuegt wird, was in UNGELISTET
+    steht."""
     data_dir = env.server / "plugins" / "CamFly"
     texte = {}
+
+    def lesen(datei):
+        if datei not in texte:
+            texte[datei] = (data_dir / datei).read_text(encoding="utf-8")
+        return texte[datei]
+
     for change in changes:
         key, value = change[0], change[1]
         section = change[2] if len(change) > 2 else None
-        datei = SPRACHDATEI if section in SPRACH_ABSCHNITTE else "config.yml"
-        if datei not in texte:
-            texte[datei] = (data_dir / datei).read_text(encoding="utf-8")
+        datei = datei_von(section)
+        if section is None:
+            for kandidat in KONFIG_DATEIEN:
+                if replace_option(lesen(kandidat), key, value)[1]:
+                    datei = kandidat
+                    break
+        lesen(datei)
         if (section, key) in UNGELISTET:
             texte[datei], n = set_in_section(texte[datei], section, key, value)
         else:
@@ -4501,10 +4539,11 @@ def set_option(env, key, value, section=None):
 
 
 def server_option(env, key, section):
-    """Der Wert eines Schluessels im Abschnitt section der config.yml des
+    """Der Wert eines Schluessels im Abschnitt section der Konfiguration des
     Testservers, wie sie gerade auf der Platte steht - nach einem Reload
-    also so, wie der Updater sie geschrieben hat. None, wo er nicht steht."""
-    text = ausgeliefert(env)
+    also so, wie der Updater sie geschrieben hat. Gelesen wird die Datei des
+    Abschnitts, siehe datei_von. None, wo er nicht steht."""
+    text = (env.server / "plugins" / "CamFly" / datei_von(section)).read_text(encoding="utf-8")
     head = re.search(rf"(?m)^{re.escape(section)}:.*$", text)
     if head is None:
         return None
@@ -11732,11 +11771,11 @@ def item_text(slot):
 
 def menue_knopf(text, knopf, item=None, slot=None):
     """Item und Platz eines Knopfs unter menu.buttons in einem Text der
-    config.yml umstellen."""
+    menu.yml umstellen."""
     muster = rf"(?m)^(    {knopf}:\s*\n\s+item:\s*)(\S+)(\s*\n\s+slot:\s*)(\d+)"
     treffer = re.search(muster, text)
     if treffer is None:
-        FIND.problem(f"menu.buttons.{knopf} steht nicht in der config.yml des Testservers")
+        FIND.problem(f"menu.buttons.{knopf} steht nicht in der menu.yml des Testservers")
         return text
     neu = (treffer.group(1) + (item if item is not None else treffer.group(2)) + treffer.group(3)
            + (str(slot) if slot is not None else treffer.group(4)))
@@ -11844,10 +11883,15 @@ def menue_checks(env, bot):
     x, y, z = _floor(heim[0]) + 0.5, BODEN_Y + 1, _floor(heim[2]) + 0.5
     console(env, f"fill {_floor(x) - 6} {y} {_floor(z) - 2} {_floor(x) + 2} {y + 6} {_floor(z) + 2} minecraft:air",
             pause=0.5)
-    datei = env.server / "plugins" / "CamFly" / "config.yml"
+    datei = env.server / "plugins" / "CamFly" / TEIL_DATEIEN["menu"]
+    # Was die Datei des Menues umstellt, kann der Updater auch in der
+    # config.yml umstellen: access: false aus einer alten Datei schaltet dort
+    # jeden Teil aus, den das Menue anbot. Deshalb kommen beide zurueck.
+    config_datei = env.server / "plugins" / "CamFly" / "config.yml"
     original = None
+    original_config = None
     try:
-        quelle = (env.repo / "src" / "main" / "resources" / "config.yml").read_text(encoding="utf-8")
+        quelle = (env.repo / "src" / "main" / "resources" / TEIL_DATEIEN["menu"]).read_text(encoding="utf-8")
         FIND.test("Voreingestellt steht menu.access: menu da",
                   re.search(r"(?m)^menu:\s*\n(?:\s*#.*\n)*\s*access:\s*menu\s*$", quelle) is not None, "")
         FIND.test("Voreingestellt steht menu.admin-access: menu da",
@@ -12399,8 +12443,9 @@ def menue_checks(env, bot):
                   f"{zeige(zeilen)} / {log.strip()[-300:] or 'nichts im Log'}")
         # access: false gibt es seit dem achten Aufraeumen nicht mehr. Der
         # Updater macht daraus command und schaltet alles einzeln aus, was es
-        # abschaltete; das finally stellt die Datei von hier wieder her.
+        # abschaltete; das finally stellt die Dateien von hier wieder her.
         original = datei.read_text(encoding="utf-8")
+        original_config = config_datei.read_text(encoding="utf-8")
         set_option(env, "access", "false", "menu")
         zeilen = befehl(bot, "/cam menu")
         foto = befehl(bot, "/cam photo")
@@ -12421,6 +12466,8 @@ def menue_checks(env, bot):
             cam_off(bot)
             if original is not None:
                 datei.write_text(original, encoding="utf-8")
+            if original_config is not None:
+                config_datei.write_text(original_config, encoding="utf-8")
             # Wie der Testserver es fuer alle anderen Abschnitte hat.
             set_options(env, [("access", "both", "menu"), ("admin-access", "both", "menu"),
                               ("enabled", "false", "cam-trail"),

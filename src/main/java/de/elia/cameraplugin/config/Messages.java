@@ -19,21 +19,31 @@ import java.util.function.BiConsumer;
 
 /**
  * The texts of the {@code messages} section and the switches of
- * {@code message-settings} that turn them off. Both stand in the language file
- * the config file names under {@code language}, see
- * {@link ConfigFile#readConfigInto}.
+ * {@code message-settings} that turn them off. The texts stand in the
+ * language file the config file names under {@code language}, the switches in
+ * a file of their own, {@code message-settings.yml} - until they got it, they
+ * stood in the language file as well, see {@link ConfigFile#readConfigInto}.
  *
- * <p>Whatever that file leaves out, the English file built into the jar says:
- * a language file from an older version does not have the newer keys in it,
- * and a translation keeps working while it lacks a few.</p>
+ * <p>Whatever those files leave out, the files built into the jar say: a
+ * file from an older version does not have the newer keys in it, and a
+ * translation keeps working while it lacks a few.</p>
  */
 public final class Messages {
 
     /** The value of a switch of {@code message-settings} that sends its message above the hotbar. */
     public static final String ACTION_BAR = "actionbar";
 
+    /** The section of the switches, the only one of their file. */
+    public static final String SWITCHES = "message-settings";
+
+    /** The file of the switches, in the data folder of the plugin and in the jar. */
+    public static final String SWITCHES_FILE = "message-settings.yml";
+
     /** The English language file built into the jar. */
     private final FileConfiguration builtIn;
+
+    /** The file of the switches built into the jar. */
+    private final FileConfiguration builtInSwitches;
 
     /** Where a message with the switch {@code actionbar} goes, see {@link #useActionBar}. */
     private BiConsumer<Player, String> actionBar;
@@ -44,12 +54,24 @@ public final class Messages {
      */
     private FileConfiguration language;
 
+    /**
+     * The switches in use. Until they have been read, and while there are
+     * none, those built into the jar.
+     */
+    private FileConfiguration switches;
+
     public Messages(JavaPlugin plugin) {
-        InputStream stream = plugin.getResource(ConfigFile.languagePath(ConfigFile.DEFAULT_LANGUAGE));
-        builtIn = stream == null
+        builtIn = builtIn(plugin, ConfigFile.languagePath(ConfigFile.DEFAULT_LANGUAGE));
+        builtInSwitches = builtIn(plugin, SWITCHES_FILE);
+        language = builtIn;
+        switches = builtInSwitches;
+    }
+
+    private static FileConfiguration builtIn(JavaPlugin plugin, String path) {
+        InputStream stream = plugin.getResource(path);
+        return stream == null
                 ? new YamlConfiguration()
                 : YamlConfiguration.loadConfiguration(new InputStreamReader(stream, StandardCharsets.UTF_8));
-        language = builtIn;
     }
 
     /**
@@ -65,6 +87,22 @@ public final class Messages {
         }
         file.setDefaults(builtIn);
         language = file;
+    }
+
+    /**
+     * Puts the switches in place, once {@link ConfigFile} has read them: their
+     * file, or while there is none the section of the language file they
+     * stood in before.
+     *
+     * @param file the switches, or {@code null} when there are none and the built-in ones apply
+     */
+    void useSwitches(FileConfiguration file) {
+        if (file == null) {
+            switches = builtInSwitches;
+            return;
+        }
+        file.setDefaults(builtInSwitches);
+        switches = file;
     }
 
     public String getMessage(String path) {
@@ -84,7 +122,7 @@ public final class Messages {
      * always sent.
      */
     private boolean isSwitchedOn(String key) {
-        Object value = language.get("message-settings." + key);
+        Object value = switches.get(SWITCHES + "." + key);
         return !(value instanceof Boolean on) || on;
     }
 
@@ -93,7 +131,7 @@ public final class Messages {
      * player above the hotbar, for a few seconds, instead of into the chat.
      */
     public boolean isActionBar(String path) {
-        return language.get("message-settings." + path) instanceof String value
+        return switches.get(SWITCHES + "." + path) instanceof String value
                 && value.equalsIgnoreCase(ACTION_BAR);
     }
 
@@ -106,7 +144,7 @@ public final class Messages {
     }
 
     /**
-     * Checks the switches of the language file in one go. They are read one by
+     * Checks the switches in one go. They are read one by
      * one while the server runs, so a wrong value would show up again and
      * again instead of once.
      *
@@ -115,8 +153,8 @@ public final class Messages {
      *         takes a truth value alone
      */
     public List<ConfigIssue> check() {
-        ConfigReader reader = new ConfigReader(language);
-        reader.checkSwitchSection("message-settings", ACTION_BAR, Set.of("enabled"));
+        ConfigReader reader = new ConfigReader(switches);
+        reader.checkSwitchSection(SWITCHES, ACTION_BAR, Set.of("enabled"));
         return reader.getWarnings();
     }
 

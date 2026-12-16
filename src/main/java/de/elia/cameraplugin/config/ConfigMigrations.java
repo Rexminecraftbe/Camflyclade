@@ -116,7 +116,22 @@ final class ConfigMigrations {
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::eachItsOwnWay),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::oneAfkTime),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::ownPicture),
-            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::colours));
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::colours),
+            new ConfigUpdater.Migration(ConfigParts.IN_PARTS, ConfigMigrations::inParts));
+    }
+
+    /**
+     * The menu, the sounds and the switches of the messages have files of
+     * their own: config.yml starts with what is where - a file from before
+     * gets it once, one whose owner took it out later is left so -, and the
+     * comments that spoke of where those stood say where they stand now,
+     * where they still read as the jar had them.
+     */
+    private static void inParts(ConfigUpdater file) {
+        file.addComment(ConfigParts.TABLE_OF_CONTENTS);
+        for (Map.Entry<String, String> comment : IN_PARTS_COMMENTS.entrySet()) {
+            file.rewordComment(comment.getKey(), comment.getValue());
+        }
     }
 
     /**
@@ -886,7 +901,7 @@ final class ConfigMigrations {
     /**
      * The changes of {@code lang/en.yml}: the texts of the ways of the spot
      * menu that went with {@code viewpoints.create-page} and
-     * {@code viewpoints.options.enabled}, and their switch - the note of
+     * {@code viewpoints.options.enabled} - the note of
      * {@code signal.levels}, and the page of options with nothing on it,
      * which there is no more since deleting a spot has no switch - the note
      * that {@code /cam stop} is switched off, which it cannot be since the
@@ -909,7 +924,6 @@ final class ConfigMigrations {
                         "menu-spot-name-public-form")) {
                     file.remove("messages." + text);
                 }
-                file.remove("message-settings.menu-spot-name-public");
                 // The note on signal.levels that did not go down, which went
                 // with the levels into the code.
                 file.remove("messages.config-not-descending");
@@ -917,11 +931,9 @@ final class ConfigMigrations {
                 file.remove("messages.menu-spot-options-none-lore");
                 // /cam stop has no switch any more, only its right.
                 file.remove("messages.stop-off");
-                file.remove("message-settings.stop-off");
                 // Nor /cam ban and /cam follow all since the seventh.
                 for (String text : List.of("ban-off", "tour-invite-all-off")) {
                     file.remove("messages." + text);
-                    file.remove("message-settings." + text);
                 }
                 // Since the eighth storage: memory keeps what a player picks
                 // until a restart, not only until he leaves: a text that
@@ -939,6 +951,62 @@ final class ConfigMigrations {
                             value -> value.equals(text.getValue().get(0)) ? text.getValue().get(1) : null);
                 }
             }));
+
+    /**
+     * The changes of {@code message-settings.yml}, the switches of the
+     * messages, which stood in the language file until they got a file of
+     * their own: the switch of the name of a public spot, which went with
+     * the ways of the spot menu, and those of the notes that {@code /cam stop}
+     * is switched off, since the sixth tidying up, and {@code /cam ban} and
+     * {@code /cam follow invite all}, since the seventh. A file that is taken
+     * over from an older language file still has them.
+     */
+    static final List<ConfigUpdater.Migration> SWITCHES = List.of(
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, file -> {
+                for (String text : List.of("menu-spot-name-public", "stop-off", "ban-off", "tour-invite-all-off")) {
+                    file.remove(Messages.SWITCHES + "." + text);
+                }
+            }));
+
+    /**
+     * Takes the switches of the messages out of {@code lang/en.yml}, once
+     * they are safe in a file of their own, see {@link ConfigFile}: left
+     * there, they would look as if they still applied.
+     */
+    static final ConfigUpdater.Migration SWITCHES_MOVED_OUT = new ConfigUpdater.Migration(
+            ConfigUpdater.Migration.ALWAYS, file -> file.remove(Messages.SWITCHES));
+
+    /**
+     * The lines of comments that spoke of the menu, the sounds and the
+     * switches of the messages as standing in config.yml and in the language
+     * file, as the jar had them until those got files of their own - and as
+     * they read since.
+     */
+    static final Map<String, String> IN_PARTS_COMMENTS = Map.of(
+            "# Fehlende Einstellungen trägt das Plugin beim Start und bei /cam reload selbst ein (die alte Datei liegt "
+                    + "dann als config.yml.bak daneben); eigene Werte und Kommentare bleiben.",
+            "# Fehlende Einstellungen trägt das Plugin beim Start und bei /cam reload selbst ein, auch in die Dateien "
+                    + "daneben (die alte Datei liegt dann mit .bak am Ende daneben); eigene Werte und Kommentare bleiben.",
+            "# Warnungen und Meldungen, die in der Sprachdatei unter message-settings auf actionbar stehen, kommen auch "
+                    + "bei false.",
+            "# Warnungen und Meldungen, die in der message-settings.yml auf actionbar stehen, kommen auch bei false.",
+            "# Alarm, wenn dem Körper Gefahr droht: ein Ton (sounds.body-alarm) und eine Zeile in der Action-Bar",
+            "# Alarm, wenn dem Körper Gefahr droht: ein Ton (body-alarm in der sounds.yml) und eine Zeile in der "
+                    + "Action-Bar",
+            "# Anstupsen: Ein anderer Spieler klickt den Körper mit Rechtsklick an, und der Spieler im Cam-Modus hört "
+                    + "sounds.nudge.",
+            "# Anstupsen: Ein anderer Spieler klickt den Körper mit Rechtsklick an, und der Spieler im Cam-Modus hört "
+                    + "den Ton nudge aus der sounds.yml.",
+            "# Warnung kurz vor dem Ende durch Zeitlimit oder Akku: ein Ton (sounds.end-warning) und eine Zeile in der "
+                    + "Action-Bar",
+            "# Warnung kurz vor dem Ende durch Zeitlimit oder Akku: ein Ton (end-warning in der sounds.yml) und eine "
+                    + "Zeile in der Action-Bar",
+            "# Skin des Kopfs (auch des Menü-Knopfs camera_head): Adresse von textures.minecraft.net, die lange Zahl am "
+                    + "Ende oder der Base64-\"Value\" von Seiten wie minecraft-heads.com",
+            "# Skin des Kopfs (auch des Menü-Knopfs camera_head in der menu.yml): Adresse von textures.minecraft.net, "
+                    + "die lange Zahl am Ende oder der Base64-\"Value\" von Seiten wie minecraft-heads.com",
+            "# Jeder Knopf tut dasselbe wie sein Befehl; was in dieser Datei aus ist, fehlt im Menü.",
+            "# Jeder Knopf tut dasselbe wie sein Befehl; was in der config.yml aus ist, fehlt im Menü.");
 
     /** What is no setting any more. */
     private static final List<String> REMOVED = List.of(

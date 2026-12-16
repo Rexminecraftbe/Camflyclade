@@ -19,7 +19,7 @@ class NoEffectNotesTest {
 
     /** The built-in file with these settings changed, as the plugin has it: the built-in file as its defaults. */
     private static YamlConfiguration config(Object... pathsAndValues) {
-        YamlConfiguration config = BuiltIn.yaml(BuiltIn.text(BuiltIn.CONFIG));
+        YamlConfiguration config = BuiltIn.yaml(BuiltIn.config());
         for (int i = 0; i < pathsAndValues.length; i += 2) {
             String path = (String) pathsAndValues[i];
             assertTrue(config.contains(path), "not in the config file: " + path);
@@ -30,7 +30,7 @@ class NoEffectNotesTest {
                 config.set(path, pathsAndValues[i + 1]);
             }
         }
-        config.setDefaults(BuiltIn.yaml(BuiltIn.text(BuiltIn.CONFIG)));
+        config.setDefaults(BuiltIn.yaml(BuiltIn.config()));
         return config;
     }
 
@@ -53,7 +53,7 @@ class NoEffectNotesTest {
 
     @Test
     void everySettingTheRulesNameIsInTheBuiltInFile() {
-        YamlConfiguration builtIn = BuiltIn.yaml(BuiltIn.text(BuiltIn.CONFIG));
+        YamlConfiguration builtIn = BuiltIn.yaml(BuiltIn.config());
         List<String> missing = new ArrayList<>();
         for (String path : NoEffectNotes.namedSettings(builtIn)) {
             if (!builtIn.contains(path)) {
@@ -195,6 +195,6 @@ class NoEffectNotesTest {
                 "config-note-header-single", "config-note-more")) {
             assertTrue(language.isString("messages." + key), key);
         }
-        assertTrue(language.getBoolean("message-settings.config-notes"));
+        assertTrue(BuiltIn.yaml(BuiltIn.text(BuiltIn.SWITCHES)).getBoolean("message-settings.config-notes"));
     }
 }

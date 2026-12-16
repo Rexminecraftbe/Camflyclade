@@ -1,0 +1,241 @@
+package de.elia.cameraplugin.config;
+
+import de.elia.cameraplugin.log.ConsoleLog;
+import org.bukkit.Server;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.plugin.PluginDescriptionFile;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.plugin.java.JavaPluginLoader;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * {@link ConfigFile} on a data folder of its own, the way the plugin starts
+ * and reloads: a server from before the files next to config.yml is split at
+ * its first start, the switches of the messages leave the language files, a
+ * new server gets every file out of the jar - and a broken file changes
+ * nothing.
+ */
+class ConfigFileTest {
+
+    @TempDir
+    Path folder;
+
+    /** What the plugin wrote into the console. */
+    private final List<String> console = new ArrayList<>();
+
+    private Messages messages;
+    private ConfigFile configFile;
+
+    @BeforeEach
+    void plugin() {
+        JavaPlugin plugin = new TestPlugin(folder.toFile());
+        plugin.getLogger().setUseParentHandlers(false);
+        plugin.getLogger().addHandler(new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                console.add(record.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        });
+        messages = new Messages(plugin);
+        configFile = new ConfigFile(plugin, new ConsoleLog(plugin), messages);
+    }
+
+    @Test
+    void serverFromBeforeThePartsIsSplitAtItsFirstStart() throws IOException {
+        String oldConfig = BuiltIn.text("config-before-parts.yml");
+        String oldLanguage = BuiltIn.text("lang-before-parts.yml");
+        write("config.yml", oldConfig);
+        write("lang/en.yml", oldLanguage);
+
+        configFile.saveDefaultFiles();
+        // Not out of the jar: they come out of the files that hold them.
+        assertFalse(exists(BuiltIn.MENU));
+        assertFalse(exists(BuiltIn.SWITCHES));
+        assertTrue(configFile.readConfigInto(null));
+
+        // Each in its file, the old files kept next to them.
+        assertTrue(read(BuiltIn.MENU).contains("\nmenu:\n"));
+        assertTrue(read(BuiltIn.SOUNDS).contains("\nsounds:\n"));
+        assertEquals(BuiltIn.text(BuiltIn.SWITCHES), read(BuiltIn.SWITCHES));
+        assertEquals(oldConfig, read("config.yml.bak"));
+        assertEquals(oldLanguage, read("lang/en.yml.bak"));
+        YamlConfiguration config = BuiltIn.yaml(read("config.yml"));
+        assertFalse(config.contains("menu"));
+        assertFalse(config.contains("sounds"));
+        assertEquals(ConfigParts.IN_PARTS, config.getInt(ConfigUpdater.VERSION_KEY));
+        assertFalse(BuiltIn.yaml(read("lang/en.yml")).contains(Messages.SWITCHES));
+
+        // Read as before.
+        assertEquals("menu", configFile.getConfig().getString("menu.access"));
+        assertEquals("block.beacon.activate", configFile.getConfig().getString("sounds.start.sound"));
+        assertTrue(messages.isActionBar("battery-low"));
+        assertTrue(messages.isMessageEnabled("afk-ended"));
+        assertEquals(List.of(), messages.check());
+
+        // And said, once each.
+        assertTrue(said("sounds has a file of its own now: sounds.yml. It was moved there out of config.yml"));
+        assertTrue(said("menu has a file of its own now: menu.yml. It was moved there out of config.yml"));
+        assertTrue(said("message-settings has a file of its own now: message-settings.yml. It was moved there out "
+                + "of lang/en.yml"));
+
+        // The next start finds nothing to do.
+        console.clear();
+        String config2 = read("config.yml");
+        assertTrue(configFile.readConfigInto(null));
+        assertEquals(config2, read("config.yml"));
+        assertEquals(List.of(), console);
+    }
+
+    @Test
+    void newServerGetsEveryFileOutOfTheJar() throws IOException {
+        configFile.saveDefaultFiles();
+
+        for (String file : List.of("config.yml", BuiltIn.MENU, BuiltIn.SOUNDS, BuiltIn.SWITCHES, "lang/en.yml")) {
+            assertEquals(BuiltIn.text(file), read(file), file);
+        }
+        assertTrue(configFile.readConfigInto(null));
+        // Nothing to complete, nothing to say.
+        assertEquals(List.of(), console);
+        assertFalse(exists("config.yml.bak"));
+    }
+
+    @Test
+    void switchesOfTheLanguageInUseAreTakenOverAndThoseOfTheOthersGo() throws IOException {
+        write("config.yml", BuiltIn.text("config.yml").replace("language: en", "language: de"));
+        write(BuiltIn.MENU, BuiltIn.text(BuiltIn.MENU));
+        write(BuiltIn.SOUNDS, BuiltIn.text(BuiltIn.SOUNDS));
+        String german = "messages:\n  afk-ended: \"&cInaktiv.\"\n\nmessage-settings:\n  battery-low: false\n";
+        write("lang/de.yml", german);
+        write("lang/en.yml", BuiltIn.text("lang-before-parts.yml").replace("  afk-ended: true\n",
+                "  afk-ended: false\n"));
+
+        assertTrue(configFile.readConfigInto(null));
+
+        // The switches of the language in use, completed with those it lacked.
+        YamlConfiguration switches = BuiltIn.yaml(read(BuiltIn.SWITCHES));
+        assertEquals(false, switches.get("message-settings.battery-low"));
+        assertTrue(switches.getBoolean("message-settings.afk-ended"));
+        assertFalse(messages.isMessageEnabled("battery-low"));
+        assertTrue(messages.isMessageEnabled("afk-ended"));
+        // Out of both language files, which are kept as they were.
+        assertEquals("messages:\n  afk-ended: \"&cInaktiv.\"\n", read("lang/de.yml"));
+        assertEquals(german, read("lang/de.yml.bak"));
+        assertFalse(BuiltIn.yaml(read("lang/en.yml")).contains(Messages.SWITCHES));
+        assertTrue(said("message-settings has a file of its own now: message-settings.yml. It was moved there out "
+                + "of lang/de.yml"));
+        assertTrue(said("lang/en.yml: message-settings was taken out, the switches that apply are in "
+                + "message-settings.yml now - those of lang/en.yml were not in use."));
+    }
+
+    @Test
+    void switchesStayInALanguageFileTheyCannotBeTakenOutOf() throws IOException {
+        write("config.yml", BuiltIn.text("config.yml").replace("language: en", "language: de"));
+        write(BuiltIn.MENU, BuiltIn.text(BuiltIn.MENU));
+        write(BuiltIn.SOUNDS, BuiltIn.text(BuiltIn.SOUNDS));
+        // A document start: good YAML, but no file the updater dares to change.
+        write("lang/de.yml", "---\nmessages:\n  afk-ended: \"&cInaktiv.\"\nmessage-settings:\n  battery-low: false\n");
+
+        assertTrue(configFile.readConfigInto(null));
+
+        assertFalse(exists(BuiltIn.SWITCHES));
+        // Read where they stand.
+        assertFalse(messages.isMessageEnabled("battery-low"));
+        assertTrue(said("message-settings has a file of its own now, message-settings.yml, but was left in "
+                + "lang/de.yml"));
+    }
+
+    @Test
+    void brokenFileOfAPartLeavesEverySettingAsItWas() throws IOException {
+        configFile.saveDefaultFiles();
+        assertTrue(configFile.readConfigInto(null));
+        write(BuiltIn.MENU, BuiltIn.text(BuiltIn.MENU).replace("  access: menu", "  access: command")
+                .replace("menu:\n", "menu:\n  - oops\n"));
+        console.clear();
+
+        assertFalse(configFile.readConfigInto(null));
+
+        assertEquals("menu", configFile.getConfig().getString("menu.access"));
+        assertTrue(said("The configuration has an error in menu.yml and was not applied"), String.valueOf(console));
+    }
+
+    @Test
+    void deletedFileOfAPartComesBackWithTheNextReload() throws IOException {
+        configFile.saveDefaultFiles();
+        assertTrue(configFile.readConfigInto(null));
+        Files.delete(folder.resolve(BuiltIn.SOUNDS));
+
+        assertTrue(configFile.readConfigInto(null));
+
+        assertEquals(BuiltIn.text(BuiltIn.SOUNDS), read(BuiltIn.SOUNDS));
+        assertTrue(said("sounds.yml was missing and has been written anew with the default values."));
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private boolean said(String piece) {
+        return console.stream().anyMatch(line -> line.contains(piece));
+    }
+
+    private void write(String path, String text) throws IOException {
+        Path file = folder.resolve(path);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, text, StandardCharsets.UTF_8);
+    }
+
+    private String read(String path) throws IOException {
+        return Files.readString(folder.resolve(path), StandardCharsets.UTF_8);
+    }
+
+    private boolean exists(String path) {
+        return Files.exists(folder.resolve(path));
+    }
+
+    /** A plugin outside a server, on the constructor Bukkit has for that, with the classes and files of the jar. */
+    private static final class TestPlugin extends JavaPlugin {
+
+        @SuppressWarnings("deprecation")
+        TestPlugin(File dataFolder) {
+            super(new JavaPluginLoader(server()), new PluginDescriptionFile("CamFly", "test",
+                    "de.elia.cameraplugin.camfly2.CameraPlugin"), dataFolder, new File(dataFolder, "CamFly.jar"));
+        }
+
+        /** A server that has a logger and nothing else. */
+        private static Server server() {
+            Logger logger = Logger.getLogger(ConfigFileTest.class.getName());
+            return (Server) Proxy.newProxyInstance(Server.class.getClassLoader(), new Class<?>[]{Server.class},
+                    (proxy, method, args) -> switch (method.getName()) {
+                        case "getLogger" -> logger;
+                        case "hashCode" -> System.identityHashCode(proxy);
+                        case "equals" -> proxy == args[0];
+                        case "toString" -> "a server for the tests";
+                        default -> method.getReturnType() == boolean.class ? false : null;
+                    });
+        }
+    }
+}
