@@ -4875,7 +4875,7 @@ def grund_checks(env, bot):
 
 
 def effect_start_checks(env, bot):
-    """Der Schalter camera-mode.start-with-effects.
+    """Der Schalter cam-safety.start-with-effects.
 
     Der Cam-Modus nimmt dem Spieler seine Effekte ab und gibt sie ihm beim
     Aussteigen zurueck - wer vergiftet ist, koennte das Gift dort oben also
@@ -8415,6 +8415,7 @@ def aussichtspunkt_checks(env, bot):
                   "ganz oben",
                   re.search(r"(?m)^viewpoints:\s*\n\s*enabled:\s*true\s*\n(?:\s*#.*\n)*\s*start-distance:\s*16\s*\n"
                             r"(?:\s*#.*\n)*(?:\s*set-in-cam-only:\s*(?:true|false)\s*\n)?"
+                            r"(?:\s*#.*\n)*(?:\s*move:\s*(?:true|false)\s*\n)?"
                             r"(?:\s*#.*\n)*\s*max-per-player:\s*10\s*$", ausgeliefert(env)) is not None
                   and re.search(r"(?m)^storage:\s*file\s*$", ausgeliefert(env)) is not None, "")
         spots_loeschen(bot, "Turm", "Weit", "Mem")
@@ -14627,7 +14628,7 @@ def herzen_am_namen_checks(env, bot):
                       for k, v in (("health-visible", "false"), ("health-position", "above"),
                                    ("health-show-missing", "false"), ("health-show-absorption", "true"),
                                    ("health-rows-upward", "true"))), "")
-        set_options(env, [("delay", "0", "cam-safety"), ("name-visible", "false", "camera-mode")])
+        set_options(env, [("delay", "0", "cam-safety"), ("name-visible", "false", "appearance")])
         console(env, "gamerule natural_health_regeneration false", pause=0.3)
         spielmodus_setzen(bot, "survival")
         bot.chat("/damage @s 9")
@@ -14717,7 +14718,7 @@ def herzen_am_namen_checks(env, bot):
         set_options(env, [("health-visible", "false"), ("health-position", "above"), ("name-visible", "true", "body"),
                           ("health-show-missing", "false"), ("health-show-absorption", "true"),
                           ("health-rows-upward", "true"),
-                          ("delay", "5", "cam-safety"), ("name-visible", "true", "camera-mode")])
+                          ("delay", "5", "cam-safety"), ("name-visible", "true", "appearance")])
         console(env, "gamerule natural_health_regeneration true", pause=0.3)
         bot.chat(f"/effect clear {BOT_NAME}")
         spielmodus_setzen(bot, modus)
@@ -15058,7 +15059,7 @@ def konfig_ergaenzen_checks(env, bot):
                   "" if nachher == wie_mitgeliefert(eigen) else diff_kurz(wie_mitgeliefert(eigen), nachher))
         FIND.test("config.yml: die Konsole nennt sie, den ganzen Abschnitt als einen",
                   "config.yml lacked 3 entries, now added with their default values: "
-                  "camera-mode.max-distance, camera-mode.glowing-outline, afk." in log,
+                  "camera-mode.max-distance, appearance.glowing-outline, afk." in log,
                   log.strip()[-400:])
         FIND.test("config.yml: die Datei davor liegt als backups/config.yml.bak im Ordner der Sicherungen",
                   config_bak.is_file() and config_bak.read_text(encoding="utf-8") == gekuerzt, "")
@@ -16913,7 +16914,7 @@ def name_checks(env, bot):
     # Cam-Modus steht der Bot genau ueber seinem Koerper, sein eigener Name
     # stuende also gleich neben dem des Koerpers - und NAME nimmt das naechste
     # TextDisplay. Er hat einen Abschnitt fuer sich, spielername_checks.
-    set_option(env, "name-visible", "false", "camera-mode")
+    set_option(env, "name-visible", "false", "appearance")
 
     def start():
         hinstellen(bot, bx + 0.5, by, bz + 0.5)
@@ -17084,7 +17085,7 @@ def name_checks(env, bot):
     finally:
         try:
             cam_off(bot)
-            set_options(env, NAME_VOREINSTELLUNG + [("name-visible", "true", "camera-mode")])
+            set_options(env, NAME_VOREINSTELLUNG + [("name-visible", "true", "appearance")])
             hinstellen(bot, bx + 0.5, by, bz + 0.5)
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Namenstest: {exc}")
@@ -17107,12 +17108,12 @@ NAME_AUF_SPIELER = "1.8"
 # Namens heissen unter body genauso, deshalb mit Abschnitt; nether steht unter
 # portals und unter cam-area.
 SPIELERNAME_VOREINSTELLUNG = [
-    ("name-visible", "true", "camera-mode"), ("name-mode", "move"),
-    ("through-walls", "false", "camera-mode"),
-    ("view-distance", "64", "camera-mode"), ("background", "true", "camera-mode"),
-    ("shadow", "false", "camera-mode"), ("scale", "1.0", "camera-mode"),
-    ("player-visibility", "true"), ("invisible", "true", "camera-mode"),
-    ("glowing-outline", "true", "camera-mode"), ("outline-color", "aqua", "camera-mode"),
+    ("name-visible", "true", "appearance"), ("name-mode", "move"),
+    ("through-walls", "false", "appearance"),
+    ("view-distance", "64", "appearance"), ("background", "true", "appearance"),
+    ("shadow", "false", "appearance"), ("scale", "1.0", "appearance"),
+    ("player-visibility", "true"), ("invisible", "true", "appearance"),
+    ("glowing-outline", "true", "appearance"), ("outline-color", "aqua", "appearance"),
     ("nether", "false", "portals"), ("nether", "false", "cam-area"),
     ("player.name-format", '"{player}\'s Cam"', "messages"),
 ]
@@ -17245,7 +17246,7 @@ def namensschild(env):
 
 def umrissfarbe(env):
     """Die Farbe des Teams cam_no_push, die der Client dem Leuchtumriss seiner
-    Mitglieder gibt (camera-mode.outline-color), oder None, wenn es kein Team
+    Mitglieder gibt (appearance.outline-color), oder None, wenn es kein Team
     gibt. Ein Team ohne Farbe sagt "reset"."""
     team = cam_team(env)
     # Auch hier fehlt der Standardwert, keine Farbe, in der Datei.
@@ -17412,11 +17413,11 @@ def spielername_checks(env, bot):
         time.sleep(1.0)
         FIND.test("Mit dem Cam-Modus geht auch der Name", kein_name_mehr(), "")
 
-        # --- Die Schalter unter camera-mode.name ---
-        set_options(env, [("through-walls", "true", "camera-mode"),
-                          ("view-distance", "32", "camera-mode"),
-                          ("background", "false", "camera-mode"), ("shadow", "true", "camera-mode"),
-                          ("scale", "2.0", "camera-mode"),
+        # --- Die Schalter unter appearance.name ---
+        set_options(env, [("through-walls", "true", "appearance"),
+                          ("view-distance", "32", "appearance"),
+                          ("background", "false", "appearance"), ("shadow", "true", "appearance"),
+                          ("scale", "2.0", "appearance"),
                           ("player.name-format", '"&cCam von {player}\\\\n&7Kamera"', "messages")])
         if FIND.test("/cam startet mit geaenderten Schaltern fuer den Spielernamen",
                      start() is not None, ""):
@@ -17448,7 +17449,7 @@ def spielername_checks(env, bot):
 
         # Ohne Farbcode vorn hat der Spielername die Farbe des Umrisses, auch
         # eine andere - ohne Umriss ist er weiss, wie das Team ohne Farbe.
-        set_options(env, SPIELERNAME_VOREINSTELLUNG + [("outline-color", "gold", "camera-mode")])
+        set_options(env, SPIELERNAME_VOREINSTELLUNG + [("outline-color", "gold", "appearance")])
         if start() is not None:
             text = spielername_daten(bot, "text")
             FIND.test("Ohne Farbcode vorn in player.name-format hat der Spielername die Farbe des Umrisses "
@@ -17456,7 +17457,7 @@ def spielername_checks(env, bot):
                       bool(text) and 'color: "gold"' in text and '"aqua"' not in text, text or "keine Antwort")
             cam_off(bot)
             time.sleep(1.0)
-        set_options(env, SPIELERNAME_VOREINSTELLUNG + [("glowing-outline", "false", "camera-mode")])
+        set_options(env, SPIELERNAME_VOREINSTELLUNG + [("glowing-outline", "false", "appearance")])
         if start() is not None:
             text = spielername_daten(bot, "text")
             FIND.test("Ohne Umriss (glowing-outline: false) ist der Spielername weiss",
@@ -17466,7 +17467,7 @@ def spielername_checks(env, bot):
 
         # Ein Modus, den es nicht gibt, ebenso - auf Modus 1.
         set_options(env, SPIELERNAME_VOREINSTELLUNG + [("name-mode", "3")])
-        meldung = any("Unknown value" in zeile and "camera-mode.name-mode" in zeile
+        meldung = any("Unknown value" in zeile and "appearance.name-mode" in zeile
                       for zeile in server_log(env).splitlines())
         FIND.test("Ein unbekannter name-mode wird gemeldet", meldung,
                   "" if meldung else "keine Meldung im Server-Log")
@@ -17477,7 +17478,7 @@ def spielername_checks(env, bot):
             time.sleep(1.0)
 
         # --- Sichtbar traegt er ebenfalls den Namen statt seines Namensschilds ---
-        set_options(env, SPIELERNAME_VOREINSTELLUNG + [("invisible", "false", "camera-mode")])
+        set_options(env, SPIELERNAME_VOREINSTELLUNG + [("invisible", "false", "appearance")])
         oben = start()
         if FIND.test("/cam startet mit invisible: false", oben is not None, ""):
             FIND.test("Auch sichtbar steht der Name als TextDisplay ueber ihm", spielername_frage(bot), "")
@@ -17507,7 +17508,7 @@ def spielername_checks(env, bot):
                       not spielername_frage(bot), "")
             cam_off(bot)
             time.sleep(1.0)
-        set_options(env, SPIELERNAME_VOREINSTELLUNG + [("name-visible", "false", "camera-mode")])
+        set_options(env, SPIELERNAME_VOREINSTELLUNG + [("name-visible", "false", "appearance")])
         if FIND.test("/cam startet mit name-visible: false", start() is not None, ""):
             FIND.test("name-visible: false: kein Name ueber dem Spieler", not spielername_frage(bot), "")
             schild = namensschild(env)
@@ -21784,7 +21785,7 @@ def team_checks(env, bot):
     stand er in gar keinem mehr.
 
     Die Farbe dieses Teams gibt der Client seinem Leuchtumriss:
-    camera-mode.outline-color, voreingestellt aqua. Ohne Umriss
+    appearance.outline-color, voreingestellt aqua. Ohne Umriss
     (glowing-outline: false) hat das Team keine Farbe - sie staende sonst nur
     an seinem Namen in der Tab-Liste.
     """
@@ -21813,12 +21814,12 @@ def team_checks(env, bot):
                       cam_off(bot) and not ist_im_team(bot, "cam_no_push"), "")
 
         # Eine andere Farbe des Umrisses, und keine ohne Umriss.
-        set_options(env, [("outline-color", "red", "camera-mode")])
+        set_options(env, [("outline-color", "red", "appearance")])
         if FIND.test("/cam startet mit outline-color: red", cam_on(bot), ""):
             farbe = umrissfarbe(env)
             FIND.test("outline-color: red faerbt das Team des Cam-Modus rot", farbe == "red", str(farbe))
             cam_off(bot)
-        set_options(env, [("glowing-outline", "false", "camera-mode")])
+        set_options(env, [("glowing-outline", "false", "appearance")])
         if FIND.test("/cam startet mit glowing-outline: false", cam_on(bot), ""):
             farbe = umrissfarbe(env)
             FIND.test("Ohne Umriss hat das Team des Cam-Modus keine Farbe", farbe == "reset", str(farbe))
@@ -21826,7 +21827,7 @@ def team_checks(env, bot):
     finally:
         cam_off(bot)
         console(env, f"team remove {team}", pause=0.3)
-        set_options(env, [("outline-color", "aqua", "camera-mode"), ("glowing-outline", "true", "camera-mode")])
+        set_options(env, [("outline-color", "aqua", "appearance"), ("glowing-outline", "true", "appearance")])
 
 
 # ---------------------------------------------------------------------------
@@ -23620,7 +23621,7 @@ def webkarte_spieler_checks(env, bot):
     Mit cam-players: camera steht der Punkt "CamFlyTester's Cam" an der
     Kamera, auf der Mitte ihres Blocks, und folgt ihr nach der naechsten
     Runde (eine Sekunde); Dynmap nimmt das Icon camera. body.visible: false
-    aendert daran nichts. Mit camera-mode.player-visibility: cam gibt es keinen
+    aendert daran nichts. Mit appearance.player-visibility: cam gibt es keinen
     Punkt, versteckt ist der Spieler trotzdem. Mit cam-players: body und
     body.visible: false ebenso. Wer vor dem Cam-Modus unsichtbar war, bekommt
     keinen Punkt.
@@ -23813,7 +23814,7 @@ def webkarte_spieler_checks(env, bot):
 
             # Ohne Umriss (glowing-outline: false) leuchtet niemand im Spiel -
             # dann auch kein Rahmen auf der Karte.
-            set_option(env, "glowing-outline", "false", "camera-mode")
+            set_option(env, "glowing-outline", "false", "appearance")
             try:
                 hinstellen(bot, x, y, z)
                 cam_on(bot)
@@ -23832,7 +23833,7 @@ def webkarte_spieler_checks(env, bot):
                           f"{rahmen(karten, ohne)}\n{zeige_alle(karten)}")
                 cam_off(bot)
             finally:
-                set_option(env, "glowing-outline", "true", "camera-mode")
+                set_option(env, "glowing-outline", "true", "appearance")
             console(env, f"testskin {BOT_NAME} weg", pause=1.5)
 
         set_option(env, "cam-players", "camera", "web-map")
@@ -23871,16 +23872,16 @@ def webkarte_spieler_checks(env, bot):
                   all(len(v) == 1 for v in punkte(karten).values()), zeige_alle(karten))
         cam_off(bot)
 
-        set_options(env, [("visible", "true", "body"), ("player-visibility", "cam", "camera-mode")])
+        set_options(env, [("visible", "true", "body"), ("player-visibility", "cam", "appearance")])
         cam_on(bot)
         time.sleep(1.0)
         karten = alle()
         weg = versteckt(karten)
-        FIND.test("camera-mode.player-visibility: cam - kein Punkt, versteckt ist der Spieler trotzdem",
+        FIND.test("appearance.player-visibility: cam - kein Punkt, versteckt ist der Spieler trotzdem",
                   not any(punkte(karten).values()) and all(weg.values()), f"{weg}\n{zeige_alle(karten)}")
         cam_off(bot)
 
-        set_options(env, [("player-visibility", "true", "camera-mode"), ("cam-players", "body", "web-map"),
+        set_options(env, [("player-visibility", "true", "appearance"), ("cam-players", "body", "web-map"),
                           ("visible", "false", "body")])
         cam_on(bot)
         time.sleep(1.0)
@@ -23933,7 +23934,7 @@ def webkarte_spieler_checks(env, bot):
             console(env, f"effect clear {BOT_NAME} minecraft:invisibility", pause=0.3)
             console(env, f"testskin {BOT_NAME} weg", pause=0.5)
             set_options(env, [("enabled", "true", "web-map"), ("cam-players", "body", "web-map"),
-                              ("visible", "true", "body"), ("player-visibility", "true", "camera-mode")])
+                              ("visible", "true", "body"), ("player-visibility", "true", "appearance")])
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Test der Spieler auf der Web-Karte: {exc}")

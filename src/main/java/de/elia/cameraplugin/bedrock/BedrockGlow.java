@@ -18,10 +18,10 @@ import java.util.UUID;
  * The outline of a camera player for players on Bedrock, which draws no
  * glowing outline: in its place, {@code bedrock.glow-particle} along the
  * edges of his body, for as long as he glows - whenever
- * {@code camera-mode.glowing-outline} shows him to the others, under
+ * {@code appearance.glowing-outline} shows him to the others, under
  * {@code sight} only while somebody has him in sight. With
  * {@code glow-particle: outline} it is dust in the colour of
- * {@code camera-mode.outline-color}, the one the glowing outline has on Java.
+ * {@code appearance.outline-color}, the one the glowing outline has on Java.
  *
  * <p>Only for those the adjustments hold for, see
  * {@link BedrockPlayers#adapts}: on Java the outline is there already. And
@@ -98,7 +98,7 @@ public final class BedrockGlow implements PluginPart {
                 && viewer.getLocation().distanceSquared(camera.getLocation()) <= RANGE * RANGE;
     }
 
-    /** The dust of {@code glow-particle: outline}: in the colour of {@code camera-mode.outline-color}. */
+    /** The dust of {@code glow-particle: outline}: in the colour of {@code appearance.outline-color}. */
     private Particle.DustOptions outlineDust() {
         Integer rgb = ChatColorRgb.of(plugin.getSettings().cameraMode().outlineColor());
         return new Particle.DustOptions(Color.fromRGB(rgb == null ? 0xFFFFFF : rgb), DUST_SIZE);

@@ -26,7 +26,7 @@ public final class BedrockSettings {
 
     /**
      * The value of {@link #GLOW_PARTICLE} that draws the outline in dust of
-     * the colour of {@code camera-mode.outline-color}, the one Java players
+     * the colour of {@code appearance.outline-color}, the one Java players
      * see.
      */
     public static final String OUTLINE = "outline";

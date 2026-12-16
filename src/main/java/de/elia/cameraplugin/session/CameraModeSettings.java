@@ -9,20 +9,22 @@ import de.elia.cameraplugin.display.NameMode;
 import de.elia.cameraplugin.movement.BorderMode;
 import de.elia.cameraplugin.movement.DistanceMode;
 import de.elia.cameraplugin.movement.FlightMedium;
-import de.elia.cameraplugin.start.EffectStart;
 import de.elia.cameraplugin.visibility.VisibilityMode;
 import org.bukkit.ChatColor;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 /**
  * The section {@code camera-mode} of the config file: how far the camera
- * gets and what holds it back, who sees it, its name, where it flies and in
- * which game mode. Read anew with every load, see {@link de.elia.cameraplugin.config.CamSettings#cameraMode()}.
+ * gets and what holds it back, where it flies and in which game mode - and
+ * the section {@code appearance}, who sees the camera player, his outline and
+ * his name, which {@code camera-mode} had as well until the eleventh tidying
+ * up. Read anew with every load, see {@link de.elia.cameraplugin.config.CamSettings#cameraMode()}.
  */
 public final class CameraModeSettings {
 
@@ -50,10 +52,32 @@ public final class CameraModeSettings {
     public static final double MIN_BORDER_RADIUS = 1.0;
 
     /**
-     * What {@code camera-mode.invisible} was called until it said what it
-     * does. Still read in a file the update could not change.
+     * What {@code appearance.invisible} was called until it said what it
+     * does, in {@code camera-mode}, where it stood then. Still read in a file
+     * the update could not change.
      */
     public static final String OLD_INVISIBLE = "camera-mode.allow-invisibility-potion";
+
+    /**
+     * How the others see a camera player: who does, his invisibility, his
+     * outline and his name. Part of {@link #OLD_APPEARANCE} until the eleventh
+     * tidying up gave it a section of its own, next to the other things the
+     * others see of him - his particles, the camera head, the fire.
+     */
+    public static final String APPEARANCE = "appearance";
+
+    /** The section that had what {@link #APPEARANCE} has until then. */
+    public static final String OLD_APPEARANCE = "camera-mode";
+
+    /**
+     * The keys that went from {@link #OLD_APPEARANCE} into {@link #APPEARANCE}
+     * then, under the same names - those of the name one by one, as the
+     * update moves only keys with a value. Still read where they were in a
+     * file the update could not change.
+     */
+    public static final List<String> APPEARANCE_KEYS = List.of("player-visibility", "invisible", "glowing-outline",
+            "outline-color", "name-visible", "name-mode", "name.through-walls", "name.view-distance",
+            "name.background", "name.shadow", "name.scale");
 
     /**
      * The block of the wall when {@code camera-mode.border-block} names one
@@ -96,16 +120,16 @@ public final class CameraModeSettings {
      */
     private boolean bordersHold;
     private VisibilityMode playerVisibilityMode;
-    /** Whether the camera player has the effect of invisibility, {@code camera-mode.invisible}. */
+    /** Whether the camera player has the effect of invisibility, {@code appearance.invisible}. */
     private boolean invisible;
     private GlowMode glowMode;
-    /** The colour of the outline, {@code camera-mode.outline-color}. */
+    /** The colour of the outline, {@code appearance.outline-color}. */
     private ChatColor outlineColor;
-    /** Whether the camera player carries a name of the plugin, {@code camera-mode.name-visible}. */
+    /** Whether the camera player carries a name of the plugin, {@code appearance.name-visible}. */
     private boolean playerNameVisible;
-    /** How that name keeps to him, {@code camera-mode.name-mode}. */
+    /** How that name keeps to him, {@code appearance.name-mode}. */
     private NameMode playerNameMode;
-    /** How the name over the camera player looks, the section {@code camera-mode.name}. */
+    /** How the name over the camera player looks, the section {@code appearance.name}. */
     private NameStyle playerNameStyle;
     /** Whether the camera may fly into lava, {@code camera-mode.allow-lava-flight}. */
     private boolean allowLavaFlight;
@@ -117,8 +141,6 @@ public final class CameraModeSettings {
     private CamGameMode camGameMode;
     /** Whether mobs look at a camera player, {@code camera-mode.mobs-look-at-player}. */
     private boolean mobsLookAtPlayer;
-    /** What {@code camera-mode.start-with-effects} allows him to start with. */
-    private EffectStart startWithEffects;
 
     /**
      * Whether the border of {@code max-distance} and {@code cam-area} holds
@@ -171,9 +193,11 @@ public final class CameraModeSettings {
         borderRadius = config.getDouble("camera-mode.border-radius", 5.0, MIN_BORDER_RADIUS,
                 plugin.getServer().getViewDistance() * 16.0);
         bordersHold = borderMode != BorderMode.OFF;
-        // The keys with underscores got hyphens like all others; an older file is read as it was written.
-        String visibility = config.getChoice(
-                config.renamed("camera-mode.player-visibility", "camera-mode.player_visibility_mode"),
+        // What the others see of him stood under camera-mode until the
+        // eleventh tidying up, and the keys with underscores got hyphens like
+        // all others before; an older file is read as it was written.
+        String visibility = config.getChoice(config.renamed("appearance.player-visibility",
+                config.renamed("camera-mode.player-visibility", "camera-mode.player_visibility_mode")),
                 "true", "cam", "true", "false").toLowerCase(Locale.ROOT);
         playerVisibilityMode = switch (visibility) {
             case "cam" -> VisibilityMode.CAM;
@@ -182,21 +206,21 @@ public final class CameraModeSettings {
         };
         // Called allow-invisibility-potion, which sounded like a potion the
         // player may drink, and allow_invisibility_potion before that.
-        invisible = config.getBoolean(config.renamed(
+        invisible = config.getBoolean(config.renamed("appearance.invisible", config.renamed(
                 config.renamed("camera-mode.invisible", OLD_INVISIBLE),
-                "camera-mode.allow_invisibility_potion"), true);
-        String glow = config.getChoice("camera-mode.glowing-outline", "true", "true", "false", "sight")
-                .toLowerCase();
+                "camera-mode.allow_invisibility_potion")), true);
+        String glow = config.getChoice(inAppearance(config, "appearance.glowing-outline"),
+                "true", "true", "false", "sight").toLowerCase();
         glowMode = switch (glow) {
             case "false" -> GlowMode.OFF;
             case "sight" -> GlowMode.SIGHT;
             default -> GlowMode.ALWAYS;
         };
-        outlineColor = config.getChatColor("camera-mode.outline-color", ChatColor.AQUA);
-        playerNameVisible = config.getBoolean("camera-mode.name-visible", true);
-        playerNameMode = NameMode.byName(config.getChoice("camera-mode.name-mode", NameMode.FOLLOW.getConfigName(),
-                NameMode.oldValues(), NameMode.configNames()));
-        playerNameStyle = NameStyle.read(config, "camera-mode.name", nameDefaultColor());
+        outlineColor = config.getChatColor(inAppearance(config, "appearance.outline-color"), ChatColor.AQUA);
+        playerNameVisible = config.getBoolean(inAppearance(config, "appearance.name-visible"), true);
+        playerNameMode = NameMode.byName(config.getChoice(inAppearance(config, "appearance.name-mode"),
+                NameMode.FOLLOW.getConfigName(), NameMode.oldValues(), NameMode.configNames()));
+        playerNameStyle = NameStyle.read(config, inAppearance(config, "appearance.name"), nameDefaultColor());
         allowLavaFlight = config.getBoolean(
                 config.renamed("camera-mode.allow-lava-flight", "camera-mode.allow_lava_flight"), true);
         allowWaterFlight = config.getBoolean(
@@ -212,13 +236,17 @@ public final class CameraModeSettings {
             default -> CamGameMode.ADVENTURE;
         };
         mobsLookAtPlayer = config.getBoolean("camera-mode.mobs-look-at-player", false);
-        String effects = config.getChoice("camera-mode.start-with-effects",
-                "positive", "true", "false", "positive").toLowerCase();
-        startWithEffects = switch (effects) {
-            case "true" -> EffectStart.ANY;
-            case "false" -> EffectStart.NONE;
-            default -> EffectStart.POSITIVE;
-        };
+    }
+
+    /**
+     * Where a key of {@link #APPEARANCE} is read: there, or where it stood
+     * until the eleventh tidying up while the file has it only there - one
+     * the update could not change, see {@link ConfigReader#renamed}.
+     *
+     * @param path the key where it stands now, e.g. {@code appearance.name-mode}
+     */
+    private static String inAppearance(ConfigReader config, String path) {
+        return config.renamed(path, OLD_APPEARANCE + path.substring(APPEARANCE.length()));
     }
 
     /**
@@ -286,7 +314,7 @@ public final class CameraModeSettings {
         return playerVisibilityMode;
     }
 
-    /** Whether the camera player has the effect of invisibility, {@code camera-mode.invisible}. */
+    /** Whether the camera player has the effect of invisibility, {@code appearance.invisible}. */
     public boolean invisible() {
         return invisible;
     }
@@ -305,7 +333,7 @@ public final class CameraModeSettings {
     }
 
     /**
-     * The colour of the outline, {@code camera-mode.outline-color}: one of the
+     * The colour of the outline, {@code appearance.outline-color}: one of the
      * sixteen colours of the chat, as the game takes it from the colour of
      * the team, see {@code NoCollisionTeam}.
      */
@@ -326,7 +354,7 @@ public final class CameraModeSettings {
     }
 
     /**
-     * Whether a camera player carries the name of {@code camera-mode.name} in
+     * Whether a camera player carries the name of {@code appearance.name} in
      * place of his own name tag. Not in mode NONE: nobody is meant to see him
      * there, and a name would give away where he is.
      */
@@ -360,9 +388,5 @@ public final class CameraModeSettings {
 
     public boolean mobsLookAtPlayer() {
         return mobsLookAtPlayer;
-    }
-
-    public EffectStart startWithEffects() {
-        return startWithEffects;
     }
 }

@@ -4,13 +4,13 @@
 # Inhalt - mit Strg+F nach dem Namen suchen:
 #   Grundlagen .......... language, storage
 #   Kamera & Flug ....... camera-mode, signal, portals, teleports, flight-speed, night-vision, action-bar
-#   Aussehen ............ camera-particles, camera-head, fireguard
+#   Aussehen ............ appearance, camera-particles, camera-head, fireguard
 #   Körper .............. body, body-alarm, nudge, mirror-damage, mob-spawning
-#   Starten & Beenden ... cam-safety, start-delay, start-cost, exit-key, exit-click-guard
-#   Limits .............. flight-limit, time-limit, battery, end-warning, afk, cooldown
+#   Starten & Beenden ... cam-safety, cooldown, start-delay, start-cost, exit-key, exit-click-guard
+#   Limits .............. flight-limit, time-limit, battery, end-warning, afk
 #   Schutz .............. cam-area, cam-commands, anti-scouting, hide-ores, progress-guard
-#   Funktionen .......... cam-list, statistics, cam-log, viewpoints, follow, cam-trail
-#   Befehle ............. back-command, resume-command, photo-mode, cam-time, cam-weather
+#   Überblick ........... cam-list, statistics, cam-log, cam-trail
+#   Befehle für Spieler . viewpoints, follow, back-command, resume-command, photo-mode, cam-time, cam-weather
 #   Andere Plugins ...... bedrock, web-map
 # In eigenen Dateien daneben:
 #   menu.yml ............. das Menü (/cam menu)
@@ -43,6 +43,15 @@ camera-mode:
   #   false  = gar nicht, die Kamera fliegt beliebig weit
   max-distance-mode: fixed
 
+  # Flug durch Lava (false = an der Lava ist Schluss, und in Lava startet der Cam-Modus nicht)
+  allow-lava-flight: true
+
+  # Flug durch Wasser (false = am Wasser ist Schluss, und im Wasser startet der Cam-Modus nicht)
+  allow-water-flight: true
+
+  # Flug durch Pulverschnee (false = am Pulverschnee ist Schluss, und darin startet der Cam-Modus nicht)
+  allow-powder-snow-flight: true
+
   # Was an einer Grenze passiert (max-distance, cam-area, gesperrte Lava, Wasser, Pulverschnee):
   #   barrier   = eine Wand nur für den Spieler im Cam-Modus
   #   push-back = er wird auf die letzte Position zurückgesetzt
@@ -61,59 +70,6 @@ camera-mode:
   # Wie weit um den Spieler die Wand erscheint, in Blöcken (mindestens 1, höchstens view-distance aus server.properties mal 16)
   border-radius: 5
 
-  # Wer den Spieler im Cam-Modus sehen darf:
-  #   cam   = nur Spieler, die selbst im Cam-Modus sind
-  #   true  = alle
-  #   false = niemand
-  # Auch bei false bleibt er in der Tab-Liste, und getragene Ausrüstung bleibt sichtbar.
-  player-visibility: true
-
-  # Ob der Spieler im Cam-Modus unsichtbar ist - wer ihn sehen darf, sieht dann nur Name, Umriss und Partikel
-  # Bei player-visibility: false immer an.
-  invisible: true
-
-  # Leuchtender Umriss, damit andere den unsichtbaren Spieler sehen:
-  #   true  = immer, auch durch Wände
-  #   sight = nur, solange ihn ein anderer direkt sehen könnte
-  #   false = kein Umriss
-  # Bedrock zeigt keinen Umriss, dort gibt es statt dessen Partikel (bedrock.glow-particle).
-  glowing-outline: true
-
-  # Farbe des Umrisses: black, dark_blue, dark_green, dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red, light_purple, yellow oder white (kein RGB/Hex)
-  # Im Cam-Modus hat auch sein Name diese Farbe, in der Tab-Liste und in Meldungen wie /msg.
-  outline-color: aqua
-
-  # Name über dem Spieler im Cam-Modus statt seines Namensschilds (Text: messages.player.name-format in der Sprachdatei, leer = kein Name)
-  # false = sein normales Namensschild (ist er unsichtbar, sehen es nur andere im Cam-Modus)
-  name-visible: true
-
-  # Wie der Name am Spieler hängt:
-  #   move = wird ständig über ihn gesetzt - hängt beim schnellen Fliegen etwas hinterher
-  #   ride = sitzt fest auf ihm - verschwindet beim Teleportieren kurz, und manche Plugins können ihn dann nicht teleportieren
-  name-mode: move
-
-  # Aussehen des Namens. Farbe: ein Farbcode am Anfang von name-format, z. B. "&f" für weiß - ohne hat er die Farbe von outline-color.
-  name:
-    # Durch Wände sichtbar (false = nur bei freier Sicht, so verrät der Name nicht, wo der Spieler ist)
-    through-walls: false
-    # Sichtweite in Blöcken (64 = wie ein Namensschild; mehr als entity-tracking-range: display in der spigot.yml geht nicht)
-    view-distance: 64
-    # Dunkler Hintergrund wie bei einem Namensschild
-    background: true
-    # Schatten unter der Schrift
-    shadow: false
-    # Größe (1 = wie ein Namensschild, 0.1 bis 10)
-    scale: 1.0
-
-  # Flug durch Lava (false = an der Lava ist Schluss, und in Lava startet der Cam-Modus nicht)
-  allow-lava-flight: true
-
-  # Flug durch Wasser (false = am Wasser ist Schluss, und im Wasser startet der Cam-Modus nicht)
-  allow-water-flight: true
-
-  # Flug durch Pulverschnee (false = am Pulverschnee ist Schluss, und darin startet der Cam-Modus nicht)
-  allow-powder-snow-flight: true
-
   # Spielmodus im Cam-Modus:
   #   adventure = Abenteuermodus
   #   survival  = Überlebensmodus
@@ -125,12 +81,6 @@ camera-mode:
   # Ob Mobs den Spieler im Cam-Modus anschauen (false = sie schauen an ihm vorbei). Nur auf Paper.
   # Dorfbewohner, Piglins, Ziegen und Axolotl schauen ihn trotzdem an.
   mobs-look-at-player: false
-
-  # Ob man den Cam-Modus mit Trankeffekten starten darf (sie pausieren währenddessen):
-  #   true     = mit allen
-  #   false    = nur ganz ohne Effekte
-  #   positive = nur mit unschädlichen, z. B. Schnelligkeit - mit Gift, Schwäche usw. nicht
-  start-with-effects: positive
 
 # Funksignal (nur bei camera-mode.max-distance-mode: signal): reicht in freier Luft max-distance Blöcke weit, Blöcke dazwischen kosten Reichweite.
 # Reißt es ab, hat die Kamera lost-seconds Zeit, zurückzufliegen. Die Action-Bar zeigt die Stärke als Balken.
@@ -193,9 +143,6 @@ teleports:
 
 # Fluggeschwindigkeit im Cam-Modus (1 = normal, wie im Kreativmodus)
 flight-speed:
-  # Mit dem Mausrad ändern: hoch = schneller, runter = langsamer (wie im Zuschauermodus)
-  # Die Zifferntasten ändern dann auch das Tempo - der Server kann sie nicht vom Mausrad unterscheiden.
-  mouse-wheel: true
   # Geschwindigkeit beim Start, zwischen min und max
   start: 1.0
   # Der nächste Flug beginnt so schnell, wie der letzte aufgehört hat (false = immer mit start)
@@ -203,6 +150,9 @@ flight-speed:
   # Langsamste und schnellste Geschwindigkeit (0.1 bis 5 - schneller lädt die Welt nicht rechtzeitig nach)
   min: 0.5
   max: 3.0
+  # Mit dem Mausrad ändern: hoch = schneller, runter = langsamer (wie im Zuschauermodus)
+  # Die Zifferntasten ändern dann auch das Tempo - der Server kann sie nicht vom Mausrad unterscheiden.
+  mouse-wheel: true
   # Wie viel ein Dreh am Mausrad ändert
   step: 0.5
 
@@ -230,6 +180,52 @@ action-bar:
   display: distance
   # Wie lange actionbar-on zu Beginn steht, in Sekunden, z. B. 2.5 (0 = gar nicht)
   on-seconds: 3
+
+# Wie andere den Spieler im Cam-Modus sehen: wer ihn sieht, Unsichtbarkeit, Umriss und Name
+appearance:
+  # Wer den Spieler im Cam-Modus sehen darf:
+  #   cam   = nur Spieler, die selbst im Cam-Modus sind
+  #   true  = alle
+  #   false = niemand
+  # Auch bei false bleibt er in der Tab-Liste, und getragene Ausrüstung bleibt sichtbar.
+  player-visibility: true
+
+  # Ob der Spieler im Cam-Modus unsichtbar ist - wer ihn sehen darf, sieht dann nur Name, Umriss und Partikel
+  # Bei player-visibility: false immer an.
+  invisible: true
+
+  # Leuchtender Umriss, damit andere den unsichtbaren Spieler sehen:
+  #   true  = immer, auch durch Wände
+  #   sight = nur, solange ihn ein anderer direkt sehen könnte
+  #   false = kein Umriss
+  # Bedrock zeigt keinen Umriss, dort gibt es statt dessen Partikel (bedrock.glow-particle).
+  glowing-outline: true
+
+  # Farbe des Umrisses: black, dark_blue, dark_green, dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red, light_purple, yellow oder white (kein RGB/Hex)
+  # Im Cam-Modus hat auch sein Name diese Farbe, in der Tab-Liste und in Meldungen wie /msg.
+  outline-color: aqua
+
+  # Name über dem Spieler im Cam-Modus statt seines Namensschilds (Text: messages.player.name-format in der Sprachdatei, leer = kein Name)
+  # false = sein normales Namensschild (ist er unsichtbar, sehen es nur andere im Cam-Modus)
+  name-visible: true
+
+  # Wie der Name am Spieler hängt:
+  #   move = wird ständig über ihn gesetzt - hängt beim schnellen Fliegen etwas hinterher
+  #   ride = sitzt fest auf ihm - verschwindet beim Teleportieren kurz, und manche Plugins können ihn dann nicht teleportieren
+  name-mode: move
+
+  # Aussehen des Namens. Farbe: ein Farbcode am Anfang von name-format, z. B. "&f" für weiß - ohne hat er die Farbe von outline-color.
+  name:
+    # Durch Wände sichtbar (false = nur bei freier Sicht, so verrät der Name nicht, wo der Spieler ist)
+    through-walls: false
+    # Sichtweite in Blöcken (64 = wie ein Namensschild; mehr als entity-tracking-range: display in der spigot.yml geht nicht)
+    view-distance: 64
+    # Dunkler Hintergrund wie bei einem Namensschild
+    background: true
+    # Schatten unter der Schrift
+    shadow: false
+    # Größe (1 = wie ein Namensschild, 0.1 bis 10)
+    scale: 1.0
 
 # Partikel um den Spieler im Cam-Modus (nur andere sehen sie)
 camera-particles:
@@ -262,8 +258,27 @@ body:
   #   mannequin  = Mannequin mit dem Skin des Spielers
   type: armorstand
 
+  # Körper sichtbar (false = unsichtbar, nur der Name bleibt)
+  visible: true
+
+  # Rüstung des Spielers am Körper zeigen (beim armorstand ohne Helm - dort sitzt der Kopf)
+  armor-visible: true
+
   # Name über dem Körper
   name-visible: true
+
+  # Aussehen des Namens (Text: messages.armorstand.name-format in der Sprachdatei, ohne Farbcode gelb)
+  name:
+    # Durch Wände sichtbar (false = nur bei freier Sicht, so verrät der Name nicht, wo der Körper steht)
+    through-walls: false
+    # Sichtweite in Blöcken (64 = wie ein Namensschild; mehr als entity-tracking-range: display in der spigot.yml geht nicht)
+    view-distance: 64
+    # Dunkler Hintergrund wie bei einem Namensschild
+    background: true
+    # Schatten unter der Schrift
+    shadow: false
+    # Größe (1 = wie ein Namensschild, 0.1 bis 10)
+    scale: 1.0
 
   # Die Herzen des Spielers am Namen über dem Körper zeigen, wie in seiner Leiste
   # Auf Spigot stehen statt der Herz-Bilder Zeichen (messages.armorstand.health-... in der Sprachdatei).
@@ -282,25 +297,6 @@ body:
   #   true  = darüber, wie in der Leiste
   #   false = darunter
   health-rows-upward: true
-
-  # Aussehen des Namens (Text: messages.armorstand.name-format in der Sprachdatei, ohne Farbcode gelb)
-  name:
-    # Durch Wände sichtbar (false = nur bei freier Sicht, so verrät der Name nicht, wo der Körper steht)
-    through-walls: false
-    # Sichtweite in Blöcken (64 = wie ein Namensschild; mehr als entity-tracking-range: display in der spigot.yml geht nicht)
-    view-distance: 64
-    # Dunkler Hintergrund wie bei einem Namensschild
-    background: true
-    # Schatten unter der Schrift
-    shadow: false
-    # Größe (1 = wie ein Namensschild, 0.1 bis 10)
-    scale: 1.0
-
-  # Körper sichtbar (false = unsichtbar, nur der Name bleibt)
-  visible: true
-
-  # Rüstung des Spielers am Körper zeigen (beim armorstand ohne Helm - dort sitzt der Kopf)
-  armor-visible: true
 
   # Locator Bar (Punkte der anderen Spieler über der Erfahrungsleiste) im Cam-Modus:
   #   true  = der Punkt des Spielers zeigt auf seinen Körper, nie auf die Kamera
@@ -370,7 +366,7 @@ mirror-damage:
 #   false  = gar nicht
 mob-spawning: body
 
-# Kein Cam-Modus direkt nach einem Kampf - damit niemand in den Cam-Modus flüchtet.
+# Damit niemand in den Cam-Modus flüchtet: kein Start direkt nach einem Kampf, mit anderen Spielern in der Nähe oder mit schädlichen Effekten.
 cam-safety:
   # Wartezeit nach erlittenem Schaden in Sekunden (0 = keine)
   delay: 5
@@ -384,6 +380,20 @@ cam-safety:
     friendly: false
   # Kein Start, solange ein anderer Spieler näher ist als so viele Blöcke (0 = aus, höchstens 64) - Spieler im Cam-Modus, Zuschauer und NPCs zählen nicht
   nearby-radius: 0.0
+  # Ob man den Cam-Modus mit Trankeffekten starten darf (sie pausieren währenddessen):
+  #   true     = mit allen
+  #   false    = nur ganz ohne Effekte
+  #   positive = nur mit unschädlichen, z. B. Schnelligkeit - mit Gift, Schwäche usw. nicht
+  start-with-effects: positive
+
+# Wartezeit nach dem Ende des Cam-Modus, bis man wieder starten darf (ein Ende durch /cam reload zählt nicht)
+cooldown:
+  # Wie lange, in Sekunden, z. B. 120 (0 = keine Wartezeit)
+  seconds: 0
+  # Die Wartezeit als Bossbar anzeigen
+  show-bossbar: true
+  # Farbe der Bossbar: blue, green, pink, purple, red, white oder yellow
+  bossbar-color: blue
 
 # Wartezeit vor dem Start: Nach /cam beginnt der Cam-Modus erst nach seconds, wie ein Teleport mit Wartezeit.
 # Bewegt sich der Spieler oder nimmt er Schaden, wird der Start abgebrochen (umsehen darf er sich).
@@ -460,15 +470,6 @@ afk:
   end: false
   # Nur mit end: true - wie viele Sekunden vor dem Ende gewarnt wird (0 = gar nicht, höchstens seconds - 1)
   warning-seconds: 60
-
-# Wartezeit nach dem Ende des Cam-Modus, bis man wieder starten darf (ein Ende durch /cam reload zählt nicht)
-cooldown:
-  # Wie lange, in Sekunden, z. B. 120 (0 = keine Wartezeit)
-  seconds: 0
-  # Die Wartezeit als Bossbar anzeigen
-  show-bossbar: true
-  # Farbe der Bossbar: blue, green, pink, purple, red, white oder yellow
-  bossbar-color: blue
 
 # Wo der Cam-Modus erlaubt ist
 cam-area:
@@ -603,6 +604,30 @@ cam-log:
   # Wie viele Tage die Dateien bleiben (0 = alle behalten)
   keep-days: 30
 
+# /cam trail zeigt als Partikel-Linie, wo die Kamera eines Spielers geflogen ist - nur für den, der fragt (Recht camplugin.trail).
+#   /cam trail <Name> [Nummer|all]  = seinen letzten Flug, einen bestimmten (1 = der letzte) oder alle
+#   /cam trail                      = die Linie wieder ausblenden
+# Flüge löschen geht im Menü auf der Admin-Seite (Recht camplugin.trail.delete). Operatoren haben beide Rechte.
+cam-trail:
+  enabled: true
+  # Wie viele seiner letzten Flüge von jedem Spieler gemerkt werden (0 = alle; bei storage: memory höchstens 20)
+  flights: 5
+  # Wie lange die Linie zu sehen ist:
+  #   dynamic = je nach Strecke zwischen show-min-seconds und show-max-seconds
+  #   fixed   = jede Linie show-seconds lang
+  #   forever = bis man sie ausblendet
+  show-mode: dynamic
+  # Für fixed: wie lange jede Linie zu sehen ist, in Sekunden (1 bis 600)
+  show-seconds: 30
+  # Für dynamic: bis zu wie vielen Blöcken ein Flug am kürzesten zu sehen ist (0 bis 99999), und wie lange, in Sekunden (1 bis 600)
+  show-min-blocks: 50
+  show-min-seconds: 10
+  # Für dynamic: ab wie vielen Blöcken ein Flug am längsten zu sehen ist (bis 100000), und wie lange, in Sekunden (bis 600)
+  show-max-blocks: 1500
+  show-max-seconds: 300
+  # Nach wie vielen Tagen ein Flug gelöscht wird (0 = nie)
+  keep-days: 30
+
 # Aussichtspunkte: gespeicherte Stellen mit Blickrichtung, an die die Kamera springt.
 #   /cam spot set | delete <Name>                        = Punkt speichern oder löschen
 #   /cam spot <Name> | list                              = hinspringen oder alle anzeigen
@@ -618,6 +643,8 @@ viewpoints:
   start-distance: 16
   # Ob man Punkte nur im Cam-Modus setzen kann (true) oder auch zu Fuß (false)
   set-in-cam-only: true
+  # Ob die Optionen eines Punkts im Menü auch "Verschieben" haben: an die Stelle der Kamera (nur im Cam-Modus, nur für den Besitzer)
+  move: false
   # Wie viele Punkte jeder Spieler höchstens hat (1 bis 100, 0 = kein Limit) - öffentliche zählen mit
   max-per-player: 10
   # Ob Spieler ihre Punkte öffentlich machen und anbieten dürfen (false = nur private Punkte)
@@ -652,8 +679,6 @@ viewpoints:
     - desert_pyramid_map
     - abandoned_camp_map
     - warm_ocean_ruins_map
-  # Ob die Optionen eines Punkts im Menü auch "Verschieben" haben: an die Stelle der Kamera (nur im Cam-Modus, nur für den Besitzer)
-  move: false
 
 # Folgen: Die Kameras anderer folgen einem Spieler, dem Leader - auch wenn er nicht im Cam-Modus ist (lead-without-cam).
 #   /cam follow invite <Spieler|all>        = einladen
@@ -703,30 +728,6 @@ follow:
   # Ob ein Follower Tageszeit, Wetter und Nachtsicht des Leaders sieht statt seiner eigenen
   leader-look: true
 
-# /cam trail zeigt als Partikel-Linie, wo die Kamera eines Spielers geflogen ist - nur für den, der fragt (Recht camplugin.trail).
-#   /cam trail <Name> [Nummer|all]  = seinen letzten Flug, einen bestimmten (1 = der letzte) oder alle
-#   /cam trail                      = die Linie wieder ausblenden
-# Flüge löschen geht im Menü auf der Admin-Seite (Recht camplugin.trail.delete). Operatoren haben beide Rechte.
-cam-trail:
-  enabled: true
-  # Wie viele seiner letzten Flüge von jedem Spieler gemerkt werden (0 = alle; bei storage: memory höchstens 20)
-  flights: 5
-  # Wie lange die Linie zu sehen ist:
-  #   dynamic = je nach Strecke zwischen show-min-seconds und show-max-seconds
-  #   fixed   = jede Linie show-seconds lang
-  #   forever = bis man sie ausblendet
-  show-mode: dynamic
-  # Für fixed: wie lange jede Linie zu sehen ist, in Sekunden (1 bis 600)
-  show-seconds: 30
-  # Für dynamic: bis zu wie vielen Blöcken ein Flug am kürzesten zu sehen ist (0 bis 99999), und wie lange, in Sekunden (1 bis 600)
-  show-min-blocks: 50
-  show-min-seconds: 10
-  # Für dynamic: ab wie vielen Blöcken ein Flug am längsten zu sehen ist (bis 100000), und wie lange, in Sekunden (bis 600)
-  show-max-blocks: 1500
-  show-max-seconds: 300
-  # Nach wie vielen Tagen ein Flug gelöscht wird (0 = nie)
-  keep-days: 30
-
 # /cam back: Die Kamera springt zurück zum Körper, der Cam-Modus läuft weiter.
 back-command:
   enabled: true
@@ -773,7 +774,7 @@ bedrock:
   # Angebotene Spots und Einladungen zum Folgen zusätzlich als Fenster mit Annehmen und Ablehnen
   invitation-forms: true
   # Umriss für Bedrock-Spieler, die den Leuchtumriss nicht sehen:
-  #   outline     = Staub in der Farbe des Umrisses (camera-mode.outline-color)
+  #   outline     = Staub in der Farbe des Umrisses (appearance.outline-color)
   #   false       = kein Umriss
   #   <Partikel>  = ein Partikel wie bei camera-particles.particle, z. B. end_rod
   glow-particle: outline

@@ -15,7 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** The glowing outline of {@code camera-mode.glowing-outline: sight}. */
+/** The glowing outline of {@code appearance.glowing-outline: sight}. */
 public final class SightGlow implements PluginPart {
 
     /**

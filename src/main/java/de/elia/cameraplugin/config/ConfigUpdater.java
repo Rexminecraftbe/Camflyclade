@@ -449,7 +449,10 @@ public final class ConfigUpdater {
     /**
      * Gives the value of a key its new name, for a setting whose values are
      * called otherwise now. The key is written anew, as the built-in file has
-     * it with its comment, which speaks of the new values.
+     * it with its comment, which speaks of the new values. A key that a
+     * {@link #move} has just brought here may get its new value as well: it
+     * no longer stands there with its value as it was, and the report names
+     * both values.
      *
      * @param rename the new value for the one the file has, or {@code null} when it needs none
      */
@@ -461,6 +464,7 @@ public final class ConfigUpdater {
         }
         cut(path);
         place(path, now);
+        movedAsIs.values().removeIf(path::equals);
         newValues.put(path, List.of(old, now));
     }
 

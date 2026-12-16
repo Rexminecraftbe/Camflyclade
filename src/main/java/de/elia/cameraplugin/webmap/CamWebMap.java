@@ -64,7 +64,7 @@ import java.util.logging.Level;
  * frame of the colour of their outline while anybody sees one. Not where
  * nobody is to see it: a
  * body with {@code body.visible: false}, a camera only some see or none
- * ({@code camera-mode.player-visibility} other than {@code true}), nor a
+ * ({@code appearance.player-visibility} other than {@code true}), nor a
  * player the map hid before camera mode began - invisible, a spectator - or
  * a vanish plugin hides. The map's own point of each of them stays off it
  * for as long as camera mode runs, whatever the map itself is set to, so it

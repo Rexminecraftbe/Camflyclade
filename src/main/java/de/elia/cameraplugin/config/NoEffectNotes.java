@@ -124,11 +124,12 @@ public final class NoEffectNotes {
         when(is("camera-mode.border-mode", "push-back"),
                 "camera-mode.border-block", "camera-mode.border-block-water", "camera-mode.border-block-lava",
                 "camera-mode.border-block-powder-snow", "camera-mode.border-radius");
-        // Nobody sees the player in camera mode at all.
-        whenEvenOff(off("camera-mode.player-visibility"), "camera-mode.invisible");
-        when(off("camera-mode.player-visibility"), "camera-mode.glowing-outline");
-        when(off("camera-mode.glowing-outline").or(off("camera-mode.player-visibility")), "camera-mode.outline-color");
-        when(off("camera-mode.name-visible"), "camera-mode.name-mode", "camera-mode.name");
+
+        // What the others see of him - nothing at all, without player-visibility.
+        whenEvenOff(off("appearance.player-visibility"), "appearance.invisible");
+        when(off("appearance.player-visibility"), "appearance.glowing-outline");
+        when(off("appearance.glowing-outline").or(off("appearance.player-visibility")), "appearance.outline-color");
+        when(off("appearance.name-visible"), "appearance.name-mode", "appearance.name");
 
         // The body.
         when(off("body.health-visible"), "body.health-position", "body.health-show-missing",
@@ -194,7 +195,7 @@ public final class NoEffectNotes {
                 "menu.buttons.stats", "menu.admin-buttons.stats");
         when(off("cam-trail.enabled"), "menu.admin-buttons.trails");
 
-        when(off("camera-mode.glowing-outline").or(off("camera-mode.player-visibility")), "bedrock.glow-particle");
+        when(off("appearance.glowing-outline").or(off("appearance.player-visibility")), "bedrock.glow-particle");
         when(off("follow.enabled").or(off("follow.leader-view")), "bedrock.follow-view");
 
         // Spots, the web map and tours. The players in camera mode go on the

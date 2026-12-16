@@ -919,8 +919,8 @@ messages:
   photo-shown-memory: "&aPhoto mode shows {kind} (until the server restarts)."
   photo-started: "&aPhoto mode on: {hidden} hidden."
   photo-usage: "&eUse /cam photo, or /cam photo players, bodies, mobs or items."
-  # The name over the camera player (camera-mode.name-visible), \n starting a new line. Its colour is the colour code
-  # at its start; without one it has the colour of the outline (camera-mode.outline-color), white without an outline.
+  # The name over the camera player (appearance.name-visible), \n starting a new line. Its colour is the colour code
+  # at its start; without one it has the colour of the outline (appearance.outline-color), white without an outline.
   player.name-format: "{player}'s Cam"
   # While others follow a leader (/cam follow), their names stand over his camera, stacked over his: {name} = what
   # player.name-format says (without its colour), {player} = the player's name. The follower lines take the colour of
