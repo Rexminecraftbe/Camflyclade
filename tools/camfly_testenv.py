@@ -8041,10 +8041,19 @@ def flugspur_checks(env, bot):
                   "Linie 7 Sekunden, ohne Warnung",
                   n == 1 and m == 1 and v == 1 and gesagt(z, gezeigt_fuer(7)) and "Unknown setting" not in log,
                   f"{n} {m} {v} / {zeige(z)} / {log.strip()[-200:]}")
+        # Der Kommentar ueber show-mode ist der aus der mitgelieferten, so viele
+        # Zeilen er dort hat - der Updater nimmt ihn von dort mit.
+        mitgeliefert = re.search(r"(?m)^  flights: .*\n((?:  #.*\n)*)  show-mode: ", quelle_config(env))
+        kommentar = mitgeliefert.group(1) if mitgeliefert else None
+        eingetragen = re.search(r"(?m)^  flights: .*\n(?:  #.*\n)*  show-mode: .*\n", ergaenzt)
         FIND.test("... und bekommt show-mode: fixed eingetragen, dort, wo es in der mitgelieferten steht",
-                  re.search(r"(?m)^  flights: \S+\n  # .*\n  show-mode: fixed\n", ergaenzt) is not None
+                  kommentar is not None
+                  and re.search(r"(?m)^  flights: \S+\n" + re.escape(kommentar) + r"  show-mode: fixed\n",
+                                ergaenzt) is not None
                   and "lacked 2 entries" in log and "cam-trail.show-mode" in log,
-                  log.strip()[-300:])
+                  "in der mitgelieferten folgt show-mode nicht auf flights" if kommentar is None
+                  else f"{eingetragen.group(0) if eingetragen else 'kein show-mode nach flights'!r} / "
+                       f"{log.strip()[-300:]}")
 
         # show-mode: forever - laenger als die 4 Sekunden von eben, und weg
         # erst mit /cam trail.
