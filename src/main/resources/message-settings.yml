@@ -10,6 +10,7 @@
 #   false     = gar nicht
 # enabled schaltet alle auf einmal aus: true oder false.
 message-settings:
+  enabled: true
   actionbar-distance: true
   actionbar-distance-portal: true
   actionbar-hint: true
@@ -113,7 +114,6 @@ message-settings:
   end-warning-afk: true
   end-warning-battery: true
   end-warning-time-limit: true
-  enabled: true
   flight-speed: true
   menu-admin-ban-reason-question: true
   menu-admin-spot-restrict-reason-question: true
