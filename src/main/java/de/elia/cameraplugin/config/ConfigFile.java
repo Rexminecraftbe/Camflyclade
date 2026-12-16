@@ -54,9 +54,16 @@ public final class ConfigFile {
     private static final String LANGUAGE_FILE_ENDING = ".yml";
 
     /**
-     * What is put behind the name of a file to keep it the way it was before
-     * {@link ConfigUpdater} completed it. Not {@code .yml}: a copy of a
-     * language file would otherwise count as a language of its own.
+     * The folder below the data folder that keeps each file the way it was
+     * before {@link ConfigUpdater} completed it, see {@link #backupOf} - so
+     * that the copies do not lie between the files the owner edits.
+     */
+    static final String BACKUP_FOLDER = "backups";
+
+    /**
+     * What is put behind the name of such a copy. Not {@code .yml}: it is no
+     * file that is read, and it should not look like one - also when someone
+     * copies it back next to the others.
      */
     private static final String BACKUP_ENDING = ".bak";
 
@@ -105,6 +112,51 @@ public final class ConfigFile {
     /** Where the file of a language stands, below the data folder and in the jar. */
     static String languagePath(String language) {
         return LANGUAGE_FOLDER + "/" + language + LANGUAGE_FILE_ENDING;
+    }
+
+    /**
+     * Where the copy of a file stands that keeps it the way it was before an
+     * update, below the data folder: {@code backups/config.yml.bak},
+     * {@code backups/lang/en.yml.bak}.
+     *
+     * @param path the file, the way it stands below the data folder
+     */
+    static String backupOf(String path) {
+        return BACKUP_FOLDER + "/" + path + BACKUP_ENDING;
+    }
+
+    /**
+     * Moves the copies that older versions of the plugin left next to their
+     * files into {@link #BACKUP_FOLDER}, once: {@code config.yml.bak} becomes
+     * {@code backups/config.yml.bak}. One that has a copy there already
+     * stays where it is - neither of the two is thrown away.
+     */
+    private void tidyBackups() {
+        Path folder = plugin.getDataFolder().toPath();
+        List<String> paths = new ArrayList<>(ConfigParts.files());
+        paths.add(Messages.SWITCHES_FILE);
+        File[] languages = folder.resolve(LANGUAGE_FOLDER).toFile().listFiles();
+        if (languages != null) {
+            for (File file : languages) {
+                String name = file.getName();
+                if (file.isFile() && name.endsWith(LANGUAGE_FILE_ENDING + BACKUP_ENDING)) {
+                    paths.add(LANGUAGE_FOLDER + "/" + name.substring(0, name.length() - BACKUP_ENDING.length()));
+                }
+            }
+        }
+        for (String path : paths) {
+            Path old = folder.resolve(path + BACKUP_ENDING);
+            Path now = folder.resolve(backupOf(path));
+            if (!Files.isRegularFile(old) || Files.exists(now)) {
+                continue;
+            }
+            try {
+                Files.createDirectories(now.getParent());
+                Files.move(old, now);
+            } catch (IOException ex) {
+                // Left where it was: a copy next to its file is no harm.
+            }
+        }
     }
 
     /**
@@ -170,6 +222,7 @@ public final class ConfigFile {
      * @return whether every file could be read
      */
     public boolean readConfigInto(CommandSender initiator) {
+        tidyBackups();
         Map<String, YamlConfiguration> files = new LinkedHashMap<>();
         String broken = null;
         Exception problem = null;
@@ -343,7 +396,7 @@ public final class ConfigFile {
                               CommandSender initiator) {
         for (ConfigParts.Moved moved : update.moved()) {
             reportUpdate("config-moved", moved.to(), initiator, "{section}", moved.section(), "{old}", moved.from(),
-                    "{new}", moved.to(), "{backup}", moved.from() + BACKUP_ENDING);
+                    "{new}", moved.to(), "{backup}", backupOf(moved.from()));
         }
         for (String created : update.created()) {
             reportUpdate("config-created", created, initiator);
@@ -356,7 +409,7 @@ public final class ConfigFile {
             ConfigUpdater.Result own = only(result, path -> ConfigParts.Update.fileOf(path).equals(file)
                     && !update.created().contains(ConfigParts.Update.fileOf(path)));
             // A file that is new came out of config.yml, whose old self is kept.
-            String backup = (existed.contains(file) ? file : CONFIG_FILE) + BACKUP_ENDING;
+            String backup = backupOf(existed.contains(file) ? file : CONFIG_FILE);
             reportResult(file, own, backup, null, initiator);
         }
     }
@@ -454,7 +507,7 @@ public final class ConfigFile {
             reportUpdate("config-created", Messages.SWITCHES_FILE, initiator);
             return null;
         }
-        reportResult(Messages.SWITCHES_FILE, result, (existed ? Messages.SWITCHES_FILE : movedFrom) + BACKUP_ENDING,
+        reportResult(Messages.SWITCHES_FILE, result, backupOf(existed ? Messages.SWITCHES_FILE : movedFrom),
                 null, initiator);
         return movedFrom;
     }
@@ -515,13 +568,13 @@ public final class ConfigFile {
     private void reportSwitchesOut(String path, String source, CommandSender initiator) {
         reportUpdate(path.equals(source) ? "config-moved" : "config-moved-unused", Messages.SWITCHES_FILE, initiator,
                 "{section}", Messages.SWITCHES, "{old}", path, "{new}", Messages.SWITCHES_FILE,
-                "{backup}", path + BACKUP_ENDING);
+                "{backup}", backupOf(path));
     }
 
     /**
      * Writes into a file what the same file in the jar has and it lacks, see
      * {@link ConfigUpdater}, and says so. The file as it was stays next to it,
-     * with {@link #BACKUP_ENDING} behind its name.
+     * in {@link #BACKUP_FOLDER}, see {@link #backupOf}.
      *
      * @param path       the file, the way it stands below the data folder
      * @param builtIn    the file in the jar to complete it from
@@ -573,7 +626,7 @@ public final class ConfigFile {
                     messages.configMessage("config-update-write").replace("{error}", String.valueOf(ex.getMessage())));
             return read;
         }
-        reportResult(path, result, path + BACKUP_ENDING, switchesFrom, initiator);
+        reportResult(path, result, backupOf(path), switchesFrom, initiator);
         return updated;
     }
 
@@ -617,14 +670,15 @@ public final class ConfigFile {
      * takes its place, so that a server that goes down on the way leaves the
      * old file or the new one but never half of either.
      *
-     * @param backup whether the file as it was is kept, with {@link #BACKUP_ENDING} behind its name
+     * @param backup whether the file as it was is kept, in {@link #BACKUP_FOLDER}, see {@link #backupOf}
      */
     private void write(String path, String text, boolean backup) throws IOException {
         Path file = plugin.getDataFolder().toPath().resolve(path);
         Path temp = file.resolveSibling(file.getFileName() + ".tmp");
         if (backup) {
-            Files.copy(file, file.resolveSibling(file.getFileName() + BACKUP_ENDING),
-                    StandardCopyOption.REPLACE_EXISTING);
+            Path copy = plugin.getDataFolder().toPath().resolve(backupOf(path));
+            Files.createDirectories(copy.getParent());
+            Files.copy(file, copy, StandardCopyOption.REPLACE_EXISTING);
         }
         Files.createDirectories(file.getParent());
         Files.writeString(temp, text, StandardCharsets.UTF_8);

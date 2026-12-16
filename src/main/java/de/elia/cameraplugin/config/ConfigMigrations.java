@@ -986,7 +986,7 @@ final class ConfigMigrations {
             "# Fehlende Einstellungen trägt das Plugin beim Start und bei /cam reload selbst ein (die alte Datei liegt "
                     + "dann als config.yml.bak daneben); eigene Werte und Kommentare bleiben.",
             "# Fehlende Einstellungen trägt das Plugin beim Start und bei /cam reload selbst ein, auch in die Dateien "
-                    + "daneben (die alte Datei liegt dann mit .bak am Ende daneben); eigene Werte und Kommentare bleiben.",
+                    + "daneben (die alte Datei liegt dann im Ordner backups); eigene Werte und Kommentare bleiben.",
             "# Warnungen und Meldungen, die in der Sprachdatei unter message-settings auf actionbar stehen, kommen auch "
                     + "bei false.",
             "# Warnungen und Meldungen, die in der message-settings.yml auf actionbar stehen, kommen auch bei false.",

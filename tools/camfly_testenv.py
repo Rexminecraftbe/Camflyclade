@@ -4439,6 +4439,10 @@ TEIL_DATEIEN = {"menu": "menu.yml", "sounds": "sounds.yml"}
 # standen sie in der Sprachdatei.
 SCHALTER_DATEI = "message-settings.yml"
 
+# Der Ordner, in dem das Plugin jede Datei so aufhebt, wie sie vor einem
+# Update war (backups/config.yml.bak, backups/lang/en.yml.bak).
+SICHERUNGEN = "backups"
+
 # Die Dateien der Konfiguration, in denen ein Schluessel ohne Abschnitt
 # gesucht wird: die config.yml zuerst.
 KONFIG_DATEIEN = ("config.yml",) + tuple(TEIL_DATEIEN.values())
@@ -14968,8 +14972,9 @@ def konfig_ergaenzen_checks(env, bot):
     seinem. Dazu hat sie zwei eigene Aenderungen, einen Kommentar und einen
     Wert. Nach dem Reload muss sie Zeichen fuer Zeichen die sein, die sie
     vorher war, mit den eigenen Aenderungen - die fehlenden Teile so, wie die
-    mitgelieferte sie hat. Die Datei davor liegt als config.yml.bak daneben,
-    und Konsole und Chat sagen, was dazukam. Ebenso ein Text in lang/en.yml.
+    mitgelieferte sie hat. Die Datei davor liegt als backups/config.yml.bak
+    im Ordner der Sicherungen, und Konsole und Chat sagen, was dazukam.
+    Ebenso ein Text in lang/en.yml.
 
     Eine Datei, die nicht als UTF-8 gespeichert ist, bleibt Byte fuer Byte,
     wie sie ist - sonst waeren ihre Umlaute weg -, mit einer Meldung. Eine
@@ -14979,8 +14984,8 @@ def konfig_ergaenzen_checks(env, bot):
     data_dir = env.server / "plugins" / "CamFly"
     config = data_dir / "config.yml"
     sprache = data_dir / SPRACHDATEI
-    config_bak = data_dir / "config.yml.bak"
-    sprache_bak = data_dir / (SPRACHDATEI + ".bak")
+    config_bak = data_dir / SICHERUNGEN / "config.yml.bak"
+    sprache_bak = data_dir / SICHERUNGEN / (SPRACHDATEI + ".bak")
     eigene_sprache = data_dir / "lang" / f"{TESTSPRACHE}.yml"
     config_vorher = config.read_text(encoding="utf-8")
     sprache_vorher = sprache.read_text(encoding="utf-8")
@@ -15026,7 +15031,7 @@ def konfig_ergaenzen_checks(env, bot):
                   "config.yml lacked 3 entries, now added with their default values: "
                   "camera-mode.max-distance, camera-mode.glowing-outline, afk." in log,
                   log.strip()[-400:])
-        FIND.test("config.yml: die Datei davor liegt als config.yml.bak daneben",
+        FIND.test("config.yml: die Datei davor liegt als backups/config.yml.bak im Ordner der Sicherungen",
                   config_bak.is_file() and config_bak.read_text(encoding="utf-8") == gekuerzt, "")
         FIND.test("config.yml: wer neu geladen hat, liest es im Chat",
                   gesagt(zeilen, r"config\.yml lacked 3 entries") and gesagt(zeilen, r"CamFly reloaded"),
@@ -15038,7 +15043,8 @@ def konfig_ergaenzen_checks(env, bot):
                   text_vorher is not None and sprache_nachher == sprache_vorher
                   and "lang/en.yml lacked messages.afk-ended, now added with its default value." in log,
                   log.strip()[-300:])
-        FIND.test("lang/en.yml: die Datei davor liegt als en.yml.bak daneben", sprache_bak.is_file(), "")
+        FIND.test("lang/en.yml: die Datei davor liegt als backups/lang/en.yml.bak im Ordner der Sicherungen",
+                  sprache_bak.is_file(), "")
         zeilen, log = laden()
         FIND.test("Ein zweiter Reload aendert nichts mehr und sagt nichts",
                   config.read_text(encoding="utf-8") == nachher and "lacked" not in log, log.strip()[-200:])
@@ -15060,10 +15066,10 @@ def konfig_ergaenzen_checks(env, bot):
         set_option(env, "language", TESTSPRACHE)
         FIND.test(f"lang/{TESTSPRACHE}.yml mit einem Text bleibt, wie sie ist",
                   eigene_sprache.read_text(encoding="utf-8") == eigene
-                  and not (data_dir / "lang" / f"{TESTSPRACHE}.yml.bak").exists(), "")
+                  and not (data_dir / SICHERUNGEN / "lang" / f"{TESTSPRACHE}.yml.bak").exists(), "")
     finally:
         eigene_sprache.unlink(missing_ok=True)
-        for bak in (config_bak, sprache_bak, data_dir / "lang" / f"{TESTSPRACHE}.yml.bak"):
+        for bak in (config_bak, sprache_bak, data_dir / SICHERUNGEN / "lang" / f"{TESTSPRACHE}.yml.bak"):
             bak.unlink(missing_ok=True)
         config.write_text(config_vorher, encoding="utf-8")
         sprache.write_text(sprache_vorher, encoding="utf-8")

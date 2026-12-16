@@ -79,12 +79,14 @@ class ConfigFileTest {
         assertFalse(exists(BuiltIn.SWITCHES));
         assertTrue(configFile.readConfigInto(null));
 
-        // Each in its file, the old files kept next to them.
+        // Each in its file, the old files kept in the folder of the backups.
         assertTrue(read(BuiltIn.MENU).contains("\nmenu:\n"));
         assertTrue(read(BuiltIn.SOUNDS).contains("\nsounds:\n"));
         assertEquals(BuiltIn.text(BuiltIn.SWITCHES), read(BuiltIn.SWITCHES));
-        assertEquals(oldConfig, read("config.yml.bak"));
-        assertEquals(oldLanguage, read("lang/en.yml.bak"));
+        assertEquals(oldConfig, read("backups/config.yml.bak"));
+        assertEquals(oldLanguage, read("backups/lang/en.yml.bak"));
+        assertFalse(exists("config.yml.bak"));
+        assertFalse(exists("lang/en.yml.bak"));
         YamlConfiguration config = BuiltIn.yaml(read("config.yml"));
         assertFalse(config.contains("menu"));
         assertFalse(config.contains("sounds"));
@@ -99,7 +101,8 @@ class ConfigFileTest {
         assertEquals(List.of(), messages.check());
 
         // And said, once each.
-        assertTrue(said("sounds has a file of its own now: sounds.yml. It was moved there out of config.yml"));
+        assertTrue(said("sounds has a file of its own now: sounds.yml. It was moved there out of config.yml, values "
+                + "and all. The file as it was is kept as backups/config.yml.bak."));
         assertTrue(said("menu has a file of its own now: menu.yml. It was moved there out of config.yml"));
         assertTrue(said("message-settings has a file of its own now: message-settings.yml. It was moved there out "
                 + "of lang/en.yml"));
@@ -122,7 +125,7 @@ class ConfigFileTest {
         assertTrue(configFile.readConfigInto(null));
         // Nothing to complete, nothing to say.
         assertEquals(List.of(), console);
-        assertFalse(exists("config.yml.bak"));
+        assertFalse(exists("backups"));
     }
 
     @Test
@@ -145,7 +148,7 @@ class ConfigFileTest {
         assertTrue(messages.isMessageEnabled("afk-ended"));
         // Out of both language files, which are kept as they were.
         assertEquals("messages:\n  afk-ended: \"&cInaktiv.\"\n", read("lang/de.yml"));
-        assertEquals(german, read("lang/de.yml.bak"));
+        assertEquals(german, read("backups/lang/de.yml.bak"));
         assertFalse(BuiltIn.yaml(read("lang/en.yml")).contains(Messages.SWITCHES));
         assertTrue(said("message-settings has a file of its own now: message-settings.yml. It was moved there out "
                 + "of lang/de.yml"));
@@ -194,6 +197,31 @@ class ConfigFileTest {
 
         assertEquals(BuiltIn.text(BuiltIn.SOUNDS), read(BuiltIn.SOUNDS));
         assertTrue(said("sounds.yml was missing and has been written anew with the default values."));
+    }
+
+    @Test
+    void backupsOfOlderVersionsMoveIntoTheirFolderWithoutLosingOne() throws IOException {
+        configFile.saveDefaultFiles();
+        // As an older version left them: next to their files.
+        write("config.yml.bak", "# old config\n");
+        write("lang/en.yml.bak", "# old language\n");
+        write("lang/de.yml.bak", "# old translation\n");
+        // And one that has a copy in the folder already: neither of the two goes.
+        write("menu.yml.bak", "# older menu\n");
+        write("backups/menu.yml.bak", "# newer menu\n");
+
+        assertTrue(configFile.readConfigInto(null));
+
+        assertEquals("# old config\n", read("backups/config.yml.bak"));
+        assertEquals("# old language\n", read("backups/lang/en.yml.bak"));
+        assertEquals("# old translation\n", read("backups/lang/de.yml.bak"));
+        assertFalse(exists("config.yml.bak"));
+        assertFalse(exists("lang/en.yml.bak"));
+        assertFalse(exists("lang/de.yml.bak"));
+        assertEquals("# newer menu\n", read("backups/menu.yml.bak"));
+        assertEquals("# older menu\n", read("menu.yml.bak"));
+        // Nothing to say about it.
+        assertEquals(List.of(), console);
     }
 
     // ---------------------------------------------------------------- helpers

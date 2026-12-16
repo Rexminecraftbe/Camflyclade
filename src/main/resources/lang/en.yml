@@ -4,7 +4,7 @@
 # For another language copy this file, e.g. as de.yml, translate it and set language: de there.
 # Whatever a language file leaves out comes from the English one built into the plugin.
 # This file, en.yml, gets every text it lacks written into it at the start and with /cam reload (the file as it was
-# is kept as en.yml.bak). The file of another language is left as it is, a few texts in it are enough.
+# is kept in the folder backups). The file of another language is left as it is, a few texts in it are enough.
 # Reload with /cam reload.
 
 # Texts the plugin sends (colour codes with &)
