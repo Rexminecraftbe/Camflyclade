@@ -90,7 +90,7 @@ class ConfigFileTest {
         // Each in its file, the old files kept in the folder of the backups.
         assertTrue(read(C + BuiltIn.MENU).contains("\nmenu:\n"));
         assertTrue(read(C + BuiltIn.SOUNDS).contains("\nsounds:\n"));
-        assertEquals(BuiltIn.text(BuiltIn.SWITCHES), read(C + BuiltIn.SWITCHES));
+        assertEquals(BuiltIn.switchesInTheOldOrder(), read(C + BuiltIn.SWITCHES));
         assertEquals(oldConfig, read("backups/config.yml.bak"));
         assertEquals(oldLanguage, read("backups/lang/en.yml.bak"));
         YamlConfiguration config = BuiltIn.yaml(read(C + "config.yml"));

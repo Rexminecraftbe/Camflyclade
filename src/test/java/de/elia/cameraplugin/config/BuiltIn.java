@@ -37,6 +37,22 @@ final class BuiltIn {
         }
     }
 
+    /**
+     * message-settings.yml as a server gets it out of the switches of a file
+     * from before the parts: as the jar has it, but with enabled where it
+     * stood then, among the others in the order of the alphabet. Only the jar
+     * has it at the top since; an update does not sort a file anew.
+     */
+    static String switchesInTheOldOrder() {
+        String jar = text(SWITCHES);
+        String top = "\nmessage-settings:\n  enabled: true\n";
+        String before = "\n  end-warning-time-limit: true\n";
+        if (!jar.contains(top) || !jar.contains(before)) {
+            throw new IllegalStateException("enabled not at the top of " + SWITCHES + " any more");
+        }
+        return jar.replace(top, "\nmessage-settings:\n").replace(before, before + "  enabled: true\n");
+    }
+
     /** config.yml and the files of its parts, by their names, as the jar has them. */
     static java.util.Map<String, String> configFiles() {
         java.util.Map<String, String> files = new java.util.LinkedHashMap<>();

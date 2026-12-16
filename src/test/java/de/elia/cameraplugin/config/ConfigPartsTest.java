@@ -332,14 +332,14 @@ class ConfigPartsTest {
     // ---------------------------------------------------------- the switches
 
     @Test
-    void switchesOfAnOlderLanguageFileMakeTheFileAsTheJarHasIt() {
+    void switchesOfAnOlderLanguageFileMakeTheFileAsTheJarHasItInTheirOrder() {
         String language = BuiltIn.text(LANGUAGE_BEFORE_PARTS);
 
         List<String> section = ConfigParts.sectionLines(language, Messages.SWITCHES);
         assertNotNull(section);
         String switches = ConfigParts.withSection(BuiltIn.text(BuiltIn.SWITCHES), Messages.SWITCHES, section);
 
-        assertEquals(BuiltIn.text(BuiltIn.SWITCHES), switches);
+        assertEquals(BuiltIn.switchesInTheOldOrder(), switches);
     }
 
     @Test
