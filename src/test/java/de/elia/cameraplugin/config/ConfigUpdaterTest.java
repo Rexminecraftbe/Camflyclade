@@ -462,6 +462,36 @@ class ConfigUpdaterTest {
     }
 
     @Test
+    void rewordCommentsLetsLinesTradePlacesOnce() {
+        String builtIn = "# Contents:\n#   Players . spots\n#   Admins .. list\nfirst: 1\n";
+        String file = "# Contents:\n#   Admins .. list\n#   Players . spots\nfirst: 1\n";
+        java.util.function.Consumer<ConfigUpdater> change = updater -> updater.rewordComments(
+                List.of("#   Admins .. list", "#   Players . spots"), List.of("#   Players . spots", "#   Admins .. list"));
+
+        ConfigUpdater.Result result = migrate(file, builtIn, change);
+
+        assertEquals(builtIn, result.text());
+        // Line by line, the next update would give them new words again: as a run of lines, it leaves them be.
+        assertFalse(migrate(result.text(), builtIn, change).changed());
+    }
+
+    @Test
+    void rewordCommentsLeavesLinesTheOwnerChangedOrPutApart() {
+        String builtIn = "# Contents:\n#   Players . spots\n#   Admins .. list\nfirst: 1\n";
+        java.util.function.Consumer<ConfigUpdater> change = updater -> updater.rewordComments(
+                List.of("#   Admins .. list", "#   Players . spots"), List.of("#   Players . spots", "#   Admins .. list"));
+
+        String changed = "# Contents:\n#   Admins .. list and more\n#   Players . spots\nfirst: 1\n";
+        String apart = "# Contents:\n#   Admins .. list\n#\n#   Players . spots\nfirst: 1\n";
+        String indented = "first:\n  #   Admins .. list\n  #   Players . spots\n  second: 1\n";
+
+        assertFalse(migrate(changed, builtIn, change).changed());
+        assertFalse(migrate(apart, builtIn, change).changed());
+        assertEquals("first:\n  #   Players . spots\n  #   Admins .. list\n  second: 1\n",
+                migrate(indented, "first:\n  second: 1\n", change).text());
+    }
+
+    @Test
     void valueReadsWhatYamlReads() {
         String file = "section:\n  quoted: \"memory\"   # a note\n  number: 2\n  list:\n    - a\n";
         String[] read = new String[3];

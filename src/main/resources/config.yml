@@ -3,14 +3,14 @@
 
 # Inhalt - mit Strg+F nach dem Namen suchen:
 #   Grundlagen .......... language, storage
-#   Kamera & Flug ....... camera-mode, signal, teleports, flight-speed, night-vision, cam-time, cam-weather, action-bar
+#   Kamera & Flug ....... camera-mode, signal, teleports, flight-speed, night-vision, cam-time, cam-weather, photo-mode, action-bar
 #   Aussehen ............ appearance, camera-particles, camera-head, fireguard
 #   Körper .............. body, body-alarm, nudge, mirror-damage
 #   Starten & Beenden ... cam-safety, cooldown, start-delay, start-cost, exit-key, exit-click-guard
 #   Limits .............. flight-limit, time-limit, battery, end-warning, afk
 #   Schutz .............. cam-area, portals, cam-commands, anti-scouting, hide-ores, progress-guard, mob-spawning
+#   Befehle für Spieler . viewpoints, follow, back-command, resume-command
 #   Admin & Überblick ... cam-list, statistics, cam-log, cam-trail
-#   Befehle für Spieler . viewpoints, follow, back-command, resume-command, photo-mode
 #   Andere Plugins ...... bedrock, web-map
 # In eigenen Dateien daneben:
 #   menu.yml ............. das Menü (/cam menu)
@@ -166,6 +166,15 @@ cam-time:
 # /cam weather: ein eigenes Wetter im Cam-Modus, nur für den Spieler selbst:
 #   /cam weather clear | rain | reset   = klar, Regen, wieder das Wetter der Welt (Gewitter geht nicht)
 cam-weather:
+  enabled: true
+
+# /cam photo: Foto-Modus im Cam-Modus - blendet nur für den Spieler selbst aus, was im Bild stört. Was, wählt jeder im Menü oder mit /cam photo <Art>:
+#   players = andere Spieler
+#   bodies  = Körper im Cam-Modus
+#   mobs    = Monster, Tiere, Dorfbewohner ...
+#   items   = herumliegende Items und Erfahrungskugeln
+# Ausgeblendete Spieler fehlen solange auch in seiner Tab-Liste.
+photo-mode:
   enabled: true
 
 # Anzeige in der Action-Bar
@@ -585,61 +594,6 @@ progress-guard:
 #   false  = gar nicht
 mob-spawning: body
 
-# Befehle für Admins (Operatoren haben die Rechte; ausschalten: das Recht niemandem geben):
-#   /cam stop <Name|all>                 = den Cam-Modus eines Spielers oder aller beenden (camplugin.stop)
-#   /cam ban <Name|all> [Zeit] [Grund]   = aus dem Cam-Modus sperren, Zeit z. B. 30m, 2h, 1d - ohne Zeit für immer (camplugin.ban)
-#   /cam unban <Name|all> | banlist      = eine Sperre aufheben oder alle Sperren anzeigen (camplugin.ban)
-#   /cam list                            = wer gerade im Cam-Modus ist, mit Knöpfen zum Hinteleportieren (camplugin.teleport) und Beenden
-# Eine Sperre gilt auch für Operatoren - von /cam ban all ausgenommen ist, wer camplugin.ban.bypass hat.
-cam-list:
-  # Wer /cam list benutzen darf (die Konsole immer):
-  #   admin = wer das Recht camplugin.list hat (Operatoren von selbst)
-  #   all   = jeder, der /cam benutzen darf
-  access: admin
-
-# Statistik: Flüge, Flugzeit, Strecke, längster Flug - mit /cam stats, /cam stats player <Name> und /cam stats reset [Name] (für andere: camplugin.stats.reset).
-# Der weiteste Abstand zum Körper steht nur bei camera-mode.max-distance-mode: false da. AFK-Zeit zählt nicht mit (Abschnitt afk).
-statistics:
-  enabled: true
-  # Wer die Statistik anderer sehen darf (die Konsole immer):
-  #   admin = wer das Recht camplugin.stats.others hat (Operatoren von selbst)
-  #   all   = jeder, der /cam benutzen darf
-  view-others: admin
-  # So viele Sekunden muss ein Cam-Modus laufen, damit er zählt (0 = jeder)
-  min-seconds: 5
-
-# Protokoll: jeder Start und jedes Ende des Cam-Modus (wer, wann, wo, wie lange, warum) in plugins/CamFly/logs/<Datum>.log
-cam-log:
-  enabled: false
-  # Dieselben Zeilen auch in die Konsole schreiben
-  console: false
-  # Wie viele Tage die Dateien bleiben (0 = alle behalten)
-  keep-days: 30
-
-# /cam trail zeigt als Partikel-Linie, wo die Kamera eines Spielers geflogen ist - nur für den, der fragt (Recht camplugin.trail).
-#   /cam trail <Name> [Nummer|all]  = seinen letzten Flug, einen bestimmten (1 = der letzte) oder alle
-#   /cam trail                      = die Linie wieder ausblenden
-# Flüge löschen geht im Menü auf der Admin-Seite (Recht camplugin.trail.delete). Operatoren haben beide Rechte.
-cam-trail:
-  enabled: true
-  # Wie viele seiner letzten Flüge von jedem Spieler gemerkt werden (0 = alle; bei storage: memory höchstens 20)
-  flights: 5
-  # Wie lange die Linie zu sehen ist:
-  #   dynamic = je nach Strecke zwischen show-min-seconds und show-max-seconds
-  #   fixed   = jede Linie show-seconds lang
-  #   forever = bis man sie ausblendet
-  show-mode: dynamic
-  # Für fixed: wie lange jede Linie zu sehen ist, in Sekunden (1 bis 600)
-  show-seconds: 30
-  # Für dynamic: bis zu wie vielen Blöcken ein Flug am kürzesten zu sehen ist (0 bis 99999), und wie lange, in Sekunden (1 bis 600)
-  show-min-blocks: 50
-  show-min-seconds: 10
-  # Für dynamic: ab wie vielen Blöcken ein Flug am längsten zu sehen ist (bis 100000), und wie lange, in Sekunden (bis 600)
-  show-max-blocks: 1500
-  show-max-seconds: 300
-  # Nach wie vielen Tagen ein Flug gelöscht wird (0 = nie)
-  keep-days: 30
-
 # Aussichtspunkte: gespeicherte Stellen mit Blickrichtung, an die die Kamera springt.
 #   /cam spot set | delete <Name>                        = Punkt speichern oder löschen
 #   /cam spot <Name> | list                              = hinspringen oder alle anzeigen
@@ -751,14 +705,60 @@ resume-command:
   # Auch Tageszeit, Wetter und Nachtsicht des letzten Flugs wieder einstellen (jedes nur, wenn cam-time, cam-weather bzw. night-vision.player-choice an ist)
   look: true
 
-# /cam photo: Foto-Modus im Cam-Modus - blendet nur für den Spieler selbst aus, was im Bild stört. Was, wählt jeder im Menü oder mit /cam photo <Art>:
-#   players = andere Spieler
-#   bodies  = Körper im Cam-Modus
-#   mobs    = Monster, Tiere, Dorfbewohner ...
-#   items   = herumliegende Items und Erfahrungskugeln
-# Ausgeblendete Spieler fehlen solange auch in seiner Tab-Liste.
-photo-mode:
+# Befehle für Admins (Operatoren haben die Rechte; ausschalten: das Recht niemandem geben):
+#   /cam stop <Name|all>                 = den Cam-Modus eines Spielers oder aller beenden (camplugin.stop)
+#   /cam ban <Name|all> [Zeit] [Grund]   = aus dem Cam-Modus sperren, Zeit z. B. 30m, 2h, 1d - ohne Zeit für immer (camplugin.ban)
+#   /cam unban <Name|all> | banlist      = eine Sperre aufheben oder alle Sperren anzeigen (camplugin.ban)
+#   /cam list                            = wer gerade im Cam-Modus ist, mit Knöpfen zum Hinteleportieren (camplugin.teleport) und Beenden
+# Eine Sperre gilt auch für Operatoren - von /cam ban all ausgenommen ist, wer camplugin.ban.bypass hat.
+cam-list:
+  # Wer /cam list benutzen darf (die Konsole immer):
+  #   admin = wer das Recht camplugin.list hat (Operatoren von selbst)
+  #   all   = jeder, der /cam benutzen darf
+  access: admin
+
+# Statistik: Flüge, Flugzeit, Strecke, längster Flug - mit /cam stats, /cam stats player <Name> und /cam stats reset [Name] (für andere: camplugin.stats.reset).
+# Der weiteste Abstand zum Körper steht nur bei camera-mode.max-distance-mode: false da. AFK-Zeit zählt nicht mit (Abschnitt afk).
+statistics:
   enabled: true
+  # Wer die Statistik anderer sehen darf (die Konsole immer):
+  #   admin = wer das Recht camplugin.stats.others hat (Operatoren von selbst)
+  #   all   = jeder, der /cam benutzen darf
+  view-others: admin
+  # So viele Sekunden muss ein Cam-Modus laufen, damit er zählt (0 = jeder)
+  min-seconds: 5
+
+# Protokoll: jeder Start und jedes Ende des Cam-Modus (wer, wann, wo, wie lange, warum) in plugins/CamFly/logs/<Datum>.log
+cam-log:
+  enabled: false
+  # Dieselben Zeilen auch in die Konsole schreiben
+  console: false
+  # Wie viele Tage die Dateien bleiben (0 = alle behalten)
+  keep-days: 30
+
+# /cam trail zeigt als Partikel-Linie, wo die Kamera eines Spielers geflogen ist - nur für den, der fragt (Recht camplugin.trail).
+#   /cam trail <Name> [Nummer|all]  = seinen letzten Flug, einen bestimmten (1 = der letzte) oder alle
+#   /cam trail                      = die Linie wieder ausblenden
+# Flüge löschen geht im Menü auf der Admin-Seite (Recht camplugin.trail.delete). Operatoren haben beide Rechte.
+cam-trail:
+  enabled: true
+  # Wie viele seiner letzten Flüge von jedem Spieler gemerkt werden (0 = alle; bei storage: memory höchstens 20)
+  flights: 5
+  # Wie lange die Linie zu sehen ist:
+  #   dynamic = je nach Strecke zwischen show-min-seconds und show-max-seconds
+  #   fixed   = jede Linie show-seconds lang
+  #   forever = bis man sie ausblendet
+  show-mode: dynamic
+  # Für fixed: wie lange jede Linie zu sehen ist, in Sekunden (1 bis 600)
+  show-seconds: 30
+  # Für dynamic: bis zu wie vielen Blöcken ein Flug am kürzesten zu sehen ist (0 bis 99999), und wie lange, in Sekunden (1 bis 600)
+  show-min-blocks: 50
+  show-min-seconds: 10
+  # Für dynamic: ab wie vielen Blöcken ein Flug am längsten zu sehen ist (bis 100000), und wie lange, in Sekunden (bis 600)
+  show-max-blocks: 1500
+  show-max-seconds: 300
+  # Nach wie vielen Tagen ein Flug gelöscht wird (0 = nie)
+  keep-days: 30
 
 # Bedrock-Spieler (über Geyser, mit oder ohne Floodgate) bekommen, was Bedrock nicht kann (Chat-Knöpfe, Rechtsklick, Leuchtumriss, Taste F), auf einem anderen Weg.
 # Zum Testen ohne Bedrock-Gerät gilt das mit einer Zeile apply-to: all hier im Abschnitt auch für Java-Spieler.
