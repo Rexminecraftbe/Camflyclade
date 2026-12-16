@@ -47,7 +47,8 @@ class MessageKeysTest {
     void everyKeyTheCodeAsksForIsInTheLanguageFile() throws IOException {
         YamlConfiguration language = BuiltIn.yaml(BuiltIn.text(BuiltIn.LANGUAGE));
         ConfigurationSection messages = language.getConfigurationSection("messages");
-        ConfigurationSection switches = language.getConfigurationSection("message-settings");
+        ConfigurationSection switches = BuiltIn.yaml(BuiltIn.text(BuiltIn.SWITCHES))
+                .getConfigurationSection(Messages.SWITCHES);
         Set<String> texts = messages.getKeys(true);
 
         int found = 0;
@@ -67,7 +68,7 @@ class MessageKeysTest {
 
         // The pattern has to find the calls at all, or the test would pass on nothing.
         assertTrue(found > 300, "only " + found + " calls with a key found");
-        assertEquals(Set.of(), missing, "keys the code asks for that lang/en.yml does not have");
+        assertEquals(Set.of(), missing, "keys the code asks for that lang/en.yml or message-settings.yml does not have");
     }
 
     /**

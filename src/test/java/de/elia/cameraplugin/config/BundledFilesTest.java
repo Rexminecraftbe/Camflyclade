@@ -90,7 +90,7 @@ class BundledFilesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {BuiltIn.CONFIG, BuiltIn.LANGUAGE})
+    @ValueSource(strings = {BuiltIn.CONFIG, BuiltIn.MENU, BuiltIn.SOUNDS, BuiltIn.SWITCHES, BuiltIn.LANGUAGE})
     void builtInFileIsReadableAndItsLayoutUnderstood(String file) {
         String text = BuiltIn.text(file);
 
@@ -100,9 +100,10 @@ class BundledFilesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {BuiltIn.CONFIG, BuiltIn.LANGUAGE})
+    @ValueSource(strings = {BuiltIn.CONFIG, BuiltIn.SWITCHES, BuiltIn.LANGUAGE})
     void builtInFileLacksNothing(String file) {
-        String text = BuiltIn.text(file);
+        // config.yml as the updater sees it, with the files of its parts.
+        String text = file.equals(BuiltIn.CONFIG) ? BuiltIn.config() : BuiltIn.text(file);
 
         ConfigUpdater.Result result = ConfigUpdater.update(text, text, ownKeys(file), migrations(file));
 
@@ -111,8 +112,8 @@ class BundledFilesTest {
     }
 
     @Test
-    void switchesOfTheLanguageFileAreTruthValuesOrActionbar() {
-        ConfigReader reader = new ConfigReader(BuiltIn.yaml(BuiltIn.text(BuiltIn.LANGUAGE)));
+    void switchesOfTheMessagesAreTruthValuesOrActionbar() {
+        ConfigReader reader = new ConfigReader(BuiltIn.yaml(BuiltIn.text(BuiltIn.SWITCHES)));
 
         // What Messages#check reports on every start.
         reader.checkSwitchSection("message-settings", Messages.ACTION_BAR, Set.of("enabled"));
@@ -122,7 +123,7 @@ class BundledFilesTest {
 
     @TestFactory
     Stream<DynamicTest> everyKeyOfTheConfigFileComesBack() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
         YamlOutline outline = YamlOutline.of(lines(text));
         YamlConfiguration expected = BuiltIn.yaml(text);
         return keys(outline).stream()
@@ -152,9 +153,28 @@ class BundledFilesTest {
                 () -> assertComesBack(BuiltIn.LANGUAGE, text, expected, outline, node)));
     }
 
+    @TestFactory
+    Stream<DynamicTest> switchesOfTheMessagesComeBack() {
+        String text = BuiltIn.text(BuiltIn.SWITCHES);
+        YamlOutline outline = YamlOutline.of(lines(text));
+        YamlConfiguration expected = BuiltIn.yaml(text);
+        List<YamlOutline.Node> all = keys(outline);
+        List<YamlOutline.Node> sample = new ArrayList<>();
+        for (int i = 0; i < all.size(); i++) {
+            YamlOutline.Node node = all.get(i);
+            List<YamlOutline.Node> siblings = node.parent.children;
+            if (node.parent == outline.root() || i % LANGUAGE_SAMPLE == 0
+                    || node == siblings.getFirst() || node == siblings.getLast()) {
+                sample.add(node);
+            }
+        }
+        return sample.stream().map(node -> DynamicTest.dynamicTest(node.path,
+                () -> assertComesBack(BuiltIn.SWITCHES, text, expected, outline, node)));
+    }
+
     @Test
     void showModeOfAnOlderFileStaysFixed() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
         List<String> lines = lines(text);
         YamlOutline outline = YamlOutline.of(lines);
         YamlOutline.Node showMode = outline.node("cam-trail.show-mode");
@@ -169,7 +189,7 @@ class BundledFilesTest {
 
     @Test
     void fileFromBeforeFollowGetsItsKeysUnderTheNewNames() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
         List<String> lines = lines(text);
         // The new path of each key and its name in a file from the time of /cam tour.
         Map<String, String> oldNames = new LinkedHashMap<>();
@@ -213,7 +233,7 @@ class BundledFilesTest {
 
     @Test
     void fileFromBeforeTheTidyUpSaysWhatTheNewOneSays() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
 
         ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_TIDY_UP), text,
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
@@ -251,19 +271,18 @@ class BundledFilesTest {
     void languageFileFromBeforeTheTidyUpLosesTheTextsOfTheOldWaysOfTheMenu() {
         String text = BuiltIn.text(BuiltIn.LANGUAGE);
         String before = text
-                .replace("  menu-spot-actions-options: ", "  menu-spot-actions: \"old\"\n  menu-spot-actions-options: ")
-                .replace("  menu-spot-name: true", "  menu-spot-name: true\n  menu-spot-name-public: true");
+                .replace("  menu-spot-actions-options: ", "  menu-spot-actions: \"old\"\n  menu-spot-actions-options: ");
 
         ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.LANGUAGE);
 
         assertNull(result.failure());
-        assertEquals(List.of("messages.menu-spot-actions", "message-settings.menu-spot-name-public"), result.removed());
+        assertEquals(List.of("messages.menu-spot-actions"), result.removed());
         assertEquals(text, result.text());
     }
 
     @Test
     void fileFromBeforeTheTidyUpKeepsWhatTheOwnerSet() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
         String before = BuiltIn.text(BEFORE_TIDY_UP)
                 .replace("  player_visibility_mode: true", "  player_visibility_mode: cam")
                 .replace("  allow_lava_flight: true", "  allow_lava_flight: false")
@@ -316,7 +335,7 @@ class BundledFilesTest {
 
     @Test
     void fileFromBeforeFewerSwitchesSaysWhatTheNewOneSays() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
 
         ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_FEWER_SWITCHES), text,
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
@@ -349,7 +368,7 @@ class BundledFilesTest {
 
     @Test
     void fileFromBeforeFewerSwitchesKeepsWhatTheOwnerSet() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
         String before = BuiltIn.text(BEFORE_FEWER_SWITCHES)
                 .replace("  max-distance-enabled: true", "  max-distance-enabled: false")
                 .replace("  max-distance-mode: fixed", "  max-distance-mode: signal")
@@ -394,7 +413,7 @@ class BundledFilesTest {
 
     @Test
     void allFourDetailsOfTheItemsShownAreTheOneSwitchOn() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
         String before = BuiltIn.text(BEFORE_FEWER_SWITCHES)
                 .replace("  mirror-count: false", "  mirror-count: true")
                 .replace("  mirror-enchantments: false", "  mirror-enchantments: true")
@@ -422,7 +441,7 @@ class BundledFilesTest {
 
     @Test
     void fileFromBeforeTheThirdTidyUpSaysWhatTheNewOneSays() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
 
         ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_THIRD_TIDY_UP), text,
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
@@ -467,7 +486,7 @@ class BundledFilesTest {
 
     @Test
     void invisibilityWithUnderscoresGetsTheNewNameAtOnce() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
         String before = BuiltIn.text(BEFORE_TIDY_UP)
                 .replace("  allow_invisibility_potion: true", "  allow_invisibility_potion: false");
         assertTrue(before.contains("allow_invisibility_potion: false"), "the test no longer finds its line");
@@ -537,7 +556,7 @@ class BundledFilesTest {
 
     @Test
     void borderModeFalseWithoutTheSectionOfTheAreasBringsItWithLevelStart() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
         String before = BuiltIn.text(BEFORE_THIRD_TIDY_UP).replace("  border-mode: barrier", "  border-mode: false");
         YamlOutline outline = YamlOutline.of(lines(before));
         before = without(lines(before), outline, outline.node("cam-area"));
@@ -585,7 +604,7 @@ class BundledFilesTest {
                     "the test does not find its line once: " + replacements[i]);
             before = before.replace(replacements[i], replacements[i + 1]);
         }
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
         ConfigUpdater.Result result = ConfigUpdater.update(before, text, CamSettings.UNLISTED_KEYS,
                 ConfigMigrations.CONFIG);
         assertNull(result.failure());
@@ -628,7 +647,7 @@ class BundledFilesTest {
 
     @Test
     void fileFromBeforeTheFourthTidyUpSaysWhatTheNewOneSays() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
 
         ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_FOURTH_TIDY_UP), text,
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
@@ -816,7 +835,7 @@ class BundledFilesTest {
             before = before.replace(replacements[i], replacements[i + 1]);
         }
         List<ConfigUpdater.Migration> migrations = ConfigMigrations.config("air"::equalsIgnoreCase);
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
         ConfigUpdater.Result result = ConfigUpdater.update(before, text, CamSettings.UNLISTED_KEYS, migrations);
         assertNull(result.failure());
         // Done once: the next start finds nothing to do.
@@ -886,7 +905,7 @@ class BundledFilesTest {
 
     @Test
     void fileFromBeforeTheFifthTidyUpSaysWhatTheNewOneSays() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
 
         ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_FIFTH_TIDY_UP), text,
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
@@ -1083,7 +1102,7 @@ class BundledFilesTest {
                     "the test does not find its line once: " + replacements[i]);
             before = before.replace(replacements[i], replacements[i + 1]);
         }
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
         ConfigUpdater.Result result = ConfigUpdater.update(before, text, CamSettings.UNLISTED_KEYS,
                 ConfigMigrations.CONFIG);
         assertNull(result.failure());
@@ -1141,7 +1160,7 @@ class BundledFilesTest {
 
     @Test
     void fileFromBeforeTheSixthTidyUpSaysWhatTheNewOneSays() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
 
         ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_SIXTH_TIDY_UP), text,
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
@@ -1169,7 +1188,7 @@ class BundledFilesTest {
                 assertEquals(expected.get(path), actual.get(path), path);
             }
         }
-        assertEquals(CamSettings.SLIMMER, actual.getInt(ConfigUpdater.VERSION_KEY));
+        assertEquals(ConfigParts.IN_PARTS, actual.getInt(ConfigUpdater.VERSION_KEY));
         // Done once: the next start finds nothing to do.
         assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
                 .changed());
@@ -1192,7 +1211,7 @@ class BundledFilesTest {
 
     @Test
     void displayFalseOfNowStaysFalse() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
         String own = text.replace("  display: distance", "  display: false");
 
         assertFalse(ConfigUpdater.update(own, text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG).changed());
@@ -1317,13 +1336,12 @@ class BundledFilesTest {
     void languageFileLosesTheNoteThatStopIsSwitchedOff() {
         String text = BuiltIn.text(BuiltIn.LANGUAGE);
         String before = text
-                .replace("  console-name: ", "  stop-off: \"&c/cam stop is switched off.\"\n  console-name: ")
-                .replace("  menu-spot-name: true", "  menu-spot-name: true\n  stop-off: true");
+                .replace("  console-name: ", "  stop-off: \"&c/cam stop is switched off.\"\n  console-name: ");
 
         ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.LANGUAGE);
 
         assertNull(result.failure());
-        assertEquals(List.of("messages.stop-off", "message-settings.stop-off"), result.removed());
+        assertEquals(List.of("messages.stop-off"), result.removed());
         assertEquals(text, result.text());
     }
 
@@ -1372,7 +1390,7 @@ class BundledFilesTest {
 
     @Test
     void fileFromBeforeTheSeventhTidyUpSaysWhatTheNewOneSays() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
 
         ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_SEVENTH_TIDY_UP), text,
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
@@ -1398,7 +1416,7 @@ class BundledFilesTest {
                 assertEquals(expected.get(path), actual.get(path), path);
             }
         }
-        assertEquals(CamSettings.SLIMMER, actual.getInt(ConfigUpdater.VERSION_KEY));
+        assertEquals(ConfigParts.IN_PARTS, actual.getInt(ConfigUpdater.VERSION_KEY));
         assertFalse(actual.contains("cam-ban"));
         assertFalse(actual.contains("viewpoints.options"));
         // Done once: the next start finds nothing to do.
@@ -1445,7 +1463,7 @@ class BundledFilesTest {
 
     @Test
     void afkEndOfNowWithItsSecondsStaysAsItIs() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
         String line = "sonst mindestens 10)\n  seconds: 0\n";
         assertEquals(1, text.split(java.util.regex.Pattern.quote(line), -1).length - 1,
                 "the test no longer finds its line");
@@ -1521,7 +1539,7 @@ class BundledFilesTest {
 
     @Test
     void customDamageOfNothingInAFileOfNowStaysForTheReaderToReport() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
         String own = text.replace("  custom-damage-hearts: 0.5", "  custom-damage-hearts: 0");
 
         assertFalse(ConfigUpdater.update(own, text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG).changed());
@@ -1546,20 +1564,36 @@ class BundledFilesTest {
         String text = BuiltIn.text(BuiltIn.LANGUAGE);
         String before = text
                 .replace("  ban-reason: \"", "  ban-off: \"&c/cam ban is switched off.\"\n  ban-reason: \"")
-                .replace("  ban-unknown-player: true", "  ban-off: true\n  ban-unknown-player: true")
                 .replace("  tour-invite-all-none-cam-only: \"",
                         "  tour-invite-all-off: \"&cInviting everybody is switched off.\"\n"
-                                + "  tour-invite-all-none-cam-only: \"")
-                .replace("  tour-invite-all-none-cam-only: true",
-                        "  tour-invite-all-none-cam-only: true\n  tour-invite-all-off: true");
-        assertEquals(4, before.split("-off: ", -1).length - text.split("-off: ", -1).length,
+                                + "  tour-invite-all-none-cam-only: \"");
+        assertEquals(2, before.split("-off: ", -1).length - text.split("-off: ", -1).length,
                 "the test no longer finds its lines");
 
         ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.LANGUAGE);
 
         assertNull(result.failure());
-        assertEquals(List.of("messages.ban-off", "message-settings.ban-off", "messages.tour-invite-all-off",
-                "message-settings.tour-invite-all-off"), result.removed());
+        assertEquals(List.of("messages.ban-off", "messages.tour-invite-all-off"), result.removed());
+        assertEquals(text, result.text());
+    }
+
+    @Test
+    void switchesOfMessagesThatAreGoneAreTakenOut() {
+        String text = BuiltIn.text(BuiltIn.SWITCHES);
+        // As a file taken over from an older language file has them.
+        String before = text
+                .replace("  menu-spot-name: true", "  menu-spot-name: true\n  menu-spot-name-public: true\n  stop-off: true")
+                .replace("  ban-unknown-player: true", "  ban-off: true\n  ban-unknown-player: true")
+                .replace("  tour-invite-all-none-cam-only: true",
+                        "  tour-invite-all-none-cam-only: true\n  tour-invite-all-off: true");
+        assertEquals(4, before.split("\n", -1).length - text.split("\n", -1).length,
+                "the test no longer finds its lines");
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.SWITCHES);
+
+        assertNull(result.failure());
+        assertEquals(List.of("message-settings.menu-spot-name-public", "message-settings.stop-off",
+                "message-settings.ban-off", "message-settings.tour-invite-all-off"), result.removed());
         assertEquals(text, result.text());
     }
 
@@ -1583,7 +1617,7 @@ class BundledFilesTest {
 
     @Test
     void fileFromBeforeTheEighthTidyUpSaysWhatTheNewOneSays() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
 
         ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_EIGHTH_TIDY_UP), text,
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
@@ -1748,7 +1782,7 @@ class BundledFilesTest {
 
     @Test
     void fileFromBeforeTheNinthTidyUpSaysWhatTheNewOneSays() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
 
         ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_NINTH_TIDY_UP), text,
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
@@ -1806,7 +1840,7 @@ class BundledFilesTest {
 
     @Test
     void fileWithTheNewSectionLosesTheOldKeysOnly() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
         String own = text.replace("sonst mindestens 10)\n  seconds: 0\n", "sonst mindestens 10)\n  seconds: 120\n")
                 .replace("afk:\n", "afk-end:\n  seconds: 300\nafk:\n");
 
@@ -1855,7 +1889,7 @@ class BundledFilesTest {
 
     @Test
     void fileFromBeforeTheTenthTidyUpSaysWhatTheNewOneSays() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
 
         ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_TENTH_TIDY_UP), text,
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
@@ -1975,7 +2009,7 @@ class BundledFilesTest {
 
     @Test
     void fileFromBeforeTheOutlineColorSaysWhatTheNewOneSays() {
-        String text = BuiltIn.text(BuiltIn.CONFIG);
+        String text = BuiltIn.config();
 
         ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.text(BEFORE_OUTLINE_COLOR), text,
                 CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
@@ -1998,7 +2032,30 @@ class BundledFilesTest {
         outlineColor.addAll(blockOf(text, OUTLINE_COLOR));
         expected = withLinesAfter(expected, "camera-mode.glowing-outline", outlineColor);
         expected = withLinesAfter(expected, "web-map.link", blockOf(text, CAM_PLAYERS));
+        // And since the menu and the sounds have files of their own: the table of contents, once, and the version.
+        expected = withTableOfContents(expected, text).replace("config-version: 3", "config-version: 4");
         assertEquals(expected, result.text());
+    }
+
+    /**
+     * A file with the table of contents of the built-in config.yml put in, as
+     * the update of a file from before it does: above the description of the
+     * version, with a blank line below it.
+     */
+    private static String withTableOfContents(String text, String builtIn) {
+        List<String> model = lines(builtIn);
+        int start = model.indexOf(ConfigParts.TABLE_OF_CONTENTS);
+        int end = start;
+        while (model.get(end + 1).startsWith("#")) {
+            end++;
+        }
+        List<String> lines = lines(text);
+        YamlOutline outline = YamlOutline.of(lines);
+        int at = outline.commentStart(outline.node(ConfigUpdater.VERSION_KEY));
+        List<String> block = new ArrayList<>(model.subList(start, end + 1));
+        block.add("");
+        lines.addAll(at, block);
+        return String.join("\n", lines);
     }
 
     /** The lines of a key in a text: the comment above it, its own line and everything below it. */
@@ -2066,7 +2123,7 @@ class BundledFilesTest {
 
     @Test
     void everySoundOfTheConfigFileIsKnown() {
-        YamlConfiguration config = BuiltIn.yaml(BuiltIn.text(BuiltIn.CONFIG));
+        YamlConfiguration config = BuiltIn.yaml(BuiltIn.config());
 
         // The update takes the old switch of each of them out, and only of these.
         assertEquals(new java.util.LinkedHashSet<>(SoundSettings.SOUNDS),
@@ -2142,7 +2199,11 @@ class BundledFilesTest {
 
     /** As {@link ConfigFile} completes the file. */
     private static List<ConfigUpdater.Migration> migrations(String file) {
-        return file.equals(BuiltIn.CONFIG) ? ConfigMigrations.CONFIG : ConfigMigrations.LANGUAGE;
+        return switch (file) {
+            case BuiltIn.CONFIG -> ConfigMigrations.CONFIG;
+            case BuiltIn.SWITCHES -> ConfigMigrations.SWITCHES;
+            default -> ConfigMigrations.LANGUAGE;
+        };
     }
 
     private static List<String> lines(String text) {

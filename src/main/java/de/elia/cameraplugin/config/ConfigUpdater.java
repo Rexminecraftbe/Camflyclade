@@ -174,6 +174,37 @@ public final class ConfigUpdater {
         return new Result(failure == null ? updated : null, added, renames, removed, values, failure);
     }
 
+    /**
+     * Takes a section out of a file and changes nothing else - for the
+     * switches of the messages, which left the language files for a file of
+     * their own. Unlike {@link #update} nothing is added: a language file
+     * that is no English one may well lack whatever it likes.
+     *
+     * @param text the file
+     * @param path the section to take out
+     */
+    public static Result without(String text, String path) {
+        Text file = Text.of(text);
+        YamlConfiguration before = parse(file.body());
+        if (before == null || !before.contains(path)) {
+            return Result.unchanged(null);
+        }
+        // The file is its own built-in one here: a comment above the section
+        // that speaks of the keys below it as well stays, as with every cut.
+        ConfigUpdater updater = new ConfigUpdater(file.lines, YamlOutline.of(new ArrayList<>(file.lines)), Set.of());
+        if (!updater.outline.isReliable()) {
+            return Result.unchanged(Result.LAYOUT);
+        }
+        updater.remove(path);
+        if (!updater.changed) {
+            return Result.unchanged(null);
+        }
+        String updated = file.text();
+        String failure = updater.check(before, file.body());
+        return new Result(failure == null ? updated : null, List.of(), Map.of(),
+                Collections.unmodifiableList(updater.removed), Map.of(), failure);
+    }
+
     // ------------------------------------------------------------ migrations
 
     /**
@@ -211,6 +242,76 @@ public final class ConfigUpdater {
         lines.set(node.line, line.substring(0, node.keyStart) + newKey + line.substring(node.keyEnd));
         renamed.put(path, newPath);
         changed = true;
+        outline = YamlOutline.of(lines);
+    }
+
+    /**
+     * Writes a comment of the built-in file that describes no key but stands
+     * on its own above them, such as the table of contents at the top of
+     * config.yml, into the file - unless the file has its first line already,
+     * from an update before or written by hand. It goes right above the
+     * description of the first key of the file, with a blank line on either
+     * side.
+     *
+     * <p>Comments are otherwise the owner's, and no update touches them; so
+     * this is for a {@link Migration} with a version of its own, run once on
+     * every file from before the comment came.</p>
+     *
+     * @param firstLine the first line of the comment, as the built-in file has it
+     */
+    public void addComment(String firstLine) {
+        List<String> source = builtIn.lines();
+        int start = -1;
+        for (int i = 0; i < source.size() && start < 0; i++) {
+            if (source.get(i).strip().equals(firstLine)) {
+                start = i;
+            }
+        }
+        if (start < 0) {
+            return;
+        }
+        for (String line : lines) {
+            if (line.strip().equals(firstLine)) {
+                return;
+            }
+        }
+        int end = start;
+        while (end + 1 < source.size() && source.get(end + 1).strip().startsWith("#")) {
+            end++;
+        }
+        List<YamlOutline.Node> keys = outline.root().children;
+        int at = keys.isEmpty() ? lines.size() : outline.commentStart(keys.getFirst());
+        List<String> block = new ArrayList<>();
+        if (at > 0 && !lines.get(at - 1).isBlank()) {
+            block.add("");
+        }
+        block.addAll(source.subList(start, end + 1));
+        if (at < lines.size()) {
+            block.add("");
+        }
+        lines.addAll(at, block);
+        changed = true;
+        outline = YamlOutline.of(lines);
+    }
+
+    /**
+     * Gives a line of a comment new words, where the file still has it word
+     * for word as an older built-in file had it - for a comment that would
+     * say something wrong now, such as one that speaks of "this file" for
+     * what moved into another. A line the owner changed stays as it is, and
+     * so does its indentation.
+     *
+     * @param old the line as the older built-in file had it, without its indentation
+     * @param now the line as it is to read
+     */
+    public void rewordComment(String old, String now) {
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (line.strip().equals(old) && !outline.isKeyLine(i)) {
+                lines.set(i, line.substring(0, line.indexOf('#')) + now);
+                changed = true;
+            }
+        }
         outline = YamlOutline.of(lines);
     }
 
