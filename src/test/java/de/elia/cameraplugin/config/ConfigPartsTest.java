@@ -413,6 +413,8 @@ class ConfigPartsTest {
         sections.remove(ConfigUpdater.VERSION_KEY);
 
         assertEquals(new java.util.TreeSet<>(sections), new java.util.TreeSet<>(named));
+        // And the sections stand in the order the table of contents names them.
+        assertEquals(new ArrayList<>(named), new ArrayList<>(sections));
         for (String file : files) {
             assertNotNull(BuiltIn.text(file), file);
         }

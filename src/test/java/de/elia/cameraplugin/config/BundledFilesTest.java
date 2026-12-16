@@ -2146,9 +2146,11 @@ class BundledFilesTest {
         }
         // The file as it was but for that: what moved stands where the jar has it, as it has it there, next to
         // the keys it stands next to in the jar, and the table of contents and the comments that named the old
-        // places say it anew. The sections themselves stay where the file has them: no update sorts a file anew.
-        assertEquals(EleventhTidyUp.without(EleventhTidyUp.reworded(before, ConfigMigrations.IN_ORDER_COMMENTS),
-                        EleventhTidyUp.oldPlaces()),
+        // places say it anew - also where the twelfth tidying up changed them again. The sections themselves stay
+        // where the file has them: no update sorts a file anew.
+        String reworded = EleventhTidyUp.reworded(EleventhTidyUp.reworded(before, ConfigMigrations.IN_ORDER_COMMENTS),
+                ConfigMigrations.TOGETHER_COMMENTS);
+        assertEquals(EleventhTidyUp.without(reworded, EleventhTidyUp.oldPlaces()),
                 EleventhTidyUp.without(result.text(), EleventhTidyUp.newPlaces()));
         for (String place : EleventhTidyUp.newPlaces()) {
             assertEquals(blockOf(text, place), blockOf(result.text(), place), place);
@@ -2268,6 +2270,77 @@ class BundledFilesTest {
         reader.warnUnknownKeys(CamSettings.UNLISTED_KEYS);
 
         assertEquals(List.of(), describe(reader.getWarnings()));
+    }
+
+    /**
+     * The config file as the jar had it before the twelfth tidying up, which
+     * put what belongs together next to each other - the time and the weather
+     * of one's own next to the night vision, the portals next to
+     * {@code cam-area}, the spawning of mobs next to {@code progress-guard},
+     * the mode of the distance ahead of the distance - and gave the group of
+     * {@code /cam stop} and {@code /cam ban} a name that says so. The menu and
+     * the sounds are those of the jar here.
+     */
+    private static final String BEFORE_TWELFTH_TIDY_UP = "config-before-twelfth-tidy-up.yml";
+
+    /** The config file from before the twelfth tidying up with the files of its parts as the jar has them, as one. */
+    private static String beforeTwelfthTidyUp() {
+        Map<String, String> files = BuiltIn.configFiles();
+        files.put(BuiltIn.CONFIG, BuiltIn.text(BEFORE_TWELFTH_TIDY_UP));
+        return ConfigParts.builtInWhole(files);
+    }
+
+    @Test
+    void fileFromBeforeTheTwelfthTidyUpSaysWhatTheNewOneSays() {
+        String text = BuiltIn.config();
+        String before = beforeTwelfthTidyUp();
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, text, CamSettings.UNLISTED_KEYS,
+                ConfigMigrations.CONFIG);
+
+        assertNull(result.failure());
+        // No key changed its name or its value: nothing added, taken out or renamed.
+        assertEquals(List.of(), result.added());
+        assertEquals(List.of(), result.removed());
+        assertEquals(Map.of(), result.renamed());
+        assertEquals(Map.of(), result.values());
+        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+        assertEquals(expected.getKeys(true), actual.getKeys(true));
+        for (String path : expected.getKeys(true)) {
+            if (!expected.isConfigurationSection(path)) {
+                assertEquals(expected.get(path), actual.get(path), path);
+            }
+        }
+        // The file as it was, its sections in its own order - no update sorts a file anew -, but for the lines of
+        // the table of contents that named the old places: those say the new ones, as the jar has them.
+        assertEquals(EleventhTidyUp.reworded(before, ConfigMigrations.TOGETHER_COMMENTS), result.text());
+        assertEquals(tableOfContents(text), tableOfContents(result.text()));
+        assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
+                .changed());
+    }
+
+    @Test
+    void linesOfTheTableOfContentsOfTheTwelfthTidyUpReadAsTheJarHadThemAndHasThemNow() {
+        List<String> old = lines(BuiltIn.text(BEFORE_TWELFTH_TIDY_UP));
+        List<String> now = lines(BuiltIn.text(BuiltIn.CONFIG));
+        for (Map.Entry<String, String> comment : ConfigMigrations.TOGETHER_COMMENTS.entrySet()) {
+            assertTrue(old.contains(comment.getKey()), comment.getKey());
+            assertTrue(now.contains(comment.getValue()), comment.getValue());
+            assertFalse(now.contains(comment.getKey()), comment.getKey());
+        }
+    }
+
+    @Test
+    void whatBelongsTogetherStandsTogetherInTheJar() {
+        List<String> sections = new ArrayList<>(BuiltIn.yaml(BuiltIn.text(BuiltIn.CONFIG)).getKeys(false));
+        assertEquals(sections.indexOf("night-vision") + 1, sections.indexOf("cam-time"));
+        assertEquals(sections.indexOf("cam-time") + 1, sections.indexOf("cam-weather"));
+        assertEquals(sections.indexOf("cam-area") + 1, sections.indexOf("portals"));
+        assertEquals(sections.indexOf("progress-guard") + 1, sections.indexOf("mob-spawning"));
+        List<String> cameraMode = new ArrayList<>(BuiltIn.yaml(BuiltIn.text(BuiltIn.CONFIG))
+                .getConfigurationSection("camera-mode").getKeys(false));
+        assertEquals(List.of("max-distance-mode", "max-distance"), cameraMode.subList(0, 2));
     }
 
     /** The lines of the table of contents of a config file, without the blank line below them. */
