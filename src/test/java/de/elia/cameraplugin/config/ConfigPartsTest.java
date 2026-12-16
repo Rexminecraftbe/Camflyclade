@@ -207,6 +207,47 @@ class ConfigPartsTest {
     }
 
     @Test
+    void sectionsLeftInConfigSideBySideAtItsEndGo() {
+        // The menu and the sounds copied back to the end of config.yml, one right after the other, with their own
+        // files still there: both copies go, and they must not trip over each other on the way.
+        Map<String, String> files = BuiltIn.configFiles();
+        files.put(MAIN, files.get(MAIN) + "\n" + body(BuiltIn.MENU) + "\n" + body(BuiltIn.SOUNDS));
+
+        ConfigParts.Update update = update(files);
+
+        assertNull(update.problem());
+        assertEquals(Map.of(MAIN, BuiltIn.text(MAIN)), update.write());
+        assertEquals(List.of(), update.moved());
+    }
+
+    @Test
+    void sectionsLeftInConfigSideBySideTakeNothingOfTheNextSectionWithThem() {
+        // The same in the middle of config.yml, ahead of a section with values of the owner: those stay his.
+        List<String> config = lines(BuiltIn.text(MAIN));
+        YamlOutline outline = YamlOutline.of(config);
+        for (String key : List.of("web-map.min-likes", "web-map.cam-players")) {
+            YamlOutline.Node node = outline.node(key);
+            String line = config.get(node.line);
+            config.set(node.line, line.substring(0, node.valueStart)
+                    + (key.endsWith("min-likes") ? "7" : "camera"));
+        }
+        String owners = String.join("\n", config) + "\n";
+        config.addAll(outline.commentStart(outline.node("web-map")),
+                lines(body(BuiltIn.MENU) + "\n" + body(BuiltIn.SOUNDS) + "\n"));
+        Map<String, String> files = BuiltIn.configFiles();
+        files.put(MAIN, String.join("\n", config) + "\n");
+
+        ConfigParts.Update update = update(files);
+
+        assertNull(update.problem());
+        assertEquals(Map.of(MAIN, owners), update.write());
+        assertEquals(List.of(), update.result().added());
+        YamlConfiguration read = merged(apply(files, update));
+        assertEquals(7, read.getInt("web-map.min-likes"));
+        assertEquals("camera", read.getString("web-map.cam-players"));
+    }
+
+    @Test
     void sectionInTwoFilesWithDifferentValuesChangesNothing() {
         Map<String, String> files = BuiltIn.configFiles();
         List<String> sounds = lines(BuiltIn.text(BuiltIn.SOUNDS).replaceFirst("volume: 1.0", "volume: 0.3"));
@@ -464,6 +505,12 @@ class ConfigPartsTest {
     private static String head(String file) {
         List<String> lines = lines(BuiltIn.text(file));
         return String.join("\n", lines.subList(0, ConfigParts.headLength(lines))) + "\n";
+    }
+
+    /** A file of a part of the jar without its head: its section with the description, as it would be copied. */
+    private static String body(String file) {
+        List<String> lines = lines(BuiltIn.text(file));
+        return String.join("\n", lines.subList(ConfigParts.headLength(lines), lines.size())) + "\n";
     }
 
     /** The lines of a section at the top of a file, see {@link #range}, without blank lines at the end. */

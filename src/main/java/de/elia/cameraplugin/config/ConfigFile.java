@@ -552,9 +552,10 @@ public final class ConfigFile {
         if (existed) {
             text = readText(Messages.SWITCHES_FILE);
             if (text == null) {
-                ConfigUpdater.Result lacking = ConfigUpdater.update(lenientText(Messages.SWITCHES_FILE), builtIn,
-                        Set.of(), ConfigMigrations.SWITCHES);
-                if (lacking.changed() || lacking.failure() != null) {
+                String lenient = lenientText(Messages.SWITCHES_FILE);
+                ConfigUpdater.Result lacking = lenient == null ? null
+                        : ConfigUpdater.update(lenient, builtIn, Set.of(), ConfigMigrations.SWITCHES);
+                if (lacking != null && (lacking.changed() || lacking.failure() != null)) {
                     reportUpdate("config-update-failed", Messages.SWITCHES_FILE, initiator, "{error}",
                             messages.configMessage("config-update-encoding"));
                 }

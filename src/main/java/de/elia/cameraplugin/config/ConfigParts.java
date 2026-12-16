@@ -268,7 +268,10 @@ final class ConfigParts {
             List<String> lines = new ArrayList<>(file.getValue().lines());
             Set<String> going = drop.getOrDefault(name, Set.of());
             if (!going.isEmpty()) {
-                YamlOutline outline = YamlOutline.of(lines);
+                // Read from a copy: the cuts below shorten the lines, and the
+                // range of a section is told by where the next one starts -
+                // which may be one that has just gone.
+                YamlOutline outline = YamlOutline.of(new ArrayList<>(lines));
                 if (!outline.isReliable()) {
                     return Update.failed(new Problem(Kind.LAYOUT, name, going.iterator().next(), null, null, true),
                             null);
