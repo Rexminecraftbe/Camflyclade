@@ -119,7 +119,8 @@ final class ConfigMigrations {
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::colours),
             new ConfigUpdater.Migration(ConfigParts.IN_PARTS, ConfigMigrations::inParts),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::inOrder),
-            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::together));
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::together),
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::viewTogetherPlayersFirst));
     }
 
     /**
@@ -190,6 +191,31 @@ final class ConfigMigrations {
      */
     private static void together(ConfigUpdater file) {
         for (Map.Entry<String, String> comment : TOGETHER_COMMENTS.entrySet()) {
+            file.rewordComment(comment.getKey(), comment.getValue());
+        }
+    }
+
+    /**
+     * The thirteenth tidying up: what a camera player sees for himself alone
+     * stands together, and the players come before the admins. The photo mode
+     * stands next to the time and the weather of one's own, as all of them
+     * are a command that changes only what he himself sees; and the group of
+     * the commands for players - spots, following, {@code /cam back} and
+     * {@code /cam resume} - stands ahead of the one for the admins, as most
+     * owners set those sooner than the list or the log.
+     *
+     * <p>No key changes its name, and an update does not sort a file of the
+     * owner anew: only the lines of the table of contents say it anew, where
+     * the file still has them as the jar had them - the two groups trade
+     * places where both still read so, one below the other. Run after
+     * {@link #together}, which gives a file of before the twelfth tidying up
+     * the words of now already.</p>
+     */
+    private static void viewTogetherPlayersFirst(ConfigUpdater file) {
+        for (List<String> before : PLAYERS_FIRST_BEFORE) {
+            file.rewordComments(before, PLAYERS_FIRST);
+        }
+        for (Map.Entry<String, String> comment : VIEW_TOGETHER_COMMENTS.entrySet()) {
             file.rewordComment(comment.getKey(), comment.getValue());
         }
     }
@@ -1109,13 +1135,28 @@ final class ConfigMigrations {
             "# Jeder Knopf tut dasselbe wie sein Befehl; was in der config.yml aus ist, fehlt im Menü.");
 
     /**
+     * The line of the table of contents for the camera and the flight, as the
+     * jar has it since the thirteenth tidying up, with the photo mode, see
+     * {@link #viewTogetherPlayersFirst}.
+     */
+    private static final String CAMERA_NOW = "#   Kamera & Flug ....... camera-mode, signal, teleports, flight-speed, "
+            + "night-vision, cam-time, cam-weather, photo-mode, action-bar";
+
+    /** The line of the table of contents for the commands of the players since the thirteenth tidying up. */
+    private static final String PLAYERS_NOW = "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command";
+
+    /** The line of the table of contents for the admins and the overview, since the twelfth tidying up. */
+    private static final String ADMINS = "#   Admin & Überblick ... cam-list, statistics, cam-log, cam-trail";
+
+    /**
      * The lines of comments that named the places of before the eleventh
      * tidying up, see {@link #inOrder}, as the jar had them until then - and
      * as they read now: the groups of the table of contents that changed,
      * the comment of {@code cam-safety}, which says more than the fight now,
-     * and the one that named the colour of the outline. The two groups that
-     * the twelfth tidying up changed again go straight to their words of
-     * now, see {@link #TOGETHER_COMMENTS}.
+     * and the one that named the colour of the outline. The groups that the
+     * twelfth and the thirteenth tidying up changed again go straight to their
+     * words of now, see {@link #TOGETHER_COMMENTS} and
+     * {@link #VIEW_TOGETHER_COMMENTS}.
      */
     static final Map<String, String> IN_ORDER_COMMENTS = Map.of(
             "#   Aussehen ............ camera-particles, camera-head, fireguard",
@@ -1125,9 +1166,9 @@ final class ConfigMigrations {
             "#   Limits .............. flight-limit, time-limit, battery, end-warning, afk, cooldown",
             "#   Limits .............. flight-limit, time-limit, battery, end-warning, afk",
             "#   Funktionen .......... cam-list, statistics, cam-log, viewpoints, follow, cam-trail",
-            "#   Admin & Überblick ... cam-list, statistics, cam-log, cam-trail",
+            ADMINS,
             "#   Befehle ............. back-command, resume-command, photo-mode, cam-time, cam-weather",
-            "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command, photo-mode",
+            PLAYERS_NOW,
             "# Kein Cam-Modus direkt nach einem Kampf - damit niemand in den Cam-Modus flüchtet.",
             "# Damit niemand in den Cam-Modus flüchtet: kein Start direkt nach einem Kampf, mit anderen Spielern in "
                     + "der Nähe oder mit schädlichen Effekten.",
@@ -1137,24 +1178,50 @@ final class ConfigMigrations {
     /**
      * The lines of the table of contents that named the places of before the
      * twelfth tidying up, see {@link #together}, as the jar had them from the
-     * eleventh tidying up on - and as they read since. A file of before the
-     * eleventh has its own words in two of the groups, which
-     * {@link #IN_ORDER_COMMENTS} brings to these straight away.
+     * eleventh tidying up on - and as they read now: the two groups that the
+     * thirteenth tidying up changed again go straight to its words, see
+     * {@link #VIEW_TOGETHER_COMMENTS}. A file of before the eleventh has its
+     * own words in two of the groups, which {@link #IN_ORDER_COMMENTS} brings
+     * to these straight away.
      */
     static final Map<String, String> TOGETHER_COMMENTS = Map.of(
             "#   Kamera & Flug ....... camera-mode, signal, portals, teleports, flight-speed, night-vision, action-bar",
-            "#   Kamera & Flug ....... camera-mode, signal, teleports, flight-speed, night-vision, cam-time, "
-                    + "cam-weather, action-bar",
+            CAMERA_NOW,
             "#   Körper .............. body, body-alarm, nudge, mirror-damage, mob-spawning",
             "#   Körper .............. body, body-alarm, nudge, mirror-damage",
             "#   Schutz .............. cam-area, cam-commands, anti-scouting, hide-ores, progress-guard",
             "#   Schutz .............. cam-area, portals, cam-commands, anti-scouting, hide-ores, progress-guard, "
                     + "mob-spawning",
             "#   Überblick ........... cam-list, statistics, cam-log, cam-trail",
-            "#   Admin & Überblick ... cam-list, statistics, cam-log, cam-trail",
+            ADMINS,
             "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command, photo-mode, cam-time, "
                     + "cam-weather",
-            "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command, photo-mode");
+            PLAYERS_NOW);
+
+    /**
+     * The lines of the table of contents that named the places of before the
+     * thirteenth tidying up, see {@link #viewTogetherPlayersFirst}, as the jar
+     * had them from the twelfth tidying up on - and as they read since.
+     */
+    static final Map<String, String> VIEW_TOGETHER_COMMENTS = Map.of(
+            "#   Kamera & Flug ....... camera-mode, signal, teleports, flight-speed, night-vision, cam-time, "
+                    + "cam-weather, action-bar",
+            CAMERA_NOW,
+            "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command, photo-mode",
+            PLAYERS_NOW);
+
+    /**
+     * The groups of the admins and of the players in the table of contents,
+     * one below the other, as the jar had them from the twelfth tidying up on
+     * - and as a file of before has them once {@link #IN_ORDER_COMMENTS} or
+     * {@link #TOGETHER_COMMENTS} gave the one of the players its words of now.
+     */
+    static final List<List<String>> PLAYERS_FIRST_BEFORE = List.of(
+            List.of(ADMINS, "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command, photo-mode"),
+            List.of(ADMINS, PLAYERS_NOW));
+
+    /** The two groups as they stand since the thirteenth tidying up: the players first. */
+    static final List<String> PLAYERS_FIRST = List.of(PLAYERS_NOW, ADMINS);
 
     /** What is no setting any more. */
     private static final List<String> REMOVED = List.of(

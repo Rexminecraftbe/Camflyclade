@@ -2146,10 +2146,11 @@ class BundledFilesTest {
         }
         // The file as it was but for that: what moved stands where the jar has it, as it has it there, next to
         // the keys it stands next to in the jar, and the table of contents and the comments that named the old
-        // places say it anew - also where the twelfth tidying up changed them again. The sections themselves stay
-        // where the file has them: no update sorts a file anew.
-        String reworded = EleventhTidyUp.reworded(EleventhTidyUp.reworded(before, ConfigMigrations.IN_ORDER_COMMENTS),
-                ConfigMigrations.TOGETHER_COMMENTS);
+        // places say it anew - also where the twelfth and the thirteenth tidying up changed them again, with the
+        // players ahead of the admins. The sections themselves stay where the file has them: no update sorts a file
+        // anew.
+        String reworded = playersFirst(EleventhTidyUp.reworded(
+                EleventhTidyUp.reworded(before, ConfigMigrations.IN_ORDER_COMMENTS), ConfigMigrations.TOGETHER_COMMENTS));
         assertEquals(EleventhTidyUp.without(reworded, EleventhTidyUp.oldPlaces()),
                 EleventhTidyUp.without(result.text(), EleventhTidyUp.newPlaces()));
         for (String place : EleventhTidyUp.newPlaces()) {
@@ -2313,8 +2314,9 @@ class BundledFilesTest {
             }
         }
         // The file as it was, its sections in its own order - no update sorts a file anew -, but for the lines of
-        // the table of contents that named the old places: those say the new ones, as the jar has them.
-        assertEquals(EleventhTidyUp.reworded(before, ConfigMigrations.TOGETHER_COMMENTS), result.text());
+        // the table of contents that named the old places: those say the new ones, as the jar has them - in the
+        // words of the thirteenth tidying up straight away, with the players ahead of the admins.
+        assertEquals(playersFirst(EleventhTidyUp.reworded(before, ConfigMigrations.TOGETHER_COMMENTS)), result.text());
         assertEquals(tableOfContents(text), tableOfContents(result.text()));
         assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
                 .changed());
@@ -2336,11 +2338,132 @@ class BundledFilesTest {
         List<String> sections = new ArrayList<>(BuiltIn.yaml(BuiltIn.text(BuiltIn.CONFIG)).getKeys(false));
         assertEquals(sections.indexOf("night-vision") + 1, sections.indexOf("cam-time"));
         assertEquals(sections.indexOf("cam-time") + 1, sections.indexOf("cam-weather"));
+        assertEquals(sections.indexOf("cam-weather") + 1, sections.indexOf("photo-mode"));
         assertEquals(sections.indexOf("cam-area") + 1, sections.indexOf("portals"));
         assertEquals(sections.indexOf("progress-guard") + 1, sections.indexOf("mob-spawning"));
         List<String> cameraMode = new ArrayList<>(BuiltIn.yaml(BuiltIn.text(BuiltIn.CONFIG))
                 .getConfigurationSection("camera-mode").getKeys(false));
         assertEquals(List.of("max-distance-mode", "max-distance"), cameraMode.subList(0, 2));
+    }
+
+    /**
+     * The config file as the jar had it before the thirteenth tidying up,
+     * which put the photo mode next to the time and the weather of one's own
+     * and the group of the commands for players ahead of the one for the
+     * admins. The menu and the sounds are those of the jar here.
+     */
+    private static final String BEFORE_THIRTEENTH_TIDY_UP = "config-before-thirteenth-tidy-up.yml";
+
+    /** The config file from before the thirteenth tidying up, with a line in place of another, and its parts, as one. */
+    private static String beforeThirteenthTidyUp(String... replacements) {
+        String main = BuiltIn.text(BEFORE_THIRTEENTH_TIDY_UP);
+        for (int i = 0; i < replacements.length; i += 2) {
+            assertEquals(1, main.split(java.util.regex.Pattern.quote(replacements[i]), -1).length - 1,
+                    "the test does not find its line once: " + replacements[i]);
+            main = main.replace(replacements[i], replacements[i + 1]);
+        }
+        Map<String, String> files = BuiltIn.configFiles();
+        files.put(BuiltIn.CONFIG, main);
+        return ConfigParts.builtInWhole(files);
+    }
+
+    /** The same after the update, which leaves nothing to do for the next one. */
+    private static ConfigUpdater.Result afterThirteenthTidyUp(String... replacements) {
+        String text = BuiltIn.config();
+        ConfigUpdater.Result result = ConfigUpdater.update(beforeThirteenthTidyUp(replacements), text,
+                CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
+        assertNull(result.failure());
+        assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
+                .changed());
+        return result;
+    }
+
+    @Test
+    void fileFromBeforeTheThirteenthTidyUpSaysWhatTheNewOneSays() {
+        String text = BuiltIn.config();
+        String before = beforeThirteenthTidyUp();
+
+        ConfigUpdater.Result result = afterThirteenthTidyUp();
+
+        // No key changed its name or its value: nothing added, taken out or renamed.
+        assertEquals(List.of(), result.added());
+        assertEquals(List.of(), result.removed());
+        assertEquals(Map.of(), result.renamed());
+        assertEquals(Map.of(), result.values());
+        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration actual = BuiltIn.yaml(result.text());
+        assertEquals(expected.getKeys(true), actual.getKeys(true));
+        for (String path : expected.getKeys(true)) {
+            if (!expected.isConfigurationSection(path)) {
+                assertEquals(expected.get(path), actual.get(path), path);
+            }
+        }
+        // The file as it was, its sections in its own order - no update sorts a file anew -, but for the lines of
+        // the table of contents: they say the new places, and the players stand ahead of the admins, as in the jar.
+        assertEquals(playersFirst(EleventhTidyUp.reworded(before, ConfigMigrations.VIEW_TOGETHER_COMMENTS)),
+                result.text());
+        assertEquals(tableOfContents(text), tableOfContents(result.text()));
+        List<String> sections = new ArrayList<>(actual.getKeys(false));
+        assertTrue(sections.indexOf("cam-list") < sections.indexOf("viewpoints"), "the file was sorted anew");
+    }
+
+    @Test
+    void linesOfTheTableOfContentsOfTheThirteenthTidyUpReadAsTheJarHadThemAndHasThemNow() {
+        List<String> old = lines(BuiltIn.text(BEFORE_THIRTEENTH_TIDY_UP));
+        List<String> now = lines(BuiltIn.text(BuiltIn.CONFIG));
+        for (Map.Entry<String, String> comment : ConfigMigrations.VIEW_TOGETHER_COMMENTS.entrySet()) {
+            assertTrue(old.contains(comment.getKey()), comment.getKey());
+            assertTrue(now.contains(comment.getValue()), comment.getValue());
+            assertFalse(now.contains(comment.getKey()), comment.getKey());
+        }
+        // The two groups one below the other: as the jar had them, and the other way round as it has them now.
+        List<String> before = ConfigMigrations.PLAYERS_FIRST_BEFORE.getFirst();
+        assertEquals(before, old.subList(old.indexOf(before.getFirst()), old.indexOf(before.getFirst()) + 2));
+        List<String> players = ConfigMigrations.PLAYERS_FIRST;
+        assertEquals(players, now.subList(now.indexOf(players.getFirst()), now.indexOf(players.getFirst()) + 2));
+        assertEquals(List.of(before.getFirst(), ConfigMigrations.VIEW_TOGETHER_COMMENTS.get(before.get(1))),
+                ConfigMigrations.PLAYERS_FIRST_BEFORE.get(1));
+    }
+
+    @Test
+    void groupOfTheAdminsThatTheOwnerChangedStaysAheadOfThePlayers() {
+        String admins = ConfigMigrations.PLAYERS_FIRST.get(1);
+        String own = admins + " - und /cam stop";
+
+        List<String> actual = lines(afterThirteenthTidyUp(admins + "\n", own + "\n").text());
+
+        // Nothing trades places, but the group of the players says the new places all the same.
+        int at = actual.indexOf(own);
+        assertTrue(at >= 0, "the line of the owner went");
+        assertEquals(ConfigMigrations.PLAYERS_FIRST.getFirst(), actual.get(at + 1));
+        assertFalse(actual.contains(admins));
+    }
+
+    @Test
+    void groupOfThePlayersThatTheOwnerChangedStaysAsItIs() {
+        String players = ConfigMigrations.PLAYERS_FIRST_BEFORE.getFirst().get(1);
+        String own = players + ", cam-time";
+
+        List<String> actual = lines(afterThirteenthTidyUp(players + "\n", own + "\n").text());
+
+        int at = actual.indexOf(own);
+        assertTrue(at >= 1, "the line of the owner went");
+        assertEquals(ConfigMigrations.PLAYERS_FIRST.get(1), actual.get(at - 1));
+        assertFalse(actual.contains(ConfigMigrations.PLAYERS_FIRST.getFirst()));
+    }
+
+    /**
+     * A text with the groups of the admins and of the players in the table of
+     * contents trading places where they stand one below the other as the jar
+     * had them before the thirteenth tidying up, as its update does, see
+     * {@link ConfigUpdater#rewordComments}.
+     */
+    private static String playersFirst(String text) {
+        String now = "\n" + String.join("\n", ConfigMigrations.PLAYERS_FIRST) + "\n";
+        for (List<String> before : ConfigMigrations.PLAYERS_FIRST_BEFORE) {
+            text = text.replace("\n" + String.join("\n", before) + "\n", now);
+        }
+        return text;
     }
 
     /** The lines of the table of contents of a config file, without the blank line below them. */

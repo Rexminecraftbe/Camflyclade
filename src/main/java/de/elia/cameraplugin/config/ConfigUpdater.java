@@ -316,6 +316,45 @@ public final class ConfigUpdater {
     }
 
     /**
+     * Gives lines of a comment that stand one below the other new words, where
+     * the file still has all of them word for word and in that order as an
+     * older built-in file had them - for lines that trade places, which
+     * {@link #rewordComment} line by line cannot do: a line given the words
+     * of the other would be given new words again by the next update. If the
+     * owner changed one of them, all of them stay as they are. Each line keeps
+     * its indentation.
+     *
+     * @param old the lines as the older built-in file had them, without their indentation
+     * @param now the lines as they are to read, as many as {@code old}
+     */
+    public void rewordComments(List<String> old, List<String> now) {
+        if (old.isEmpty() || old.size() != now.size()) {
+            throw new IllegalArgumentException("as many lines as before: " + old + " and " + now);
+        }
+        for (int i = 0; i + old.size() <= lines.size(); i++) {
+            if (commentReads(i, old)) {
+                for (int j = 0; j < now.size(); j++) {
+                    String line = lines.get(i + j);
+                    lines.set(i + j, line.substring(0, line.indexOf('#')) + now.get(j));
+                }
+                changed = true;
+                i += old.size() - 1;
+            }
+        }
+        outline = YamlOutline.of(lines);
+    }
+
+    /** Whether the lines from this one on are lines of a comment with these words, one below the other. */
+    private boolean commentReads(int start, List<String> words) {
+        for (int j = 0; j < words.size(); j++) {
+            if (!lines.get(start + j).strip().equals(words.get(j)) || outline.isKeyLine(start + j)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Writes a key the file lacks with a value of its own instead of the
      * default, for a file whose meaning would change with the default.
      */
