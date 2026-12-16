@@ -2766,6 +2766,14 @@ def prepare_server_files(env):
         Log.warn("statistics.min-seconds nicht in der Konfiguration gefunden")
     data_dir = plugins / "CamFly"
     data_dir.mkdir(exist_ok=True)
+    # Die Dateien eines frueheren Laufs, aus der Zeit vor dem Ordner config,
+    # gehen: Das Plugin liesse sie neben dem Ordner stehen und meldete sie bei
+    # jedem Reload.
+    for alt in KONFIG_DATEIEN + (SCHALTER_DATEI,):
+        (data_dir / alt).unlink(missing_ok=True)
+    shutil.rmtree(data_dir / "lang", ignore_errors=True)
+    data_dir = data_dir / KONFIG_ORDNER
+    data_dir.mkdir(exist_ok=True)
     (data_dir / "config.yml").write_text(text, encoding="utf-8")
     (data_dir / TEIL_DATEIEN["menu"]).write_text(menu_text, encoding="utf-8")
     # Die anderen Dateien ebenso, aus demselben Grund. Das Plugin legt sie
@@ -4439,9 +4447,20 @@ TEIL_DATEIEN = {"menu": "menu.yml", "sounds": "sounds.yml"}
 # standen sie in der Sprachdatei.
 SCHALTER_DATEI = "message-settings.yml"
 
-# Der Ordner, in dem das Plugin jede Datei so aufhebt, wie sie vor einem
-# Update war (backups/config.yml.bak, backups/lang/en.yml.bak).
+# Der Ordner unter plugins/CamFly, in dem alle Dateien der Konfiguration
+# stehen: config.yml, menu.yml, sounds.yml, message-settings.yml und lang.
+# Was das Plugin selbst schreibt - playerdata, logs, backups -, steht daneben.
+KONFIG_ORDNER = "config"
+
+# Der Ordner unter plugins/CamFly, neben config, in dem das Plugin jede Datei
+# so aufhebt, wie sie vor einem Update war (backups/config.yml.bak,
+# backups/lang/en.yml.bak).
 SICHERUNGEN = "backups"
+
+
+def konfig_ordner(env):
+    """Der Ordner der Konfiguration des Testservers, siehe KONFIG_ORDNER."""
+    return env.server / "plugins" / "CamFly" / KONFIG_ORDNER
 
 # Die Dateien der Konfiguration, in denen ein Schluessel ohne Abschnitt
 # gesucht wird: die config.yml zuerst.
@@ -4468,7 +4487,7 @@ def set_options(env, changes):
     gesucht und, steht er dort nicht, in den Dateien daneben. storage gibt es
     nur einmal, ganz oben fuer alles. Eingefuegt wird, was in UNGELISTET
     steht."""
-    data_dir = env.server / "plugins" / "CamFly"
+    data_dir = konfig_ordner(env)
     texte = {}
 
     def lesen(datei):
@@ -4547,7 +4566,7 @@ def server_option(env, key, section):
     Testservers, wie sie gerade auf der Platte steht - nach einem Reload
     also so, wie der Updater sie geschrieben hat. Gelesen wird die Datei des
     Abschnitts, siehe datei_von. None, wo er nicht steht."""
-    text = (env.server / "plugins" / "CamFly" / datei_von(section)).read_text(encoding="utf-8")
+    text = (konfig_ordner(env) / datei_von(section)).read_text(encoding="utf-8")
     head = re.search(rf"(?m)^{re.escape(section)}:.*$", text)
     if head is None:
         return None
@@ -4757,7 +4776,7 @@ def grund_checks(env, bot):
     if heim is None:
         return
     golem = f"@e[tag={INTERACT_TAG},type=minecraft:iron_golem,limit=1]"
-    sprachdatei = env.server / "plugins" / "CamFly" / "lang" / f"{TESTSPRACHE}.yml"
+    sprachdatei = konfig_ordner(env) / "lang" / f"{TESTSPRACHE}.yml"
 
     def probe(name, treffen, erwartet):
         """Einmal /cam, den Bot vom Koerper wegstellen, den Koerper treffen und
@@ -5163,7 +5182,7 @@ def aktionsleiste_checks(env, bot):
     Beginn nicht: Das ist die ganze Action-Bar aus, ohne einen eigenen
     Schalter.
     """
-    text = (env.server / "plugins" / "CamFly" / "config.yml").read_text(encoding="utf-8")
+    text = (konfig_ordner(env) / "config.yml").read_text(encoding="utf-8")
     FIND.test("Voreingestellt steht action-bar.display: distance da",
               re.search(r"(?m)^\s*display:\s*distance\s*$", text) is not None, "")
     try:
@@ -7093,7 +7112,7 @@ def quelle_config(env):
 
 def ausgeliefert(env):
     """Die config.yml des Testservers, wie sie gerade auf der Platte steht."""
-    return (env.server / "plugins" / "CamFly" / "config.yml").read_text(encoding="utf-8")
+    return (konfig_ordner(env) / "config.yml").read_text(encoding="utf-8")
 
 
 def bossbar_suche(bot, muster):
@@ -8004,7 +8023,7 @@ def flugspur_checks(env, bot):
         # Eine aeltere Datei hat kein show-mode, nur show-seconds - und keine
         # config-version, die kam spaeter. Der Config-Updater traegt show-mode
         # mit fixed ein, so wie die Datei bisher gelesen wurde.
-        datei = env.server / "plugins" / "CamFly" / "config.yml"
+        datei = konfig_ordner(env) / "config.yml"
         vorher_text = datei.read_text(encoding="utf-8")
         alt, n = re.subn(r"(?m)^  show-mode:.*\n", "", vorher_text)
         alt, m = re.subn(r"(?m)^(  show-seconds:\s*).*$", r"\g<1>7", alt)
@@ -10318,7 +10337,7 @@ def fuehrung_checks(env, bot):
         # Die alten Namen aus der Zeit, als es /cam tour hiess.
         zeilen = befehl(bot, "/cam tour leave")
         FIND.test("Der alte Befehl /cam tour geht weiter", gesagt(zeilen, r"You are not following anybody"), zeige(zeilen))
-        datei = env.server / "plugins" / "CamFly" / "config.yml"
+        datei = konfig_ordner(env) / "config.yml"
         text = datei.read_text(encoding="utf-8")
         alt, umbenannt = re.subn(r"(?m)^follow:", "tour:", text)
         alt, gesetzt = replace_option(alt, "enabled", "false", "tour")
@@ -11887,11 +11906,11 @@ def menue_checks(env, bot):
     x, y, z = _floor(heim[0]) + 0.5, BODEN_Y + 1, _floor(heim[2]) + 0.5
     console(env, f"fill {_floor(x) - 6} {y} {_floor(z) - 2} {_floor(x) + 2} {y + 6} {_floor(z) + 2} minecraft:air",
             pause=0.5)
-    datei = env.server / "plugins" / "CamFly" / TEIL_DATEIEN["menu"]
+    datei = konfig_ordner(env) / TEIL_DATEIEN["menu"]
     # Was die Datei des Menues umstellt, kann der Updater auch in der
     # config.yml umstellen: access: false aus einer alten Datei schaltet dort
     # jeden Teil aus, den das Menue anbot. Deshalb kommen beide zurueck.
-    config_datei = env.server / "plugins" / "CamFly" / "config.yml"
+    config_datei = konfig_ordner(env) / "config.yml"
     original = None
     original_config = None
     try:
@@ -14394,7 +14413,7 @@ def funk_checks(env, bot):
     try:
         FIND.test("Voreingestellt steht camera-mode.max-distance-mode: fixed da",
                   re.search(r"(?m)^\s*max-distance-mode:\s*fixed\s*$", ausgeliefert(env)) is not None, "")
-        sprache = (env.server / "plugins" / "CamFly" / SPRACHDATEI).read_text(encoding="utf-8")
+        sprache = (konfig_ordner(env) / SPRACHDATEI).read_text(encoding="utf-8")
         FIND.test("Voreingestellt steht actionbar-signal mit Symbol und Wort da, ohne Prozent",
                   re.search(r'(?m)^  actionbar-signal: " &7\| \{icon\} &7Signal: \{quality\}"$', sprache) is not None,
                   "")
@@ -14868,7 +14887,7 @@ def language_checks(env, bot):
     eine Aenderung, die der Bot neu laden soll statt der Konsole - nur dann
     kommt die Meldung ueber die kaputte Datei bei ihm im Chat an.
     """
-    data_dir = env.server / "plugins" / "CamFly"
+    data_dir = konfig_ordner(env)
     sprachdatei = data_dir / "lang" / f"{TESTSPRACHE}.yml"
     config = data_dir / "config.yml"
 
@@ -14981,11 +15000,12 @@ def konfig_ergaenzen_checks(env, bot):
     eigene Sprachdatei mit nur einem Text bleibt auch so: Was ihr fehlt, kommt
     absichtlich aus der englischen.
     """
-    data_dir = env.server / "plugins" / "CamFly"
+    data_dir = konfig_ordner(env)
+    sicherungen = env.server / "plugins" / "CamFly" / SICHERUNGEN
     config = data_dir / "config.yml"
     sprache = data_dir / SPRACHDATEI
-    config_bak = data_dir / SICHERUNGEN / "config.yml.bak"
-    sprache_bak = data_dir / SICHERUNGEN / (SPRACHDATEI + ".bak")
+    config_bak = sicherungen / "config.yml.bak"
+    sprache_bak = sicherungen / (SPRACHDATEI + ".bak")
     eigene_sprache = data_dir / "lang" / f"{TESTSPRACHE}.yml"
     config_vorher = config.read_text(encoding="utf-8")
     sprache_vorher = sprache.read_text(encoding="utf-8")
@@ -15066,10 +15086,10 @@ def konfig_ergaenzen_checks(env, bot):
         set_option(env, "language", TESTSPRACHE)
         FIND.test(f"lang/{TESTSPRACHE}.yml mit einem Text bleibt, wie sie ist",
                   eigene_sprache.read_text(encoding="utf-8") == eigene
-                  and not (data_dir / SICHERUNGEN / "lang" / f"{TESTSPRACHE}.yml.bak").exists(), "")
+                  and not (sicherungen / "lang" / f"{TESTSPRACHE}.yml.bak").exists(), "")
     finally:
         eigene_sprache.unlink(missing_ok=True)
-        for bak in (config_bak, sprache_bak, data_dir / SICHERUNGEN / "lang" / f"{TESTSPRACHE}.yml.bak"):
+        for bak in (config_bak, sprache_bak, sicherungen / "lang" / f"{TESTSPRACHE}.yml.bak"):
             bak.unlink(missing_ok=True)
         config.write_text(config_vorher, encoding="utf-8")
         sprache.write_text(sprache_vorher, encoding="utf-8")
@@ -16318,7 +16338,7 @@ SCHIEBEN_ABSTAND = 0.3
 
 def koerpertyp_jetzt(env):
     """Der body.type, der gerade in der Konfiguration des Testservers steht."""
-    text = (env.server / "plugins" / "CamFly" / "config.yml").read_text(encoding="utf-8")
+    text = (konfig_ordner(env) / "config.yml").read_text(encoding="utf-8")
     treffer = re.search(r"(?m)^\s*type:\s*(\S+)", text)
     return treffer.group(1) if treffer else None
 
@@ -16892,7 +16912,7 @@ def name_checks(env, bot):
 
     try:
         # --- Voreingestellt: armorstand, sichtbar ---
-        text = (env.server / "plugins" / "CamFly" / "config.yml").read_text(encoding="utf-8")
+        text = (konfig_ordner(env) / "config.yml").read_text(encoding="utf-8")
         FIND.test("Voreingestellt steht body.type: armorstand da",
                   re.search(r"(?m)^\s*type:\s*armorstand\s*$", text) is not None, "")
         if not FIND.test("/cam startet fuer den Namenstest", start(), ""):
@@ -19129,7 +19149,7 @@ def border_checks(env, bot):
         ((biom_x, by, bz + 1), "stone", "stone", "stone"),
     ]
 
-    text = (env.server / "plugins" / "CamFly" / "config.yml").read_text(encoding="utf-8")
+    text = (konfig_ordner(env) / "config.yml").read_text(encoding="utf-8")
     voreingestellt = all(re.search(rf"(?m)^\s*{schluessel}:\s*{wert}\s*$", text)
                          for schluessel, wert in (("border-mode", "barrier"),
                                                   ("border-block", "barrier"),
@@ -19221,7 +19241,7 @@ def border_checks(env, bot):
 
         # --- eine Wand aus Luft ist keine: /cam reload schreibt sie als keine Grenze um ---
         set_options(env, [("max-distance-mode", "fixed"), ("border-block", "air")])
-        text = (env.server / "plugins" / "CamFly" / "config.yml").read_text(encoding="utf-8")
+        text = (konfig_ordner(env) / "config.yml").read_text(encoding="utf-8")
         FIND.test("border-block: air - /cam reload schreibt push-back, max-distance-mode: false, "
                   "cam-area.level: start und border-block: barrier in die Datei",
                   re.search(r"(?m)^  border-mode: push-back\s*$", text) is not None
@@ -19240,7 +19260,7 @@ def border_checks(env, bot):
 
         # --- border-mode: false schreibt /cam reload um ---
         set_options(env, [("border-block", "barrier"), ("border-mode", "false")])
-        text = (env.server / "plugins" / "CamFly" / "config.yml").read_text(encoding="utf-8")
+        text = (konfig_ordner(env) / "config.yml").read_text(encoding="utf-8")
         FIND.test("border-mode: false - /cam reload schreibt push-back, max-distance-mode: false "
                   "und cam-area.level: start in die Datei",
                   re.search(r"(?m)^  border-mode: push-back\s*$", text) is not None
@@ -19258,7 +19278,7 @@ def border_checks(env, bot):
 
         # --- border-radius: 0 schreibt /cam reload ebenso um ---
         set_option(env, "border-radius", "0")
-        text = (env.server / "plugins" / "CamFly" / "config.yml").read_text(encoding="utf-8")
+        text = (konfig_ordner(env) / "config.yml").read_text(encoding="utf-8")
         FIND.test("border-radius: 0 - /cam reload schreibt push-back, max-distance-mode: false, "
                   "cam-area.level: start und border-radius: 5 in die Datei",
                   re.search(r"(?m)^  border-mode: push-back\s*$", text) is not None
@@ -20886,7 +20906,7 @@ def befehle_im_cam_checks(env, bot):
                   gesagt(zeilen, gesetzt), zeige(zeilen))
     finally:
         cam_off(bot)
-        (env.server / "plugins" / "CamFly" / "config.yml").write_text(vorher, encoding="utf-8")
+        (konfig_ordner(env) / "config.yml").write_text(vorher, encoding="utf-8")
         neu_laden(env)
         console(env, f"spawnpoint {BOT_NAME} {_floor(heim[0])} {BODEN_Y + 1} {_floor(heim[2])}", pause=0.3)
         hinstellen(bot, heim[0], heim[1], heim[2])

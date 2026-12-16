@@ -28,12 +28,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * {@link ConfigFile} on a data folder of its own, the way the plugin starts
- * and reloads: a server from before the files next to config.yml is split at
- * its first start, the switches of the messages leave the language files, a
- * new server gets every file out of the jar - and a broken file changes
- * nothing.
+ * and reloads: a server from before the config folder and the files next to
+ * config.yml has its files moved into the folder and split at its first
+ * start, the switches of the messages leave the language files, a new server
+ * gets every file out of the jar - and a broken file changes nothing.
  */
 class ConfigFileTest {
+
+    /** The folder of the config files below the data folder, as {@link ConfigFile#CONFIG_FOLDER}. */
+    private static final String C = ConfigFile.CONFIG_FOLDER + "/";
 
     @TempDir
     Path folder;
@@ -67,31 +70,34 @@ class ConfigFileTest {
     }
 
     @Test
-    void serverFromBeforeThePartsIsSplitAtItsFirstStart() throws IOException {
+    void serverFromBeforeThePartsIsSplitAndMovedIntoTheConfigFolderAtItsFirstStart() throws IOException {
         String oldConfig = BuiltIn.text("config-before-parts.yml");
         String oldLanguage = BuiltIn.text("lang-before-parts.yml");
+        // As an older version kept them: right in the folder of the plugin.
         write("config.yml", oldConfig);
         write("lang/en.yml", oldLanguage);
 
         configFile.saveDefaultFiles();
+        // Moved into the config folder before anything is written there.
+        assertEquals(oldConfig, read(C + "config.yml"));
+        assertFalse(exists("config.yml"));
+        assertFalse(exists("lang"));
         // Not out of the jar: they come out of the files that hold them.
-        assertFalse(exists(BuiltIn.MENU));
-        assertFalse(exists(BuiltIn.SWITCHES));
+        assertFalse(exists(C + BuiltIn.MENU));
+        assertFalse(exists(C + BuiltIn.SWITCHES));
         assertTrue(configFile.readConfigInto(null));
 
         // Each in its file, the old files kept in the folder of the backups.
-        assertTrue(read(BuiltIn.MENU).contains("\nmenu:\n"));
-        assertTrue(read(BuiltIn.SOUNDS).contains("\nsounds:\n"));
-        assertEquals(BuiltIn.text(BuiltIn.SWITCHES), read(BuiltIn.SWITCHES));
+        assertTrue(read(C + BuiltIn.MENU).contains("\nmenu:\n"));
+        assertTrue(read(C + BuiltIn.SOUNDS).contains("\nsounds:\n"));
+        assertEquals(BuiltIn.text(BuiltIn.SWITCHES), read(C + BuiltIn.SWITCHES));
         assertEquals(oldConfig, read("backups/config.yml.bak"));
         assertEquals(oldLanguage, read("backups/lang/en.yml.bak"));
-        assertFalse(exists("config.yml.bak"));
-        assertFalse(exists("lang/en.yml.bak"));
-        YamlConfiguration config = BuiltIn.yaml(read("config.yml"));
+        YamlConfiguration config = BuiltIn.yaml(read(C + "config.yml"));
         assertFalse(config.contains("menu"));
         assertFalse(config.contains("sounds"));
         assertEquals(ConfigParts.IN_PARTS, config.getInt(ConfigUpdater.VERSION_KEY));
-        assertFalse(BuiltIn.yaml(read("lang/en.yml")).contains(Messages.SWITCHES));
+        assertFalse(BuiltIn.yaml(read(C + "lang/en.yml")).contains(Messages.SWITCHES));
 
         // Read as before.
         assertEquals("menu", configFile.getConfig().getString("menu.access"));
@@ -101,6 +107,8 @@ class ConfigFileTest {
         assertEquals(List.of(), messages.check());
 
         // And said, once each.
+        assertTrue(said("The configuration has a folder of its own now, config/. Moved there: config.yml, "
+                + "lang/en.yml."), String.valueOf(console));
         assertTrue(said("sounds has a file of its own now: sounds.yml. It was moved there out of config.yml, values "
                 + "and all. The file as it was is kept as backups/config.yml.bak."));
         assertTrue(said("menu has a file of its own now: menu.yml. It was moved there out of config.yml"));
@@ -109,18 +117,20 @@ class ConfigFileTest {
 
         // The next start finds nothing to do.
         console.clear();
-        String config2 = read("config.yml");
+        String config2 = read(C + "config.yml");
+        configFile.saveDefaultFiles();
         assertTrue(configFile.readConfigInto(null));
-        assertEquals(config2, read("config.yml"));
+        assertEquals(config2, read(C + "config.yml"));
         assertEquals(List.of(), console);
     }
 
     @Test
-    void newServerGetsEveryFileOutOfTheJar() throws IOException {
+    void newServerGetsEveryFileOutOfTheJarInTheConfigFolder() throws IOException {
         configFile.saveDefaultFiles();
 
         for (String file : List.of("config.yml", BuiltIn.MENU, BuiltIn.SOUNDS, BuiltIn.SWITCHES, "lang/en.yml")) {
-            assertEquals(BuiltIn.text(file), read(file), file);
+            assertEquals(BuiltIn.text(file), read(C + file), file);
+            assertFalse(exists(file), file + " right in the folder of the plugin");
         }
         assertTrue(configFile.readConfigInto(null));
         // Nothing to complete, nothing to say.
@@ -129,27 +139,45 @@ class ConfigFileTest {
     }
 
     @Test
+    void fileLeftNextToTheConfigFolderStaysAndTheOneInItIsRead() throws IOException {
+        configFile.saveDefaultFiles();
+        // An older config.yml put back by hand, next to the folder: neither of the two goes.
+        String own = BuiltIn.text("config.yml").replace("border-radius: 5", "border-radius: 9");
+        write("config.yml", own);
+        write("lang/xx.yml", "messages:\n  afk-ended: \"&cweg\"\n");
+
+        assertTrue(configFile.readConfigInto(null));
+
+        assertEquals(own, read("config.yml"));
+        assertEquals(5, configFile.getConfig().getInt("camera-mode.border-radius"));
+        assertTrue(said("config.yml is not read where it is any more, the one in config/ is."), String.valueOf(console));
+        // One that the folder lacks moves in.
+        assertEquals("messages:\n  afk-ended: \"&cweg\"\n", read(C + "lang/xx.yml"));
+        assertTrue(said("Moved there: lang/xx.yml."), String.valueOf(console));
+    }
+
+    @Test
     void switchesOfTheLanguageInUseAreTakenOverAndThoseOfTheOthersGo() throws IOException {
-        write("config.yml", BuiltIn.text("config.yml").replace("language: en", "language: de"));
-        write(BuiltIn.MENU, BuiltIn.text(BuiltIn.MENU));
-        write(BuiltIn.SOUNDS, BuiltIn.text(BuiltIn.SOUNDS));
+        write(C + "config.yml", BuiltIn.text("config.yml").replace("language: en", "language: de"));
+        write(C + BuiltIn.MENU, BuiltIn.text(BuiltIn.MENU));
+        write(C + BuiltIn.SOUNDS, BuiltIn.text(BuiltIn.SOUNDS));
         String german = "messages:\n  afk-ended: \"&cInaktiv.\"\n\nmessage-settings:\n  battery-low: false\n";
-        write("lang/de.yml", german);
-        write("lang/en.yml", BuiltIn.text("lang-before-parts.yml").replace("  afk-ended: true\n",
+        write(C + "lang/de.yml", german);
+        write(C + "lang/en.yml", BuiltIn.text("lang-before-parts.yml").replace("  afk-ended: true\n",
                 "  afk-ended: false\n"));
 
         assertTrue(configFile.readConfigInto(null));
 
         // The switches of the language in use, completed with those it lacked.
-        YamlConfiguration switches = BuiltIn.yaml(read(BuiltIn.SWITCHES));
+        YamlConfiguration switches = BuiltIn.yaml(read(C + BuiltIn.SWITCHES));
         assertEquals(false, switches.get("message-settings.battery-low"));
         assertTrue(switches.getBoolean("message-settings.afk-ended"));
         assertFalse(messages.isMessageEnabled("battery-low"));
         assertTrue(messages.isMessageEnabled("afk-ended"));
         // Out of both language files, which are kept as they were.
-        assertEquals("messages:\n  afk-ended: \"&cInaktiv.\"\n", read("lang/de.yml"));
+        assertEquals("messages:\n  afk-ended: \"&cInaktiv.\"\n", read(C + "lang/de.yml"));
         assertEquals(german, read("backups/lang/de.yml.bak"));
-        assertFalse(BuiltIn.yaml(read("lang/en.yml")).contains(Messages.SWITCHES));
+        assertFalse(BuiltIn.yaml(read(C + "lang/en.yml")).contains(Messages.SWITCHES));
         assertTrue(said("message-settings has a file of its own now: message-settings.yml. It was moved there out "
                 + "of lang/de.yml"));
         assertTrue(said("lang/en.yml: message-settings was taken out, the switches that apply are in "
@@ -158,15 +186,16 @@ class ConfigFileTest {
 
     @Test
     void switchesStayInALanguageFileTheyCannotBeTakenOutOf() throws IOException {
-        write("config.yml", BuiltIn.text("config.yml").replace("language: en", "language: de"));
-        write(BuiltIn.MENU, BuiltIn.text(BuiltIn.MENU));
-        write(BuiltIn.SOUNDS, BuiltIn.text(BuiltIn.SOUNDS));
+        write(C + "config.yml", BuiltIn.text("config.yml").replace("language: en", "language: de"));
+        write(C + BuiltIn.MENU, BuiltIn.text(BuiltIn.MENU));
+        write(C + BuiltIn.SOUNDS, BuiltIn.text(BuiltIn.SOUNDS));
         // A document start: good YAML, but no file the updater dares to change.
-        write("lang/de.yml", "---\nmessages:\n  afk-ended: \"&cInaktiv.\"\nmessage-settings:\n  battery-low: false\n");
+        write(C + "lang/de.yml",
+                "---\nmessages:\n  afk-ended: \"&cInaktiv.\"\nmessage-settings:\n  battery-low: false\n");
 
         assertTrue(configFile.readConfigInto(null));
 
-        assertFalse(exists(BuiltIn.SWITCHES));
+        assertFalse(exists(C + BuiltIn.SWITCHES));
         // Read where they stand.
         assertFalse(messages.isMessageEnabled("battery-low"));
         assertTrue(said("message-settings has a file of its own now, message-settings.yml, but was left in "
@@ -177,7 +206,7 @@ class ConfigFileTest {
     void brokenFileOfAPartLeavesEverySettingAsItWas() throws IOException {
         configFile.saveDefaultFiles();
         assertTrue(configFile.readConfigInto(null));
-        write(BuiltIn.MENU, BuiltIn.text(BuiltIn.MENU).replace("  access: menu", "  access: command")
+        write(C + BuiltIn.MENU, BuiltIn.text(BuiltIn.MENU).replace("  access: menu", "  access: command")
                 .replace("menu:\n", "menu:\n  - oops\n"));
         console.clear();
 
@@ -191,18 +220,18 @@ class ConfigFileTest {
     void deletedFileOfAPartComesBackWithTheNextReload() throws IOException {
         configFile.saveDefaultFiles();
         assertTrue(configFile.readConfigInto(null));
-        Files.delete(folder.resolve(BuiltIn.SOUNDS));
+        Files.delete(folder.resolve(C + BuiltIn.SOUNDS));
 
         assertTrue(configFile.readConfigInto(null));
 
-        assertEquals(BuiltIn.text(BuiltIn.SOUNDS), read(BuiltIn.SOUNDS));
+        assertEquals(BuiltIn.text(BuiltIn.SOUNDS), read(C + BuiltIn.SOUNDS));
         assertTrue(said("sounds.yml was missing and has been written anew with the default values."));
     }
 
     @Test
     void backupsOfOlderVersionsMoveIntoTheirFolderWithoutLosingOne() throws IOException {
         configFile.saveDefaultFiles();
-        // As an older version left them: next to their files.
+        // As an older version left them: next to their files, right in the folder of the plugin.
         write("config.yml.bak", "# old config\n");
         write("lang/en.yml.bak", "# old language\n");
         write("lang/de.yml.bak", "# old translation\n");
@@ -216,8 +245,8 @@ class ConfigFileTest {
         assertEquals("# old language\n", read("backups/lang/en.yml.bak"));
         assertEquals("# old translation\n", read("backups/lang/de.yml.bak"));
         assertFalse(exists("config.yml.bak"));
-        assertFalse(exists("lang/en.yml.bak"));
-        assertFalse(exists("lang/de.yml.bak"));
+        // The old folder of the language files goes with its last file.
+        assertFalse(exists("lang"));
         assertEquals("# newer menu\n", read("backups/menu.yml.bak"));
         assertEquals("# older menu\n", read("menu.yml.bak"));
         // Nothing to say about it.

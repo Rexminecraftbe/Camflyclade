@@ -19,7 +19,7 @@
 #   lang/en.yml .......... die Texte (welche Sprache, sagt language)
 
 # Version des Aufbaus dieser Datei - nicht ändern.
-# Fehlende Einstellungen trägt das Plugin beim Start und bei /cam reload selbst ein, auch in die Dateien daneben (die alte Datei liegt dann im Ordner backups); eigene Werte und Kommentare bleiben.
+# Fehlende Einstellungen trägt das Plugin beim Start und bei /cam reload selbst ein, auch in die Dateien daneben (die alte Datei liegt dann in plugins/CamFly/backups); eigene Werte und Kommentare bleiben.
 config-version: 4
 
 # Sprache der Texte: der Name einer Datei im Ordner lang, ohne .yml.

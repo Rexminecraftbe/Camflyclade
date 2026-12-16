@@ -38,10 +38,19 @@ import java.util.logging.Level;
  */
 public final class ConfigFile {
 
-    /** The config file, in the data folder of the plugin and in the jar. */
+    /**
+     * The folder below the data folder that holds every file the owner edits:
+     * config.yml and the files next to it, and the folder of the language
+     * files. What the plugin writes itself - {@code playerdata}, {@code logs},
+     * {@link #BACKUP_FOLDER} - stays outside it. The paths of the files are
+     * given below this folder, see {@link #file}, and stand so in the jar.
+     */
+    static final String CONFIG_FOLDER = "config";
+
+    /** The config file, in the config folder and in the jar. */
     private static final String CONFIG_FILE = ConfigParts.MAIN;
 
-    /** The folder of the language files, in the data folder of the plugin and in the jar. */
+    /** The folder of the language files, in the config folder and in the jar. */
     static final String LANGUAGE_FOLDER = "lang";
 
     /**
@@ -54,9 +63,10 @@ public final class ConfigFile {
     private static final String LANGUAGE_FILE_ENDING = ".yml";
 
     /**
-     * The folder below the data folder that keeps each file the way it was
-     * before {@link ConfigUpdater} completed it, see {@link #backupOf} - so
-     * that the copies do not lie between the files the owner edits.
+     * The folder below the data folder - next to {@link #CONFIG_FOLDER}, not
+     * in it - that keeps each file the way it was before
+     * {@link ConfigUpdater} completed it, see {@link #backupOf}: so that the
+     * copies do not lie between the files the owner edits.
      */
     static final String BACKUP_FOLDER = "backups";
 
@@ -109,7 +119,7 @@ public final class ConfigFile {
         this.messages = messages;
     }
 
-    /** Where the file of a language stands, below the data folder and in the jar. */
+    /** Where the file of a language stands, below the config folder and in the jar. */
     static String languagePath(String language) {
         return LANGUAGE_FOLDER + "/" + language + LANGUAGE_FILE_ENDING;
     }
@@ -119,34 +129,77 @@ public final class ConfigFile {
      * update, below the data folder: {@code backups/config.yml.bak},
      * {@code backups/lang/en.yml.bak}.
      *
-     * @param path the file, the way it stands below the data folder
+     * @param path the file, the way it stands below the config folder
      */
     static String backupOf(String path) {
         return BACKUP_FOLDER + "/" + path + BACKUP_ENDING;
     }
 
+    /** The data folder of the plugin. */
+    private Path dataFolder() {
+        return plugin.getDataFolder().toPath();
+    }
+
     /**
-     * Moves the copies that older versions of the plugin left next to their
-     * files into {@link #BACKUP_FOLDER}, once: {@code config.yml.bak} becomes
-     * {@code backups/config.yml.bak}. One that has a copy there already
-     * stays where it is - neither of the two is thrown away.
+     * Where a file of the config stands: below {@link #CONFIG_FOLDER}.
+     *
+     * @param path the file as the jar has it, e.g. {@code config.yml} or {@code lang/en.yml}
      */
-    private void tidyBackups() {
-        Path folder = plugin.getDataFolder().toPath();
+    private Path file(String path) {
+        return dataFolder().resolve(CONFIG_FOLDER).resolve(path);
+    }
+
+    /**
+     * Brings the files of the config where they belong, once: what older
+     * versions of the plugin kept right in the data folder - config.yml, the
+     * files next to it and the language files - into {@link #CONFIG_FOLDER},
+     * and the copies they left next to their files into
+     * {@link #BACKUP_FOLDER}. The old folder of the language files goes once
+     * it is empty.
+     *
+     * <p>Nothing is overwritten: a file that the folder has already stays
+     * where it was, and so does a copy - the one in the folder is read, and
+     * the one left behind is reported, so that the owner can decide which of
+     * the two to keep.</p>
+     *
+     * <p>Run before anything is written into the folder: a config.yml out of
+     * the jar there would leave the owner's own one behind for good.</p>
+     *
+     * @param reportLeft whether to say which files stayed behind; once at the start is enough
+     */
+    private void tidyFolders(CommandSender initiator, boolean reportLeft) {
+        Path root = dataFolder();
         List<String> paths = new ArrayList<>(ConfigParts.files());
         paths.add(Messages.SWITCHES_FILE);
-        File[] languages = folder.resolve(LANGUAGE_FOLDER).toFile().listFiles();
-        if (languages != null) {
-            for (File file : languages) {
-                String name = file.getName();
-                if (file.isFile() && name.endsWith(LANGUAGE_FILE_ENDING + BACKUP_ENDING)) {
-                    paths.add(LANGUAGE_FOLDER + "/" + name.substring(0, name.length() - BACKUP_ENDING.length()));
-                }
+        paths.addAll(languageFiles(root.resolve(LANGUAGE_FOLDER), LANGUAGE_FILE_ENDING));
+        List<String> moved = new ArrayList<>();
+        List<String> left = new ArrayList<>();
+        for (String path : paths) {
+            Path old = root.resolve(path);
+            if (!Files.isRegularFile(old)) {
+                continue;
+            }
+            Path now = file(path);
+            if (Files.exists(now)) {
+                left.add(path);
+                continue;
+            }
+            try {
+                Files.createDirectories(now.getParent());
+                Files.move(old, now);
+                moved.add(path);
+            } catch (IOException ex) {
+                left.add(path);
             }
         }
-        for (String path : paths) {
-            Path old = folder.resolve(path + BACKUP_ENDING);
-            Path now = folder.resolve(backupOf(path));
+        List<String> backups = new ArrayList<>(ConfigParts.files());
+        backups.add(Messages.SWITCHES_FILE);
+        for (String copy : languageFiles(root.resolve(LANGUAGE_FOLDER), LANGUAGE_FILE_ENDING + BACKUP_ENDING)) {
+            backups.add(copy.substring(0, copy.length() - BACKUP_ENDING.length()));
+        }
+        for (String path : backups) {
+            Path old = root.resolve(path + BACKUP_ENDING);
+            Path now = root.resolve(backupOf(path));
             if (!Files.isRegularFile(old) || Files.exists(now)) {
                 continue;
             }
@@ -157,12 +210,47 @@ public final class ConfigFile {
                 // Left where it was: a copy next to its file is no harm.
             }
         }
+        try {
+            Files.deleteIfExists(root.resolve(LANGUAGE_FOLDER));
+        } catch (IOException notEmpty) {
+            // Something of the owner is still in it, and it stays.
+        }
+        if (!moved.isEmpty()) {
+            reportUpdate("config-folder", CONFIG_FOLDER, initiator, "{folder}", CONFIG_FOLDER + "/",
+                    "{files}", String.join(", ", moved));
+        }
+        if (reportLeft) {
+            for (String path : left) {
+                reportUpdate("config-folder-left", path, initiator, "{folder}", CONFIG_FOLDER + "/");
+            }
+        }
     }
 
     /**
-     * Writes the files of the plugin into the data folder that are not there
-     * yet, the way {@link JavaPlugin#saveDefaultConfig()} does it for the
-     * config file.
+     * The files with this ending in a folder of language files, as paths below
+     * it: {@code lang/en.yml}. In the order of their names.
+     */
+    private static List<String> languageFiles(Path folder, String ending) {
+        List<String> found = new ArrayList<>();
+        File[] files = folder.toFile().listFiles();
+        if (files == null) {
+            return found;
+        }
+        java.util.Arrays.sort(files);
+        for (File file : files) {
+            String name = file.getName();
+            if (file.isFile() && name.endsWith(ending) && name.length() > ending.length()) {
+                found.add(LANGUAGE_FOLDER + "/" + name);
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Writes the files of the plugin into the config folder that are not there
+     * yet, the way {@link JavaPlugin#saveDefaultConfig()} does it for a config
+     * file right in the data folder - after the files an older version kept
+     * there have moved into the config folder, see {@link #tidyFolders}.
      *
      * <p>The files next to config.yml only on a server that has no config.yml
      * yet - the switches of the messages only if it has no English language
@@ -172,9 +260,9 @@ public final class ConfigFile {
      * out of config.yml, and those would never be read again.</p>
      */
     public void saveDefaultFiles() {
-        File folder = plugin.getDataFolder();
-        boolean noConfig = !new File(folder, CONFIG_FILE).exists();
-        boolean noLanguage = !new File(folder, languagePath(DEFAULT_LANGUAGE)).exists();
+        tidyFolders(null, false);
+        boolean noConfig = !Files.exists(file(CONFIG_FILE));
+        boolean noLanguage = !Files.exists(file(languagePath(DEFAULT_LANGUAGE)));
         if (noConfig) {
             for (String part : ConfigParts.PARTS.values()) {
                 saveIfMissing(part);
@@ -183,13 +271,24 @@ public final class ConfigFile {
                 saveIfMissing(Messages.SWITCHES_FILE);
             }
         }
-        plugin.saveDefaultConfig();
+        saveIfMissing(CONFIG_FILE);
         saveIfMissing(languagePath(DEFAULT_LANGUAGE));
     }
 
+    /** Copies a file out of the jar into the config folder, unless it is there already. */
     private void saveIfMissing(String path) {
-        if (!new File(plugin.getDataFolder(), path).exists() && plugin.getResource(path) != null) {
-            plugin.saveResource(path, false);
+        Path target = file(path);
+        if (Files.exists(target)) {
+            return;
+        }
+        try (InputStream stream = plugin.getResource(path)) {
+            if (stream == null) {
+                return;
+            }
+            Files.createDirectories(target.getParent());
+            Files.copy(stream, target);
+        } catch (IOException ex) {
+            plugin.getLogger().log(Level.SEVERE, "Could not save " + path + " to " + target, ex);
         }
     }
 
@@ -222,14 +321,14 @@ public final class ConfigFile {
      * @return whether every file could be read
      */
     public boolean readConfigInto(CommandSender initiator) {
-        tidyBackups();
+        tidyFolders(initiator, true);
         Map<String, YamlConfiguration> files = new LinkedHashMap<>();
         String broken = null;
         Exception problem = null;
         List<String> names = new ArrayList<>(ConfigParts.files());
         names.add(Messages.SWITCHES_FILE);
         for (String name : names) {
-            File file = new File(plugin.getDataFolder(), name);
+            File file = file(name).toFile();
             if (!file.exists()) {
                 continue;
             }
@@ -245,7 +344,7 @@ public final class ConfigFile {
         String languagePath = null;
         if (problem == null) {
             languagePath = languagePath(languageOf(files.getOrDefault(CONFIG_FILE, new YamlConfiguration())));
-            File languageFile = new File(plugin.getDataFolder(), languagePath);
+            File languageFile = file(languagePath).toFile();
             // Without a file the built-in English one is used, see Messages#use.
             if (languageFile.isFile()) {
                 language = new YamlConfiguration();
@@ -316,7 +415,7 @@ public final class ConfigFile {
         Map<String, String> texts = new LinkedHashMap<>();
         String notUtf8 = null;
         for (String name : ConfigParts.files()) {
-            Path file = plugin.getDataFolder().toPath().resolve(name);
+            Path file = file(name);
             if (!Files.isRegularFile(file)) {
                 continue;
             }
@@ -446,7 +545,7 @@ public final class ConfigFile {
         if (builtIn == null) {
             return null;
         }
-        Path file = plugin.getDataFolder().toPath().resolve(Messages.SWITCHES_FILE);
+        Path file = file(Messages.SWITCHES_FILE);
         boolean existed = Files.isRegularFile(file);
         String text = builtIn;
         String movedFrom = null;
@@ -522,7 +621,7 @@ public final class ConfigFile {
      * @param source the language file whose switches were taken over, or {@code null}
      */
     private void takeSwitchesOut(String done, String source, CommandSender initiator) {
-        File[] files = new File(plugin.getDataFolder(), LANGUAGE_FOLDER).listFiles();
+        File[] files = file(LANGUAGE_FOLDER).toFile().listFiles();
         if (files == null) {
             return;
         }
@@ -576,7 +675,7 @@ public final class ConfigFile {
      * {@link ConfigUpdater}, and says so. The file as it was stays next to it,
      * in {@link #BACKUP_FOLDER}, see {@link #backupOf}.
      *
-     * @param path       the file, the way it stands below the data folder
+     * @param path       the file, the way it stands below the config folder
      * @param builtIn    the file in the jar to complete it from
      * @param read       the file as it was just read
      * @param migrations changes for files of older versions, see {@link ConfigMigrations}
@@ -589,7 +688,7 @@ public final class ConfigFile {
                                        List<ConfigUpdater.Migration> migrations, Set<String> ownKeys,
                                        String switchesFrom, CommandSender initiator) {
         String model = resource(builtIn);
-        Path file = plugin.getDataFolder().toPath().resolve(path);
+        Path file = file(path);
         if (model == null || !Files.isRegularFile(file)) {
             return read;
         }
@@ -673,10 +772,10 @@ public final class ConfigFile {
      * @param backup whether the file as it was is kept, in {@link #BACKUP_FOLDER}, see {@link #backupOf}
      */
     private void write(String path, String text, boolean backup) throws IOException {
-        Path file = plugin.getDataFolder().toPath().resolve(path);
+        Path file = file(path);
         Path temp = file.resolveSibling(file.getFileName() + ".tmp");
         if (backup) {
-            Path copy = plugin.getDataFolder().toPath().resolve(backupOf(path));
+            Path copy = dataFolder().resolve(backupOf(path));
             Files.createDirectories(copy.getParent());
             Files.copy(file, copy, StandardCopyOption.REPLACE_EXISTING);
         }
@@ -690,21 +789,21 @@ public final class ConfigFile {
     }
 
     /**
-     * A file below the data folder as text, read strictly as UTF-8, or
+     * A file below the config folder as text, read strictly as UTF-8, or
      * {@code null} when it cannot be read so, see {@link #decode}.
      */
     private String readText(String path) {
         try {
-            return decode(Files.readAllBytes(plugin.getDataFolder().toPath().resolve(path)));
+            return decode(Files.readAllBytes(file(path)));
         } catch (IOException ex) {
             return null;
         }
     }
 
-    /** A file below the data folder as text, the way Bukkit reads it whatever its encoding. */
+    /** A file below the config folder as text, the way Bukkit reads it whatever its encoding. */
     private String lenientText(String path) {
         try {
-            return new String(Files.readAllBytes(plugin.getDataFolder().toPath().resolve(path)),
+            return new String(Files.readAllBytes(file(path)),
                     StandardCharsets.UTF_8);
         } catch (IOException ex) {
             return null;
@@ -828,7 +927,7 @@ public final class ConfigFile {
     private List<String> availableLanguages() {
         Set<String> languages = new TreeSet<>();
         languages.add(DEFAULT_LANGUAGE);
-        File[] files = new File(plugin.getDataFolder(), LANGUAGE_FOLDER).listFiles();
+        File[] files = file(LANGUAGE_FOLDER).toFile().listFiles();
         if (files != null) {
             for (File file : files) {
                 String name = file.getName();
@@ -898,7 +997,7 @@ public final class ConfigFile {
     /**
      * Says in one line why a file could not be read.
      *
-     * @param file the file, the way it stands below the data folder
+     * @param file the file, the way it stands below the config folder
      */
     private void reportBrokenConfig(String key, String file, Exception problem, CommandSender initiator) {
         String text = messages.configMessage(key)
