@@ -120,7 +120,8 @@ final class ConfigMigrations {
             new ConfigUpdater.Migration(ConfigParts.IN_PARTS, ConfigMigrations::inParts),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::inOrder),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::together),
-            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::viewTogetherPlayersFirst));
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::viewTogetherPlayersFirst),
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::jumpsAndTeleports));
     }
 
     /**
@@ -216,6 +217,31 @@ final class ConfigMigrations {
             file.rewordComments(before, PLAYERS_FIRST);
         }
         for (Map.Entry<String, String> comment : VIEW_TOGETHER_COMMENTS.entrySet()) {
+            file.rewordComment(comment.getKey(), comment.getValue());
+        }
+    }
+
+    /**
+     * The fourteenth tidying up: what moves a camera player elsewhere stands
+     * together. The teleports stand under the protection, next to the
+     * portals - both say what becomes of a camera player taken elsewhere -
+     * and ahead of {@code cam-commands}, which keeps the homes and warps that
+     * those teleports go to from being set at the camera. {@code /cam back}
+     * and {@code /cam resume} stand next to the spots, as all three put the
+     * camera down somewhere, ahead of following; the group of them says so in
+     * its name, as {@code /cam time}, {@code /cam photo} and the others are
+     * commands for players too. And in {@code follow} the look of the leader
+     * stands next to his view, as it holds for every leader, not only for
+     * the one out of camera mode that the switches below are for.
+     *
+     * <p>No key changes its name, and an update does not sort a file of the
+     * owner anew: only the lines of the table of contents say it anew, where
+     * the file still has them as the jar had them. Run after
+     * {@link #viewTogetherPlayersFirst}, which gives a file of before the
+     * thirteenth tidying up the words of now already.</p>
+     */
+    private static void jumpsAndTeleports(ConfigUpdater file) {
+        for (Map.Entry<String, String> comment : JUMPS_AND_TELEPORTS_COMMENTS.entrySet()) {
             file.rewordComment(comment.getKey(), comment.getValue());
         }
     }
@@ -1136,14 +1162,21 @@ final class ConfigMigrations {
 
     /**
      * The line of the table of contents for the camera and the flight, as the
-     * jar has it since the thirteenth tidying up, with the photo mode, see
-     * {@link #viewTogetherPlayersFirst}.
+     * jar has it since the fourteenth tidying up, with the photo mode and
+     * without the teleports, see {@link #jumpsAndTeleports}.
      */
-    private static final String CAMERA_NOW = "#   Kamera & Flug ....... camera-mode, signal, teleports, flight-speed, "
+    private static final String CAMERA_NOW = "#   Kamera & Flug ....... camera-mode, signal, flight-speed, "
             + "night-vision, cam-time, cam-weather, photo-mode, action-bar";
 
-    /** The line of the table of contents for the commands of the players since the thirteenth tidying up. */
-    private static final String PLAYERS_NOW = "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command";
+    /** The line of the table of contents for the protection since the fourteenth tidying up, with the teleports. */
+    private static final String SAFETY_NOW = "#   Schutz .............. cam-area, portals, teleports, cam-commands, "
+            + "anti-scouting, hide-ores, progress-guard, mob-spawning";
+
+    /**
+     * The line of the table of contents for the jumps and the following, the
+     * group of the commands for players until the fourteenth tidying up.
+     */
+    private static final String PLAYERS_NOW = "#   Springen & Folgen ... viewpoints, back-command, resume-command, follow";
 
     /** The line of the table of contents for the admins and the overview, since the twelfth tidying up. */
     private static final String ADMINS = "#   Admin & Überblick ... cam-list, statistics, cam-log, cam-trail";
@@ -1154,9 +1187,9 @@ final class ConfigMigrations {
      * as they read now: the groups of the table of contents that changed,
      * the comment of {@code cam-safety}, which says more than the fight now,
      * and the one that named the colour of the outline. The groups that the
-     * twelfth and the thirteenth tidying up changed again go straight to their
-     * words of now, see {@link #TOGETHER_COMMENTS} and
-     * {@link #VIEW_TOGETHER_COMMENTS}.
+     * twelfth, the thirteenth and the fourteenth tidying up changed again go
+     * straight to their words of now, see {@link #TOGETHER_COMMENTS},
+     * {@link #VIEW_TOGETHER_COMMENTS} and {@link #JUMPS_AND_TELEPORTS_COMMENTS}.
      */
     static final Map<String, String> IN_ORDER_COMMENTS = Map.of(
             "#   Aussehen ............ camera-particles, camera-head, fireguard",
@@ -1178,9 +1211,10 @@ final class ConfigMigrations {
     /**
      * The lines of the table of contents that named the places of before the
      * twelfth tidying up, see {@link #together}, as the jar had them from the
-     * eleventh tidying up on - and as they read now: the two groups that the
-     * thirteenth tidying up changed again go straight to its words, see
-     * {@link #VIEW_TOGETHER_COMMENTS}. A file of before the eleventh has its
+     * eleventh tidying up on - and as they read now: the groups that the
+     * thirteenth and the fourteenth tidying up changed again go straight to
+     * their words, see {@link #VIEW_TOGETHER_COMMENTS} and
+     * {@link #JUMPS_AND_TELEPORTS_COMMENTS}. A file of before the eleventh has its
      * own words in two of the groups, which {@link #IN_ORDER_COMMENTS} brings
      * to these straight away.
      */
@@ -1190,8 +1224,7 @@ final class ConfigMigrations {
             "#   Körper .............. body, body-alarm, nudge, mirror-damage, mob-spawning",
             "#   Körper .............. body, body-alarm, nudge, mirror-damage",
             "#   Schutz .............. cam-area, cam-commands, anti-scouting, hide-ores, progress-guard",
-            "#   Schutz .............. cam-area, portals, cam-commands, anti-scouting, hide-ores, progress-guard, "
-                    + "mob-spawning",
+            SAFETY_NOW,
             "#   Überblick ........... cam-list, statistics, cam-log, cam-trail",
             ADMINS,
             "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command, photo-mode, cam-time, "
@@ -1201,7 +1234,9 @@ final class ConfigMigrations {
     /**
      * The lines of the table of contents that named the places of before the
      * thirteenth tidying up, see {@link #viewTogetherPlayersFirst}, as the jar
-     * had them from the twelfth tidying up on - and as they read since.
+     * had them from the twelfth tidying up on - and as they read now: in the
+     * words of the fourteenth tidying up straight away, see
+     * {@link #JUMPS_AND_TELEPORTS_COMMENTS}.
      */
     static final Map<String, String> VIEW_TOGETHER_COMMENTS = Map.of(
             "#   Kamera & Flug ....... camera-mode, signal, teleports, flight-speed, night-vision, cam-time, "
@@ -1220,8 +1255,30 @@ final class ConfigMigrations {
             List.of(ADMINS, "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command, photo-mode"),
             List.of(ADMINS, PLAYERS_NOW));
 
-    /** The two groups as they stand since the thirteenth tidying up: the players first. */
+    /**
+     * The two groups as they stand since the thirteenth tidying up: the
+     * players first - in the words of the fourteenth tidying up.
+     */
     static final List<String> PLAYERS_FIRST = List.of(PLAYERS_NOW, ADMINS);
+
+    /**
+     * The lines of the table of contents that named the places of before the
+     * fourteenth tidying up, see {@link #jumpsAndTeleports}, as the jar had
+     * them from the thirteenth tidying up on - and as they read since: the
+     * teleports from the camera and the flight to the protection, and the
+     * commands for players as the jumps and the following, in their order.
+     * A file of before the thirteenth tidying up gets the words of now from
+     * the older ones straight away.
+     */
+    static final Map<String, String> JUMPS_AND_TELEPORTS_COMMENTS = Map.of(
+            "#   Kamera & Flug ....... camera-mode, signal, teleports, flight-speed, night-vision, cam-time, "
+                    + "cam-weather, photo-mode, action-bar",
+            CAMERA_NOW,
+            "#   Schutz .............. cam-area, portals, cam-commands, anti-scouting, hide-ores, progress-guard, "
+                    + "mob-spawning",
+            SAFETY_NOW,
+            "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command",
+            PLAYERS_NOW);
 
     /** What is no setting any more. */
     private static final List<String> REMOVED = List.of(

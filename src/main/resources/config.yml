@@ -3,13 +3,13 @@
 
 # Inhalt - mit Strg+F nach dem Namen suchen:
 #   Grundlagen .......... language, storage
-#   Kamera & Flug ....... camera-mode, signal, teleports, flight-speed, night-vision, cam-time, cam-weather, photo-mode, action-bar
+#   Kamera & Flug ....... camera-mode, signal, flight-speed, night-vision, cam-time, cam-weather, photo-mode, action-bar
 #   Aussehen ............ appearance, camera-particles, camera-head, fireguard
 #   Körper .............. body, body-alarm, nudge, mirror-damage
 #   Starten & Beenden ... cam-safety, cooldown, start-delay, start-cost, exit-key, exit-click-guard
 #   Limits .............. flight-limit, time-limit, battery, end-warning, afk
-#   Schutz .............. cam-area, portals, cam-commands, anti-scouting, hide-ores, progress-guard, mob-spawning
-#   Befehle für Spieler . viewpoints, follow, back-command, resume-command
+#   Schutz .............. cam-area, portals, teleports, cam-commands, anti-scouting, hide-ores, progress-guard, mob-spawning
+#   Springen & Folgen ... viewpoints, back-command, resume-command, follow
 #   Admin & Überblick ... cam-list, statistics, cam-log, cam-trail
 #   Andere Plugins ...... bedrock, web-map
 # In eigenen Dateien daneben:
@@ -114,19 +114,6 @@ signal:
   lost: back
   # Wie viele Sekunden die Kamera Zeit hat, wieder ins Signal zu fliegen (0 = sofort, höchstens 60)
   lost-seconds: 3
-
-# Teleports im Cam-Modus:
-#   true  = der Cam-Modus endet, der Spieler kommt am Ziel an
-#   false = er bleibt im Cam-Modus, nur die Kamera steht dann am Ziel
-teleports:
-  # Teleports durch Befehle wie /tp und /teleport (manche Plugins melden ihre auch so, z. B. EssentialsX)
-  command: true
-
-  # Teleports durch andere Plugins, z. B. /tpa, /home, /spawn, /warp
-  plugin: true
-
-  # Teleports durch eine Ender-Perle, die vor dem Cam-Modus geworfen wurde (false = die Perle nimmt nur die Kamera mit)
-  ender-pearl: true
 
 # Fluggeschwindigkeit im Cam-Modus (1 = normal, wie im Kreativmodus)
 flight-speed:
@@ -516,6 +503,19 @@ portals:
   #   portal = zum Portal, durch das er ging (wenn möglich, sonst body)
   return-to: body
 
+# Teleports im Cam-Modus:
+#   true  = der Cam-Modus endet, der Spieler kommt am Ziel an
+#   false = er bleibt im Cam-Modus, nur die Kamera steht dann am Ziel
+teleports:
+  # Teleports durch Befehle wie /tp und /teleport (manche Plugins melden ihre auch so, z. B. EssentialsX)
+  command: true
+
+  # Teleports durch andere Plugins, z. B. /tpa, /home, /spawn, /warp
+  plugin: true
+
+  # Teleports durch eine Ender-Perle, die vor dem Cam-Modus geworfen wurde (false = die Perle nimmt nur die Kamera mit)
+  ender-pearl: true
+
 # Befehle im Cam-Modus - z. B. /sethome würde sonst den Ort der Kamera merken. /cam geht immer.
 cam-commands:
   # Welche Befehle im Cam-Modus gehen:
@@ -646,6 +646,17 @@ viewpoints:
     - abandoned_camp_map
     - warm_ocean_ruins_map
 
+# /cam back: Die Kamera springt zurück zum Körper, der Cam-Modus läuft weiter.
+back-command:
+  enabled: true
+
+# /cam resume: Die Kamera macht dort weiter, wo der letzte Flug aufgehört hat (ohne Cam-Modus startet er dafür).
+# Gesprungen wird nur, wohin die Kamera auch fliegen dürfte.
+resume-command:
+  enabled: true
+  # Auch Tageszeit, Wetter und Nachtsicht des letzten Flugs wieder einstellen (jedes nur, wenn cam-time, cam-weather bzw. night-vision.player-choice an ist)
+  look: true
+
 # Folgen: Die Kameras anderer folgen einem Spieler, dem Leader - auch wenn er nicht im Cam-Modus ist (lead-without-cam).
 #   /cam follow invite <Spieler|all>        = einladen
 #   /cam follow accept | decline <Spieler>  = Einladung annehmen oder ablehnen
@@ -674,6 +685,8 @@ follow:
   # Hält im Blick des Leaders die Items in der Hand eines Followers ruhig (nur auf Paper)
   # Meldet ein Anti-Cheat-Plugin Follower wegen zu vieler Pakete, hier ausschalten.
   fine-hold: true
+  # Ob ein Follower Tageszeit, Wetter und Nachtsicht des Leaders sieht statt seiner eigenen
+  leader-look: true
   # Ob auch führen darf, wer nicht im Cam-Modus ist - die Follower folgen ihm dann beim Laufen, Bauen oder Kämpfen
   lead-without-cam: true
   # Wie die Namen über einem Leader ohne Cam-Modus stehen, solange ihm Follower folgen:
@@ -691,19 +704,6 @@ follow:
   mirror-effects: true
   # Ob sie seine XP-Leiste und sein Level sehen statt ihrer eigenen
   mirror-experience: false
-  # Ob ein Follower Tageszeit, Wetter und Nachtsicht des Leaders sieht statt seiner eigenen
-  leader-look: true
-
-# /cam back: Die Kamera springt zurück zum Körper, der Cam-Modus läuft weiter.
-back-command:
-  enabled: true
-
-# /cam resume: Die Kamera macht dort weiter, wo der letzte Flug aufgehört hat (ohne Cam-Modus startet er dafür).
-# Gesprungen wird nur, wohin die Kamera auch fliegen dürfte.
-resume-command:
-  enabled: true
-  # Auch Tageszeit, Wetter und Nachtsicht des letzten Flugs wieder einstellen (jedes nur, wenn cam-time, cam-weather bzw. night-vision.player-choice an ist)
-  look: true
 
 # Befehle für Admins (Operatoren haben die Rechte; ausschalten: das Recht niemandem geben):
 #   /cam stop <Name|all>                 = den Cam-Modus eines Spielers oder aller beenden (camplugin.stop)
