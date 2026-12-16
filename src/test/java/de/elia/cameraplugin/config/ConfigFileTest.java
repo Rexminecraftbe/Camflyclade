@@ -292,6 +292,11 @@ class ConfigFileTest {
         /** A server that has a logger and nothing else. */
         private static Server server() {
             Logger logger = Logger.getLogger(ConfigFileTest.class.getName());
+            // Silent: JavaPluginLoader tells it that it cannot set up its
+            // LibraryLoader, which needs Maven classes only a server has - and
+            // CamFly asks for no libraries. What the plugin says goes to the
+            // handler of its own logger, see plugin().
+            logger.setUseParentHandlers(false);
             return (Server) Proxy.newProxyInstance(Server.class.getClassLoader(), new Class<?>[]{Server.class},
                     (proxy, method, args) -> switch (method.getName()) {
                         case "getLogger" -> logger;
