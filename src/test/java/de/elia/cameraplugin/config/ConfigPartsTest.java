@@ -53,10 +53,10 @@ class ConfigPartsTest {
         assertEquals(List.of(), update.created());
         // Nothing else to do for a file as the jar had it: no key added or taken out, and none renamed but by the
         // eleventh tidying up, which moves what the others see of a camera player and the effects he may start
-        // with to their sections.
+        // with to their sections, and by the fifteenth, which moves whether mobs look at him after them.
         assertEquals(List.of(), update.result().added());
         assertEquals(List.of(), update.result().removed());
-        assertEquals(EleventhTidyUp.renamed(old), update.result().renamed());
+        assertEquals(FifteenthTidyUp.with(EleventhTidyUp.renamed(old), old), update.result().renamed());
         assertEquals(Map.of(), update.result().values());
 
         // Each section in its file, below the head the jar gives the file, comments and all as they were.
@@ -75,17 +75,18 @@ class ConfigPartsTest {
         String expected = reworded(withTableOfContents(String.join("\n", rest) + "\n")
                 .replace("config-version: 3", "config-version: " + ConfigParts.IN_PARTS));
         // What the eleventh tidying up moves stands at its new place as the jar has it there, and the comments
-        // that named the old places say it anew.
+        // that named the old places say it anew - so does the key of the mobs, which the fifteenth moves.
         expected = EleventhTidyUp.reworded(expected, ConfigMigrations.IN_ORDER_COMMENTS);
         String actual = update.write().get(MAIN);
-        assertEquals(EleventhTidyUp.without(expected, EleventhTidyUp.oldPlaces()),
+        assertEquals(EleventhTidyUp.without(expected, FifteenthTidyUp.withOldPlace(EleventhTidyUp.oldPlaces())),
                 EleventhTidyUp.without(actual, EleventhTidyUp.newPlaces()));
         for (String place : EleventhTidyUp.newPlaces()) {
             assertEquals(EleventhTidyUp.block(BuiltIn.text(MAIN), place), EleventhTidyUp.block(actual, place), place);
         }
 
-        // And together they say what the file said - what the eleventh tidying up moves under its new name.
-        assertSameValues(EleventhTidyUp.moved(old), merged(apply(Map.of(MAIN, old), update)),
+        // And together they say what the file said - what the eleventh and the fifteenth tidying up move under
+        // its new name.
+        assertSameValues(FifteenthTidyUp.moved(EleventhTidyUp.moved(old)), merged(apply(Map.of(MAIN, old), update)),
                 ConfigUpdater.VERSION_KEY);
     }
 

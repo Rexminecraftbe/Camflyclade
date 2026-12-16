@@ -121,7 +121,8 @@ final class ConfigMigrations {
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::inOrder),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::together),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::viewTogetherPlayersFirst),
-            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::jumpsAndTeleports));
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::jumpsAndTeleports),
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::eachInItsGroup));
     }
 
     /**
@@ -242,6 +243,36 @@ final class ConfigMigrations {
      */
     private static void jumpsAndTeleports(ConfigUpdater file) {
         for (Map.Entry<String, String> comment : JUMPS_AND_TELEPORTS_COMMENTS.entrySet()) {
+            file.rewordComment(comment.getKey(), comment.getValue());
+        }
+    }
+
+    /**
+     * The fifteenth tidying up: each in its group. The fire stands with what
+     * a camera player sees for himself, next to the photo mode - a burning
+     * camera shows its flames on his own screen first, and the fire around
+     * him is hidden from him alone -, so that the look is only what the
+     * others see of him. Whether mobs look at him moves from
+     * {@code camera-mode}, which is about how far the camera gets, to that
+     * look, as a mob that turns its head to an invisible camera shows the
+     * others where it is. AFK stands with the overview, ahead of the
+     * statistics it is for, as it ends no flight unless {@code afk.end} says
+     * so, and the limits are those of {@code flight-limit} alone. Within the
+     * sections, {@code flight-speed} names the slowest and the fastest speed
+     * ahead of the speed at the start that lies between them, and
+     * {@code follow} has what is about inviting one after the other, ahead of
+     * what holds while following.
+     *
+     * <p>Only the key of the mobs changes its place, with its value as it is.
+     * An update does not sort a file of the owner anew: the lines of the
+     * table of contents and of the comment of {@code appearance} say it
+     * anew, where the file still has them as the jar had them. Run after
+     * {@link #jumpsAndTeleports}, which gives a file of before the fourteenth
+     * tidying up the words of now already.</p>
+     */
+    private static void eachInItsGroup(ConfigUpdater file) {
+        file.move(CameraModeSettings.OLD_MOBS_LOOK, CameraModeSettings.MOBS_LOOK);
+        for (Map.Entry<String, String> comment : EACH_IN_ITS_GROUP_COMMENTS.entrySet()) {
             file.rewordComment(comment.getKey(), comment.getValue());
         }
     }
@@ -1162,11 +1193,17 @@ final class ConfigMigrations {
 
     /**
      * The line of the table of contents for the camera and the flight, as the
-     * jar has it since the fourteenth tidying up, with the photo mode and
-     * without the teleports, see {@link #jumpsAndTeleports}.
+     * jar has it since the fifteenth tidying up, with the photo mode, without
+     * the teleports and with the fire, see {@link #eachInItsGroup}.
      */
     private static final String CAMERA_NOW = "#   Kamera & Flug ....... camera-mode, signal, flight-speed, "
-            + "night-vision, cam-time, cam-weather, photo-mode, action-bar";
+            + "night-vision, cam-time, cam-weather, photo-mode, fireguard, action-bar";
+
+    /** The line of the table of contents for the look since the fifteenth tidying up, without the fire. */
+    private static final String LOOK_NOW = "#   Aussehen ............ appearance, camera-particles, camera-head";
+
+    /** The line of the table of contents for the limits since the fifteenth tidying up, without AFK. */
+    private static final String LIMITS_NOW = "#   Limits .............. flight-limit, time-limit, battery, end-warning";
 
     /** The line of the table of contents for the protection since the fourteenth tidying up, with the teleports. */
     private static final String SAFETY_NOW = "#   Schutz .............. cam-area, portals, teleports, cam-commands, "
@@ -1178,8 +1215,14 @@ final class ConfigMigrations {
      */
     private static final String PLAYERS_NOW = "#   Springen & Folgen ... viewpoints, back-command, resume-command, follow";
 
-    /** The line of the table of contents for the admins and the overview, since the twelfth tidying up. */
-    private static final String ADMINS = "#   Admin & Überblick ... cam-list, statistics, cam-log, cam-trail";
+    /**
+     * The line of the table of contents for the admins and the overview, as
+     * the jar had it from the twelfth tidying up on until the fifteenth.
+     */
+    private static final String ADMINS_BEFORE = "#   Admin & Überblick ... cam-list, statistics, cam-log, cam-trail";
+
+    /** The same since the fifteenth tidying up, with AFK, see {@link #eachInItsGroup}. */
+    private static final String ADMINS = "#   Admin & Überblick ... cam-list, afk, statistics, cam-log, cam-trail";
 
     /**
      * The lines of comments that named the places of before the eleventh
@@ -1187,17 +1230,18 @@ final class ConfigMigrations {
      * as they read now: the groups of the table of contents that changed,
      * the comment of {@code cam-safety}, which says more than the fight now,
      * and the one that named the colour of the outline. The groups that the
-     * twelfth, the thirteenth and the fourteenth tidying up changed again go
-     * straight to their words of now, see {@link #TOGETHER_COMMENTS},
-     * {@link #VIEW_TOGETHER_COMMENTS} and {@link #JUMPS_AND_TELEPORTS_COMMENTS}.
+     * twelfth to the fifteenth tidying up changed again go straight to their
+     * words of now, see {@link #TOGETHER_COMMENTS},
+     * {@link #VIEW_TOGETHER_COMMENTS}, {@link #JUMPS_AND_TELEPORTS_COMMENTS}
+     * and {@link #EACH_IN_ITS_GROUP_COMMENTS}.
      */
     static final Map<String, String> IN_ORDER_COMMENTS = Map.of(
             "#   Aussehen ............ camera-particles, camera-head, fireguard",
-            "#   Aussehen ............ appearance, camera-particles, camera-head, fireguard",
+            LOOK_NOW,
             "#   Starten & Beenden ... cam-safety, start-delay, start-cost, exit-key, exit-click-guard",
             "#   Starten & Beenden ... cam-safety, cooldown, start-delay, start-cost, exit-key, exit-click-guard",
             "#   Limits .............. flight-limit, time-limit, battery, end-warning, afk, cooldown",
-            "#   Limits .............. flight-limit, time-limit, battery, end-warning, afk",
+            LIMITS_NOW,
             "#   Funktionen .......... cam-list, statistics, cam-log, viewpoints, follow, cam-trail",
             ADMINS,
             "#   Befehle ............. back-command, resume-command, photo-mode, cam-time, cam-weather",
@@ -1212,9 +1256,10 @@ final class ConfigMigrations {
      * The lines of the table of contents that named the places of before the
      * twelfth tidying up, see {@link #together}, as the jar had them from the
      * eleventh tidying up on - and as they read now: the groups that the
-     * thirteenth and the fourteenth tidying up changed again go straight to
-     * their words, see {@link #VIEW_TOGETHER_COMMENTS} and
-     * {@link #JUMPS_AND_TELEPORTS_COMMENTS}. A file of before the eleventh has its
+     * thirteenth to the fifteenth tidying up changed again go straight to
+     * their words, see {@link #VIEW_TOGETHER_COMMENTS},
+     * {@link #JUMPS_AND_TELEPORTS_COMMENTS} and
+     * {@link #EACH_IN_ITS_GROUP_COMMENTS}. A file of before the eleventh has its
      * own words in two of the groups, which {@link #IN_ORDER_COMMENTS} brings
      * to these straight away.
      */
@@ -1235,8 +1280,8 @@ final class ConfigMigrations {
      * The lines of the table of contents that named the places of before the
      * thirteenth tidying up, see {@link #viewTogetherPlayersFirst}, as the jar
      * had them from the twelfth tidying up on - and as they read now: in the
-     * words of the fourteenth tidying up straight away, see
-     * {@link #JUMPS_AND_TELEPORTS_COMMENTS}.
+     * words of the fourteenth and the fifteenth tidying up straight away, see
+     * {@link #JUMPS_AND_TELEPORTS_COMMENTS} and {@link #EACH_IN_ITS_GROUP_COMMENTS}.
      */
     static final Map<String, String> VIEW_TOGETHER_COMMENTS = Map.of(
             "#   Kamera & Flug ....... camera-mode, signal, teleports, flight-speed, night-vision, cam-time, "
@@ -1249,15 +1294,17 @@ final class ConfigMigrations {
      * The groups of the admins and of the players in the table of contents,
      * one below the other, as the jar had them from the twelfth tidying up on
      * - and as a file of before has them once {@link #IN_ORDER_COMMENTS} or
-     * {@link #TOGETHER_COMMENTS} gave the one of the players its words of now.
+     * {@link #TOGETHER_COMMENTS} gave both their words of now.
      */
     static final List<List<String>> PLAYERS_FIRST_BEFORE = List.of(
-            List.of(ADMINS, "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command, photo-mode"),
+            List.of(ADMINS_BEFORE,
+                    "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command, photo-mode"),
             List.of(ADMINS, PLAYERS_NOW));
 
     /**
      * The two groups as they stand since the thirteenth tidying up: the
-     * players first - in the words of the fourteenth tidying up.
+     * players first - in the words of the fourteenth and the fifteenth
+     * tidying up.
      */
     static final List<String> PLAYERS_FIRST = List.of(PLAYERS_NOW, ADMINS);
 
@@ -1279,6 +1326,29 @@ final class ConfigMigrations {
             SAFETY_NOW,
             "#   Befehle für Spieler . viewpoints, follow, back-command, resume-command",
             PLAYERS_NOW);
+
+    /**
+     * The lines of comments that named the places of before the fifteenth
+     * tidying up, see {@link #eachInItsGroup}, as the jar had them from the
+     * fourteenth tidying up on - and as they read since: the fire from the
+     * look to the camera and the flight, AFK from the limits to the overview,
+     * and the comment of {@code appearance}, which names the mobs as well. A
+     * file of before the fourteenth tidying up gets the words of now from the
+     * older ones straight away.
+     */
+    static final Map<String, String> EACH_IN_ITS_GROUP_COMMENTS = Map.of(
+            "#   Kamera & Flug ....... camera-mode, signal, flight-speed, night-vision, cam-time, cam-weather, "
+                    + "photo-mode, action-bar",
+            CAMERA_NOW,
+            "#   Aussehen ............ appearance, camera-particles, camera-head, fireguard",
+            LOOK_NOW,
+            "#   Limits .............. flight-limit, time-limit, battery, end-warning, afk",
+            LIMITS_NOW,
+            ADMINS_BEFORE,
+            ADMINS,
+            "# Wie andere den Spieler im Cam-Modus sehen: wer ihn sieht, Unsichtbarkeit, Umriss und Name",
+            "# Wie andere den Spieler im Cam-Modus sehen: wer ihn sieht, Unsichtbarkeit, Umriss, Name und ob Mobs "
+                    + "ihn anschauen");
 
     /** What is no setting any more. */
     private static final List<String> REMOVED = List.of(

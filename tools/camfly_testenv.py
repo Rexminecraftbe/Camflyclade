@@ -16699,7 +16699,7 @@ def blick_runde(bot, dauer=BLICK_DAUER):
 
 
 def blick_checks(env, bot):
-    """camera-mode.mobs-look-at-player: ob Mobs den Kamera-Spieler ansehen.
+    """appearance.mobs-look-at-player: ob Mobs den Kamera-Spieler ansehen.
 
     Drei Kuehe und ein fahrender Haendler stehen um eine Stelle herum: die
     Kuehe im Westen, Sueden und Suedwesten, mit Bewegungstempo 0, der Haendler
