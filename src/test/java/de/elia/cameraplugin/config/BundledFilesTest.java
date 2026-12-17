@@ -3125,6 +3125,14 @@ class BundledFilesTest {
     private static final String BEFORE_TWENTY_FIRST_TIDY_UP = "config-before-twenty-first-tidy-up.yml";
     private static final String LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP = "lang-before-twenty-first-tidy-up.yml";
 
+    /**
+     * menu.yml and sounds.yml as the jar had them before the twenty-first
+     * tidying up, which put their values in one line each, as in config.yml -
+     * message-settings.yml see {@link BuiltIn#SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP}.
+     */
+    private static final String MENU_BEFORE_TWENTY_FIRST_TIDY_UP = "menu-before-twenty-first-tidy-up.yml";
+    private static final String SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP = "sounds-before-twenty-first-tidy-up.yml";
+
     /** config.yml and its parts from before the nineteenth tidying up, as one. */
     private static String beforeNineteenthTidyUp() {
         Map<String, String> files = BuiltIn.configFiles();
@@ -3477,33 +3485,73 @@ class BundledFilesTest {
     void fileFromBeforeTheTwentyFirstTidyUpStaysAsItIs() {
         Map<String, String> files = BuiltIn.configFiles();
         files.put(BuiltIn.CONFIG, BuiltIn.text(BEFORE_TWENTY_FIRST_TIDY_UP));
+        files.put(BuiltIn.MENU, BuiltIn.text(MENU_BEFORE_TWENTY_FIRST_TIDY_UP));
+        files.put(BuiltIn.SOUNDS, BuiltIn.text(SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP));
         String before = ConfigParts.builtInWhole(files);
 
         ConfigUpdater.Result result = ConfigUpdater.update(before, BuiltIn.config(), CamSettings.UNLISTED_KEYS,
                 ConfigMigrations.CONFIG);
 
-        // No key changed its name, its place or its value, and the comments of then stay: nothing to do.
+        // No key changed its name, its place or its value, and the comments of then stay: nothing to do - in
+        // config.yml, menu.yml and sounds.yml alike.
         assertNull(result.failure());
         assertFalse(result.changed());
-        assertEquals(withoutComments(BuiltIn.text(BuiltIn.CONFIG)),
-                withoutComments(BuiltIn.text(BEFORE_TWENTY_FIRST_TIDY_UP)));
+        for (String[] file : new String[][] {{BuiltIn.CONFIG, BEFORE_TWENTY_FIRST_TIDY_UP},
+                {BuiltIn.MENU, MENU_BEFORE_TWENTY_FIRST_TIDY_UP}, {BuiltIn.SOUNDS, SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP}}) {
+            assertEquals(withoutComments(BuiltIn.text(file[0])), withoutComments(BuiltIn.text(file[1])), file[0]);
+        }
     }
 
     @Test
-    void commentsOfTheConfigFileSayWhatASettingDoesInAtMostThreeLines() {
+    void switchesFromBeforeTheTwentyFirstTidyUpStayAsTheyAre() {
+        String before = BuiltIn.text(BuiltIn.SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP);
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, BuiltIn.text(BuiltIn.SWITCHES), Set.of(),
+                ConfigMigrations.SWITCHES);
+
+        // The comments of config-notes and config-updated keep their words of then, on two lines that break a
+        // sentence: they are not wrong.
+        assertNull(result.failure());
+        assertFalse(result.changed());
+        assertEquals(withoutComments(BuiltIn.text(BuiltIn.SWITCHES)), withoutComments(before));
+    }
+
+    /**
+     * The config files of the jar: every .yml next to config.yml - menu.yml,
+     * sounds.yml, message-settings.yml and whatever file comes along later -
+     * but plugin.yml, which is no config file. The language files have a rule
+     * of their own, see {@link #HEADS_OF_THE_GROUPS}.
+     */
+    private static List<String> configFiles() throws Exception {
+        java.nio.file.Path folder = java.nio.file.Path.of(BundledFilesTest.class.getResource("/" + BuiltIn.CONFIG)
+                .toURI()).getParent();
+        try (Stream<java.nio.file.Path> files = java.nio.file.Files.list(folder)) {
+            return files.map(file -> file.getFileName().toString())
+                    .filter(name -> name.endsWith(".yml") && !name.equals("plugin.yml")).sorted().toList();
+        }
+    }
+
+    @Test
+    void commentsOfTheConfigFilesSayWhatASettingDoesInAtMostThreeLines() throws Exception {
         // Since the twenty-first tidying up, see CLAUDE.md: what the setting does, its values and what they do,
         // what is special about it - each in one line at most. Only the lines of a table stand beside them: the
-        // table of contents, the commands of a section and the examples of web-map.link.
-        List<String> lines = lines(BuiltIn.text(BuiltIn.CONFIG));
-        List<String> block = new ArrayList<>();
-        for (String line : lines) {
-            if (line.strip().startsWith("#")) {
-                if (!line.strip().startsWith("#   ")) {
-                    block.add(line.strip());
+        // table of contents, the commands of a section and the examples of web-map.link. In every config file.
+        List<String> files = configFiles();
+        assertTrue(files.containsAll(List.of(BuiltIn.CONFIG, BuiltIn.MENU, BuiltIn.SOUNDS, BuiltIn.SWITCHES)),
+                files.toString());
+        for (String file : files) {
+            List<String> block = new ArrayList<>();
+            for (String line : lines(BuiltIn.text(file))) {
+                // A table of values - "#   true  = ..." one below the other - is one line now: a = ..., b = ...
+                assertFalse(line.matches("\\s*#   [^/\\s]\\S*\\s+= .*"), file + ": values in a table: " + line);
+                if (line.strip().startsWith("#")) {
+                    if (!line.strip().startsWith("#   ")) {
+                        block.add(line.strip());
+                    }
+                } else {
+                    assertTrue(block.size() <= 3, file + ": a comment of more than three lines: " + block);
+                    block.clear();
                 }
-            } else {
-                assertTrue(block.size() <= 3, "a comment of more than three lines: " + block);
-                block.clear();
             }
         }
     }

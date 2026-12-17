@@ -4,17 +4,14 @@
 # /cam menu: ein Menü zum Anklicken statt Befehlen zum Tippen, mit einer eigenen Seite für Admins.
 # Jeder Knopf tut dasselbe wie sein Befehl; was in der config.yml aus ist, fehlt im Menü.
 menu:
-  # Wie die Spieler an back, resume, spot, follow, photo, time, weather, nightvision und stats kommen (/cam selbst geht immer):
-  #   menu    = nur über das Menü
-  #   both    = über Menü und Befehle
-  #   command = nur über Befehle, /cam menu ist aus
+  # Wie die Spieler an back, resume, spot, follow, photo, time, weather, nightvision und stats kommen (/cam selbst geht immer).
+  # menu = nur über das Menü, both = über Menü und Befehle, command = nur über Befehle (/cam menu ist aus)
   access: menu
   # Wie Admins an list, tp, stop, ban, unban, banlist, stats player, stats reset und trail kommen - Werte wie bei access.
   # Bei access: command gibt es keine Admin-Seite, menu gilt dann als command.
   admin-access: menu
-  # Die Knöpfe der ersten Seite (drei Reihen zu je neun Plätzen):
-  #   item = was der Knopf zeigt: ein Item wie bei /give, dazu camera_head und night_vision_potion
-  #   slot = wo er steht: 0 bis 26, 0 = oben links, 9 = erster Platz der zweiten Reihe
+  # Die Knöpfe der ersten Seite (drei Reihen zu je neun Plätzen).
+  # item = was der Knopf zeigt (ein Item wie bei /give, dazu camera_head und night_vision_potion), slot = sein Platz von 0 (oben links) bis 26, 9 ist der erste der zweiten Reihe
   # Jeder Knopf braucht einen eigenen Platz, nur start und end teilen sich einen.
   buttons:
     # Cam-Modus starten (ohne Cam-Modus) und beenden (im Cam-Modus)

@@ -43,16 +43,20 @@ Testdateien und Tests, und bestehende Server bekommen eine neue Reihenfolge ohne
     Gruppe zurück, jeder andere Text ohne Kommentar.
   - Welche Texte einen Kopf haben, steht in `HEADS_OF_THE_GROUPS` im `BundledFilesTest`; eine neue Gruppe mit Kopf
     kommt dort dazu.
-- **`config.yml`**: Kommentare sind keine halben internen Code-Anleitungen, sondern kompakt und leserlich.
-  Idealaufbau eines Kommentarblocks:
+- **Config-Dateien** - alle, die das Plugin in `plugins/CamFly/config` schreibt: `config.yml`, `menu.yml`,
+  `sounds.yml`, `message-settings.yml` und jede, die künftig dazukommt (die Sprachdateien haben ihre Regel oben, die
+  `plugin.yml` ist keine Config-Datei): Kommentare sind keine halben internen Code-Anleitungen, sondern kompakt und
+  leserlich. Idealaufbau eines Kommentarblocks:
   1. eine Zeile: kurz und klar, was das Feature macht,
   2. nach Bedarf eine Zeile: die möglichen Werte/Einstellungen und was sie bewirken (`a = ..., b = ...`),
   3. nach Bedarf eine Zeile: wichtige Sonderfälle („Warum geht das nicht?“).
 
-  Keine künstliche Quetschung auf 100 Zeichen, aber auch kein unnötiges Ausschweifen. Nur die Befehle eines
-  Abschnitts (`/cam spot ...`, `/cam follow ...`) und Beispiele zum Abschreiben (`web-map.link`) stehen als Tabelle,
-  eine Zeile je Eintrag, Befehle in der Reihenfolge der usage von `/cam`. Das Inhaltsverzeichnis oben bleibt, wie es
-  ist.
+  Keine künstliche Quetschung auf 100 Zeichen, aber auch kein unnötiges Ausschweifen: ein Satz wird nicht auf zwei
+  Zeilen umbrochen. Nur die Befehle eines Abschnitts (`/cam spot ...`, `/cam follow ...`) und Beispiele zum
+  Abschreiben (`web-map.link`) stehen als Tabelle, eine Zeile je Eintrag, Befehle in der Reihenfolge der usage von
+  `/cam`. Das Inhaltsverzeichnis oben in der `config.yml` bleibt, wie es ist. Der `BundledFilesTest` prüft jede
+  `.yml` neben der `config.yml` im Jar auf höchstens drei Zeilen je Block und auf Wertetabellen (`#   a = ...`
+  untereinander), eine neue Datei also von selbst.
 
 ## Bestehende Server
 

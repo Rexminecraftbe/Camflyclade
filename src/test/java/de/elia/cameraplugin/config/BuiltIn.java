@@ -18,6 +18,14 @@ final class BuiltIn {
     static final String SWITCHES = "message-settings.yml";
     static final String LANGUAGE = "lang/en.yml";
 
+    /**
+     * message-settings.yml as the jar had it before the twenty-first tidying
+     * up, which gave its comments fewer words and a sentence each line: the
+     * words that the comments of config-notes and config-updated get in a
+     * file of a server, see ConfigMigrations.SWITCHES.
+     */
+    static final String SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP = "message-settings-before-twenty-first-tidy-up.yml";
+
     private BuiltIn() {
     }
 
@@ -44,6 +52,8 @@ final class BuiltIn {
      * comments and all, but each switch where that file had it - an update
      * does not sort a file anew. Since then the jar has enabled at the top
      * and a few switches moved to their place in the order of the alphabet.
+     * The comments that came along in English read as ConfigMigrations.SWITCHES
+     * words them, as the jar had them until the twenty-first tidying up.
      */
     static String switchesInTheOldOrder() {
         String jar = text(SWITCHES);
@@ -53,10 +63,11 @@ final class BuiltIn {
             throw new IllegalStateException("no message-settings in " + SWITCHES);
         }
         start += head.length();
-        // Each switch of the jar with the lines of its comment above it.
+        // Each switch with the lines of its comment above it, in the words the update gives them.
+        String then = text(SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP);
         java.util.Map<String, String> entries = new java.util.LinkedHashMap<>();
         StringBuilder entry = new StringBuilder();
-        for (String line : jar.substring(start).split("\n")) {
+        for (String line : then.substring(then.indexOf(head) + head.length()).split("\n")) {
             entry.append(line).append('\n');
             if (!line.startsWith("  #")) {
                 entries.put(switchKey(line, SWITCHES), entry.toString());

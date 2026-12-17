@@ -2,9 +2,7 @@
 # Die übrigen Einstellungen stehen in der config.yml.
 
 # Töne im Cam-Modus - nur der Spieler selbst hört sie.
-#   sound  = der Name wie bei /playsound, z. B. block.beacon.activate (auch aus einem Ressourcenpaket)
-#   volume = Lautstärke, 0 bis 1 (0 = Ton aus)
-#   pitch  = Tonhöhe, 0.5 (tief) bis 2 (hoch), 1 = wie er ist
+# sound = der Name wie bei /playsound, z. B. block.beacon.activate (auch aus einem Ressourcenpaket), volume = Lautstärke von 0 bis 1 (0 = Ton aus), pitch = Tonhöhe von 0.5 (tief) über 1 (wie er ist) bis 2 (hoch)
 sounds:
   # Jede Sekunde der Wartezeit vor dem Start (start-delay)
   start-delay:
