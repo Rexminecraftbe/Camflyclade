@@ -12,7 +12,7 @@ softdepend: [Vault, Geyser-Spigot, floodgate, BlueMap, dynmap, squaremap]
 commands:
   cam:
     description: Enables or disables camera mode
-    usage: /<command> [menu|back|resume|spot [set|delete] <name>|spot share|unshare <name> <player|all>|spot accept|decline|like <player>:<spot>|spot list|follow invite|accept|decline|kick <player>|follow invite all|follow leave|end|view|photo|time <time>|reset|weather clear|rain|reset|nightvision [on|off|dark|reset]|stats [reset [name]|player <name>]|list|tp <name> camera|body|stop <name>|all|ban <name>|all [time] [reason]|unban <name>|all|banlist|trail [name [number|all]]|reload]
+    usage: /<command> [menu|back|resume|spot [set|delete] <name>|spot share|unshare <name> <player|all>|spot accept|decline|like <player>:<spot>|spot list|follow invite|accept|decline|kick <player>|follow invite all|follow leave|end|view|photo|time <time>|reset|weather clear|rain|reset|nightvision [on|off|dark|reset]|stats [player <name>|reset [name]]|list|tp <name> camera|body|stop <name>|all|ban <name>|all [time] [reason]|unban <name>|all|banlist|trail [name [number|all]]|reload]
     permission: camplugin.use
     permission-message: "You don't have permission."
 

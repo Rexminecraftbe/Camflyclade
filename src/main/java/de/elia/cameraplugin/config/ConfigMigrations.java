@@ -1158,6 +1158,37 @@ final class ConfigMigrations {
             "# The file lacks entries but could not be completed; {error} is one of the four below.");
 
     /**
+     * The lines of the comment over {@code signal-quality-excellent} in the
+     * language file that sent the reader to {@code signal.levels} in
+     * config.yml, which went into the code, as they came until the eighteenth
+     * tidying up - and as they read since, with the levels themselves.
+     */
+    static final List<String> SIGNAL_LEVELS_COMMENT_BEFORE = List.of(
+            "# {quality} in actionbar-signal, each with the ping icon of as many bars: excellent (five), good, "
+                    + "medium, weak from the",
+            "# percent signal.levels in config.yml names for them, below that very weak (one), and none once the "
+                    + "signal is gone",
+            "# (the red cross).");
+    static final List<String> SIGNAL_LEVELS_COMMENT = List.of(
+            "# {quality} in actionbar-signal, each with the ping icon of as many bars: excellent (five) from 80 "
+                    + "percent on, good",
+            "# from 60, medium from 40 and weak from 20, below that very weak (one), and none once the signal is "
+                    + "gone (the red",
+            "# cross).");
+
+    /**
+     * The text of {@code stats-usage}, with what it said out of the box until
+     * the eighteenth tidying up and what it says since: {@code stats player}
+     * ahead of {@code stats reset}, as everywhere else - the usage of
+     * {@code /cam}, the comment of {@code statistics}, the line of
+     * {@code menu.admin-access}, the rights in plugin.yml and the suggestions
+     * of the tab key.
+     */
+    static final List<String> STATS_USAGE = List.of(
+            "&eUse /cam stats, /cam stats reset [name] or /cam stats player <name>.",
+            "&eUse /cam stats, /cam stats player <name> or /cam stats reset [name].");
+
+    /**
      * The changes of {@code lang/en.yml}: the texts of the ways of the spot
      * menu that went with {@code viewpoints.create-page} and
      * {@code viewpoints.options.enabled} - the note of
@@ -1171,7 +1202,10 @@ final class ConfigMigrations {
      * eighth, and those of photo mode that named everything it hides, which
      * each player picks since the tenth - and the comment that named two keys
      * of {@code appearance} where they stood until the eleventh, and the one
-     * that counted the reasons of {@code config-update-failed} wrong.
+     * that counted the reasons of {@code config-update-failed} wrong - and,
+     * since the eighteenth, the comment that sent the reader to
+     * {@code signal.levels}, and {@code stats-usage}, which named
+     * {@code stats reset} ahead of {@code stats player}.
      */
     static final List<ConfigUpdater.Migration> LANGUAGE = List.of(
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, file -> {
@@ -1222,6 +1256,13 @@ final class ConfigMigrations {
                 for (Map.Entry<String, String> comment : FOUR_REASONS_COMMENT.entrySet()) {
                     file.rewordComment(comment.getKey(), comment.getValue());
                 }
+                // Since the eighteenth the comment of the levels of the signal
+                // names them, now that config.yml has no signal.levels, and
+                // stats-usage names stats player ahead of stats reset - each
+                // only as long as it reads as it came. One of his own stays.
+                file.rewordComments(SIGNAL_LEVELS_COMMENT_BEFORE, SIGNAL_LEVELS_COMMENT);
+                file.renameValue("messages.stats-usage",
+                        value -> value.equals(STATS_USAGE.get(0)) ? "\"" + STATS_USAGE.get(1) + "\"" : null);
             }));
 
     /**

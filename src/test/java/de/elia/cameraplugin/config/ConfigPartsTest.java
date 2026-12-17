@@ -418,8 +418,14 @@ class ConfigPartsTest {
         YamlConfiguration before = BuiltIn.yaml(old);
         YamlConfiguration after = BuiltIn.yaml(result.text());
         assertFalse(after.contains(Messages.SWITCHES));
+        // Of the texts only stats-usage says anew what it said out of the box: since the eighteenth tidying up it
+        // names stats player ahead of stats reset.
+        assertEquals(Map.of("messages.stats-usage", ConfigMigrations.STATS_USAGE), result.values().entrySet()
+                .stream().collect(java.util.stream.Collectors.toMap(Map.Entry::getKey,
+                        entry -> entry.getValue().stream().map(value -> value.replace("\"", "")).toList())));
         for (String path : before.getKeys(true)) {
-            if (!path.startsWith(Messages.SWITCHES) && !before.isConfigurationSection(path)) {
+            if (!path.startsWith(Messages.SWITCHES) && !before.isConfigurationSection(path)
+                    && !result.values().containsKey(path)) {
                 assertEquals(before.get(path), after.get(path), path);
             }
         }
