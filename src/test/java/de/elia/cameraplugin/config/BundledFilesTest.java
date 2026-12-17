@@ -2281,6 +2281,130 @@ class BundledFilesTest {
         assertFalse(ConfigUpdater.update(result.text(), text, Set.of(), ConfigMigrations.LANGUAGE).changed());
     }
 
+    /**
+     * The four comments of the language file that stood over a text they do
+     * not speak of, which had been sorted in under them - and the text each
+     * speaks of, which it stands right over since the eighteenth tidying up.
+     */
+    private static final Map<String, String> COMMENTS_OVER_THEIR_TEXTS = Map.of(
+            "# What keeps the place of an entry that is no longer on a list while the page is open - a player",
+            "menu-gone",
+            "# In place of the spots of a tab a restriction keeps him from looking at ({time} and {reason} as with "
+                    + "/cam ban);", "menu-spots-restricted",
+            "# /cam trail: {number} which of the kept flights (1 the newest), {distance} in blocks, {time} how long "
+                    + "the flight", "trail-ago",
+            "# unbanned-now and unbanned-everybody-now: {player} is who lifted it.", "unbanned-everybody-now");
+
+    /** The texts that stood under one of those comments until then. */
+    private static final List<String> TEXTS_UNDER_ANOTHER_COMMENT = List.of("menu-form-placeholder",
+            "menu-spots-lore", "tour-view-free", "unban-done");
+
+    @Test
+    void commentsOfTheLanguageFileStandOverTheTextTheySpeakOfInTheJar() {
+        List<String> lines = lines(BuiltIn.text(BuiltIn.LANGUAGE));
+        for (Map.Entry<String, String> comment : COMMENTS_OVER_THEIR_TEXTS.entrySet()) {
+            int at = lines.indexOf("  " + comment.getKey());
+            assertTrue(at >= 0, "not in the jar: " + comment.getKey());
+            while (lines.get(at).startsWith("  #")) {
+                at++;
+            }
+            assertTrue(lines.get(at).startsWith("  " + comment.getValue() + ":"), lines.get(at));
+        }
+        for (String text : TEXTS_UNDER_ANOTHER_COMMENT) {
+            int at = lines.indexOf(lines.stream().filter(line -> line.startsWith("  " + text + ":")).findFirst()
+                    .orElseThrow());
+            assertFalse(lines.get(at - 1).startsWith("  #"), text + " stands under a comment again");
+        }
+    }
+
+    @Test
+    void languageFileLackingATextGetsItWithoutTheCommentOfAnother() {
+        // Until the eighteenth tidying up each of these texts came with the comment of another, which the file
+        // had already - with the comment of /cam trail, say, twice over.
+        String text = BuiltIn.text(BuiltIn.LANGUAGE);
+        String before = text;
+        for (String key : TEXTS_UNDER_ANOTHER_COMMENT) {
+            String line = lines(text).stream().filter(it -> it.startsWith("  " + key + ":")).findFirst()
+                    .orElseThrow();
+            before = before.replace(line + "\n", "");
+        }
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.LANGUAGE);
+
+        assertNull(result.failure());
+        assertEquals(TEXTS_UNDER_ANOTHER_COMMENT.stream().map(key -> "messages." + key).sorted().toList(),
+                result.added().stream().sorted().toList());
+        assertEquals(text, result.text());
+    }
+
+    @Test
+    void languageFileNamesTheLevelsOfTheSignalWhereItNamedTheirSetting() {
+        String text = BuiltIn.text(BuiltIn.LANGUAGE);
+        String now = indented(ConfigMigrations.SIGNAL_LEVELS_COMMENT);
+        String then = indented(ConfigMigrations.SIGNAL_LEVELS_COMMENT_BEFORE);
+        assertEquals(1, text.split(java.util.regex.Pattern.quote(now), -1).length - 1,
+                "the test does not find the comment once");
+        assertTrue(BuiltIn.text("lang-before-parts.yml").contains(then), "the jar never had the old comment");
+        assertFalse(BuiltIn.config().contains("levels:"), "config.yml has signal.levels again");
+
+        ConfigUpdater.Result result = ConfigUpdater.update(text.replace(now, then), text, Set.of(),
+                ConfigMigrations.LANGUAGE);
+
+        assertNull(result.failure());
+        assertEquals(text, result.text());
+        assertFalse(ConfigUpdater.update(result.text(), text, Set.of(), ConfigMigrations.LANGUAGE).changed());
+    }
+
+    @Test
+    void commentOfTheLevelsOfTheSignalThatTheOwnerChangedStays() {
+        String text = BuiltIn.text(BuiltIn.LANGUAGE);
+        List<String> own = new ArrayList<>(ConfigMigrations.SIGNAL_LEVELS_COMMENT_BEFORE);
+        own.set(2, "# (the red cross). Mine.");
+        String before = text.replace(indented(ConfigMigrations.SIGNAL_LEVELS_COMMENT), indented(own));
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.LANGUAGE);
+
+        // None of the three lines gets new words while one of them is his own.
+        assertNull(result.failure());
+        assertFalse(result.changed());
+    }
+
+    @Test
+    void languageFileNamesStatsPlayerAheadOfStatsResetOnlyAsItWasOutOfTheBox() {
+        String text = BuiltIn.text(BuiltIn.LANGUAGE);
+        String now = "  stats-usage: \"" + ConfigMigrations.STATS_USAGE.get(1) + "\"";
+        String then = "  stats-usage: \"" + ConfigMigrations.STATS_USAGE.get(0) + "\"";
+        String own = "  stats-usage: \"&eTry /cam stats.\"";
+        assertTrue(lines(text).contains(now), "the test does not find its line");
+        assertTrue(lines(BuiltIn.text("lang-before-parts.yml")).contains(then), "the jar never had the old text");
+        // Everywhere else stats player stands ahead of stats reset already.
+        String usage = BuiltIn.text("plugin.yml");
+        assertTrue(usage.indexOf("stats [player <name>|reset [name]]") > 0, "the usage of /cam");
+        assertTrue(BuiltIn.text(BuiltIn.MENU).contains("stats player, stats reset"), "menu.admin-access");
+        assertTrue(BuiltIn.config().contains("/cam stats player <Name> und /cam stats reset [Name]"), "statistics");
+
+        ConfigUpdater.Result result = ConfigUpdater.update(text.replace(now, then), text, Set.of(),
+                ConfigMigrations.LANGUAGE);
+        ConfigUpdater.Result kept = ConfigUpdater.update(text.replace(now, own), text, Set.of(),
+                ConfigMigrations.LANGUAGE);
+
+        assertNull(result.failure());
+        assertEquals(Set.of("messages.stats-usage"), result.values().keySet());
+        assertEquals(text, result.text());
+        assertFalse(ConfigUpdater.update(result.text(), text, Set.of(), ConfigMigrations.LANGUAGE).changed());
+        // A text of his own stays as it is.
+        assertFalse(kept.changed());
+    }
+
+    /** Lines of a comment as they stand in the section messages of the language file, each ending the line. */
+    private static String indented(List<String> comment) {
+        StringBuilder text = new StringBuilder();
+        for (String line : comment) {
+            text.append("  ").append(line).append('\n');
+        }
+        return text.toString();
+    }
+
     @Test
     void fileTheUpdateCouldNotChangeHasNoUnknownKeysWhereCameraModeHadThem() {
         YamlConfiguration file = BuiltIn.yaml(beforeEleventhTidyUp(CAMERA_THROUGH_WALLS,

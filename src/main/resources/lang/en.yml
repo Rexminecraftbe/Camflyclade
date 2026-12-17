@@ -541,11 +541,11 @@ messages:
   menu-end: "&cEnd cam mode"
   menu-end-lore: "&7Back to your body."
   menu-features-off: "&cThat is switched off."
+  menu-form-placeholder: "Type here"
   # What keeps the place of an entry that is no longer on a list while the page is open - a player
   # who left, a spot that was deleted -, so that nothing moves under the mouse: {name} is what the entry was called.
   # It goes once a click of his changes the page, or when the list is opened again. menu-gone-lore alone names one
   # that was never shown.
-  menu-form-placeholder: "Type here"
   menu-gone: "&8{name}"
   menu-gone-lore: "&7No longer here"
   menu-guestbook: "&6Guestbook: &f{mode}"
@@ -768,10 +768,10 @@ messages:
   menu-spots-empty-public-lore-forms: "&7Tap '{button}' and pick public."
   menu-spots-empty-shared: "&7Nothing shared with you"
   menu-spots-empty-shared-lore: "&7What others offer you\n&7shows up here."
-  # In place of the spots of a tab a restriction keeps him from looking at ({time} and {reason} as with /cam ban);
-  # menu-spots-disabled when it is the one of everybody.
   menu-spots-lore: "&7Yours, public and shared."
   menu-spots-offers: "&eNew offers: {count}"
+  # In place of the spots of a tab a restriction keeps him from looking at ({time} and {reason} as with /cam ban);
+  # menu-spots-disabled when it is the one of everybody.
   menu-spots-restricted: "&7Not available"
   menu-spots-restricted-lore: "&7Restricted for you {time}{reason}."
   menu-spots-tab-private: "&fYour spots"
@@ -953,9 +953,9 @@ messages:
   signal-back-to-body: "&cSignal lost: back at your body"
   signal-ended: "&cCam mode ended: the signal was lost."
   signal-lost: "&cSignal lost! &7Fly back within {time}"
-  # {quality} in actionbar-signal, each with the ping icon of as many bars: excellent (five), good, medium, weak from the
-  # percent signal.levels in config.yml names for them, below that very weak (one), and none once the signal is gone
-  # (the red cross).
+  # {quality} in actionbar-signal, each with the ping icon of as many bars: excellent (five) from 80 percent on, good
+  # from 60, medium from 40 and weak from 20, below that very weak (one), and none once the signal is gone (the red
+  # cross).
   signal-quality-excellent: "&aexcellent"
   signal-quality-good: "&agood"
   signal-quality-medium: "&emedium"
@@ -1199,7 +1199,7 @@ messages:
   # left out after that many seconds - here, in stats-average and in stats-longest.
   stats-total-time: "&7Time in cam mode: &f{time}"
   stats-unknown-player: "&cUnknown player: {player}"
-  stats-usage: "&eUse /cam stats, /cam stats reset [name] or /cam stats player <name>."
+  stats-usage: "&eUse /cam stats, /cam stats player <name> or /cam stats reset [name]."
   stop-all-done: "&aEnded cam mode for {count} players."
   stop-done: "&aEnded {player}'s cam mode."
   stop-none: "&eNobody is in cam mode."
@@ -1320,6 +1320,9 @@ messages:
   tour-unrestrict-done: "&aLifted {player}'s follow restriction."
   tour-unrestricted-now: "&a{player} lifted your follow restriction."
   tour-usage: "&eUse /cam follow invite|accept|decline|kick <player>, /cam follow invite all, /cam follow leave, /cam follow end or /cam follow view."
+  tour-view-free: "&aView while following: free."
+  tour-view-guide: "&aView while following: the leader's."
+  tour-view-unavailable: "&cThe leader's view is not available on this server."
   # /cam trail: {number} which of the kept flights (1 the newest), {distance} in blocks, {time} how long the flight
   # took, {when} trail-flying or trail-ago (with {time} how long ago it ended), {place} as trail-place has it, {world}
   # the worlds of the flight in trail-elsewhere. trail-flights is followed by a button for each kept flight,
@@ -1328,9 +1331,6 @@ messages:
   # trail-world-gone that the world where it began is not loaded. Deleting in the menu: trail-deleted ({number} which
   # one it was), trail-deleted-all ({count} how many), trail-deleted-all-flying when one still going on stayed, and
   # trail-delete-flying for one still going on, which can be deleted once it has ended.
-  tour-view-free: "&aView while following: free."
-  tour-view-guide: "&aView while following: the leader's."
-  tour-view-unavailable: "&cThe leader's view is not available on this server."
   trail-ago: "ended {time} ago"
   trail-all-entry: "&7#{number}: &f{distance} blocks in {time}, {when}, camera last at {place}"
   trail-all-header: "&eLast {count} flights of {player}:"
@@ -1360,11 +1360,11 @@ messages:
   trail-to: "&7Camera last at &f{place}"
   trail-usage: "&eUse /cam trail <player> [number|all] to show flights, /cam trail to hide them."
   trail-world-gone: "&eThe world {world} where that flight began is not loaded."
-  # unbanned-now and unbanned-everybody-now: {player} is who lifted it.
   unban-done: "&a{player} is unbanned."
   unban-everybody-done: "&aThe ban for everybody is lifted."
   unban-everybody-none: "&eThere is no ban for everybody."
   unban-not-banned: "&e{player} is not banned from cam mode."
+  # unbanned-now and unbanned-everybody-now: {player} is who lifted it.
   unbanned-everybody-now: "&a{player} lifted the cam mode ban for everybody."
   unbanned-now: "&a{player} unbanned you from cam mode."
   weather-off: "&c/cam weather is switched off."
