@@ -2229,11 +2229,15 @@ class BundledFilesTest {
             assertTrue(now.stream().anyMatch(line -> line.strip().equals(comment.getValue())), comment.getValue());
             assertFalse(now.stream().anyMatch(line -> line.strip().equals(comment.getKey())), comment.getKey());
         }
-        List<String> language = lines(BuiltIn.text(BuiltIn.LANGUAGE));
+        // The language file has had no comment between its texts since the twenty-first tidying up: a file of
+        // before gets the words a file of then has.
+        List<String> language = lines(BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP));
+        List<String> languageNow = lines(BuiltIn.text(BuiltIn.LANGUAGE));
         for (Map.Entry<String, String> comment : ConfigMigrations.IN_ORDER_LANGUAGE_COMMENTS.entrySet()) {
             assertTrue(language.stream().anyMatch(line -> line.strip().equals(comment.getValue())),
                     comment.getValue());
-            assertFalse(language.stream().anyMatch(line -> line.strip().equals(comment.getKey())), comment.getKey());
+            assertFalse(languageNow.stream().anyMatch(line -> line.strip().equals(comment.getKey())),
+                    comment.getKey());
         }
     }
 
@@ -2251,65 +2255,52 @@ class BundledFilesTest {
 
     @Test
     void languageFileSaysAnewWhereTheNameOverTheCameraIsSet() {
-        String text = BuiltIn.text(BuiltIn.LANGUAGE);
+        // A language file of a server keeps its comments, the jar has had none between its texts since the
+        // twenty-first tidying up: the file of then, as it came, with the comment of before.
+        String jar = BuiltIn.text(BuiltIn.LANGUAGE);
+        String text = BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP);
         String before = text;
         for (Map.Entry<String, String> comment : ConfigMigrations.IN_ORDER_LANGUAGE_COMMENTS.entrySet()) {
             before = before.replace(comment.getValue(), comment.getKey());
         }
         assertFalse(before.equals(text), "the test no longer finds its lines");
 
-        ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.LANGUAGE);
+        ConfigUpdater.Result result = ConfigUpdater.update(before, jar, Set.of(), ConfigMigrations.LANGUAGE);
 
         assertNull(result.failure());
         assertEquals(text, result.text());
-        assertFalse(ConfigUpdater.update(result.text(), text, Set.of(), ConfigMigrations.LANGUAGE).changed());
+        assertFalse(ConfigUpdater.update(result.text(), jar, Set.of(), ConfigMigrations.LANGUAGE).changed());
     }
 
     @Test
     void languageFileCountsTheReasonsOfAFailedUpdateRight() {
-        String text = BuiltIn.text(BuiltIn.LANGUAGE);
+        String jar = BuiltIn.text(BuiltIn.LANGUAGE);
+        String text = BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP);
         String before = text;
         for (Map.Entry<String, String> comment : ConfigMigrations.FOUR_REASONS_COMMENT.entrySet()) {
             before = before.replace(comment.getValue(), comment.getKey());
         }
         assertFalse(before.equals(text), "the test no longer finds its line");
 
-        ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.LANGUAGE);
+        ConfigUpdater.Result result = ConfigUpdater.update(before, jar, Set.of(), ConfigMigrations.LANGUAGE);
 
         assertNull(result.failure());
         assertEquals(text, result.text());
-        assertFalse(ConfigUpdater.update(result.text(), text, Set.of(), ConfigMigrations.LANGUAGE).changed());
+        assertFalse(ConfigUpdater.update(result.text(), jar, Set.of(), ConfigMigrations.LANGUAGE).changed());
     }
 
     /**
-     * The four comments of the language file that stood over a text they do
-     * not speak of, which had been sorted in under them - and the text each
-     * speaks of, which it stands right over since the eighteenth tidying up.
+     * The texts of the language file that stood under the comment of another
+     * text until the eighteenth tidying up, which had been sorted in over
+     * them: those of menu-gone, menu-spots-restricted, trail-ago and
+     * unbanned-everybody-now. Since then they stand under no comment.
      */
-    private static final Map<String, String> COMMENTS_OVER_THEIR_TEXTS = Map.of(
-            "# What keeps the place of an entry that is no longer on a list while the page is open - a player",
-            "menu-gone",
-            "# In place of the spots of a tab a restriction keeps him from looking at ({time} and {reason} as with "
-                    + "/cam ban);", "menu-spots-restricted",
-            "# /cam trail: {number} which of the kept flights (1 the newest), {distance} in blocks, {time} how long "
-                    + "the flight", "trail-ago",
-            "# unbanned-now and unbanned-everybody-now: {player} is who lifted it.", "unbanned-everybody-now");
-
-    /** The texts that stood under one of those comments until then. */
     private static final List<String> TEXTS_UNDER_ANOTHER_COMMENT = List.of("menu-form-placeholder",
             "menu-spots-lore", "tour-view-free", "unban-done");
 
     @Test
-    void commentsOfTheLanguageFileStandOverTheTextTheySpeakOfInTheJar() {
+    void textsThatCameWithTheCommentOfAnotherStandUnderNoneInTheJar() {
         List<String> lines = lines(BuiltIn.text(BuiltIn.LANGUAGE));
-        for (Map.Entry<String, String> comment : COMMENTS_OVER_THEIR_TEXTS.entrySet()) {
-            int at = lines.indexOf("  " + comment.getKey());
-            assertTrue(at >= 0, "not in the jar: " + comment.getKey());
-            while (lines.get(at).startsWith("  #")) {
-                at++;
-            }
-            assertTrue(lines.get(at).startsWith("  " + comment.getValue() + ":"), lines.get(at));
-        }
         for (String text : TEXTS_UNDER_ANOTHER_COMMENT) {
             int at = lines.indexOf(lines.stream().filter(line -> line.startsWith("  " + text + ":")).findFirst()
                     .orElseThrow());
@@ -2339,7 +2330,10 @@ class BundledFilesTest {
 
     @Test
     void languageFileNamesTheLevelsOfTheSignalWhereItNamedTheirSetting() {
-        String text = BuiltIn.text(BuiltIn.LANGUAGE);
+        // The comment stands only in a file of a server: the jar has had none between its texts since the
+        // twenty-first tidying up.
+        String jar = BuiltIn.text(BuiltIn.LANGUAGE);
+        String text = BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP);
         String now = indented(ConfigMigrations.SIGNAL_LEVELS_COMMENT);
         String then = indented(ConfigMigrations.SIGNAL_LEVELS_COMMENT_BEFORE);
         assertEquals(1, text.split(java.util.regex.Pattern.quote(now), -1).length - 1,
@@ -2347,22 +2341,24 @@ class BundledFilesTest {
         assertTrue(BuiltIn.text("lang-before-parts.yml").contains(then), "the jar never had the old comment");
         assertFalse(BuiltIn.config().contains("levels:"), "config.yml has signal.levels again");
 
-        ConfigUpdater.Result result = ConfigUpdater.update(text.replace(now, then), text, Set.of(),
+        ConfigUpdater.Result result = ConfigUpdater.update(text.replace(now, then), jar, Set.of(),
                 ConfigMigrations.LANGUAGE);
 
         assertNull(result.failure());
         assertEquals(text, result.text());
-        assertFalse(ConfigUpdater.update(result.text(), text, Set.of(), ConfigMigrations.LANGUAGE).changed());
+        assertFalse(ConfigUpdater.update(result.text(), jar, Set.of(), ConfigMigrations.LANGUAGE).changed());
     }
 
     @Test
     void commentOfTheLevelsOfTheSignalThatTheOwnerChangedStays() {
-        String text = BuiltIn.text(BuiltIn.LANGUAGE);
+        String jar = BuiltIn.text(BuiltIn.LANGUAGE);
+        String text = BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP);
         List<String> own = new ArrayList<>(ConfigMigrations.SIGNAL_LEVELS_COMMENT_BEFORE);
         own.set(2, "# (the red cross). Mine.");
         String before = text.replace(indented(ConfigMigrations.SIGNAL_LEVELS_COMMENT), indented(own));
+        assertFalse(before.equals(text), "the test no longer finds the comment");
 
-        ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.LANGUAGE);
+        ConfigUpdater.Result result = ConfigUpdater.update(before, jar, Set.of(), ConfigMigrations.LANGUAGE);
 
         // None of the three lines gets new words while one of them is his own.
         assertNull(result.failure());
@@ -3116,6 +3112,27 @@ class BundledFilesTest {
     private static final String SOUNDS_BEFORE_NINETEENTH_TIDY_UP = "sounds-before-nineteenth-tidy-up.yml";
     private static final String LANGUAGE_BEFORE_NINETEENTH_TIDY_UP = "lang-before-nineteenth-tidy-up.yml";
 
+    /**
+     * config.yml and lang/en.yml as the jar had them before the twenty-first
+     * tidying up, which gave the comments of config.yml fewer words - what a
+     * setting does, its values one line each, what is special about it - and
+     * took every comment between the texts of the language file out, leaving
+     * a short head over the first text of each group. What every server has
+     * until its first start with this one; the menu, the sounds and the
+     * switches are those of the jar here.
+     */
+    private static final String BEFORE_TWENTY_FIRST_TIDY_UP = "config-before-twenty-first-tidy-up.yml";
+    private static final String LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP = "lang-before-twenty-first-tidy-up.yml";
+
+    /**
+     * menu.yml and sounds.yml as the jar had them before the twenty-first
+     * tidying up, whose rules hold for every config file - which these two
+     * kept as they were. message-settings.yml see
+     * {@link BuiltIn#SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP}.
+     */
+    private static final String MENU_BEFORE_TWENTY_FIRST_TIDY_UP = "menu-before-twenty-first-tidy-up.yml";
+    private static final String SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP = "sounds-before-twenty-first-tidy-up.yml";
+
     /** config.yml and its parts from before the nineteenth tidying up, as one. */
     private static String beforeNineteenthTidyUp() {
         Map<String, String> files = BuiltIn.configFiles();
@@ -3151,9 +3168,10 @@ class BundledFilesTest {
 
     /**
      * A text of the language file with a comment of its own right over it
-     * since the nineteenth tidying up, a word that comment names, and the
+     * from the nineteenth tidying up on, a word that comment names, and the
      * text over which the comment that named it stood until then - from up to
-     * five hundred lines above it.
+     * five hundred lines above it. The twenty-first took the comments between
+     * the texts out, see {@link #HEADS_OF_THE_GROUPS}.
      */
     private record CommentOfItsOwn(String text, String word, String until) {
     }
@@ -3195,39 +3213,16 @@ class BundledFilesTest {
     }
 
     @Test
-    void commentsOfTheLanguageFileStandOverTheTextsTheySpeakOfSinceTheNineteenthTidyUp() {
-        List<String> now = lines(BuiltIn.text(BuiltIn.LANGUAGE));
+    void commentsOfTheLanguageFileStoodOverTheTextsTheySpeakOfFromTheNineteenthTidyUpOn() {
+        // From the nineteenth tidying up on until the twenty-first, which took the comments between the texts out:
+        // the file a server has that started with a jar of then.
+        List<String> between = lines(BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP));
         List<String> then = lines(BuiltIn.text(LANGUAGE_BEFORE_NINETEENTH_TIDY_UP));
         for (CommentOfItsOwn own : COMMENTS_OF_THEIR_OWN) {
             assertTrue(commentOver(then, own.until()).contains(own.word()), "the jar never had it there: " + own);
-            assertTrue(commentOver(now, own.text()).contains(own.word()), own.toString());
-            assertFalse(commentOver(now, own.until()).contains(own.word()), own.toString());
+            assertTrue(commentOver(between, own.text()).contains(own.word()), own.toString());
+            assertFalse(commentOver(between, own.until()).contains(own.word()), own.toString());
         }
-        // What is left over menu-admin speaks of the menu as a whole.
-        assertTrue(commentOver(now, "menu-admin").startsWith("/cam menu (menu): the names of the buttons"));
-        assertTrue(commentOver(now, "menu-admin").contains("-bedrock"));
-    }
-
-    @Test
-    void languageFileLackingTheTextsWithACommentOfTheirOwnGetsThemBackAsTheJarHasThem() {
-        String text = BuiltIn.text(BuiltIn.LANGUAGE);
-        List<String> lines = lines(text);
-        for (CommentOfItsOwn own : COMMENTS_OF_THEIR_OWN) {
-            int at = lines.indexOf(lines.stream().filter(line -> line.startsWith("  " + own.text() + ":"))
-                    .findFirst().orElseThrow());
-            lines.remove(at);
-            while (lines.get(at - 1).startsWith("  #")) {
-                lines.remove(--at);
-            }
-        }
-
-        ConfigUpdater.Result result = ConfigUpdater.update(String.join("\n", lines), text, Set.of(),
-                ConfigMigrations.LANGUAGE);
-
-        assertNull(result.failure());
-        assertEquals(COMMENTS_OF_THEIR_OWN.stream().map(own -> "messages." + own.text()).sorted().toList(),
-                result.added().stream().sorted().toList());
-        assertEquals(text, result.text());
     }
 
     @Test
@@ -3280,11 +3275,15 @@ class BundledFilesTest {
         // In one piece, where the alphabet has the texts of the configuration end.
         assertEquals("config-unknown-value", texts.get(start - 1));
         assertEquals("console-name", texts.get(start + TEXTS_OF_THE_UPDATER.size()));
-        // No comment sends the reader up any more: config-move-failed names where its reasons are.
+        // Since the twenty-first tidying up one head over the block, none between its texts: it names the reasons
+        // of config-update-failed by their keys, not as "below".
         List<String> lines = lines(BuiltIn.text(BuiltIn.LANGUAGE));
-        assertTrue(commentOver(lines, "config-move-failed").endsWith("{error} as in config-update-failed."),
-                commentOver(lines, "config-move-failed"));
-        assertTrue(commentOver(lines, "config-update-failed").endsWith("{error} is one of the four below."));
+        String head = commentOver(lines, TEXTS_OF_THE_UPDATER.getFirst());
+        assertTrue(head.contains("config-update-failed") && head.contains("config-update-encoding")
+                && !head.contains("below"), head);
+        for (String text : TEXTS_OF_THE_UPDATER.subList(1, TEXTS_OF_THE_UPDATER.size())) {
+            assertEquals("", commentOver(lines, text), text);
+        }
         // Until then the jar had config-updated first and the folder last - an owner's file keeps that order, see
         // languageFileFromBeforeTheNineteenthTidyUpStaysAsItIs.
         List<String> then = keysAtTwoSpaces(BuiltIn.text(LANGUAGE_BEFORE_NINETEENTH_TIDY_UP));
@@ -3364,6 +3363,223 @@ class BundledFilesTest {
         List<String> bedrock = new ArrayList<>(BuiltIn.yaml(config).getConfigurationSection("bedrock").getKeys(false));
         assertTrue(bedrock.indexOf("menu") < bedrock.indexOf("invitation-forms")
                 && bedrock.indexOf("invitation-forms") < bedrock.indexOf("glow-particle"), bedrock.toString());
+    }
+
+    /**
+     * The first text of each group under messages in the language file, in
+     * the order of the file: since the twenty-first tidying up the only texts
+     * with a comment over them, the head of their group - see CLAUDE.md.
+     * Between the texts of a group there is none, nor over a text that
+     * belongs to no group; what a placeholder is the head says.
+     */
+    private static final List<String> HEADS_OF_THE_GROUPS = List.of(
+            "actionbar-distance", "armorstand.health-absorbing-full", "ban-changed", "bedrock-chat-command",
+            "body-alarm-mob", "cam-area-limit", "cam-list-body", "config-allowed-blocks", "config-folder",
+            "cooldown-available", "cost-item", "end-warning-afk", "menu-admin", "menu-admin-ban",
+            "menu-admin-flight", "menu-admin-restrict-allowed", "menu-admin-spot-actions-options",
+            "menu-admin-stats", "menu-admin-tour-off-change-confirm", "menu-admin-trails", "menu-choice-action",
+            "menu-gone", "menu-guestbook", "menu-icon", "menu-new-spot", "menu-photo", "menu-pick", "menu-sort",
+            "menu-spot", "menu-spot-options-admin-title", "menu-spots", "menu-state", "menu-tour",
+            "nightvision-always", "nudge-received", "photo-ended", "player.name-format", "resume-area",
+            "signal-back-to-body", "spot-accepted", "spot-admin-deleted", "spot-button-accept",
+            "spot-guestbook-entry", "spot-list-empty", "spot-look-nightvision", "start-delay-cancelled",
+            "stats-average", "time-off", "tour-already-guest", "trail-ago", "weather-off", "web-map-detail",
+            "web-map-player-body");
+
+    /** The texts under messages in a language file, as they stand, each with the number of its line. */
+    private static Map<String, Integer> textsOfTheMessages(List<String> lines) {
+        Map<String, Integer> texts = new LinkedHashMap<>();
+        for (int at = lines.indexOf("messages:") + 1; at < lines.size() && !lines.get(at).matches("\\S.*"); at++) {
+            if (lines.get(at).matches("  [A-Za-z0-9_.-]+:.*")) {
+                texts.put(lines.get(at).substring(2, lines.get(at).indexOf(':')), at);
+            }
+        }
+        return texts;
+    }
+
+    @Test
+    void commentsOfTheLanguageFileStandOnlyOverTheFirstTextOfAGroupInTheJar() {
+        List<String> lines = lines(BuiltIn.text(BuiltIn.LANGUAGE));
+        Map<String, Integer> texts = textsOfTheMessages(lines);
+        List<String> headed = texts.entrySet().stream()
+                .filter(text -> lines.get(text.getValue() - 1).startsWith("  #")).map(Map.Entry::getKey).toList();
+        assertEquals(HEADS_OF_THE_GROUPS, headed, "a comment between the texts of messages, see CLAUDE.md");
+        // What is over menu-admin speaks of the menu as a whole, the heads of its pages stand over their first text.
+        assertTrue(commentOver(lines, "menu-admin").startsWith("/cam menu (menu): the names of the buttons"));
+        assertTrue(commentOver(lines, "menu-admin").contains("-bedrock"));
+        // In the lists of names, too, a comment stands only over the whole list, none between its names.
+        int end = texts.values().stream().max(Integer::compare).orElseThrow();
+        for (int at = end + 1; at < lines.size(); at++) {
+            assertFalse(lines.get(at).matches("\\s+#.*"), "a comment inside a list of names: " + lines.get(at));
+        }
+    }
+
+    @Test
+    void languageFileLackingTheFirstTextsOfTheGroupsGetsThemBackWithTheirHeads() {
+        String text = BuiltIn.text(BuiltIn.LANGUAGE);
+        List<String> lines = lines(text);
+        for (String key : HEADS_OF_THE_GROUPS) {
+            int at = lines.indexOf(lines.stream().filter(line -> line.startsWith("  " + key + ":")).findFirst()
+                    .orElseThrow());
+            lines.remove(at);
+            while (lines.get(at - 1).startsWith("  #")) {
+                lines.remove(--at);
+            }
+        }
+
+        ConfigUpdater.Result result = ConfigUpdater.update(String.join("\n", lines), text, Set.of(),
+                ConfigMigrations.LANGUAGE);
+
+        // Each with the head of its group over it, as the jar has it - and only once.
+        assertNull(result.failure());
+        assertEquals(HEADS_OF_THE_GROUPS.stream().map(key -> "messages." + key).sorted().toList(),
+                result.added().stream().sorted().toList());
+        assertEquals(text, result.text());
+    }
+
+    @Test
+    void languageFileLackingATextWithinAGroupGetsItBackWithoutAComment() {
+        // The text right under the first of each group: it comes back below it, and the head stays over the first.
+        String text = BuiltIn.text(BuiltIn.LANGUAGE);
+        List<String> lines = lines(text);
+        List<String> texts = new ArrayList<>(textsOfTheMessages(lines).keySet());
+        List<String> second = HEADS_OF_THE_GROUPS.stream().map(head -> texts.get(texts.indexOf(head) + 1))
+                .filter(key -> !HEADS_OF_THE_GROUPS.contains(key)).toList();
+        for (String key : second) {
+            lines.remove(lines.stream().filter(line -> line.startsWith("  " + key + ":")).findFirst().orElseThrow());
+        }
+
+        ConfigUpdater.Result result = ConfigUpdater.update(String.join("\n", lines), text, Set.of(),
+                ConfigMigrations.LANGUAGE);
+
+        assertNull(result.failure());
+        assertEquals(second.stream().map(key -> "messages." + key).sorted().toList(),
+                result.added().stream().sorted().toList());
+        assertEquals(text, result.text());
+    }
+
+    @Test
+    void languageFileFromBeforeTheTwentyFirstTidyUpStaysAsItIs() {
+        String before = BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP);
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, BuiltIn.text(BuiltIn.LANGUAGE), Set.of(),
+                ConfigMigrations.LANGUAGE);
+
+        // No text changed, and the comments of an owner's file stay as they stand, every one between the texts too:
+        // a comment with more words is not wrong.
+        assertNull(result.failure());
+        assertFalse(result.changed());
+        YamlConfiguration expected = BuiltIn.yaml(BuiltIn.text(BuiltIn.LANGUAGE));
+        YamlConfiguration actual = BuiltIn.yaml(before);
+        assertEquals(expected.getKeys(true), actual.getKeys(true));
+        for (String path : expected.getKeys(true)) {
+            if (!expected.isConfigurationSection(path)) {
+                assertEquals(expected.get(path), actual.get(path), path);
+            }
+        }
+        // Only the comments changed: every line that is no comment reads as it did.
+        assertEquals(withoutComments(BuiltIn.text(BuiltIn.LANGUAGE)), withoutComments(before));
+    }
+
+    @Test
+    void fileFromBeforeTheTwentyFirstTidyUpStaysAsItIs() {
+        Map<String, String> files = BuiltIn.configFiles();
+        files.put(BuiltIn.CONFIG, BuiltIn.text(BEFORE_TWENTY_FIRST_TIDY_UP));
+        files.put(BuiltIn.MENU, BuiltIn.text(MENU_BEFORE_TWENTY_FIRST_TIDY_UP));
+        files.put(BuiltIn.SOUNDS, BuiltIn.text(SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP));
+        String before = ConfigParts.builtInWhole(files);
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, BuiltIn.config(), CamSettings.UNLISTED_KEYS,
+                ConfigMigrations.CONFIG);
+
+        // No key changed its name, its place or its value, and the comments of then stay: nothing to do - in
+        // config.yml, menu.yml and sounds.yml alike.
+        assertNull(result.failure());
+        assertFalse(result.changed());
+        for (String[] file : new String[][] {{BuiltIn.CONFIG, BEFORE_TWENTY_FIRST_TIDY_UP},
+                {BuiltIn.MENU, MENU_BEFORE_TWENTY_FIRST_TIDY_UP}, {BuiltIn.SOUNDS, SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP}}) {
+            assertEquals(withoutComments(BuiltIn.text(file[0])), withoutComments(BuiltIn.text(file[1])), file[0]);
+        }
+    }
+
+    @Test
+    void switchesFromBeforeTheTwentyFirstTidyUpStayAsTheyAre() {
+        String before = BuiltIn.text(BuiltIn.SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP);
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, BuiltIn.text(BuiltIn.SWITCHES), Set.of(),
+                ConfigMigrations.SWITCHES);
+
+        // The comments of config-notes and config-updated keep their words of then, on two lines that break a
+        // sentence: they are not wrong.
+        assertNull(result.failure());
+        assertFalse(result.changed());
+        assertEquals(withoutComments(BuiltIn.text(BuiltIn.SWITCHES)), withoutComments(before));
+    }
+
+    /**
+     * The config files of the jar: every .yml next to config.yml - menu.yml,
+     * sounds.yml, message-settings.yml and whatever file comes along later -
+     * but plugin.yml, which is no config file. The language files have a rule
+     * of their own, see {@link #HEADS_OF_THE_GROUPS}.
+     */
+    private static List<String> configFiles() throws Exception {
+        java.nio.file.Path folder = java.nio.file.Path.of(BundledFilesTest.class.getResource("/" + BuiltIn.CONFIG)
+                .toURI()).getParent();
+        try (Stream<java.nio.file.Path> files = java.nio.file.Files.list(folder)) {
+            return files.map(file -> file.getFileName().toString())
+                    .filter(name -> name.endsWith(".yml") && !name.equals("plugin.yml")).sorted().toList();
+        }
+    }
+
+    @Test
+    void commentsOfTheConfigFilesSayWhatASettingDoesInAtMostThreeLines() throws Exception {
+        // Since the twenty-first tidying up, see CLAUDE.md: what the setting does, then its values, what is special
+        // about it - each in one line at most. Beside them stand only the lines of a table: the values, one line
+        // each, the table of contents, the commands of a section and the examples of web-map.link. In every config
+        // file.
+        List<String> files = configFiles();
+        assertTrue(files.containsAll(List.of(BuiltIn.CONFIG, BuiltIn.MENU, BuiltIn.SOUNDS, BuiltIn.SWITCHES)),
+                files.toString());
+        for (String file : files) {
+            List<String> block = new ArrayList<>();
+            for (String line : lines(BuiltIn.text(file))) {
+                // The line of a value does not go on in the next one: one value, one line.
+                assertFalse(line.matches("\\s*#\\s{4,}\\S.*"), file + ": a line of a table that goes on: " + line);
+                if (line.strip().startsWith("#")) {
+                    if (!line.strip().startsWith("#   ")) {
+                        block.add(line.strip());
+                    }
+                } else {
+                    assertTrue(block.size() <= 3, file + ": a comment of more than three lines: " + block);
+                    block.clear();
+                }
+            }
+        }
+    }
+
+    @Test
+    void valuesOfTheConfigFilesStandOneInEachLineAsBefore() {
+        // Each value one can write into a file has a line of its own, one below the other - as before the
+        // twenty-first tidying up, which had put them into one line for a while. Every line of a value of then stands
+        // in the jar again; one that went on in the next line then stands there in one.
+        Map<String, String> before = Map.of(BuiltIn.CONFIG, BEFORE_TWENTY_FIRST_TIDY_UP,
+                BuiltIn.MENU, MENU_BEFORE_TWENTY_FIRST_TIDY_UP, BuiltIn.SOUNDS, SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP,
+                BuiltIn.SWITCHES, BuiltIn.SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP);
+        for (Map.Entry<String, String> file : before.entrySet()) {
+            List<String> now = lines(BuiltIn.text(file.getKey()));
+            List<String> values = lines(BuiltIn.text(file.getValue())).stream()
+                    .filter(line -> line.matches("\\s*#   [^/\\s].* = .*")).toList();
+            assertFalse(values.isEmpty(), file.getValue());
+            for (String value : values) {
+                assertTrue(now.stream().anyMatch(line -> line.startsWith(value.stripTrailing())),
+                        file.getKey() + ": the value is no longer in a line of its own: " + value);
+            }
+        }
+    }
+
+    /** The lines of a file that are no comment, blank lines included. */
+    private static List<String> withoutComments(String text) {
+        return lines(text).stream().filter(line -> !line.strip().startsWith("#")).toList();
     }
 
     /** config.yml and its parts as one, as the jar has them, with back, resume, spots and follow at their old slots. */

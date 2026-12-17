@@ -353,7 +353,10 @@ class ConfigPartsTest {
 
     @Test
     void englishCommentsOfTheSwitchesReadInGerman() {
-        String text = BuiltIn.text(BuiltIn.SWITCHES);
+        // The comments stand in a file of a server in the words the jar had until the twenty-first tidying up,
+        // which gave them a sentence each line - a file of then, with the English ones of before.
+        String jar = BuiltIn.text(BuiltIn.SWITCHES);
+        String text = BuiltIn.text(BuiltIn.SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP);
         String before = text;
         for (Map.Entry<List<String>, List<String>> comment : ConfigMigrations.GERMAN_SWITCH_COMMENTS.entrySet()) {
             before = before.replace(indented(comment.getValue()), indented(comment.getKey()));
@@ -361,16 +364,17 @@ class ConfigPartsTest {
         assertFalse(before.equals(text), "the test no longer finds its lines");
         assertFalse(before.contains("# Die Hinweise"), "not every comment found");
 
-        ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.SWITCHES);
+        ConfigUpdater.Result result = ConfigUpdater.update(before, jar, Set.of(), ConfigMigrations.SWITCHES);
 
         assertNull(result.failure());
         assertEquals(text, result.text());
-        assertFalse(ConfigUpdater.update(result.text(), text, Set.of(), ConfigMigrations.SWITCHES).changed());
+        assertFalse(ConfigUpdater.update(result.text(), jar, Set.of(), ConfigMigrations.SWITCHES).changed());
     }
 
     @Test
     void ownCommentOfTheSwitchesStays() {
-        String text = BuiltIn.text(BuiltIn.SWITCHES);
+        String jar = BuiltIn.text(BuiltIn.SWITCHES);
+        String text = BuiltIn.text(BuiltIn.SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP);
         String own = "  # Meine Notiz\n  # always stand.\n  config-notes: true\n";
         String before = text;
         for (Map.Entry<List<String>, List<String>> comment : ConfigMigrations.GERMAN_SWITCH_COMMENTS.entrySet()) {
@@ -380,7 +384,7 @@ class ConfigPartsTest {
                 own);
         assertTrue(before.contains(own), "the test no longer finds its lines");
 
-        ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.SWITCHES);
+        ConfigUpdater.Result result = ConfigUpdater.update(before, jar, Set.of(), ConfigMigrations.SWITCHES);
 
         assertNull(result.failure());
         assertTrue(result.text().contains(own), result.text());
@@ -390,13 +394,15 @@ class ConfigPartsTest {
     @Test
     void commentOfTheUpdaterSwitchNoLongerSendsTheReaderBehindConfigUpdated() {
         // Since the twentieth tidying up the texts of the updater stand in the language file in the order they come,
-        // config-updated among them: "daneben" holds for that order and for the one an older file keeps.
-        String text = BuiltIn.text(BuiltIn.SWITCHES);
+        // config-updated among them: "daneben" holds for that order and for the one an older file keeps. In a file
+        // of a server, in the words of then: the twenty-first gave the comment a sentence each line in the jar.
+        String jar = BuiltIn.text(BuiltIn.SWITCHES);
+        String text = BuiltIn.text(BuiltIn.SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP);
         String before = text.replace(indented(ConfigMigrations.UPDATER_SWITCH_COMMENT),
                 indented(ConfigMigrations.UPDATER_SWITCH_COMMENT_BEFORE));
         assertFalse(before.equals(text), "the test no longer finds its lines");
 
-        ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.SWITCHES);
+        ConfigUpdater.Result result = ConfigUpdater.update(before, jar, Set.of(), ConfigMigrations.SWITCHES);
 
         assertNull(result.failure());
         assertEquals(text, result.text());
@@ -405,7 +411,7 @@ class ConfigPartsTest {
         String own = before.replace("verschoben (config-updated und\n", "verschoben (config-updated und - meins\n");
         assertFalse(own.equals(before), "the test no longer finds its line");
 
-        assertFalse(ConfigUpdater.update(own, text, Set.of(), ConfigMigrations.SWITCHES).changed());
+        assertFalse(ConfigUpdater.update(own, jar, Set.of(), ConfigMigrations.SWITCHES).changed());
     }
 
     @Test

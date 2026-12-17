@@ -32,7 +32,7 @@ language: en
 # Ein Wechsel nimmt nichts mit.
 storage: file
 
-# Cam-Modus
+# Cam-Modus: wie weit die Kamera fliegt und was an einer Grenze passiert
 camera-mode:
   # Wie max-distance die Kamera hält:
   #   fixed  = feste Grenze, dort passiert, was border-mode sagt
@@ -79,17 +79,17 @@ camera-mode:
   gamemode: adventure
 
 # Funksignal (nur bei camera-mode.max-distance-mode: signal): reicht in freier Luft max-distance Blöcke weit, Blöcke dazwischen kosten Reichweite.
-# Reißt es ab, hat die Kamera lost-seconds Zeit, zurückzufliegen. Die Action-Bar zeigt die Stärke als Balken.
+# Die Action-Bar zeigt seine Stärke als Balken.
 signal:
   # Wie viele Blöcke Reichweite jeder volle, undurchsichtige Block dazwischen kostet (0 = nichts) - Glas, Laub, Wasser, Stufen und Zäune kosten nichts
   block-cost: 5.0
   # Blöcke mit eigenem Preis, je eine Zeile Name: Wert (eine Zahl oder stop = kein Signal hindurch; {} = keine)
   # Ein * steht für beliebige Zeichen, z. B. "*copper" - solche Namen in Anführungszeichen.
   block-costs:
-    # Gar kein Signal: unzerstörbares Gestein
+    # Kein Signal: unzerstörbares Gestein
     bedrock: stop
     reinforced_deepslate: stop
-    # Stark: Obsidian und Netherit
+    # Obsidian und Netherit
     obsidian: 25.0
     crying_obsidian: 25.0
     netherite_block: 40.0
@@ -102,7 +102,7 @@ signal:
     "*copper_block": 12.0
     "*copper": 12.0
     lodestone: 15.0
-    # Getöntes Glas lässt kein Licht durch und auch das Signal nur schwer
+    # Getöntes Glas
     tinted_glass: 5.0
   # Was passiert, wenn das Signal weg bleibt:
   #   back = die Kamera springt zurück zum Körper, der Cam-Modus läuft weiter
@@ -135,14 +135,14 @@ flight-speed:
 photo-mode:
   enabled: true
 
-# /cam time: eine eigene, stehende Tageszeit im Cam-Modus, nur für den Spieler selbst:
+# /cam time: eine eigene, stehende Tageszeit im Cam-Modus, nur für den Spieler selbst.
 #   /cam time day | noon | sunset | night | midnight | sunrise   = 1000, 6000, 12000, 13000, 18000, 23000
 #   /cam time <Zahl>                                             = in Ticks, 0 bis 23999
 #   /cam time reset                                              = wieder die Zeit der Welt
 cam-time:
   enabled: true
 
-# /cam weather: ein eigenes Wetter im Cam-Modus, nur für den Spieler selbst:
+# /cam weather: ein eigenes Wetter im Cam-Modus, nur für den Spieler selbst.
 #   /cam weather clear | rain | reset   = klar, Regen, wieder das Wetter der Welt (Gewitter geht nicht)
 cam-weather:
   enabled: true
@@ -162,7 +162,7 @@ night-vision:
 
 # Feuer im Cam-Modus - nur die Optik, Schaden durch Feuer nimmt der Spieler im Cam-Modus nie.
 fireguard:
-  # Der Spieler brennt nicht sichtbar, weder auf seinem Bildschirm noch für andere (false = Flammen, an ihm auch, wenn er unsichtbar ist)
+  # Der Spieler brennt nicht sichtbar, weder für sich noch für andere (false = Flammen, auch wenn er unsichtbar ist)
   hide-burning: true
   # Feuer direkt um den Spieler für ihn ausblenden
   hide-fire: true
@@ -199,7 +199,8 @@ appearance:
   # Bedrock zeigt keinen Umriss, dort gibt es statt dessen Partikel (bedrock.glow-particle).
   glowing-outline: true
 
-  # Farbe des Umrisses: black, dark_blue, dark_green, dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red, light_purple, yellow oder white (kein RGB/Hex)
+  # Farbe des Umrisses (kein RGB/Hex).
+  # black, dark_blue, dark_green, dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red, light_purple, yellow oder white
   # Im Cam-Modus hat auch sein Name diese Farbe, in der Tab-Liste und in Meldungen wie /msg.
   outline-color: aqua
 
@@ -279,7 +280,9 @@ body:
   # Auf Spigot stehen statt der Herz-Bilder Zeichen (messages.armorstand.health-... in der Sprachdatei).
   health-visible: false
 
-  # Wo die Herzen stehen: above = über dem Namen, below = unter dem Namen
+  # Wo die Herzen stehen:
+  #   above = über dem Namen
+  #   below = unter dem Namen
   health-position: above
 
   # Auch die fehlenden Herzen bis zum Maximum als leere Herzen zeigen
@@ -525,7 +528,7 @@ cam-commands:
     - plot claim
     - plot auto
 
-# Kein Ausspähen: Im Cam-Modus sieht man andere Spieler und ihre Körper nur bis radius Blöcke weit - nur er, alle anderen sehen alles.
+# Kein Ausspähen: Wer im Cam-Modus ist, sieht andere Spieler und ihre Körper nur bis radius Blöcke weit.
 # Ausgeblendete fehlen solange auch in seiner Tab-Liste. Wer camplugin.antiscout.bypass hat (Operatoren), sieht alle.
 anti-scouting:
   enabled: false
@@ -537,8 +540,7 @@ anti-scouting:
   measured-from: body
 
 # Keine Erze ausspähen: Im Cam-Modus sieht der Spieler Erze in Höhlen als Stein - nur er, in der Welt ändert sich nichts.
-# Erze, die man auch zu Fuß sieht (mit Himmelslicht, z. B. am Hang oder Höhleneingang), bleiben sichtbar.
-# Auch Erze in ganz dunklen Räumen eines Baus sehen dann wie Stein aus.
+# Erze mit Himmelslicht (am Hang, am Höhleneingang) bleiben sichtbar; Erze in ganz dunklen Räumen eines Baus werden auch zu Stein.
 hide-ores:
   enabled: true
   # Wie viel Himmelslicht ein Erz höchstens haben darf, damit es ausgeblendet wird (0 bis 15):
@@ -568,7 +570,7 @@ hide-ores:
     # Die großen Adern: Eisen in Tuffstein, Kupfer in Granit
     raw_iron_block: tuff
     raw_copper_block: granite
-    # Antiker Schrott im Nether. Netherquarz- und Nethergolderz stehen nicht hier: Die liegen dort überall offen.
+    # Antiker Schrott im Nether (Netherquarz- und Nethergolderz liegen dort überall offen und stehen nicht hier)
     ancient_debris: netherrack
 
 # Fortschritte und Statistik: Was die Kamera erlebt, zählt nicht für den Spieler.
@@ -603,13 +605,12 @@ resume-command:
 #   /cam spot accept | decline | like <Spieler>:<Name>   = Angebot annehmen, ablehnen, öffentlichen Punkt liken
 #   /cam spot <Spieler>:<Name>                           = zu einem geteilten oder öffentlichen Punkt springen
 #   /cam spot list                                       = alle anzeigen: eigene, angebotene, geteilte und öffentliche
-# Im Cam-Modus gesetzt, merkt sich ein Punkt auch die eigene Tageszeit, das Wetter und die Nachtsicht.
-# Gesprungen wird nur, wohin die Kamera auch fliegen dürfte.
+# Ein Punkt merkt sich auch Tageszeit, Wetter und Nachtsicht des Cam-Modus; gesprungen wird nur, wohin die Kamera auch fliegen dürfte.
 viewpoints:
   enabled: true
   # Wie viele Punkte jeder Spieler höchstens hat (1 bis 100, 0 = kein Limit) - öffentliche zählen mit
   max-per-player: 10
-  # Ob man Punkte nur im Cam-Modus setzen kann (true) oder auch zu Fuß (false)
+  # Punkte nur im Cam-Modus setzen (false = auch zu Fuß)
   set-in-cam-only: true
   # Ob die Optionen eines Punkts im Menü auch "Verschieben" haben: an die Stelle der Kamera (nur im Cam-Modus, nur für den Besitzer)
   move: false
@@ -654,8 +655,7 @@ viewpoints:
 #   /cam follow kick <Spieler>              = einen Follower wegschicken
 #   /cam follow leave | end                 = aufhören zu folgen oder alle Follower gehen lassen
 #   /cam follow view                        = zwischen dem Blick des Leaders und freiem Umsehen umschalten
-# Für die Kamera eines Followers gelten weiter ihre eigenen Grenzen - fliegt der Leader zu weit, endet das Folgen nach out-of-reach-seconds.
-# Hieß früher /cam tour - die Texte in der Sprachdatei heißen noch tour-...
+# Die Kamera eines Followers behält ihre Grenzen: Fliegt der Leader zu weit, endet das Folgen nach out-of-reach-seconds. Früher /cam tour, daher tour-... in der Sprachdatei.
 follow:
   enabled: true
   # Wie nah die Kamera eines anderen der eigenen sein muss, damit man ihn einladen kann, in Blöcken (1 bis 128)

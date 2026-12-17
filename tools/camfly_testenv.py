@@ -15101,7 +15101,9 @@ def konfig_ergaenzen_checks(env, bot):
         FIND.test("Testdatei: drei Stellen entfernt, zwei eigene Aenderungen",
                   "# mein eigener Kommentar" in eigen and (n1, n2, n3, n4) == (1, 1, 1, 1), f"{n1} {n2} {n3} {n4}")
         config.write_text(gekuerzt, encoding="utf-8")
-        text_vorher = re.search(r"(?m)^  # \{time\} is afk\.seconds\.\n  afk-ended: .*\n", sprache_vorher)
+        # Der erste Text einer Gruppe, mit dem Kopf der Gruppe darueber - seit dem
+        # einundzwanzigsten Aufraeumen stehen Kommentare der Sprachdatei nur dort.
+        text_vorher = re.search(r"(?m)^(?:  #.*\n)+  cooldown-available: .*\n", sprache_vorher)
         sprache.write_text(sprache_vorher.replace(text_vorher.group(0), "", 1) if text_vorher else sprache_vorher,
                            encoding="utf-8")
 
@@ -15124,7 +15126,7 @@ def konfig_ergaenzen_checks(env, bot):
         sprache_nachher = sprache.read_text(encoding="utf-8")
         FIND.test("lang/en.yml: der fehlende Text ist wieder da, mit seinem Kommentar, an seiner Stelle",
                   text_vorher is not None and sprache_nachher == sprache_vorher
-                  and "lang/en.yml lacked messages.afk-ended, now added with its default value." in log,
+                  and "lang/en.yml lacked messages.cooldown-available, now added with its default value." in log,
                   log.strip()[-300:])
         FIND.test("lang/en.yml: die Datei davor liegt als backups/lang/en.yml.bak im Ordner der Sicherungen",
                   sprache_bak.is_file(), "")

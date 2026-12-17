@@ -24,12 +24,47 @@ Testdateien und Tests, und bestehende Server bekommen eine neue Reihenfolge ohne
     Start kommen,
   - `cost-item`/`-level`/`-point` vor `cost-missing` und `cost-paid`.
 
-  Jeder Kommentar steht direkt über dem Text, von dem er spricht: Der Updater schreibt einen fehlenden Text mit dem
-  Kommentar darüber. Die langen Namenslisten (`damage-names` ... `structure-names`) sind alphabetisch. Kurze Listen
-  folgen dem Abschnitt der `config.yml`, zu dem sie gehören: `dimension-names` wie `cam-area.dimensions`,
-  `portal-names` wie `portals`, `map-names` wie `viewpoints.icons`.
+  Die langen Namenslisten (`damage-names` ... `structure-names`) sind alphabetisch. Kurze Listen folgen dem
+  Abschnitt der `config.yml`, zu dem sie gehören: `dimension-names` wie `cam-area.dimensions`, `portal-names` wie
+  `portals`, `map-names` wie `viewpoints.icons`.
 - **`message-settings.yml`**: `enabled` zuerst, sonst genau die Reihenfolge der Sprachdatei.
 - **`plugin.yml`**: `softdepend` in der Reihenfolge der `config.yml` (Vault, Geyser/Floodgate, Karten).
+
+## Kommentare
+
+- **Sprachdateien (`lang/*.yml`)**: Kommentare stehen nur noch ganz oben als Block über einer thematischen
+  Hauptgruppe - über einer Liste wie `mob-names` oder über dem ersten Text eines Funktionsblocks unter `messages`
+  (z. B. `ban-...`, `menu-admin-ban-...`, `spot-...`, `tour-...`, die Updater-Meldungen ab `config-folder`).
+  - Innerhalb einer Gruppe und mitten zwischen einzelnen Texten sind Kommentare verboten, auch über einem einzelnen
+    Text, der zu keiner Gruppe gehört.
+  - Was ein Platzhalter heißt oder wann ein Text kommt, sagt knapp der Kopf der Gruppe; was für alle Texte gilt
+    (Farbcodes, `{player}`, `{time}`, `{area}` ...), der Kopf über `messages`.
+  - Der Updater schreibt einen fehlenden Text mit dem Kommentar darüber: Der Kopf kommt mit dem ersten Text seiner
+    Gruppe zurück, jeder andere Text ohne Kommentar.
+  - Welche Texte einen Kopf haben, steht in `HEADS_OF_THE_GROUPS` im `BundledFilesTest`; eine neue Gruppe mit Kopf
+    kommt dort dazu.
+- **Config-Dateien** - alle, die das Plugin in `plugins/CamFly/config` schreibt: `config.yml`, `menu.yml`,
+  `sounds.yml`, `message-settings.yml` und jede, die künftig dazukommt (die Sprachdateien haben ihre Regel oben, die
+  `plugin.yml` ist keine Config-Datei): Kommentare sind keine halben internen Code-Anleitungen, sondern kompakt und
+  leserlich. Idealaufbau eines Kommentarblocks:
+  1. eine Zeile: kurz und klar, was das Feature macht,
+  2. nach Bedarf die möglichen Werte - **je Wert, den man in die Datei schreiben kann, eine eigene Zeile**, als
+     Tabelle darunter, nie mehrere Werte zusammen in einer Zeile:
+     ```
+     # Wer den Spieler im Cam-Modus sehen darf:
+     #   cam   = nur Spieler, die selbst im Cam-Modus sind
+     #   true  = alle
+     #   false = niemand
+     ```
+  3. nach Bedarf eine Zeile: wichtige Sonderfälle („Warum geht das nicht?“).
+
+  Keine künstliche Quetschung auf 100 Zeichen, aber auch kein unnötiges Ausschweifen: ein Satz wird nicht auf zwei
+  Zeilen umbrochen, auch die Zeile eines Werts nicht. Ebenso als Tabelle, eine Zeile je Eintrag: die Befehle eines
+  Abschnitts (`/cam spot ...`, `/cam follow ...`, in der Reihenfolge der usage von `/cam`) und Beispiele zum
+  Abschreiben (`web-map.link`). Das Inhaltsverzeichnis oben in der `config.yml` bleibt, wie es ist. Der
+  `BundledFilesTest` prüft jede `.yml` neben der `config.yml` im Jar: höchstens drei Zeilen je Block neben den
+  Tabellen, keine Zeile eines Werts, die in der nächsten weitergeht, und die Wertetabellen von vor dem
+  einundzwanzigsten Aufräumen stehen alle noch da - eine neue Datei wird also von selbst geprüft.
 
 ## Bestehende Server
 
@@ -38,6 +73,9 @@ Testdateien und Tests, und bestehende Server bekommen eine neue Reihenfolge ohne
 - Würde ein Kommentar in bestehenden Dateien falsch, bekommt er in `ConfigMigrations` neue Worte, aber nur, wo er
   noch wortgleich steht. Ein eigener Kommentar des Besitzers bleibt. Besser sind Kommentare, die in alter und neuer
   Reihenfolge stimmen: „daneben“ statt „dahinter“, „wie bei X“ statt „oben“ oder „unten“.
+- Kürzere Kommentare im Jar ändern bestehende Dateien nicht: Ein Kommentar, der nur ausführlicher ist, ist nicht
+  falsch und bleibt. Die Migrationen von Kommentaren in `ConfigMigrations` gelten weiter für bestehende Dateien,
+  auch wenn das Jar ihren Text nicht mehr hat.
 
 ## Bauen und testen
 
