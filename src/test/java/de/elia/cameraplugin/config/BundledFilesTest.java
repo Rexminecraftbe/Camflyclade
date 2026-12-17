@@ -3075,9 +3075,179 @@ class BundledFilesTest {
     void soundsStandInTheOrderOfCameraModeInTheJar() {
         YamlConfiguration sounds = BuiltIn.yaml(BuiltIn.text(BuiltIn.SOUNDS));
         List<String> keys = new ArrayList<>(sounds.getConfigurationSection("sounds").getKeys(false));
-        // The wait ahead of the start, the warning ahead of the end it warns of.
-        assertEquals(List.of("start-delay", "start", "end", "end-body", "end-warning", "end-forced"),
-                keys.subList(0, 6));
+        // The wait ahead of the start, the warning ahead of the end it warns of - and since the nineteenth tidying
+        // up the ends last, after what is heard in flight: start, flight, end, as camera mode goes.
+        assertEquals(List.of("start-delay", "start"), keys.subList(0, 2));
+        assertEquals(List.of("end", "end-body", "end-warning", "end-forced"),
+                keys.subList(keys.size() - 4, keys.size()));
+    }
+
+    @Test
+    void whatASectionSaysStandsInTheOrderOfItsUseInTheJar() {
+        YamlConfiguration jar = BuiltIn.yaml(BuiltIn.text(BuiltIn.CONFIG));
+        // Since the nineteenth tidying up: in cam-trail the times of dynamic - the default, named first under
+        // show-mode - ahead of the one of fixed, and what of the flights is kept last, as in cam-log.
+        assertEquals(List.of("enabled", "show-mode", "show-min-blocks", "show-min-seconds", "show-max-blocks",
+                "show-max-seconds", "show-seconds", "flights", "keep-days"),
+                new ArrayList<>(jar.getConfigurationSection("cam-trail").getKeys(false)));
+        assertEquals(List.of("enabled", "console", "keep-days"),
+                new ArrayList<>(jar.getConfigurationSection("cam-log").getKeys(false)));
+        // In viewpoints saving a spot ahead of jumping to one, as the commands over it have it - and as follow has
+        // inviting ahead of following.
+        List<String> viewpoints = new ArrayList<>(jar.getConfigurationSection("viewpoints").getKeys(false));
+        assertEquals(List.of("enabled", "max-per-player", "set-in-cam-only", "move", "start-distance", "sharing"),
+                viewpoints.subList(0, 6));
+        // The charging of the battery in one piece, behind how much a start needs of it.
+        assertEquals(List.of("capacity", "min-start", "recharge-per-second", "recharge-offline", "show-bossbar",
+                "show-bossbar-charging", "bossbar-color"),
+                new ArrayList<>(jar.getConfigurationSection("battery").getKeys(false)));
+    }
+
+    /**
+     * config.yml, sounds.yml and lang/en.yml as the jar had them before the
+     * nineteenth tidying up, which put the keys of {@code cam-trail},
+     * {@code viewpoints} and {@code battery} in the order of their use, the
+     * ends of camera mode last of the sounds, and the pieces of the long
+     * comment over {@code menu-admin} - and the parts of two others that
+     * spoke of the guestbook and of the weather - over the texts they speak
+     * of. The menu and the switches are those of the jar here.
+     */
+    private static final String BEFORE_NINETEENTH_TIDY_UP = "config-before-nineteenth-tidy-up.yml";
+    private static final String SOUNDS_BEFORE_NINETEENTH_TIDY_UP = "sounds-before-nineteenth-tidy-up.yml";
+    private static final String LANGUAGE_BEFORE_NINETEENTH_TIDY_UP = "lang-before-nineteenth-tidy-up.yml";
+
+    /** config.yml and its parts from before the nineteenth tidying up, as one. */
+    private static String beforeNineteenthTidyUp() {
+        Map<String, String> files = BuiltIn.configFiles();
+        files.put(BuiltIn.CONFIG, BuiltIn.text(BEFORE_NINETEENTH_TIDY_UP));
+        files.put(BuiltIn.SOUNDS, BuiltIn.text(SOUNDS_BEFORE_NINETEENTH_TIDY_UP));
+        return ConfigParts.builtInWhole(files);
+    }
+
+    @Test
+    void fileFromBeforeTheNineteenthTidyUpStaysAsItIs() {
+        String before = beforeNineteenthTidyUp();
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, BuiltIn.config(), CamSettings.UNLISTED_KEYS,
+                ConfigMigrations.CONFIG);
+
+        // No key changed its name, its place or its value, and no update sorts a file anew: nothing to do.
+        assertNull(result.failure());
+        assertFalse(result.changed());
+        YamlConfiguration expected = BuiltIn.yaml(BuiltIn.config());
+        YamlConfiguration actual = BuiltIn.yaml(before);
+        assertEquals(expected.getKeys(true), actual.getKeys(true));
+        for (String path : expected.getKeys(true)) {
+            if (!expected.isConfigurationSection(path)) {
+                assertEquals(expected.get(path), actual.get(path), path);
+            }
+        }
+        // It says what the jar says, in the order of then.
+        assertEquals("flights", new ArrayList<>(actual.getConfigurationSection("cam-trail").getKeys(false)).get(1));
+        assertEquals("start-distance",
+                new ArrayList<>(actual.getConfigurationSection("viewpoints").getKeys(false)).get(1));
+        assertEquals("end", new ArrayList<>(actual.getConfigurationSection("sounds").getKeys(false)).get(2));
+    }
+
+    /**
+     * A text of the language file with a comment of its own right over it
+     * since the nineteenth tidying up, a word that comment names, and the
+     * text over which the comment that named it stood until then - from up to
+     * five hundred lines above it.
+     */
+    private record CommentOfItsOwn(String text, String word, String until) {
+    }
+
+    private static final List<CommentOfItsOwn> COMMENTS_OF_THEIR_OWN = List.of(
+            new CommentOfItsOwn("menu-admin-ban", "menu-admin-ban-days", "menu-admin"),
+            new CommentOfItsOwn("menu-admin-cam-lore", "menu-admin-cam-lore", "menu-admin"),
+            new CommentOfItsOwn("menu-admin-stats", "menu-admin-stats", "menu-admin"),
+            new CommentOfItsOwn("menu-choice-action", "menu-choice-option-current", "menu-admin"),
+            new CommentOfItsOwn("menu-guestbook", "menu-guestbook-locked", "menu-admin"),
+            new CommentOfItsOwn("menu-new-spot-count", "menu-new-spot-count", "menu-admin"),
+            new CommentOfItsOwn("menu-nightvision", "menu-nightvision-reset", "menu-admin"),
+            new CommentOfItsOwn("menu-only", "menu-only", "menu-admin"),
+            new CommentOfItsOwn("menu-pick", "menu-pick-title", "menu-admin"),
+            new CommentOfItsOwn("menu-sort", "menu-sort-option-current", "menu-admin"),
+            new CommentOfItsOwn("menu-spot-created", "menu-spot-created", "menu-admin"),
+            new CommentOfItsOwn("menu-spot-name", "menu-spot-name", "menu-admin"),
+            new CommentOfItsOwn("menu-spot-public-lore", "menu-spot-public-lore", "menu-admin"),
+            new CommentOfItsOwn("menu-spot-reach-lore", "menu-spot-reach-lore", "menu-admin"),
+            new CommentOfItsOwn("menu-spot-views", "menu-spot-views-hint", "menu-admin"),
+            new CommentOfItsOwn("menu-spots-offers", "menu-spots-offers", "menu-admin"),
+            new CommentOfItsOwn("menu-spots-tab-private", "menu-spots-title-", "menu-admin"),
+            new CommentOfItsOwn("menu-stats", "menu-stats", "menu-admin"),
+            new CommentOfItsOwn("menu-time", "menu-time-ticks", "menu-admin"),
+            new CommentOfItsOwn("menu-tour", "menu-tour-candidate-invited-lore", "menu-admin"),
+            new CommentOfItsOwn("menu-weather", "menu-weather-reset", "menu-admin"),
+            new CommentOfItsOwn("spot-guestbook-entry", "spot-guestbook-update", "spot-accepted"),
+            new CommentOfItsOwn("weather-off", "weather-set-memory", "time-off"));
+
+    /** The comment right over a text of the language file, its lines as one, empty for none. */
+    private static String commentOver(List<String> lines, String text) {
+        int at = lines.indexOf(lines.stream().filter(line -> line.startsWith("  " + text + ":")).findFirst()
+                .orElseThrow(() -> new AssertionError("no text " + text)));
+        List<String> comment = new ArrayList<>();
+        while (lines.get(at - 1).startsWith("  #")) {
+            comment.addFirst(lines.get(--at).substring(3).strip());
+        }
+        return String.join(" ", comment);
+    }
+
+    @Test
+    void commentsOfTheLanguageFileStandOverTheTextsTheySpeakOfSinceTheNineteenthTidyUp() {
+        List<String> now = lines(BuiltIn.text(BuiltIn.LANGUAGE));
+        List<String> then = lines(BuiltIn.text(LANGUAGE_BEFORE_NINETEENTH_TIDY_UP));
+        for (CommentOfItsOwn own : COMMENTS_OF_THEIR_OWN) {
+            assertTrue(commentOver(then, own.until()).contains(own.word()), "the jar never had it there: " + own);
+            assertTrue(commentOver(now, own.text()).contains(own.word()), own.toString());
+            assertFalse(commentOver(now, own.until()).contains(own.word()), own.toString());
+        }
+        // What is left over menu-admin speaks of the menu as a whole.
+        assertTrue(commentOver(now, "menu-admin").startsWith("/cam menu (menu): the names of the buttons"));
+        assertTrue(commentOver(now, "menu-admin").contains("-bedrock"));
+    }
+
+    @Test
+    void languageFileLackingTheTextsWithACommentOfTheirOwnGetsThemBackAsTheJarHasThem() {
+        String text = BuiltIn.text(BuiltIn.LANGUAGE);
+        List<String> lines = lines(text);
+        for (CommentOfItsOwn own : COMMENTS_OF_THEIR_OWN) {
+            int at = lines.indexOf(lines.stream().filter(line -> line.startsWith("  " + own.text() + ":"))
+                    .findFirst().orElseThrow());
+            lines.remove(at);
+            while (lines.get(at - 1).startsWith("  #")) {
+                lines.remove(--at);
+            }
+        }
+
+        ConfigUpdater.Result result = ConfigUpdater.update(String.join("\n", lines), text, Set.of(),
+                ConfigMigrations.LANGUAGE);
+
+        assertNull(result.failure());
+        assertEquals(COMMENTS_OF_THEIR_OWN.stream().map(own -> "messages." + own.text()).sorted().toList(),
+                result.added().stream().sorted().toList());
+        assertEquals(text, result.text());
+    }
+
+    @Test
+    void languageFileFromBeforeTheNineteenthTidyUpStaysAsItIs() {
+        String before = BuiltIn.text(LANGUAGE_BEFORE_NINETEENTH_TIDY_UP);
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, BuiltIn.text(BuiltIn.LANGUAGE), Set.of(),
+                ConfigMigrations.LANGUAGE);
+
+        // No text changed: the comments of an owner's file stay where they stand, the long one over menu-admin too.
+        assertNull(result.failure());
+        assertFalse(result.changed());
+        YamlConfiguration expected = BuiltIn.yaml(BuiltIn.text(BuiltIn.LANGUAGE));
+        YamlConfiguration actual = BuiltIn.yaml(before);
+        assertEquals(expected.getKeys(true), actual.getKeys(true));
+        for (String path : expected.getKeys(true)) {
+            if (!expected.isConfigurationSection(path)) {
+                assertEquals(expected.get(path), actual.get(path), path);
+            }
+        }
     }
 
     /** config.yml and its parts as one, as the jar has them, with back, resume, spots and follow at their old slots. */
