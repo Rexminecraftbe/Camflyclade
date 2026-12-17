@@ -32,17 +32,22 @@ Testdateien und Tests, und bestehende Server bekommen eine neue Reihenfolge ohne
 
 ## Kommentare
 
-- **Sprachdateien (`lang/*.yml`)**: Kommentare stehen nur noch ganz oben als Block über einer thematischen
-  Hauptgruppe - über einer Liste wie `mob-names` oder über dem ersten Text eines Funktionsblocks unter `messages`
-  (z. B. `ban-...`, `menu-admin-ban-...`, `spot-...`, `tour-...`, die Updater-Meldungen ab `config-folder`).
-  - Innerhalb einer Gruppe und mitten zwischen einzelnen Texten sind Kommentare verboten, auch über einem einzelnen
-    Text, der zu keiner Gruppe gehört.
-  - Was ein Platzhalter heißt oder wann ein Text kommt, sagt knapp der Kopf der Gruppe; was für alle Texte gilt
-    (Farbcodes, `{player}`, `{time}`, `{area}` ...), der Kopf über `messages`.
-  - Der Updater schreibt einen fehlenden Text mit dem Kommentar darüber: Der Kopf kommt mit dem ersten Text seiner
-    Gruppe zurück, jeder andere Text ohne Kommentar.
-  - Welche Texte einen Kopf haben, steht in `HEADS_OF_THE_GROUPS` im `BundledFilesTest`; eine neue Gruppe mit Kopf
-    kommt dort dazu.
+- **Sprachdateien (`lang/*.yml`)**: Kommentare stehen nur auf oberster Ebene: der Kopf der Datei, der Kopf über
+  `messages` und je einer über jeder Namensliste (`damage-names`, `mob-names`, `effect-names`, `biome-names`,
+  `structure-names`, `dimension-names`, `portal-names`, `map-names`), dazu am Ende das Beispiel für `item-names`.
+  - Unter `messages` und in den Listen ist jeder Kommentar verboten, auch über einer Gruppe oder einem einzelnen Text.
+  - So kurz wie in den Config-Dateien (Regel darunter): je Block höchstens drei Zeilen neben den Tabellen, eine Zeile
+    je Eintrag einer Tabelle, kein Satz auf zwei Zeilen umbrochen.
+  - Der Kopf über `messages` ist ein Block mit drei Tabellen: das Inhaltsverzeichnis nach dem Anfang der Schlüssel
+    (`menu-`, `spot-`, `tour-` ...), die Platzhalter, die nicht für sich sprechen oder andere Texte aufnehmen, und die
+    Texte eigener Art nach Ende oder Anfang ihres Schlüssels (`-bedrock`, `-date`, `web-map-` ...). Ein neues Präfix,
+    ein neuer Platzhalter oder eine neue Endung, die nicht für sich sprechen, bekommt dort eine Zeile.
+  - Über einer Namensliste eine Zeile: was sie nennt und für welchen Platzhalter, nach Bedarf eine Zeile Sonderfall.
+  - Der Updater schreibt einen fehlenden Text ohne Kommentar, eine fehlende Namensliste mit ihrer Zeile darüber.
+  - Dateien von vor dem zweiundzwanzigsten Aufräumen behalten ihre Gruppenköpfe unter `messages` (welche, steht in
+    `HEADS_OF_THE_GROUPS` im `BundledFilesTest`).
+  - Der `BundledFilesTest` prüft das im Jar, dazu, dass jeder Platzhalter und jeder Text, den ein Kommentar nennt, in
+    der Datei vorkommt: Wer einen Text umbenennt, sieht so, welcher Kommentar mit muss.
 - **Config-Dateien** - alle, die das Plugin in `plugins/CamFly/config` schreibt: `config.yml`, `menu.yml`,
   `sounds.yml`, `message-settings.yml` und jede, die künftig dazukommt (die Sprachdateien haben ihre Regel oben, die
   `plugin.yml` ist keine Config-Datei): Kommentare sind keine halben internen Code-Anleitungen, sondern kompakt und

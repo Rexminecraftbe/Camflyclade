@@ -15056,7 +15056,8 @@ def konfig_ergaenzen_checks(env, bot):
     vorher war, mit den eigenen Aenderungen - die fehlenden Teile so, wie die
     mitgelieferte sie hat. Die Datei davor liegt als backups/config.yml.bak
     im Ordner der Sicherungen, und Konsole und Chat sagen, was dazukam.
-    Ebenso ein Text in lang/en.yml.
+    Ebenso in lang/en.yml ein Text, der ohne Kommentar zurueckkommt, und eine
+    Namensliste, die ihre Zeile darueber mitbringt.
 
     Eine Datei, die nicht als UTF-8 gespeichert ist, bleibt Byte fuer Byte,
     wie sie ist - sonst waeren ihre Umlaute weg -, mit einer Meldung. Eine
@@ -15101,11 +15102,16 @@ def konfig_ergaenzen_checks(env, bot):
         FIND.test("Testdatei: drei Stellen entfernt, zwei eigene Aenderungen",
                   "# mein eigener Kommentar" in eigen and (n1, n2, n3, n4) == (1, 1, 1, 1), f"{n1} {n2} {n3} {n4}")
         config.write_text(gekuerzt, encoding="utf-8")
-        # Der erste Text einer Gruppe, mit dem Kopf der Gruppe darueber - seit dem
-        # einundzwanzigsten Aufraeumen stehen Kommentare der Sprachdatei nur dort.
-        text_vorher = re.search(r"(?m)^(?:  #.*\n)+  cooldown-available: .*\n", sprache_vorher)
-        sprache.write_text(sprache_vorher.replace(text_vorher.group(0), "", 1) if text_vorher else sprache_vorher,
-                           encoding="utf-8")
+        # Ein Text unter messages, der seit dem zweiundzwanzigsten Aufraeumen ohne
+        # Kommentar dasteht, und eine Namensliste mit ihrer Zeile darueber -
+        # Kommentare hat die Sprachdatei nur noch ganz oben und ueber den Listen.
+        text_vorher = re.search(r"(?m)^  cooldown-available: .*\n", sprache_vorher)
+        liste_vorher = re.search(r"(?m)^#.*\nportal-names:\n(?:  .*\n)+\n", sprache_vorher)
+        gekuerzte_sprache = sprache_vorher
+        for teil in (text_vorher, liste_vorher):
+            if teil:
+                gekuerzte_sprache = gekuerzte_sprache.replace(teil.group(0), "", 1)
+        sprache.write_text(gekuerzte_sprache, encoding="utf-8")
 
         zeilen, log = laden()
         nachher = config.read_text(encoding="utf-8")
@@ -15124,9 +15130,10 @@ def konfig_ergaenzen_checks(env, bot):
         FIND.test("config.yml: keine Warnung, der Reload geht durch",
                   "Unknown setting" not in log and "invalid entr" not in log, log.strip()[-300:])
         sprache_nachher = sprache.read_text(encoding="utf-8")
-        FIND.test("lang/en.yml: der fehlende Text ist wieder da, mit seinem Kommentar, an seiner Stelle",
-                  text_vorher is not None and sprache_nachher == sprache_vorher
-                  and "lang/en.yml lacked messages.cooldown-available, now added with its default value." in log,
+        FIND.test("lang/en.yml: Text und Namensliste sind wieder da, an ihrer Stelle, die Liste mit ihrer Zeile",
+                  text_vorher is not None and liste_vorher is not None and sprache_nachher == sprache_vorher
+                  and re.search(r"lang/en\.yml lacked 2 entries, now added with their default values: "
+                                r"messages\.cooldown-available, portal-names\.", log) is not None,
                   log.strip()[-300:])
         FIND.test("lang/en.yml: die Datei davor liegt als backups/lang/en.yml.bak im Ordner der Sicherungen",
                   sprache_bak.is_file(), "")
