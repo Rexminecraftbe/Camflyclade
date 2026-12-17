@@ -24,12 +24,35 @@ Testdateien und Tests, und bestehende Server bekommen eine neue Reihenfolge ohne
     Start kommen,
   - `cost-item`/`-level`/`-point` vor `cost-missing` und `cost-paid`.
 
-  Jeder Kommentar steht direkt über dem Text, von dem er spricht: Der Updater schreibt einen fehlenden Text mit dem
-  Kommentar darüber. Die langen Namenslisten (`damage-names` ... `structure-names`) sind alphabetisch. Kurze Listen
-  folgen dem Abschnitt der `config.yml`, zu dem sie gehören: `dimension-names` wie `cam-area.dimensions`,
-  `portal-names` wie `portals`, `map-names` wie `viewpoints.icons`.
+  Die langen Namenslisten (`damage-names` ... `structure-names`) sind alphabetisch. Kurze Listen folgen dem
+  Abschnitt der `config.yml`, zu dem sie gehören: `dimension-names` wie `cam-area.dimensions`, `portal-names` wie
+  `portals`, `map-names` wie `viewpoints.icons`.
 - **`message-settings.yml`**: `enabled` zuerst, sonst genau die Reihenfolge der Sprachdatei.
 - **`plugin.yml`**: `softdepend` in der Reihenfolge der `config.yml` (Vault, Geyser/Floodgate, Karten).
+
+## Kommentare
+
+- **Sprachdateien (`lang/*.yml`)**: Kommentare stehen nur noch ganz oben als Block über einer thematischen
+  Hauptgruppe - über einer Liste wie `mob-names` oder über dem ersten Text eines Funktionsblocks unter `messages`
+  (z. B. `ban-...`, `menu-admin-ban-...`, `spot-...`, `tour-...`, die Updater-Meldungen ab `config-folder`).
+  - Innerhalb einer Gruppe und mitten zwischen einzelnen Texten sind Kommentare verboten, auch über einem einzelnen
+    Text, der zu keiner Gruppe gehört.
+  - Was ein Platzhalter heißt oder wann ein Text kommt, sagt knapp der Kopf der Gruppe; was für alle Texte gilt
+    (Farbcodes, `{player}`, `{time}`, `{area}` ...), der Kopf über `messages`.
+  - Der Updater schreibt einen fehlenden Text mit dem Kommentar darüber: Der Kopf kommt mit dem ersten Text seiner
+    Gruppe zurück, jeder andere Text ohne Kommentar.
+  - Welche Texte einen Kopf haben, steht in `HEADS_OF_THE_GROUPS` im `BundledFilesTest`; eine neue Gruppe mit Kopf
+    kommt dort dazu.
+- **`config.yml`**: Kommentare sind keine halben internen Code-Anleitungen, sondern kompakt und leserlich.
+  Idealaufbau eines Kommentarblocks:
+  1. eine Zeile: kurz und klar, was das Feature macht,
+  2. nach Bedarf eine Zeile: die möglichen Werte/Einstellungen und was sie bewirken (`a = ..., b = ...`),
+  3. nach Bedarf eine Zeile: wichtige Sonderfälle („Warum geht das nicht?“).
+
+  Keine künstliche Quetschung auf 100 Zeichen, aber auch kein unnötiges Ausschweifen. Nur die Befehle eines
+  Abschnitts (`/cam spot ...`, `/cam follow ...`) und Beispiele zum Abschreiben (`web-map.link`) stehen als Tabelle,
+  eine Zeile je Eintrag, Befehle in der Reihenfolge der usage von `/cam`. Das Inhaltsverzeichnis oben bleibt, wie es
+  ist.
 
 ## Bestehende Server
 
@@ -38,6 +61,9 @@ Testdateien und Tests, und bestehende Server bekommen eine neue Reihenfolge ohne
 - Würde ein Kommentar in bestehenden Dateien falsch, bekommt er in `ConfigMigrations` neue Worte, aber nur, wo er
   noch wortgleich steht. Ein eigener Kommentar des Besitzers bleibt. Besser sind Kommentare, die in alter und neuer
   Reihenfolge stimmen: „daneben“ statt „dahinter“, „wie bei X“ statt „oben“ oder „unten“.
+- Kürzere Kommentare im Jar ändern bestehende Dateien nicht: Ein Kommentar, der nur ausführlicher ist, ist nicht
+  falsch und bleibt. Die Migrationen von Kommentaren in `ConfigMigrations` gelten weiter für bestehende Dateien,
+  auch wenn das Jar ihren Text nicht mehr hat.
 
 ## Bauen und testen
 

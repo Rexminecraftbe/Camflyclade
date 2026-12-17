@@ -1,0 +1,809 @@
+# CamFly - Konfiguration. Neu laden mit /cam reload.
+# Ungültige Werte meldet die Konsole, zusammen mit dem Wert, der statt dessen gilt.
+
+# Inhalt - mit Strg+F nach dem Namen suchen:
+#   Grundlagen .......... language, storage
+#   Kamera & Flug ....... camera-mode, signal, flight-speed, photo-mode, cam-time, cam-weather, night-vision, fireguard, action-bar
+#   Aussehen ............ appearance, camera-particles, camera-head
+#   Körper .............. body, body-alarm, nudge, mirror-damage
+#   Starten & Beenden ... cam-safety, cooldown, start-delay, start-cost, exit-key, exit-click-guard
+#   Limits .............. flight-limit, time-limit, battery, end-warning
+#   Schutz .............. cam-area, portals, teleports, cam-commands, anti-scouting, hide-ores, progress-guard, mob-spawning
+#   Springen & Folgen ... back-command, resume-command, viewpoints, follow
+#   Admin & Überblick ... cam-list, afk, statistics, cam-log, cam-trail
+#   Andere Plugins ...... bedrock, web-map
+# In eigenen Dateien daneben:
+#   menu.yml ............. das Menü (/cam menu)
+#   sounds.yml ........... die Töne
+#   message-settings.yml . welche Meldung an ist und wohin sie geht
+#   lang/en.yml .......... die Texte (welche Sprache, sagt language)
+
+# Version des Aufbaus dieser Datei - nicht ändern.
+# Fehlende Einstellungen trägt das Plugin beim Start und bei /cam reload selbst ein, auch in die Dateien daneben (die alte Datei liegt dann in plugins/CamFly/backups); eigene Werte und Kommentare bleiben.
+config-version: 4
+
+# Sprache der Texte: der Name einer Datei im Ordner lang, ohne .yml.
+# Mitgeliefert wird nur en. Für eine andere Sprache lang/en.yml kopieren (z. B. als lang/de.yml), übersetzen und hier de eintragen.
+language: en
+
+# Wo das Plugin speichert, was zu einem Spieler gehört (eigene Einstellungen, Wartezeit, Akku, Aussichtspunkte, Flugspuren ...):
+#   file   = in plugins/CamFly/playerdata - bleibt auch nach einem Neustart
+#   memory = nur im Arbeitsspeicher - nach einem Neustart weg
+# Ein Wechsel nimmt nichts mit.
+storage: file
+
+# Cam-Modus
+camera-mode:
+  # Wie max-distance die Kamera hält:
+  #   fixed  = feste Grenze, dort passiert, was border-mode sagt
+  #   signal = Funksignal: Blöcke dazwischen schwächen es, unter der Erde reicht es weniger weit (Abschnitt signal)
+  #   false  = gar nicht, die Kamera fliegt beliebig weit
+  max-distance-mode: fixed
+
+  # Maximale Entfernung der Kamera zum Körper in Blöcken (bei max-distance-mode: signal die Reichweite des Funks in freier Luft)
+  max-distance: 100.0
+
+  # Flug durch Lava (false = an der Lava ist Schluss, und in Lava startet der Cam-Modus nicht)
+  allow-lava-flight: true
+
+  # Flug durch Wasser (false = am Wasser ist Schluss, und im Wasser startet der Cam-Modus nicht)
+  allow-water-flight: true
+
+  # Flug durch Pulverschnee (false = am Pulverschnee ist Schluss, und darin startet der Cam-Modus nicht)
+  allow-powder-snow-flight: true
+
+  # Was an einer Grenze passiert (max-distance, cam-area, gesperrte Lava, Wasser, Pulverschnee):
+  #   barrier   = eine Wand nur für den Spieler im Cam-Modus
+  #   push-back = er wird auf die letzte Position zurückgesetzt
+  border-mode: barrier
+
+  # Block der Wand: barrier ist unsichtbar, glass zeigt sie.
+  # Nur Blöcke, durch die man nicht durchkommt - sonst nimmt das Plugin barrier.
+  border-block: barrier
+
+  # Block der Wand in Lava, Wasser und Pulverschnee
+  # Ein Block, durch den man durchkommt (z. B. water), zählt hier wie border-block.
+  border-block-lava: magma_block
+  border-block-water: blue_stained_glass
+  border-block-powder-snow: snow_block
+
+  # Wie weit um den Spieler die Wand erscheint, in Blöcken (mindestens 1, höchstens view-distance aus server.properties mal 16)
+  border-radius: 5
+
+  # Spielmodus im Cam-Modus:
+  #   adventure = Abenteuermodus
+  #   survival  = Überlebensmodus
+  #   creative  = Kreativmodus
+  #   keep      = der aktuelle Modus bleibt
+  # Aus dem Zuschauermodus startet der Cam-Modus nie.
+  gamemode: adventure
+
+# Funksignal (nur bei camera-mode.max-distance-mode: signal): reicht in freier Luft max-distance Blöcke weit, Blöcke dazwischen kosten Reichweite.
+# Reißt es ab, hat die Kamera lost-seconds Zeit, zurückzufliegen. Die Action-Bar zeigt die Stärke als Balken.
+signal:
+  # Wie viele Blöcke Reichweite jeder volle, undurchsichtige Block dazwischen kostet (0 = nichts) - Glas, Laub, Wasser, Stufen und Zäune kosten nichts
+  block-cost: 5.0
+  # Blöcke mit eigenem Preis, je eine Zeile Name: Wert (eine Zahl oder stop = kein Signal hindurch; {} = keine)
+  # Ein * steht für beliebige Zeichen, z. B. "*copper" - solche Namen in Anführungszeichen.
+  block-costs:
+    # Gar kein Signal: unzerstörbares Gestein
+    bedrock: stop
+    reinforced_deepslate: stop
+    # Stark: Obsidian und Netherit
+    obsidian: 25.0
+    crying_obsidian: 25.0
+    netherite_block: 40.0
+    ancient_debris: 20.0
+    # Metall schirmt ab
+    iron_block: 15.0
+    raw_iron_block: 15.0
+    gold_block: 15.0
+    raw_gold_block: 15.0
+    "*copper_block": 12.0
+    "*copper": 12.0
+    lodestone: 15.0
+    # Getöntes Glas lässt kein Licht durch und auch das Signal nur schwer
+    tinted_glass: 5.0
+  # Was passiert, wenn das Signal weg bleibt:
+  #   back = die Kamera springt zurück zum Körper, der Cam-Modus läuft weiter
+  #   end  = der Cam-Modus endet
+  lost: back
+  # Wie viele Sekunden die Kamera Zeit hat, wieder ins Signal zu fliegen (0 = sofort, höchstens 60)
+  lost-seconds: 3
+
+# Fluggeschwindigkeit im Cam-Modus (1 = normal, wie im Kreativmodus)
+flight-speed:
+  # Langsamste und schnellste Geschwindigkeit (0.1 bis 5 - schneller lädt die Welt nicht rechtzeitig nach)
+  min: 0.5
+  max: 3.0
+  # Geschwindigkeit beim Start, zwischen min und max
+  start: 1.0
+  # Der nächste Flug beginnt so schnell, wie der letzte aufgehört hat (false = immer mit start)
+  remember: true
+  # Mit dem Mausrad ändern: hoch = schneller, runter = langsamer (wie im Zuschauermodus)
+  # Die Zifferntasten ändern dann auch das Tempo - der Server kann sie nicht vom Mausrad unterscheiden.
+  mouse-wheel: true
+  # Wie viel ein Dreh am Mausrad ändert
+  step: 0.5
+
+# /cam photo: Foto-Modus im Cam-Modus - blendet nur für den Spieler selbst aus, was im Bild stört. Was, wählt jeder im Menü oder mit /cam photo <Art>:
+#   players = andere Spieler
+#   bodies  = Körper im Cam-Modus
+#   mobs    = Monster, Tiere, Dorfbewohner ...
+#   items   = herumliegende Items und Erfahrungskugeln
+# Ausgeblendete Spieler fehlen solange auch in seiner Tab-Liste.
+photo-mode:
+  enabled: true
+
+# /cam time: eine eigene, stehende Tageszeit im Cam-Modus, nur für den Spieler selbst:
+#   /cam time day | noon | sunset | night | midnight | sunrise   = 1000, 6000, 12000, 13000, 18000, 23000
+#   /cam time <Zahl>                                             = in Ticks, 0 bis 23999
+#   /cam time reset                                              = wieder die Zeit der Welt
+cam-time:
+  enabled: true
+
+# /cam weather: ein eigenes Wetter im Cam-Modus, nur für den Spieler selbst:
+#   /cam weather clear | rain | reset   = klar, Regen, wieder das Wetter der Welt (Gewitter geht nicht)
+cam-weather:
+  enabled: true
+
+# Nachtsicht im Cam-Modus (nur der Spieler selbst sieht heller)
+night-vision:
+  # Wann:
+  #   true  = immer
+  #   false = nie
+  #   dark  = nur, wenn es um die Kamera dunkel ist (light-level)
+  mode: dark
+  # Bis zu welcher Helligkeit es als dunkel gilt, 0 bis 15 (Fackel daneben: 14, Nacht im Freien: 4)
+  light-level: 7
+  # Ob jeder Spieler selbst wählt (false = für alle gilt mode):
+  #   /cam nightvision on | off | dark | reset   = immer, nie, nur im Dunkeln, wieder wie mode
+  player-choice: true
+
+# Feuer im Cam-Modus - nur die Optik, Schaden durch Feuer nimmt der Spieler im Cam-Modus nie.
+fireguard:
+  # Der Spieler brennt nicht sichtbar, weder auf seinem Bildschirm noch für andere (false = Flammen, an ihm auch, wenn er unsichtbar ist)
+  hide-burning: true
+  # Feuer direkt um den Spieler für ihn ausblenden
+  hide-fire: true
+
+# Anzeige in der Action-Bar
+action-bar:
+  # Was dort im Cam-Modus steht:
+  #   distance   = Abstand und Richtung zum Körper, z. B. "Body: 42 blocks ↖" (in einer anderen Welt zum Portal)
+  #   text       = die ganze Zeit der Text actionbar-on
+  #   start-only = nur zu Beginn actionbar-on, danach nichts
+  #   false      = nichts
+  # Warnungen und Meldungen, die in der message-settings.yml auf actionbar stehen, kommen auch bei false.
+  display: distance
+  # Wie lange actionbar-on zu Beginn steht, in Sekunden, z. B. 2.5 (0 = gar nicht)
+  on-seconds: 3
+
+# Wie andere den Spieler im Cam-Modus sehen: wer ihn sieht, Unsichtbarkeit, Umriss, Name und ob Mobs ihn anschauen
+appearance:
+  # Wer den Spieler im Cam-Modus sehen darf:
+  #   cam   = nur Spieler, die selbst im Cam-Modus sind
+  #   true  = alle
+  #   false = niemand
+  # Auch bei false bleibt er in der Tab-Liste, und getragene Ausrüstung bleibt sichtbar.
+  player-visibility: true
+
+  # Ob der Spieler im Cam-Modus unsichtbar ist - wer ihn sehen darf, sieht dann nur Name, Umriss und Partikel
+  # Bei player-visibility: false immer an.
+  invisible: true
+
+  # Leuchtender Umriss, damit andere den unsichtbaren Spieler sehen:
+  #   true  = immer, auch durch Wände
+  #   sight = nur, solange ihn ein anderer direkt sehen könnte
+  #   false = kein Umriss
+  # Bedrock zeigt keinen Umriss, dort gibt es statt dessen Partikel (bedrock.glow-particle).
+  glowing-outline: true
+
+  # Farbe des Umrisses: black, dark_blue, dark_green, dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red, light_purple, yellow oder white (kein RGB/Hex)
+  # Im Cam-Modus hat auch sein Name diese Farbe, in der Tab-Liste und in Meldungen wie /msg.
+  outline-color: aqua
+
+  # Name über dem Spieler im Cam-Modus statt seines Namensschilds (Text: messages.player.name-format in der Sprachdatei, leer = kein Name)
+  # false = sein normales Namensschild (ist er unsichtbar, sehen es nur andere im Cam-Modus)
+  name-visible: true
+
+  # Wie der Name am Spieler hängt:
+  #   move = wird ständig über ihn gesetzt - hängt beim schnellen Fliegen etwas hinterher
+  #   ride = sitzt fest auf ihm - verschwindet beim Teleportieren kurz, und manche Plugins können ihn dann nicht teleportieren
+  name-mode: move
+
+  # Aussehen des Namens. Farbe: ein Farbcode am Anfang von name-format, z. B. "&f" für weiß - ohne hat er die Farbe von outline-color.
+  name:
+    # Durch Wände sichtbar (false = nur bei freier Sicht, so verrät der Name nicht, wo der Spieler ist)
+    through-walls: false
+    # Sichtweite in Blöcken (64 = wie ein Namensschild; mehr als entity-tracking-range: display in der spigot.yml geht nicht)
+    view-distance: 64
+    # Dunkler Hintergrund wie bei einem Namensschild
+    background: true
+    # Schatten unter der Schrift
+    shadow: false
+    # Größe (1 = wie ein Namensschild, 0.1 bis 10)
+    scale: 1.0
+
+  # Ob Mobs den Spieler im Cam-Modus anschauen (false = sie schauen an ihm vorbei). Nur auf Paper.
+  # Dorfbewohner, Piglins, Ziegen und Axolotl schauen ihn trotzdem an.
+  mobs-look-at-player: false
+
+# Partikel um den Spieler im Cam-Modus (nur andere sehen sie)
+camera-particles:
+  # Welche Partikel, z. B. soul_fire_flame, flame, end_rod oder heart (keine dust- oder Block-Partikel)
+  particle: soul_fire_flame
+  # Höhe über den Füßen in Blöcken
+  height: 0.2
+  # Partikel pro Tick, z. B. 0.5 = jeden zweiten Tick eins (0 = keine, höchstens 100)
+  particles-per-tick: 1
+  # Wie weit die Partikel streuen, in Blöcken (0 = alle auf einem Punkt)
+  spread: 0.0
+
+# Kamera-Kopf auf dem Spieler im Cam-Modus (auch zu sehen, wenn der Spieler unsichtbar ist)
+camera-head:
+  enabled: false
+  # Skin des Kopfs (auch des Menü-Knopfs camera_head in der menu.yml): Adresse von textures.minecraft.net, die lange Zahl am Ende oder der Base64-"Value" von Seiten wie minecraft-heads.com
+  texture: "http://textures.minecraft.net/texture/bfef5141d0d29154efa496144e117d18c257b4705ad10d29ba07ec7f45fcabc3"
+
+# Körper, der im Cam-Modus an der Stelle des Spielers bleibt
+body:
+  # Art des Körpers:
+  #   armorstand = Rüstungsständer mit dem Kopf des Spielers
+  #   mannequin  = Mannequin mit dem Skin des Spielers
+  type: armorstand
+
+  # Körper sichtbar (false = unsichtbar, nur der Name bleibt)
+  visible: true
+
+  # Rüstung des Spielers am Körper zeigen (beim armorstand ohne Helm - dort sitzt der Kopf)
+  armor-visible: true
+
+  # Name über dem Körper
+  name-visible: true
+
+  # Aussehen des Namens (Text: messages.armorstand.name-format in der Sprachdatei, ohne Farbcode gelb)
+  name:
+    # Durch Wände sichtbar (false = nur bei freier Sicht, so verrät der Name nicht, wo der Körper steht)
+    through-walls: false
+    # Sichtweite in Blöcken (64 = wie ein Namensschild; mehr als entity-tracking-range: display in der spigot.yml geht nicht)
+    view-distance: 64
+    # Dunkler Hintergrund wie bei einem Namensschild
+    background: true
+    # Schatten unter der Schrift
+    shadow: false
+    # Größe (1 = wie ein Namensschild, 0.1 bis 10)
+    scale: 1.0
+
+  # Die Herzen des Spielers am Namen über dem Körper zeigen, wie in seiner Leiste
+  # Auf Spigot stehen statt der Herz-Bilder Zeichen (messages.armorstand.health-... in der Sprachdatei).
+  health-visible: false
+
+  # Wo die Herzen stehen: above = über dem Namen, below = unter dem Namen
+  health-position: above
+
+  # Auch die fehlenden Herzen bis zum Maximum als leere Herzen zeigen
+  health-show-missing: false
+
+  # Die gelben Herzen von Absorption hinter den roten zeigen (so viele wie beim Start - der Effekt pausiert im Cam-Modus)
+  health-show-absorption: true
+
+  # Wohin die nächste Zeile Herzen kommt, wenn es mehr als zehn sind:
+  #   true  = darüber, wie in der Leiste
+  #   false = darunter
+  health-rows-upward: true
+
+  # Locator Bar (Punkte der anderen Spieler über der Erfahrungsleiste) im Cam-Modus:
+  #   true  = der Punkt des Spielers zeigt auf seinen Körper, nie auf die Kamera
+  #   false = die Leiste bleibt, wie sie ist
+  locator-bar: true
+
+  # Wodurch sich der Körper verschieben lässt - wird er verschoben, endet der Cam-Modus:
+  #   fixed    = durch nichts
+  #   normal   = durch Schwerkraft, Wasser und Kolben
+  #   pushable = zusätzlich durch Spieler und Mobs (nur mit type: mannequin oder visible: false, sonst wie normal)
+  movement-sensitivity: normal
+
+  # Ob feindliche Mobs den Körper angreifen:
+  #   vanilla = mit ihrer normalen Sichtweite (Zombie: 16 Blöcke)
+  #   custom  = mit mob-target-radius, für alle gleich
+  #   false   = nie
+  mob-target: false
+
+  # Reichweite für mob-target: custom, in Blöcken (1 bis 64)
+  mob-target-radius: 16.0
+
+# Alarm, wenn dem Körper Gefahr droht: ein Ton (body-alarm in der sounds.yml) und eine Zeile in der Action-Bar
+body-alarm:
+  # Bei Mobs, die hinter dem Körper her sind (nur mit body.mob-target: vanilla oder custom)
+  mobs: true
+  # Bei anderen Spielern näher als so viele Blöcke, z. B. 10 (0 = aus, höchstens 64) - Spieler im Cam-Modus und Zuschauer zählen nicht
+  player-radius: 0.0
+  # Sekunden zwischen zwei Alarmen
+  cooldown: 5
+
+# Anstupsen: Ein anderer Spieler klickt den Körper mit Rechtsklick an, und der Spieler im Cam-Modus hört den Ton nudge aus der sounds.yml.
+# Ein Linksklick bleibt ein Treffer auf den Körper.
+nudge:
+  enabled: true
+  # Sekunden, bis derselbe Spieler wieder angestupst werden kann (mindestens 1)
+  cooldown: 5
+
+# Treffer auf den Körper an den Spieler weitergeben
+mirror-damage:
+  # Schaden für den Spieler:
+  #   mirror = wie der echte Treffer
+  #   custom = fester Wert (custom-damage-hearts)
+  #   false  = kein Schaden
+  damage-mode: mirror
+
+  # Schaden in Herzen für custom, plus Bonus durch Schärfe/Stärke (mindestens 0.1)
+  custom-damage-hearts: 0.5
+
+  # Ob Rüstung, Schutz und Effekte den Schaden mindern wie bei einem echten Treffer (false = voller Schaden)
+  damage-counts-armor: true
+
+  # Abnutzung der Rüstung des Spielers:
+  #   mirror = wie beim echten Treffer
+  #   custom = feste Punkte (custom-armor-damage)
+  #   false  = keine Abnutzung
+  damage-armor-mode: mirror
+
+  # Haltbarkeitspunkte pro Treffer für custom (mindestens 1)
+  custom-armor-damage: 1
+
+  # Rückstoß für den Spieler, unabhängig vom Schaden
+  knockback: true
+
+# Damit niemand in den Cam-Modus flüchtet: kein Start direkt nach einem Kampf, mit anderen Spielern in der Nähe oder mit schädlichen Effekten.
+cam-safety:
+  # Wartezeit nach erlittenem Schaden in Sekunden (0 = keine)
+  delay: 5
+  # Auch nach ausgeteiltem Schaden so lange warten (Geschosse des Spielers zählen mit)
+  after-attack:
+    # Nach einem Treffer auf einen anderen Spieler (auch auf seinen Körper im Cam-Modus)
+    players: false
+    # Nach einem Treffer auf einen feindlichen Mob
+    mobs: false
+    # Nach einem Treffer auf etwas Friedliches: Tiere, Dorfbewohner, Golems, NPCs anderer Plugins
+    friendly: false
+  # Kein Start, solange ein anderer Spieler näher ist als so viele Blöcke (0 = aus, höchstens 64) - Spieler im Cam-Modus, Zuschauer und NPCs zählen nicht
+  nearby-radius: 0.0
+  # Ob man den Cam-Modus mit Trankeffekten starten darf (sie pausieren währenddessen):
+  #   true     = mit allen
+  #   false    = nur ganz ohne Effekte
+  #   positive = nur mit unschädlichen, z. B. Schnelligkeit - mit Gift, Schwäche usw. nicht
+  start-with-effects: positive
+
+# Wartezeit nach dem Ende des Cam-Modus, bis man wieder starten darf (ein Ende durch /cam reload zählt nicht)
+cooldown:
+  # Wie lange, in Sekunden, z. B. 120 (0 = keine Wartezeit)
+  seconds: 0
+  # Die Wartezeit als Bossbar anzeigen
+  show-bossbar: true
+  # Farbe der Bossbar: blue, green, pink, purple, red, white oder yellow
+  bossbar-color: blue
+
+# Wartezeit vor dem Start: Nach /cam beginnt der Cam-Modus erst nach seconds, wie ein Teleport mit Wartezeit.
+# Bewegt sich der Spieler oder nimmt er Schaden, wird der Start abgebrochen (umsehen darf er sich).
+start-delay:
+  # Wie lange, in Sekunden, z. B. 3 (0 = keine Wartezeit, höchstens 60)
+  seconds: 0
+
+# Was ein Start kostet (alles 0 und {} = nichts) - fehlt etwas, wird nichts genommen, und der Spieler erfährt, was fehlt.
+start-cost:
+  # Erfahrung pro Start (0 = keine)
+  xp: 0
+  # Worin xp zählt:
+  #   levels = ganze Level
+  #   points = Erfahrungspunkte
+  xp-type: levels
+  # Geld pro Start (0 = keins; braucht Vault und ein Economy-Plugin)
+  money: 0.0
+  # Items pro Start, je eine Zeile Name: Anzahl, z. B. ender_eye: 1 ({} = keine) - gezählt wird das Inventar ohne Rüstung
+  items: {}
+
+# Den Cam-Modus mit der Taste zum Händetauschen beenden (voreingestellt F), wie mit /cam.
+# Bedrock hat die Taste nicht - dort beendet ein Emote den Cam-Modus, mit emote-offhand-workaround: "emotes-and-offhand" in der Config von Geyser.
+exit-key:
+  enabled: true
+
+# Nach dem Beenden per Klick auf den eigenen Körper kurz nichts abbauen oder setzen, auch wenn die Maustaste noch gedrückt ist.
+# Sonst baut der Spieler in Kreativ gleich den Block hinter dem Körper ab.
+exit-click-guard:
+  enabled: true
+
+# Wie lange ein Cam-Modus laufen darf:
+#   time-limit = jeder Flug höchstens time-limit.duration-seconds
+#   battery    = ein Akku, der sich im Flug leert und danach wieder lädt (Abschnitt battery)
+#   false      = unbegrenzt
+flight-limit: false
+
+# Zeitlimit (bei flight-limit: time-limit)
+time-limit:
+  # Maximale Dauer in Sekunden
+  duration-seconds: 300
+  # Restzeit als Bossbar anzeigen
+  show-bossbar: true
+  # Farbe der Bossbar: blue, green, pink, purple, red, white oder yellow
+  bossbar-color: blue
+
+# Akku (bei flight-limit: battery): leert sich im Cam-Modus und lädt sich außerhalb wieder auf - ist er leer, endet der Cam-Modus.
+battery:
+  # Ein voller Akku, in Sekunden Flug
+  capacity: 300
+  # So viele Sekunden Flug braucht ein Start mindestens (höchstens capacity)
+  min-start: 10
+  # Wie viele Sekunden Flug pro Sekunde außerhalb zurückkommen (0.5 = 300 Sekunden in 10 Minuten wieder voll; mindestens 0.01)
+  recharge-per-second: 0.5
+  # Auch laden, während der Spieler offline ist
+  recharge-offline: true
+  # Ladestand als Bossbar im Cam-Modus anzeigen
+  show-bossbar: true
+  # Die Bossbar nach dem Ende weiter zeigen, bis der Akku wieder voll ist
+  show-bossbar-charging: true
+  # Farbe beider Bossbars: blue, green, pink, purple, red, white oder yellow
+  bossbar-color: green
+
+# Warnung kurz vor dem Ende durch Zeitlimit oder Akku: ein Ton (end-warning in der sounds.yml) und eine Zeile in der Action-Bar
+end-warning:
+  # Bei wie vielen Sekunden Rest gewarnt wird, z. B. [60, 30, 10] ([] = keine Warnung)
+  seconds: [30, 10]
+
+# Wo der Cam-Modus erlaubt ist
+cam-area:
+  # Wie streng:
+  #   false  = aus, die Listen werden nicht geprüft
+  #   start  = nur beim Start
+  #   always = beim Start und im Flug - an der Grenze geht es nicht weiter (wie, sagt camera-mode.border-mode)
+  level: always
+
+  # Verbotene Biome ([] = keine)
+  forbidden-biomes:
+    - lush_caves
+    - dripstone_caves
+    - deep_dark
+    - sulfur_caves
+
+  # Verbotene Strukturen, in zwei Listen ([] = keine; jede Struktur nur in eine):
+  #   -box        = der ganze Bereich der Struktur, für kompakte Bauten, z. B. [monument, swamp_hut, pillager_outpost]
+  #   -components = nur die Bauteile, dazwischen frei, für weitläufige, z. B. [mansion, fortress, ancient_city, trial_chambers]
+  forbidden-structures-box: []
+  forbidden-structures-components: []
+
+  # Dimensionen, in denen der Cam-Modus erlaubt ist (eigene Dimensionen von Plugins sperrt nur forbidden-worlds)
+  dimensions:
+    overworld: true
+    nether: false
+    end: false
+
+  # Verbotene Welten nach Namen, z. B. [lobby, event] ([] = keine)
+  forbidden-worlds: []
+
+# Portale im Cam-Modus. In der anderen Welt zählt max-distance ab dem Portal.
+portals:
+  # Netherportal durchlassen (bei cam-area.level: always nur mit cam-area.dimensions.nether: true)
+  nether: false
+
+  # Endportal durchlassen (bei cam-area.level: always nur mit cam-area.dimensions.end: true)
+  end: false
+
+  # Wohin ein Spieler zurückgebracht wird, der drüben zu weit weg oder in einem verbotenen Gebiet landet:
+  #   body   = zu seinem Körper
+  #   portal = zum Portal, durch das er ging (wenn möglich, sonst body)
+  return-to: body
+
+# Teleports im Cam-Modus:
+#   true  = der Cam-Modus endet, der Spieler kommt am Ziel an
+#   false = er bleibt im Cam-Modus, nur die Kamera steht dann am Ziel
+teleports:
+  # Teleports durch Befehle wie /tp und /teleport (manche Plugins melden ihre auch so, z. B. EssentialsX)
+  command: true
+
+  # Teleports durch andere Plugins, z. B. /tpa, /home, /spawn, /warp
+  plugin: true
+
+  # Teleports durch eine Ender-Perle, die vor dem Cam-Modus geworfen wurde (false = die Perle nimmt nur die Kamera mit)
+  ender-pearl: true
+
+# Befehle im Cam-Modus - z. B. /sethome würde sonst den Ort der Kamera merken. /cam geht immer.
+cam-commands:
+  # Welche Befehle im Cam-Modus gehen:
+  #   blacklist = alle außer denen in list
+  #   whitelist = nur /cam und die in list
+  mode: blacklist
+
+  # Befehle ohne /, auch mit Unterbefehl wie "plot claim" - Aliase zählen mit
+  list:
+    - sethome
+    - setwarp
+    - setspawn
+    - setjail
+    - spawnpoint
+    - setworldspawn
+    - claim
+    - plot claim
+    - plot auto
+
+# Kein Ausspähen: Im Cam-Modus sieht man andere Spieler und ihre Körper nur bis radius Blöcke weit - nur er, alle anderen sehen alles.
+# Ausgeblendete fehlen solange auch in seiner Tab-Liste. Wer camplugin.antiscout.bypass hat (Operatoren), sieht alle.
+anti-scouting:
+  enabled: false
+  # Bis wie weit andere Spieler zu sehen sind, in Blöcken (0 bis 256)
+  radius: 32.0
+  # Von wo aus gemessen wird:
+  #   body   = vom Körper - man sieht, wen man auch ohne Cam-Modus sähe
+  #   camera = von der Kamera aus
+  measured-from: body
+
+# Keine Erze ausspähen: Im Cam-Modus sieht der Spieler Erze in Höhlen als Stein - nur er, in der Welt ändert sich nichts.
+# Erze, die man auch zu Fuß sieht (mit Himmelslicht, z. B. am Hang oder Höhleneingang), bleiben sichtbar.
+# Auch Erze in ganz dunklen Räumen eines Baus sehen dann wie Stein aus.
+hide-ores:
+  enabled: true
+  # Wie viel Himmelslicht ein Erz höchstens haben darf, damit es ausgeblendet wird (0 bis 15):
+  #   0  = nur, wo gar kein Himmelslicht hinkommt (tief in Höhlen)
+  #   15 = jedes offene Erz, auch unter freiem Himmel
+  max-sky-light: 0
+  # Bis zu welcher Höhe Erze ausgeblendet werden (false = überall; 15 erfasst die Diamanten)
+  max-y: 15
+  # Welches Erz wie aussieht, je eine Zeile Erz: Block. Was hier nicht steht, bleibt sichtbar. {} = keins.
+  blocks:
+    coal_ore: stone
+    deepslate_coal_ore: deepslate
+    iron_ore: stone
+    deepslate_iron_ore: deepslate
+    copper_ore: stone
+    deepslate_copper_ore: deepslate
+    gold_ore: stone
+    deepslate_gold_ore: deepslate
+    redstone_ore: stone
+    deepslate_redstone_ore: deepslate
+    lapis_ore: stone
+    deepslate_lapis_ore: deepslate
+    emerald_ore: stone
+    deepslate_emerald_ore: deepslate
+    diamond_ore: stone
+    deepslate_diamond_ore: deepslate
+    # Die großen Adern: Eisen in Tuffstein, Kupfer in Granit
+    raw_iron_block: tuff
+    raw_copper_block: granite
+    # Antiker Schrott im Nether. Netherquarz- und Nethergolderz stehen nicht hier: Die liegen dort überall offen.
+    ancient_debris: netherrack
+
+# Fortschritte und Statistik: Was die Kamera erlebt, zählt nicht für den Spieler.
+progress-guard:
+  # Keine Fortschritte (Advancements) im Cam-Modus - sonst brächte schon das Herumfliegen welche ein. Nur auf Paper.
+  advancements: true
+  # Keine Bewegungs-Statistik im Cam-Modus (Strecken, Sprünge) - alles andere zählt weiter
+  statistics: true
+
+# Wo ein Spieler im Cam-Modus für das Spawnen von Mobs zählt (sonst ließe sich die Kamera an die AFK-Stelle einer Farm hängen):
+#   body   = am Körper - Mobs und Spawner wie bei einem Spieler dort
+#   camera = an der Kamera, wie ohne Plugin
+#   false  = gar nicht
+mob-spawning: body
+
+# /cam back: Die Kamera springt zurück zum Körper, der Cam-Modus läuft weiter.
+back-command:
+  enabled: true
+
+# /cam resume: Die Kamera macht dort weiter, wo der letzte Flug aufgehört hat (ohne Cam-Modus startet er dafür).
+# Gesprungen wird nur, wohin die Kamera auch fliegen dürfte.
+resume-command:
+  enabled: true
+  # Auch Tageszeit, Wetter und Nachtsicht des letzten Flugs wieder einstellen (jedes nur, wenn cam-time, cam-weather bzw. night-vision.player-choice an ist)
+  look: true
+
+# Aussichtspunkte: gespeicherte Stellen mit Blickrichtung, an die die Kamera springt.
+#   /cam spot set | delete <Name>                        = Punkt speichern oder löschen
+#   /cam spot <Name>                                     = hinspringen
+#   /cam spot share | unshare <Name> all                 = öffentlich machen oder wieder privat
+#   /cam spot share | unshare <Name> <Spieler>           = einem Spieler anbieten oder es zurücknehmen
+#   /cam spot accept | decline | like <Spieler>:<Name>   = Angebot annehmen, ablehnen, öffentlichen Punkt liken
+#   /cam spot <Spieler>:<Name>                           = zu einem geteilten oder öffentlichen Punkt springen
+#   /cam spot list                                       = alle anzeigen: eigene, angebotene, geteilte und öffentliche
+# Im Cam-Modus gesetzt, merkt sich ein Punkt auch die eigene Tageszeit, das Wetter und die Nachtsicht.
+# Gesprungen wird nur, wohin die Kamera auch fliegen dürfte.
+viewpoints:
+  enabled: true
+  # Wie viele Punkte jeder Spieler höchstens hat (1 bis 100, 0 = kein Limit) - öffentliche zählen mit
+  max-per-player: 10
+  # Ob man Punkte nur im Cam-Modus setzen kann (true) oder auch zu Fuß (false)
+  set-in-cam-only: true
+  # Ob die Optionen eines Punkts im Menü auch "Verschieben" haben: an die Stelle der Kamera (nur im Cam-Modus, nur für den Besitzer)
+  move: false
+  # Wie nah man einem Punkt sein muss, um ohne Cam-Modus hinzuspringen, in Blöcken (0 bis 128, 0 = nur im Cam-Modus)
+  start-distance: 16
+  # Ob Spieler ihre Punkte öffentlich machen und anbieten dürfen (false = nur private Punkte)
+  sharing: true
+  # Wie lange derselbe Spieler am selben Punkt nicht noch einmal als Aufruf zählt, in Minuten (0 bis 1440, 0 = jeder Sprung)
+  views-cooldown-minutes: 10
+  # Gästebuch: Besitzer erfahren gesammelt, wie oft andere ihre Punkte angesehen und geliked haben (nur mit sharing: true) - jeder wählt im Menü:
+  #   an             = alle guestbook-interval-minutes und beim Beitreten (voreingestellt)
+  #   nur beim Login = alles erst beim Beitreten
+  #   aus            = gar nicht
+  guestbook: true
+  # Wie oft das Gästebuch bei "an" berichtet, in Minuten (1 bis 1440)
+  guestbook-interval-minutes: 10
+  # Symbole, aus denen man für einen Punkt wählt - ein neuer Punkt bekommt das erste.
+  # Bis 26.2 kennt der Server nur filled_map und map, die übrigen Karten gibt es erst ab 26.3.
+  icons:
+    - filled_map
+    - map
+    - ocean_monument_map
+    - woodland_mansion_map
+    - buried_trial_chambers_map
+    - jungle_pyramid_map
+    - swamp_hut_map
+    - desert_village_map
+    - plains_village_map
+    - savanna_village_map
+    - snowy_village_map
+    - taiga_village_map
+    - buried_treasure_map
+    - buried_ancient_city_map
+    - buried_mineshaft_map
+    - desert_pyramid_map
+    - abandoned_camp_map
+    - warm_ocean_ruins_map
+
+# Folgen: Die Kameras anderer folgen einem Spieler, dem Leader - auch wenn er nicht im Cam-Modus ist (lead-without-cam).
+#   /cam follow invite <Spieler|all>        = einladen
+#   /cam follow accept | decline <Spieler>  = Einladung annehmen oder ablehnen
+#   /cam follow kick <Spieler>              = einen Follower wegschicken
+#   /cam follow leave | end                 = aufhören zu folgen oder alle Follower gehen lassen
+#   /cam follow view                        = zwischen dem Blick des Leaders und freiem Umsehen umschalten
+# Für die Kamera eines Followers gelten weiter ihre eigenen Grenzen - fliegt der Leader zu weit, endet das Folgen nach out-of-reach-seconds.
+# Hieß früher /cam tour - die Texte in der Sprachdatei heißen noch tour-...
+follow:
+  enabled: true
+  # Wie nah die Kamera eines anderen der eigenen sein muss, damit man ihn einladen kann, in Blöcken (1 bis 128)
+  radius: 16.0
+  # Wie viele Follower einem Leader höchstens folgen (0 = kein Limit, bis 100)
+  max-followers: 5
+  # Wie lange eine Einladung gilt, in Sekunden (5 bis 3600)
+  invitation-seconds: 60
+  # Wie lange ein Leader denselben Spieler nicht erneut einladen kann, in Sekunden (0 bis 3600, 0 = sofort)
+  invite-cooldown-seconds: 60
+  # Wie nah ein Spieler ohne Cam-Modus dem Leader sein muss, um ihm zu folgen, in Blöcken (0 bis 128, 0 = nur wer schon im Cam-Modus ist)
+  start-distance: 16
+  # Wie viele Sekunden der Leader außer Reichweite eines Followers sein darf, bevor das Folgen für ihn endet (1 bis 60)
+  out-of-reach-seconds: 5
+  # Ob ein Follower durch die Augen des Leaders sieht, flüssig wie im Zuschauermodus (jeder kann mit /cam follow view auf frei umschalten)
+  # Geht nur auf Paper - auf Spigot sehen sich Follower immer frei um.
+  leader-view: true
+  # Hält im Blick des Leaders die Items in der Hand eines Followers ruhig (nur auf Paper)
+  # Meldet ein Anti-Cheat-Plugin Follower wegen zu vieler Pakete, hier ausschalten.
+  fine-hold: true
+  # Ob ein Follower Tageszeit, Wetter und Nachtsicht des Leaders sieht statt seiner eigenen
+  leader-look: true
+  # Ob auch führen darf, wer nicht im Cam-Modus ist - die Follower folgen ihm dann beim Laufen, Bauen oder Kämpfen
+  lead-without-cam: true
+  # Wie die Namen über einem Leader ohne Cam-Modus stehen, solange ihm Follower folgen:
+  #   replace = an Stelle seines eigenen Namens
+  #   above   = sein Name bleibt, die der Follower stehen darüber
+  # Setzt ein Plugin wie TAB die Namen, above nehmen.
+  leader-name: replace
+  # Was die Follower eines Leaders ohne Cam-Modus von ihm sehen: seine Herzen und die Items in seinen Händen
+  # Nur auf ihrem Bildschirm - am Server bleibt alles ihres.
+  mirror-health: true
+  mirror-hands: true
+  # Ob sie die Items mit allen Details sehen: Stapelgröße, Verzauberungen, Abnutzung, eigene Namen (false = wie neu, mit normalem Namen)
+  mirror-item-details: false
+  # Ob sie seine Effekte, seinen Frost und das Item auf seinem Kopf (z. B. den Kürbis-Rand) sehen
+  mirror-effects: true
+  # Ob sie seine XP-Leiste und sein Level sehen statt ihrer eigenen
+  mirror-experience: false
+
+# Befehle für Admins (Operatoren haben die Rechte; ausschalten: das Recht niemandem geben):
+#   /cam list                            = wer gerade im Cam-Modus ist, mit Knöpfen zum Hinteleportieren (camplugin.teleport) und Beenden
+#   /cam stop <Name|all>                 = den Cam-Modus eines Spielers oder aller beenden (camplugin.stop)
+#   /cam ban <Name|all> [Zeit] [Grund]   = aus dem Cam-Modus sperren, Zeit z. B. 30m, 2h, 1d - ohne Zeit für immer (camplugin.ban)
+#   /cam unban <Name|all> | banlist      = eine Sperre aufheben oder alle Sperren anzeigen (camplugin.ban)
+# Eine Sperre gilt auch für Operatoren - von /cam ban all ausgenommen ist, wer camplugin.ban.bypass hat.
+cam-list:
+  # Wer /cam list benutzen darf (die Konsole immer):
+  #   admin = wer das Recht camplugin.list hat (Operatoren von selbst)
+  #   all   = jeder, der /cam benutzen darf
+  access: admin
+
+# AFK im Cam-Modus: Wer seconds lang nichts tut, ist AFK - seine Zeit zählt dann nicht mehr in der Statistik.
+# Wer bei /cam follow folgt, zählt als aktiv.
+afk:
+  # Nach wie vielen Sekunden ohne etwas zu tun, z. B. 300 (0 = nie, sonst mindestens 10)
+  seconds: 0
+  # Ob der Cam-Modus dann endet (false = er läuft weiter, nur die Zeit zählt nicht)
+  end: false
+  # Nur mit end: true - wie viele Sekunden vor dem Ende gewarnt wird (0 = gar nicht, höchstens seconds - 1)
+  warning-seconds: 60
+
+# Statistik: Flüge, Flugzeit, Strecke, längster Flug - mit /cam stats, /cam stats player <Name> und /cam stats reset [Name] (für andere: camplugin.stats.reset).
+# Der weiteste Abstand zum Körper steht nur bei camera-mode.max-distance-mode: false da. AFK-Zeit zählt nicht mit (Abschnitt afk).
+statistics:
+  enabled: true
+  # Wer die Statistik anderer sehen darf (die Konsole immer):
+  #   admin = wer das Recht camplugin.stats.others hat (Operatoren von selbst)
+  #   all   = jeder, der /cam benutzen darf
+  view-others: admin
+  # So viele Sekunden muss ein Cam-Modus laufen, damit er zählt (0 = jeder)
+  min-seconds: 5
+
+# Protokoll: jeder Start und jedes Ende des Cam-Modus (wer, wann, wo, wie lange, warum) in plugins/CamFly/logs/<Datum>.log
+cam-log:
+  enabled: false
+  # Dieselben Zeilen auch in die Konsole schreiben
+  console: false
+  # Wie viele Tage die Dateien bleiben (0 = alle behalten)
+  keep-days: 30
+
+# /cam trail zeigt als Partikel-Linie, wo die Kamera eines Spielers geflogen ist - nur für den, der fragt (Recht camplugin.trail).
+#   /cam trail <Name> [Nummer|all]  = seinen letzten Flug, einen bestimmten (1 = der letzte) oder alle
+#   /cam trail                      = die Linie wieder ausblenden
+# Flüge löschen geht im Menü auf der Admin-Seite (Recht camplugin.trail.delete). Operatoren haben beide Rechte.
+cam-trail:
+  enabled: true
+  # Wie lange die Linie zu sehen ist:
+  #   dynamic = je nach Strecke zwischen show-min-seconds und show-max-seconds
+  #   fixed   = jede Linie show-seconds lang
+  #   forever = bis man sie ausblendet
+  show-mode: dynamic
+  # Für dynamic: bis zu wie vielen Blöcken ein Flug am kürzesten zu sehen ist (0 bis 99999), und wie lange, in Sekunden (1 bis 600)
+  show-min-blocks: 50
+  show-min-seconds: 10
+  # Für dynamic: ab wie vielen Blöcken ein Flug am längsten zu sehen ist (bis 100000), und wie lange, in Sekunden (bis 600)
+  show-max-blocks: 1500
+  show-max-seconds: 300
+  # Für fixed: wie lange jede Linie zu sehen ist, in Sekunden (1 bis 600)
+  show-seconds: 30
+  # Wie viele seiner letzten Flüge von jedem Spieler gemerkt werden (0 = alle; bei storage: memory höchstens 20)
+  flights: 5
+  # Nach wie vielen Tagen ein Flug gelöscht wird (0 = nie)
+  keep-days: 30
+
+# Bedrock-Spieler (über Geyser, mit oder ohne Floodgate) bekommen, was Bedrock nicht kann (Rechtsklick, Chat-Knöpfe, Leuchtumriss, Taste F), auf einem anderen Weg.
+# Zum Testen ohne Bedrock-Gerät gilt das mit einer Zeile apply-to: all hier im Abschnitt auch für Java-Spieler.
+bedrock:
+  # Anfang des Namens, an dem ein Bedrock-Spieler erkannt wird, wenn Geyser oder Floodgate es nicht sagen - wie username-prefix von Floodgate ("" = nicht am Namen)
+  name-prefix: "."
+  # /cam menu für Bedrock-Spieler:
+  #   mixed = die Truhe wie auf Java, Auswahl und Eingabe als Fenster von Bedrock
+  #   forms = jede Seite als Fenster von Bedrock
+  #   chest = nur die Truhe, Eingaben im Chat
+  # Fenster gibt es nur mit Geyser oder Floodgate auf diesem Server, sonst wie chest.
+  menu: mixed
+  # Angebotene Spots und Einladungen zum Folgen zusätzlich als Fenster mit Annehmen und Ablehnen
+  invitation-forms: true
+  # Umriss für Bedrock-Spieler, die den Leuchtumriss nicht sehen:
+  #   outline     = Staub in der Farbe des Umrisses (appearance.outline-color)
+  #   false       = kein Umriss
+  #   <Partikel>  = ein Partikel wie bei camera-particles.particle, z. B. end_rod
+  glow-particle: outline
+  # Folgen durch die Augen des Leaders (follow.leader-view) für Bedrock-Spieler:
+  #   camera = flüssig, die Items des Leaders aber nur in der Hotbar statt in der Hand
+  #   turn   = mit den Items in der Hand, das Umschauen ruckelt aber
+  follow-view: camera
+
+# Der Cam-Modus auf der Web-Karte (BlueMap, Dynmap oder squaremap): öffentliche Punkte als Nadeln und Spieler im Cam-Modus, auf eigenen Ebenen.
+# Nur öffentliche Punkte und nur mit viewpoints.sharing: true - die Karte ist oft für jeden im Internet offen.
+web-map:
+  # Ob überhaupt etwas vom Cam-Modus auf die Karte kommt (false = weder Punkte noch Spieler)
+  enabled: true
+  # Ob die Ebenen von CamFly auf der Karte erst ausgeschaltet sind, bis ein Besucher sie einschaltet
+  hidden: false
+  # Wie viele Likes ein öffentlicher Punkt mindestens braucht, um auf die Karte zu kommen (0 = alle)
+  min-likes: 0
+  # Wie viele Aufrufe er mindestens braucht (0 = alle; min-likes muss auch passen)
+  min-views: 0
+  # Adresse der Karte für einen Knopf [Map] hinter öffentlichen Punkten in /cam spot list, mit {world} {x} {y} {z} ("" = kein Knopf), z. B.:
+  #   BlueMap:   "https://karte.example.de/#{world}:{x}:{y}:{z}:50:0:0:0:0:perspective"
+  #   Dynmap:    "https://karte.example.de/?worldname={world}&mapname=flat&zoom=6&x={x}&y={y}&z={z}"
+  #   squaremap: "https://karte.example.de/?world={world}&zoom=4&x={x}&z={z}"
+  # Bei BlueMap steht vor dem ersten : die ID der Karte aus ihrer Einstellung, nicht immer der Name der Welt.
+  link: ""
+  # Wo ein Spieler im Cam-Modus auf der Karte steht (die Karten blenden Unsichtbare sonst aus, und er sähe offline aus):
+  #   body   = an seinem Körper
+  #   camera = an seiner Kamera (der Punkt springt hinterher, so oft die Karte neu lädt)
+  #   false  = kein eigener Punkt
+  # Zeigt die Karte gar keine Spieler (BlueMap: live-player-markers: false, squaremap: player-tracker.enabled: false), hier false nehmen.
+  cam-players: body
