@@ -16,26 +16,6 @@ sounds:
     sound: block.beacon.activate
     volume: 1.0
     pitch: 1.0
-  # Ende mit /cam (oder einem Klick auf den eigenen Körper)
-  end:
-    sound: block.beacon.deactivate
-    volume: 1.0
-    pitch: 1.0
-  # Ende, weil dem Körper etwas passiert ist: angegriffen, beschädigt, verschoben, ertrinkt, erstickt, Trank
-  end-body:
-    sound: entity.illusioner.mirror_move
-    volume: 1.0
-    pitch: 1.0
-  # Kurz vor dem Ende durch Zeitlimit, Akku oder AFK
-  end-warning:
-    sound: item.lodestone_compass.lock
-    volume: 1.0
-    pitch: 1.0
-  # Ende von außen: /cam reload, stop, ban, Zeitlimit, Akku leer, AFK, Teleport, Funksignal weg
-  end-forced:
-    sound: block.respawn_anchor.deplete
-    volume: 1.0
-    pitch: 1.0
   # An einer Grenze (höchstens alle 5 Sekunden)
   border:
     sound: block.note_block.bass
@@ -79,5 +59,25 @@ sounds:
   # Wenn der Leader aus der Reichweite eines Followers fliegt - beide hören ihn
   follow-reach:
     sound: block.conduit.deactivate
+    volume: 1.0
+    pitch: 1.0
+  # Ende mit /cam (oder einem Klick auf den eigenen Körper)
+  end:
+    sound: block.beacon.deactivate
+    volume: 1.0
+    pitch: 1.0
+  # Ende, weil dem Körper etwas passiert ist: angegriffen, beschädigt, verschoben, ertrinkt, erstickt, Trank
+  end-body:
+    sound: entity.illusioner.mirror_move
+    volume: 1.0
+    pitch: 1.0
+  # Kurz vor dem Ende durch Zeitlimit, Akku oder AFK
+  end-warning:
+    sound: item.lodestone_compass.lock
+    volume: 1.0
+    pitch: 1.0
+  # Ende von außen: /cam reload, stop, ban, Zeitlimit, Akku leer, AFK, Teleport, Funksignal weg
+  end-forced:
+    sound: block.respawn_anchor.deplete
     volume: 1.0
     pitch: 1.0

@@ -7901,7 +7901,7 @@ def flugspur_checks(env, bot):
     try:
         cam_off(bot)
         FIND.test("Voreingestellt steht cam-trail.enabled: true da, mit flights: 5 (der Testserver startet es aus)",
-                  re.search(r"(?m)^cam-trail:\s*\n\s*enabled:\s*true\s*\n(?:\s*#.*\n)*\s*flights:\s*5\s*$",
+                  re.search(r"(?m)^cam-trail:\s*\n\s*enabled:\s*true\s*\n(?:  .*\n)*?  flights:\s*5\s*$",
                             quelle_config(env)) is not None, "")
         z = befehl(bot, f"/cam trail {BOT_NAME}")
         FIND.test("cam-trail.enabled: false - /cam trail ist abgeschaltet",
@@ -8042,17 +8042,21 @@ def flugspur_checks(env, bot):
                   n == 1 and m == 1 and v == 1 and gesagt(z, gezeigt_fuer(7)) and "Unknown setting" not in log,
                   f"{n} {m} {v} / {zeige(z)} / {log.strip()[-200:]}")
         # Der Kommentar ueber show-mode ist der aus der mitgelieferten, so viele
-        # Zeilen er dort hat - der Updater nimmt ihn von dort mit.
-        mitgeliefert = re.search(r"(?m)^  flights: .*\n((?:  #.*\n)*)  show-mode: ", quelle_config(env))
-        kommentar = mitgeliefert.group(1) if mitgeliefert else None
-        eingetragen = re.search(r"(?m)^  flights: .*\n(?:  #.*\n)*  show-mode: .*\n", ergaenzt)
+        # Zeilen er dort hat - der Updater nimmt ihn von dort mit -, und
+        # show-mode steht unter demselben Schluessel wie dort (seit dem
+        # neunzehnten Aufraeumen enabled, davor flights).
+        mitgeliefert = re.search(r"(?m)^  ([a-z-]+): .*\n((?:  #.*\n)*)  show-mode: ", quelle_config(env))
+        davor = mitgeliefert.group(1) if mitgeliefert else None
+        kommentar = mitgeliefert.group(2) if mitgeliefert else None
+        eingetragen = (re.search(r"(?m)^  " + re.escape(davor) + r": .*\n(?:  #.*\n)*  show-mode: .*\n", ergaenzt)
+                       if davor else None)
         FIND.test("... und bekommt show-mode: fixed eingetragen, dort, wo es in der mitgelieferten steht",
                   kommentar is not None
-                  and re.search(r"(?m)^  flights: \S+\n" + re.escape(kommentar) + r"  show-mode: fixed\n",
-                                ergaenzt) is not None
+                  and re.search(r"(?m)^  " + re.escape(davor) + r": \S+\n" + re.escape(kommentar)
+                                + r"  show-mode: fixed\n", ergaenzt) is not None
                   and "lacked 2 entries" in log and "cam-trail.show-mode" in log,
-                  "in der mitgelieferten folgt show-mode nicht auf flights" if kommentar is None
-                  else f"{eingetragen.group(0) if eingetragen else 'kein show-mode nach flights'!r} / "
+                  "in der mitgelieferten steht show-mode unter keinem Schluessel" if kommentar is None
+                  else f"{eingetragen.group(0) if eingetragen else f'kein show-mode nach {davor}'!r} / "
                        f"{log.strip()[-300:]}")
 
         # show-mode: forever - laenger als die 4 Sekunden von eben, und weg
@@ -8413,10 +8417,8 @@ def aussichtspunkt_checks(env, bot):
     try:
         FIND.test("Voreingestellt steht viewpoints mit enabled: true und max-per-player: 10 da, storage: file "
                   "ganz oben",
-                  re.search(r"(?m)^viewpoints:\s*\n\s*enabled:\s*true\s*\n(?:\s*#.*\n)*\s*start-distance:\s*16\s*\n"
-                            r"(?:\s*#.*\n)*(?:\s*set-in-cam-only:\s*(?:true|false)\s*\n)?"
-                            r"(?:\s*#.*\n)*(?:\s*move:\s*(?:true|false)\s*\n)?"
-                            r"(?:\s*#.*\n)*\s*max-per-player:\s*10\s*$", ausgeliefert(env)) is not None
+                  re.search(r"(?m)^viewpoints:\s*\n\s*enabled:\s*true\s*\n(?:  .*\n)*?  max-per-player:\s*10\s*$",
+                            ausgeliefert(env)) is not None
                   and re.search(r"(?m)^storage:\s*file\s*$", ausgeliefert(env)) is not None, "")
         spots_loeschen(bot, "Turm", "Weit", "Mem")
         zeilen = befehl(bot, "/cam spot")

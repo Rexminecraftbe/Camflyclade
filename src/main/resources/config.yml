@@ -432,10 +432,10 @@ time-limit:
 battery:
   # Ein voller Akku, in Sekunden Flug
   capacity: 300
-  # Wie viele Sekunden Flug pro Sekunde außerhalb zurückkommen (0.5 = 300 Sekunden in 10 Minuten wieder voll; mindestens 0.01)
-  recharge-per-second: 0.5
   # So viele Sekunden Flug braucht ein Start mindestens (höchstens capacity)
   min-start: 10
+  # Wie viele Sekunden Flug pro Sekunde außerhalb zurückkommen (0.5 = 300 Sekunden in 10 Minuten wieder voll; mindestens 0.01)
+  recharge-per-second: 0.5
   # Auch laden, während der Spieler offline ist
   recharge-offline: true
   # Ladestand als Bossbar im Cam-Modus anzeigen
@@ -606,14 +606,14 @@ resume-command:
 # Gesprungen wird nur, wohin die Kamera auch fliegen dürfte.
 viewpoints:
   enabled: true
-  # Wie nah man einem Punkt sein muss, um ohne Cam-Modus hinzuspringen, in Blöcken (0 bis 128, 0 = nur im Cam-Modus)
-  start-distance: 16
+  # Wie viele Punkte jeder Spieler höchstens hat (1 bis 100, 0 = kein Limit) - öffentliche zählen mit
+  max-per-player: 10
   # Ob man Punkte nur im Cam-Modus setzen kann (true) oder auch zu Fuß (false)
   set-in-cam-only: true
   # Ob die Optionen eines Punkts im Menü auch "Verschieben" haben: an die Stelle der Kamera (nur im Cam-Modus, nur für den Besitzer)
   move: false
-  # Wie viele Punkte jeder Spieler höchstens hat (1 bis 100, 0 = kein Limit) - öffentliche zählen mit
-  max-per-player: 10
+  # Wie nah man einem Punkt sein muss, um ohne Cam-Modus hinzuspringen, in Blöcken (0 bis 128, 0 = nur im Cam-Modus)
+  start-distance: 16
   # Ob Spieler ihre Punkte öffentlich machen und anbieten dürfen (false = nur private Punkte)
   sharing: true
   # Wie lange derselbe Spieler am selben Punkt nicht noch einmal als Aufruf zählt, in Minuten (0 bis 1440, 0 = jeder Sprung)
@@ -742,21 +742,21 @@ cam-log:
 # Flüge löschen geht im Menü auf der Admin-Seite (Recht camplugin.trail.delete). Operatoren haben beide Rechte.
 cam-trail:
   enabled: true
-  # Wie viele seiner letzten Flüge von jedem Spieler gemerkt werden (0 = alle; bei storage: memory höchstens 20)
-  flights: 5
   # Wie lange die Linie zu sehen ist:
   #   dynamic = je nach Strecke zwischen show-min-seconds und show-max-seconds
   #   fixed   = jede Linie show-seconds lang
   #   forever = bis man sie ausblendet
   show-mode: dynamic
-  # Für fixed: wie lange jede Linie zu sehen ist, in Sekunden (1 bis 600)
-  show-seconds: 30
   # Für dynamic: bis zu wie vielen Blöcken ein Flug am kürzesten zu sehen ist (0 bis 99999), und wie lange, in Sekunden (1 bis 600)
   show-min-blocks: 50
   show-min-seconds: 10
   # Für dynamic: ab wie vielen Blöcken ein Flug am längsten zu sehen ist (bis 100000), und wie lange, in Sekunden (bis 600)
   show-max-blocks: 1500
   show-max-seconds: 300
+  # Für fixed: wie lange jede Linie zu sehen ist, in Sekunden (1 bis 600)
+  show-seconds: 30
+  # Wie viele seiner letzten Flüge von jedem Spieler gemerkt werden (0 = alle; bei storage: memory höchstens 20)
+  flights: 5
   # Nach wie vielen Tagen ein Flug gelöscht wird (0 = nie)
   keep-days: 30
 
