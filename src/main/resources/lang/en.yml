@@ -1,20 +1,47 @@
 # CamFly - language file: English. Reload with /cam reload.
-# Which language file is used is set in config.yml under language; which messages are sent, and where to, in
-# message-settings.yml. For another language copy this file, e.g. as de.yml, translate it and set language: de there -
-# whatever it leaves out comes from the English one built into the plugin.
-# en.yml gets every text it lacks written into it at the start and with /cam reload (the file as it was is kept in
-# plugins/CamFly/backups). The file of another language is left as it is, a few texts in it are enough.
+# For another language copy this file, e.g. as de.yml, translate it and set language: de in config.yml - whatever it leaves out comes from the English one built into the plugin.
+# Only en.yml gets the texts it lacks written into it, at the start and with /cam reload (the file as it was is kept in plugins/CamFly/backups).
 
-# Texts the plugin sends, colour codes with &. In every text {player} is the name of a player (console-name when the
-# console did it), {time} a time with its unit, {distance} and {blocks} count blocks, and {area} names a biome,
-# structure or dimension as the lists below have them, or a world as area-world says ({world}). A comment stands only
-# over the first text of a group.
+# Texts the plugin sends, colour codes with & (which are sent, and where to, says message-settings.yml) - search with Ctrl+F for the start of the key:
+#   actionbar- ................ the action bar in cam mode
+#   armorstand. ............... the name and the hearts over the body
+#   ban-, banlist-, banned- ... /cam ban and /cam banlist
+#   bedrock- .................. players on Bedrock
+#   body- ..................... what happens to the body
+#   cam- ...................... what keeps a player from cam mode or from something in it, /cam list and /cam tp
+#   config- ................... what the plugin says about the configuration, from config-folder to config-update-write the updater in the order it speaks
+#   menu- ..................... /cam menu, menu-admin- its admin pages
+#   player. ................... the names over the camera
+#   spot- ..................... /cam spot
+#   stats- .................... /cam stats
+#   tour- ..................... /cam follow (the keys keep the old name)
+#   trail- .................... /cam trail
+#   web-map- .................. the web map
+#   the rest .................. by their command or their setting in config.yml, e.g. cooldown-
+# Placeholders - most say what they are, some take other texts, mostly named like them ({sort} takes menu-sort-..., {pick} menu-pick-...):
+#   {player}  = the name of a player, console-name when the console did it
+#   {time}    = a time with its unit - with a ban ban-for or ban-for-good, with /cam time the time of day
+#   {seconds} = seconds as a number alone, without the word
+#   {area}    = a biome, structure or dimension as the lists below name it, a world as area-world says
+#   {spot}    = the name of a spot, another player's as spot-name-other has it (no colour codes there)
+#   {icon}    = the icon of a spot as map-names has it, in actionbar-signal the ping icon
+#   {quality} = a signal-quality-... text: excellent from 80 percent, good from 60, medium from 40, weak from 20, very weak below, none once the signal is gone
+#   {hint}    = actionbar-hint while exit-key is on ({key}: the key that swaps the hands), else actionbar-hint-command
+#   {hidden}  = the photo-kind-... texts picked, joined by photo-separator
+#   {what}    = the spot-restriction-... or tour-restriction-... texts, joined by their -separator
+#   {ban}     = how long and why, as with /cam ban: {time} with ban-reason
+#   {cancel}  = the word that calls off a question in the chat
+# Texts of their own kind, by the end or the start of their key:
+#   -bedrock   = in place of the text without it for players on Bedrock, -forms in place of both with bedrock.menu: forms
+#   -form      = on Bedrock the question over the line of a window to type into
+#   -lore      = the lines under a button of the menu, \n starts a new line
+#   -hover     = what hovering over a button in the chat says
+#   -memory    = in place of the text without it with storage: memory, which keeps a choice until the server restarts
+#   -date      = ban-date, menu-admin-flight-date and stats-since-date: how {date} is written, a pattern of Java's DateTimeFormatter
+#   -separator = between the parts of a list, in stats-thousands-separator between groups of three digits ("" for none)
+#   -format    = the names of body and camera, \n starts a new line - without a colour code the body's is yellow, the camera's has the colour of its outline
+#   web-map-   = plain text on the pins and layers, HTML in what a click shows (-detail and the texts it takes): an & is a colour code there too, so write no &amp;
 messages:
-  # The action bar in cam mode (action-bar in config.yml), {arrow} pointing to the body or the portal. {hint} in
-  # actionbar-on is actionbar-hint ({key}: the key that swaps the hands, F unless changed) while exit-key is on, else
-  # actionbar-hint-command; Bedrock gets actionbar-hint-bedrock. actionbar-signal stands behind the distance with
-  # camera-mode.max-distance-mode: signal: {icon} the ping icon (on Spigot {bars}), {quality} a signal-quality-...
-  # word, {bars} four bars, {percent} the strength.
   actionbar-distance: "&aBody: &f{distance} blocks &e{arrow}"
   actionbar-distance-portal: "&aPortal: &f{distance} blocks &e{arrow}"
   actionbar-hint: " &7- &f{key} &7or &f/cam &7to leave"
@@ -25,10 +52,6 @@ messages:
   actionbar-signal: " &7| {icon} &7Signal: {quality}"
   afk-ended: "&cCam mode ended: inactive for {time}."
   area-world: "the world {world}"
-  # The body: armorstand.name-format is the name over it (body.name-visible; \n starts a new line, yellow without a
-  # colour code). The health-... texts are its hearts with body.health-visible, on Spigot only - Paper shows the
-  # hearts of the bar: -full and -half, -empty with body.health-show-missing, -absorbing-... with
-  # body.health-show-absorption.
   armorstand.health-absorbing-full: "&e❤"
   armorstand.health-absorbing-half: "&e❥"
   armorstand.health-empty: "&8❤"
@@ -38,10 +61,6 @@ messages:
   back-not-in-cam: "&cOnly in cam mode."
   back-off: "&c/cam back is switched off."
   back-to-body: "&aBack at your body"
-  # /cam ban: {time} is ban-for or ban-for-good, {reason} ban-reason (in /cam banlist banlist-reason) or nothing, {by}
-  # who banned. Banning again changes the ban: ban-changed for the admin, for the player banned-changed-longer or
-  # -shorter by {diff} until {date} (as ban-date writes it, a pattern of Java's DateTimeFormatter), -forever, -until
-  # or -now. ban-everybody-... and banned-everybody-... are the same for everybody.
   ban-changed: "&a{player} is now banned from cam mode {time}{reason}."
   ban-date: "yyyy-MM-dd HH:mm"
   ban-done: "&a{player} is banned from cam mode {time}{reason}."
@@ -75,10 +94,6 @@ messages:
   battery-bossbar-charging: "Battery charging: {charge}, full in {time}"
   battery-empty: "&cCam mode ended: battery empty."
   battery-low: "&cBattery too low: {charge}, a start needs {needed}. Ready in {time}."
-  # Players on Bedrock (bedrock in config.yml): bedrock-chat-command stands behind every button in the chat and names
-  # the command to type ({command}), bedrock-chat-menu while menu.access lets only the menu through. The
-  # bedrock-form-... texts are the windows about an offered spot and an invitation to follow
-  # (bedrock.invitation-forms).
   bedrock-chat-command: " &8(&7{command}&8)"
   bedrock-chat-menu: " &8(&7answer in /cam menu&8)"
   bedrock-form-follow-accept: "Follow"
@@ -87,9 +102,6 @@ messages:
   bedrock-form-spot-offer-accept: "Accept"
   bedrock-form-spot-offer-decline: "Decline"
   bedrock-form-spot-offer-title: "Spot offered"
-  # The alarm about the body (body-alarm) and why cam mode ended because of the body: {mob} and {damager} as mob-names
-  # has them, {cause} as damage-names, {effect} as effect-names. body-gone: another plugin or /kill took the body
-  # away.
   body-alarm-mob: "&cWatch out: {mob} is after your body!"
   body-alarm-player: "&cWatch out: {player} is close to your body!"
   body-attacked: "&cCam mode ended: your body was attacked by {damager}."
@@ -100,9 +112,6 @@ messages:
   body-moved: "&cCam mode ended: your body was moved."
   body-suffocating: "&cCam mode ended: your body is suffocating."
   bossbar-text: "Cam mode ends in {time}"
-  # What keeps a player from cam mode or from something in it: {effect} as effect-names has it, {command} the command
-  # as typed, without the /. cam-nearby-player: {radius} is cam-safety.nearby-radius, {more} how many blocks further
-  # away he has to go; cam-safety: {seconds} is the wait as a number alone.
   cam-area-limit: "&cCam mode is not allowed in {area}."
   cam-area-start: "&cYou can't start cam mode in {area}."
   cam-body-blocked: "&cCam mode can't start here: your body can't be placed."
@@ -110,8 +119,6 @@ messages:
   cam-effect-start: "&cYou can't start cam mode with {effect}."
   cam-falling-start: "&cYou can't start cam mode while falling."
   cam-lava-start: "&cYou can't start cam mode in lava."
-  # /cam list: a line for each player in cam mode, with the buttons cam-list-body, -camera (camplugin.teleport) and
-  # -stop behind it; the -hover texts are what hovering over them says.
   cam-list-body: "&a[Body]"
   cam-list-body-hover: "&7Teleport to {player}'s body"
   cam-list-camera: "&b[Camera]"
@@ -142,10 +149,6 @@ messages:
   cant-fly-in-lava: "&cYou can't fly into lava."
   cant-fly-in-powder-snow: "&cYou can't fly into powder snow."
   cant-fly-in-water: "&cYou can't fly into water."
-  # What the plugin says about the configuration when it reads it: {path} the setting, {value} what the file says,
-  # {used} what applies instead, {min} and {max} the limits, {allowed} one of the config-allowed-... texts.
-  # config-no-effect: {settings} does nothing because {causes} switches off what it belongs to; the file stays as it
-  # is.
   config-allowed-blocks: "any block, e.g. barrier or glass"
   config-allowed-glow-particles: "outline, false or a particle without extra data, e.g. end_rod or glow"
   config-allowed-head-texture: "a skin of textures.minecraft.net: its address, the hash at its end or a Base64 value"
@@ -189,11 +192,6 @@ messages:
   config-unknown-entry: "&cUnknown entry in {path}: '{value}'. It is ignored."
   config-unknown-key: "&cUnknown setting {path}. It is ignored, check its spelling and indentation."
   config-unknown-value: "&cUnknown value for {path}: '{value}'. Allowed: {allowed}. Using {used} instead."
-  # What the updater says at the start, in the order it comes: the folder of the configuration ({folder}, {files}), a
-  # section moved into a file of its own ({section}, {old}, {new}) and what can go wrong with that, then for each file
-  # ({file}) what it renamed, took out, changed or added ({keys}, {count}), the file as it was kept as {backup}.
-  # config-update-failed says why a file was left as it is: {error} is config-update-encoding, -layout, -check
-  # ({path}) or -write.
   config-folder: "&eThe configuration has a folder of its own now, {folder}. Moved there: {files}."
   config-folder-left: "&e{file} is not read where it is any more, the one in {folder} is. Delete the old one, or move it there in place of the other."
   config-moved: "&e{section} has a file of its own now: {new}. It was moved there out of {old}, values and all. The file as it was is kept as {backup}."
@@ -214,13 +212,9 @@ messages:
   config-update-check: "it would have changed at {path}"
   config-update-write: "it could not be written: {error}"
   console-name: "the server"
-  # The wait after cam mode (cooldown in config.yml), {time} how long it still is: cooldown-bossbar with
-  # cooldown.show-bossbar, cooldown-text when /cam comes too soon.
   cooldown-available: "&aCam mode available again"
   cooldown-bossbar: "Cam mode again in {time}"
   cooldown-text: "&cCam mode again in {time}."
-  # What a start costs (start-cost): {cost} and {missing} list the parts cost-item ({amount}x {item}, see item-names),
-  # cost-level(s) and cost-point(s).
   cost-item: "{amount}x {item}"
   cost-level: "1 XP level"
   cost-levels: "{amount} XP levels"
@@ -232,24 +226,12 @@ messages:
   distance-from-body: "your body"
   distance-from-portal: "the portal"
   distance-limit: "&cYou can't go further than {distance} blocks from {from}."
-  # The warning before the end (end-warning), {time} the time left; end-warning-afk comes afk.warning-seconds before
-  # the end.
   end-warning-afk: "&eInactive: cam mode ends in {time}"
   end-warning-battery: "&eBattery almost empty: {time} left"
   end-warning-time-limit: "&eCam mode ends in {time}"
   flight-speed: "&bFlight speed: &f{speed}x"
   hitbox.name-format: "&c[HITBOX] {player}"
-  # /cam menu (menu): the names of the buttons, each with its -lore under it (\n begins a new line). Bedrock has one
-  # click, a tap: texts with -bedrock after their key stand in place of the others there, with bedrock.menu: forms
-  # those with -forms first ({button}: the button meant), and a question in a window has the text with -form after its
-  # key over the line to type into, menu-form-placeholder in it. A button that does something else on a right-click or
-  # with shift offers its choices on Bedrock as menu-pick-....
   menu-admin: "&cAdmin"
-  # The page of a ban: -days, -hours and -minutes ({amount}) with -time-lore under them ({time} as ban-for or
-  # ban-for-good), -confirm-lore what the ban will be ({ban}: {time} with ban-reason), menu-admin-banned how a ban
-  # stands, {step} how many a click with shift adds (10). The -change texts while the player is banned already,
-  # menu-admin-unban lifts it. -reason-question asks in the chat, {cancel} being the word that calls it off
-  # (menu-answer-cancelled).
   menu-admin-ban: "&cBan"
   menu-admin-ban-change: "&cChange ban"
   menu-admin-ban-change-confirm: "&4Change ban"
@@ -277,10 +259,6 @@ messages:
   menu-admin-cam-lore-away: "&7In cam mode: {time}\n&7In another world"
   menu-admin-everybody-cam: "&7{count} in cam mode"
   menu-admin-everybody-name: "Everybody"
-  # A player's flights on the admin page: {number} (1 the newest) and {date}, when it began, as menu-admin-flight-date
-  # writes it (a pattern of Java's DateTimeFormatter), under it {time}, {distance}, {from} the body and {to} the
-  # camera as trail-place has them. -actions-delete with camplugin.trail.delete; menu-admin-flights-delete asks once
-  # more (-keep, -confirm with {count}), -flying: the flight still going on stays.
   menu-admin-flight: "&f#{number} &7- &f{date}"
   menu-admin-flight-actions: "&eLeft-click: show\n&eRight-click: show and go to start"
   menu-admin-flight-actions-bedrock: "&eTap: show, or show and go to start"
@@ -314,9 +292,6 @@ messages:
   menu-admin-players-actions-bedrock: "&eTap: stop or ban"
   menu-admin-players-lore: "&7End a player's cam mode,\n&7ban or unban them."
   menu-admin-players-title: "&8Players"
-  # The pages that restrict a player's spots or following, or everybody's: menu-admin-restricted is what keeps him
-  # ({ban}: {what} with the time and the reason as with a ban), -restrict-free that nothing does; under each button
-  # its stages ({stage}, the one it is at as -stage-now), then -steps (spots) or -switch (follow).
   menu-admin-restrict-allowed: "allowed"
   menu-admin-restrict-free: "&7No restrictions"
   menu-admin-restrict-stage: "&8- {stage}"
@@ -326,10 +301,6 @@ messages:
   menu-admin-restrict-switch: "&eClick: switch"
   menu-admin-restrict-switch-bedrock: "&eTap: switch"
   menu-admin-restricted: "&cRestricted: {ban}"
-  # The admin page of the spots (camplugin.spotadmin): menu-admin-spots-... lists the players ({count} spots, {public}
-  # of them public, {shared} shared), everybody in the middle of the last row (-actions-change while a restriction
-  # holds); menu-admin-spot-... is the page of one player's spots and the page that restricts them (-private, -public,
-  # -shared).
   menu-admin-spot-actions-options: "&bLeft-click: go there\n&aRight-click: options"
   menu-admin-spot-actions-options-bedrock: "&eTap: go there or options"
   menu-admin-spot-private: "&7Private"
@@ -371,8 +342,6 @@ messages:
   menu-admin-spots-none-lore: ""
   menu-admin-spots-of-title: "&8Spots: {player}"
   menu-admin-spots-title: "&8Spots: players"
-  # The statistics of the players: under each head the lines of /cam stats, -actions-reset for who may reset them
-  # (camplugin.stats.reset).
   menu-admin-stats: "&bPlayer statistics"
   menu-admin-stats-actions: "&eClick: show in chat"
   menu-admin-stats-actions-bedrock: "&eTap: show in chat"
@@ -388,10 +357,6 @@ messages:
   menu-admin-stop-none-lore: ""
   menu-admin-target-title: "&8{player}"
   menu-admin-title: "&8Cam admin"
-  # The admin page of /cam follow (camplugin.followadmin; the keys keep the old name, tour): menu-admin-tours-...
-  # lists the players (leads {count}, follows {player}) and everybody (-on, -off with {ban}); menu-admin-tour-off-...
-  # switches following off for all, menu-admin-tour-restrict-... restricts one player (-lead, -join). -actions-change
-  # and -everybody-actions-off stand there while something holds already.
   menu-admin-tour-off-change-confirm: "&4Save"
   menu-admin-tour-off-change-title: "&8Following: off for all"
   menu-admin-tour-off-confirm: "&4Switch following off"
@@ -439,8 +404,6 @@ messages:
   menu-admin-tours-off: "&cFollowing is off {ban}"
   menu-admin-tours-on: "&aFollowing is on"
   menu-admin-tours-title: "&8Follow: players"
-  # The flights on the admin page (/cam trail): -count ({count}, {date} of the last one); under the bucket the flight
-  # shown ({number} or all) and how long yet ({time}; -forever with cam-trail.show-mode: forever), else -hide-none.
   menu-admin-trails: "&aFlights"
   menu-admin-trails-actions: "&eClick: their flights"
   menu-admin-trails-actions-bedrock: "&eTap: their flights"
@@ -458,11 +421,6 @@ messages:
   menu-answer-cancelled: "&7Cancelled."
   menu-back: "&bBack to your body"
   menu-back-lore: "&7Cam mode stays on."
-  # menu-time, menu-weather and menu-nightvision are stepped through on their button: under the -lore every choice
-  # ({choice}), the one that holds as menu-choice-option-current, then menu-choice-action. {time} is menu-time-reset,
-  # -day ... -sunrise or -ticks ({ticks}), {weather} menu-weather-reset, -clear or -rain, {mode}
-  # menu-nightvision-reset ({mode} there: night-vision.mode), -on, -dark or -off. menu-own-later stands under them
-  # while one follows a leader (follow.leader-look).
   menu-choice-action: "&eLeft-click: next\n&eRight-click: previous"
   menu-choice-action-bedrock: "&eTap: pick one"
   menu-choice-option: "&7   {choice}"
@@ -471,13 +429,8 @@ messages:
   menu-end-lore: "&7Back to your body."
   menu-features-off: "&cThat is switched off."
   menu-form-placeholder: "Type here"
-  # What keeps the place of an entry that left a list while the page is open, so that nothing moves under the mouse
-  # ({name}: what it was called).
   menu-gone: "&8{name}"
   menu-gone-lore: "&7No longer here"
-  # The bell on the pages of the spots that sets how the guestbook (viewpoints.guestbook) reports: {mode} is
-  # menu-guestbook-on, -login or -off, every way under it, then -interval ({minutes}:
-  # viewpoints.guestbook-interval-minutes); -locked while a restriction keeps him from public or shared spots.
   menu-guestbook: "&6Guestbook: &f{mode}"
   menu-guestbook-action: "&eLeft-click: next\n&eRight-click: previous"
   menu-guestbook-action-bedrock: "&eTap: pick one"
@@ -489,14 +442,9 @@ messages:
   menu-guestbook-on: "on"
   menu-guestbook-option: "&7   {mode}"
   menu-guestbook-option-current: "&a» {mode}"
-  # The page that picks the icon of a spot (viewpoints.icons): {icon} as map-names has it.
   menu-icon: "&f{icon}"
   menu-icon-lore: "&7Pick this icon."
   menu-icons-title: "&8Icon: {spot}"
-  # Saving a spot: the button (-cam-only while viewpoints.set-in-cam-only is on; -count with {count} of {max}, {left}
-  # still free, -full, -unlimited) and its page ({spot}, {icon}): -share opens the page of menu-share-... ({players}
-  # picked), but nothing is shared before -confirm saves it. The name is asked with menu-spot-name, after one that
-  # does not go with menu-spot-name-again.
   menu-new-spot: "&aSave a spot here"
   menu-new-spot-cam-only: "&eOnly in cam mode"
   menu-new-spot-cancel: "&cCancel"
@@ -533,8 +481,6 @@ messages:
   menu-offer-actions-bedrock: "&eOffered to you\n&eTap: accept or decline"
   menu-only: "&eUse /cam menu for that."
   menu-own-later: "&6Following: you see the leader's.\n&6Yours applies afterwards."
-  # Photo mode: its button (menu-state, then menu-photo-hides with {hidden} as in photo-started) and its page, where
-  # -players, -bodies, -mobs and -items are each menu-photo-hidden or -shown.
   menu-photo: "&dPhoto mode"
   menu-photo-action: "&eLeft-click: on/off\n&eRight-click: what it hides"
   menu-photo-action-bedrock: "&eTap: pick one"
@@ -555,9 +501,6 @@ messages:
   menu-photo-switch-action: "&eClick: on/off"
   menu-photo-switch-action-bedrock: "&eTap: on/off"
   menu-photo-title: "&8Photo mode"
-  # On Bedrock a button that does something else on a right-click or with shift offers it on a page of its own,
-  # menu-pick-title ({button}): each choice as menu-pick ({pick}: one of the menu-pick-... texts, the one that holds
-  # as -current), and menu-pick-back leads back.
   menu-pick: "&f{pick}"
   menu-pick-accept: "&aAccept"
   menu-pick-back: "&7« Back"
@@ -616,7 +559,6 @@ messages:
   menu-shared-spot: "&b{spot} &7({owner})"
   menu-shared-spot-actions: "&eLeft-click: jump there\n&cRight-click: remove from list"
   menu-shared-spot-actions-bedrock: "&eTap: jump there or remove"
-  # The button that sorts a list: {sort} is one of the menu-sort-... orders, every order under it.
   menu-sort: "&eOrder: &f{sort}"
   menu-sort-date: "newest first"
   menu-sort-last-flight: "last flight first"
@@ -630,11 +572,6 @@ messages:
   menu-sort-owner: "by player"
   menu-sort-shared: "shared first"
   menu-sort-views: "most views first"
-  # A spot on the pages of the spots: -created ({date} as menu-admin-flight-date writes it), -look ({look} as in
-  # spot-saved-look), -reach-lore how close one has to be to jump there ({start}: viewpoints.start-distance; -cam-only
-  # while it is 0), -views ({views}) with -views-hint under it ({minutes}: viewpoints.views-cooldown-minutes; "" for
-  # none). menu-spot-name and -rename ask in the chat, {cancel} being the word that calls it off; -form is the line of
-  # the window on Bedrock.
   menu-spot: "&f{spot}"
   menu-spot-actions-options: "&eLeft-click: jump there\n&aRight-click: options"
   menu-spot-actions-options-bedrock: "&eTap: jump there or options"
@@ -648,9 +585,6 @@ messages:
   menu-spot-name-again-form: "Another name for the new spot (max. 16 characters)"
   menu-spot-name-form: "Name of the new spot (max. 16 characters)"
   menu-spot-offered-lore: "&7Offered to: {players}"
-  # The options of a spot, a right-click on it ({spot}; on the admin page {player} is its owner): -icon-lore names its
-  # icon ({icon}), -move-cam-only stands under -move out of cam mode, -delete asks once more (-delete-keep,
-  # -delete-confirm), -take-down makes it private again (admins).
   menu-spot-options-admin-title: "&8Options: {spot} ({player})"
   menu-spot-options-delete: "&cDelete"
   menu-spot-options-delete-confirm: "&4Delete for good"
@@ -678,9 +612,6 @@ messages:
   menu-spot-shared-lore: "&7Shared with: {players}"
   menu-spot-views: "&7Views: &f{views}"
   menu-spot-views-hint: ""
-  # The pages of the spots: three tabs (-tab-private, -public and -shared, each page with a -title-...), -offers how
-  # many offers wait ({count}); -restricted where a restriction keeps him out ({time} and {reason} as with /cam ban),
-  # -disabled when it holds for everybody.
   menu-spots: "&aSpots"
   menu-spots-disabled: "&7Not available"
   menu-spots-disabled-lore: "&7Off for everybody {time}{reason}."
@@ -709,9 +640,6 @@ messages:
   menu-spots-title-shared: "&8Spots: shared with you"
   menu-start: "&aStart cam mode"
   menu-start-lore: "&7Fly as a camera, your body stays here."
-  # How a button stands now: menu-state with {state} being menu-state-on or -off (photo mode, the view of /cam follow)
-  # or menu-photo-hidden or -shown; menu-state-current under the open tab of the spots and "for good" on the page of a
-  # ban.
   menu-state: "&7Now: &f{state}"
   menu-state-current: "&a» Now"
   menu-state-off: "&7off"
@@ -742,11 +670,6 @@ messages:
   menu-to-target: "&7« Back"
   menu-to-tour-players: "&7« Back"
   menu-to-trails: "&7« Back"
-  # The page of /cam follow (the keys keep the old name, tour): -view switches between the leader's view and a free
-  # one. Under a player he can invite stands a -candidate-...-lore ({blocks} away, {expires} seconds the invitation
-  # still holds, {seconds} until he may invite again, {max} followers); -empty-lore and -invite-all-lore say how close
-  # they have to be ({start}: follow.start-distance, {radius}: follow.radius; -cam-only while start-distance is 0),
-  # and -invite-all invites {count} at once. -restricted and -disabled: {time} and {reason} as with /cam ban.
   menu-tour: "&aFollow"
   menu-tour-candidate: "&f{player}"
   menu-tour-candidate-disabled-lore: "&cFollowing is switched off"
@@ -801,8 +724,6 @@ messages:
   menu-weather-lore: "&7Only you see it."
   menu-weather-rain: "rain"
   menu-weather-reset: "the world's"
-  # /cam nightvision (night-vision.player-choice): {mode} is nightvision-always, -never or -dark;
-  # nightvision-set-memory in place of nightvision-set with storage: memory, which keeps it until the server restarts.
   nightvision-always: "always"
   nightvision-dark: "in the dark"
   nightvision-never: "never"
@@ -815,13 +736,8 @@ messages:
   no-player: "&cOnly players can use this."
   no-projectiles: "&cYou can't shoot in cam mode."
   not-in-cam: "&cOnly in cam mode."
-  # nudge: nudge-received for the player in cam mode ({player}: who clicked his body), nudge-sent for that one
-  # ({player}: whose body it is).
   nudge-received: "&e{player} nudged your body!"
   nudge-sent: "&7You nudged {player}."
-  # /cam photo (photo-mode): {hidden} is what it hides, the photo-kind-... he picked joined by photo-separator;
-  # photo-hidden and -shown ({kind}) for one kind, -memory with storage: memory, which keeps it until the server
-  # restarts; photo-nothing-menu while menu.access lets only the menu pick.
   photo-ended: "&aPhoto mode off."
   photo-hidden: "&aPhoto mode hides {kind}."
   photo-hidden-memory: "&aPhoto mode hides {kind} (until the server restarts)."
@@ -838,11 +754,6 @@ messages:
   photo-shown-memory: "&aPhoto mode shows {kind} (until the server restarts)."
   photo-started: "&aPhoto mode on: {hidden} hidden."
   photo-usage: "&eUse /cam photo, or /cam photo players, bodies, mobs or items."
-  # The names over the camera (appearance.name-visible): player.name-format, \n starting a new line, its colour the
-  # colour code at its start, else the colour of the outline (appearance.outline-color). While others follow (/cam
-  # follow; the keys keep the old name, tour), their names stand stacked over the leader's camera: -follower-format
-  # for each, -guide-format for him ({name}: what player.name-format says), -builder-format over a leader out of cam
-  # mode (follow.lead-without-cam, follow.leader-name).
   player.name-format: "{player}'s Cam"
   player.tour-builder-format: "&6{player} &7(Leader)"
   player.tour-follower-format: "{name} &7(Follower)"
@@ -853,7 +764,6 @@ messages:
   reload-exit: "&cCam mode ended: plugin reload."
   reload-start: "&eReloading CamFly..."
   reload-success: "&aCamFly reloaded."
-  # /cam resume (resume-command): resume-jumped comes in the action bar, {distance} is camera-mode.max-distance.
   resume-area: "&cYour last flight ended in {area}, where cam mode is not allowed."
   resume-blocked: "&cSomething was built where your last flight ended."
   resume-jumped: "&aBack where your last flight ended"
@@ -862,9 +772,6 @@ messages:
   resume-off: "&c/cam resume is switched off."
   resume-other-world: "&cYour last flight ended in another world."
   resume-too-far: "&cYour last flight ended more than {distance} blocks from here."
-  # The signal of camera-mode.max-distance-mode: signal is gone: signal-lost counts down in the action bar ({time}
-  # left to fly back), then signal-back-to-body or signal-ended. {quality} in actionbar-signal is excellent from 80
-  # percent on, good from 60, medium from 40, weak from 20, below that very weak, and none once the signal is gone.
   signal-back-to-body: "&cSignal lost: back at your body"
   signal-ended: "&cCam mode ended: the signal was lost."
   signal-lost: "&cSignal lost! &7Fly back within {time}"
@@ -874,19 +781,8 @@ messages:
   signal-quality-none: "&4none"
   signal-quality-very-weak: "&cvery weak"
   signal-quality-weak: "&6weak"
-  # /cam spot (viewpoints): {spot} is the name of a spot - one of another player as spot-name-other has it (no colour
-  # codes there: it stands inside a line), in /cam spot list and where a command names it Owner:spot -, {owner} whose
-  # it is, {max} viewpoints.max-per-player, {likes} how many like a public one. spot-jumped comes in the action bar;
-  # spot-too-far: out of reach of the camera, spot-start-too-far: out of cam mode further than
-  # viewpoints.start-distance ({blocks} by how much).
   spot-accepted: "&aAccepted {spot}: find it under 'Shared with you'."
   spot-accepted-owner: "&a{player} accepted your spot {spot}."
-  # The moderation on the admin page (camplugin.spotadmin): spot-admin-... and spot-restrict-... tell the admin
-  # ({player}: the owner, {old}: the name it had, {world}: a world that is not loaded), the texts ending in -by-admin,
-  # spot-taken-down and spot-restricted-now or -changed the owner ({player}: the admin). spot-restricted-<kind>-new
-  # and -look answer a player a restriction keeps from it ({what}: the spot-restriction-... texts joined by
-  # spot-restriction-separator, {time} and {reason} as with /cam ban); spot-disabled-... and spot-enabled-now are the
-  # same for everybody (but who has camplugin.spotadmin.bypass).
   spot-admin-deleted: "&aDeleted {player}'s spot {spot}."
   spot-admin-icon-changed: "&aSpot &f{spot}&a of {player} now shows as &f{icon}&a."
   spot-admin-renamed: "&aSpot &f{old}&a of {player} is now called &f{spot}&a."
@@ -896,8 +792,6 @@ messages:
   spot-area: "&cSpot {spot} is in {area}, where cam mode is not allowed."
   spot-bad-name: "&cA spot name has 1 to 16 characters."
   spot-blocked: "&cSomething was built at spot {spot} since."
-  # The buttons behind the lines of /cam spot list and of spot-offered-to-you, each with what hovering over it says
-  # (-hover); spot-button-map, behind a public spot while web-map.link is set, opens the web map.
   spot-button-accept: "&a[Accept]"
   spot-button-accept-hover: "&7Accept {spot}"
   spot-button-decline: "&c[Decline]"
@@ -928,9 +822,6 @@ messages:
   spot-disabled-shared-new: "&cSharing spots is switched off {time}{reason}."
   spot-enabled-now: "&a{player} lifted the spot restriction for everybody."
   spot-full: "&cSpot limit reached ({max}). Delete one first."
-  # The guestbook (viewpoints.guestbook): an entry for each spot looked at or liked since ({views}, {likes}), under
-  # -update every viewpoints.guestbook-interval-minutes ({minutes}) or -header at login; -on, -login and -off answer
-  # the bell in the menu.
   spot-guestbook-entry: "&7- &f{spot}&7: &e{views} &7views, &d{likes} &7likes"
   spot-guestbook-header: "&6Guestbook: &7since your last visit"
   spot-guestbook-login: "&aGuestbook: only at login."
@@ -942,9 +833,6 @@ messages:
   spot-jumped: "&aAt spot {spot}"
   spot-like-own: "&cYou can't like your own spot."
   spot-liked: "&dLiked {spot}: {likes} likes."
-  # /cam spot list: his spots ({x} {y} {z}, {world}) with -public, -shared or -offered behind them ({players}: who)
-  # and -look ({look} as in spot-saved-look), then the spots shared with him, the public ones of others and the
-  # offers, each with {owner}.
   spot-list-empty: "&eNo spots yet. Save one with /cam spot set <name>."
   spot-list-entry: "&7- &f{spot}&7: {x} {y} {z} ({world})"
   spot-list-header: "&eYour spots ({count} of {max}):"
@@ -959,9 +847,6 @@ messages:
   spot-list-shared: " &7(shared with {players})"
   spot-list-shared-entry: "&7- &f{owner}:{spot}&7: {x} {y} {z} ({world})"
   spot-list-shared-header: "&eShared with you ({count}):"
-  # What a spot shows of its own - the time, weather and night vision its owner had in cam mode: {look} lists
-  # spot-look-time ({time}: spot-look-time-<name> or the ticks), -weather ({weather}) and -nightvision ({mode}),
-  # joined by spot-look-separator.
   spot-look-nightvision: "night vision {mode}"
   spot-look-separator: ", "
   spot-look-time: "{time}"
@@ -1030,7 +915,6 @@ messages:
   spot-unshared: "&aSpot {spot} is no longer shared with {player}."
   spot-unshared-all: "&aSpot {spot} is private again."
   spot-usage: "&eUse /cam spot set|delete <name>, /cam spot <name>, /cam spot share|unshare <name> <player|all>, /cam spot accept|decline|like <player>:<spot> or /cam spot list."
-  # start-delay: the countdown in the action bar ({time} left) and why the start was called off.
   start-delay-cancelled: "&eCam mode start cancelled."
   start-delay-countdown: "&eCam mode in {time} &7- stand still"
   start-delay-damaged: "&cCam mode start cancelled: you took damage."
@@ -1038,11 +922,6 @@ messages:
   startup-skins-failed: "Skins could not be preloaded at startup: {error}"
   startup-skins-loaded: "Skins loaded successfully."
   startup-skins-loading: "Loading skins..."
-  # /cam stats: the numbers add up all flights of at least statistics.min-seconds ({min}), without AFK time
-  # (afk.seconds); stats-flying is the flight going on. stats-farthest only while max-distance does not hold the
-  # camera (max-distance-mode: false). {date} as stats-since-date writes it (a pattern of Java's DateTimeFormatter).
-  # stats-gap is the empty line before battery and cooldown, stats-thousands-separator goes between groups of three
-  # digits - "" for none.
   stats-average: "&7Average flight: &f{time} &7· &f{distance} blocks"
   stats-battery: "&7Battery: &f{charge} &7of &f{capacity}"
   stats-cooldown: "&7Cam mode again in: &f{time}"
@@ -1075,21 +954,11 @@ messages:
   teleport-arrival-ended: "&cCam mode ended: {player} was teleported to you."
   teleport-ended: "&cCam mode ended: you were teleported."
   time-limit-expired: "&cCam mode ended: time is up."
-  # /cam time (cam-time): {time} as the player typed it; time-set-memory in place of time-set with storage: memory,
-  # which keeps it until the server restarts.
   time-off: "&c/cam time is switched off."
   time-reset: "&aCam time: the world's again."
   time-set: "&aCam time: {time} (only you see it)."
   time-set-memory: "&aCam time: {time} (only you see it, until the server restarts)."
   time-usage: "&eUse /cam time day, noon, sunset, night, midnight, sunrise, 0 to 23999 (ticks) or reset."
-  # /cam follow (follow; the keys keep the old name, tour): {player} is the other one - the leader, a follower or whom
-  # he invites -, {players} the followers; texts ending in -guide go to the leader. {time} is seconds with the word,
-  # {seconds} the number alone; {blocks}, {start} and {radius} say how close one has to be (follow.start-distance,
-  # follow.radius). tour-invitation has the buttons tour-button-accept and -decline; tour-reach-warning counts down
-  # while the leader is out of reach, tour-reach-lost says it is over; tour-joined-menu while menu.access lets only
-  # the menu through. The moderation (camplugin.followadmin): tour-restrict-... and tour-off-... tell the admin,
-  # tour-restricted-... and tour-disabled-... the player ({what}: tour-restriction-..., {time} and {reason} as with
-  # /cam ban).
   tour-already-guest: "&e{player} already follows you."
   tour-body-locked: "&cStop following {player} first."
   tour-busy: "&cYou already lead or follow."
@@ -1164,10 +1033,6 @@ messages:
   tour-view-free: "&aView while following: free."
   tour-view-guide: "&aView while following: the leader's."
   tour-view-unavailable: "&cThe leader's view is not available on this server."
-  # /cam trail: {number} which flight (1 the newest), {distance} in blocks, {time} how long it took, {when}
-  # trail-flying or trail-ago, {place} as trail-place has it, {world} in trail-elsewhere the worlds of the flight.
-  # trail-flights has a button for each flight (trail-button, trail-button-all); deleting in the menu: trail-deleted,
-  # -deleted-all ({count}), -delete-flying for a flight still going on.
   trail-ago: "ended {time} ago"
   trail-all-entry: "&7#{number}: &f{distance} blocks in {time}, {when}, camera last at {place}"
   trail-all-header: "&eLast {count} flights of {player}:"
@@ -1203,39 +1068,27 @@ messages:
   unban-not-banned: "&e{player} is not banned from cam mode."
   unbanned-everybody-now: "&a{player} lifted the cam mode ban for everybody."
   unbanned-now: "&a{player} unbanned you from cam mode."
-  # /cam weather (cam-weather): {weather} as the player typed it; weather-set-memory in place of weather-set with
-  # storage: memory, which keeps it until the server restarts.
   weather-off: "&c/cam weather is switched off."
   weather-reset: "&aCam weather: the world's again."
   weather-set: "&aCam weather: {weather} (only you see it)."
   weather-set-memory: "&aCam weather: {weather} (only you see it, until the server restarts)."
   weather-usage: "&eUse /cam weather clear, rain or reset."
-  # The public spots on the web map (web-map): web-map-layer names their layer, web-map-label the pin (plain text),
-  # web-map-detail is what a click on a pin shows, as HTML: {look} is web-map-detail-look while the spot has a look of
-  # its own, {jump} web-map-jump-command ({command}) or, while menu.access lets only the menu through, -jump-menu. An
-  # & is a colour code here too and is left out: write no HTML entities like &amp; - the plugin makes the names safe
-  # for HTML.
   web-map-detail: "<b>{spot}</b> by {owner}<br>{likes} likes, {views} views{look}{jump}"
   web-map-detail-look: "<br>Shows: {look}"
   web-map-jump-command: "<br>In game: <code>{command}</code>"
   web-map-jump-menu: "<br>In game: /cam menu → Spots → Public"
   web-map-label: "{spot} ({owner})"
   web-map-layer: "Spots"
-  # The players in cam mode on the web map (web-map.cam-players): web-map-player-body and -player-camera are the pins
-  # of body and camera (plain text; BlueMap and Dynmap show it at all times), -player-detail is what a click shows
-  # (HTML), -players-layer names their layer.
   web-map-player-body: "{player}'s Body"
   web-map-player-camera: "{player}'s Cam"
   web-map-player-detail: "<b>{player}</b> is in cam mode"
   web-map-players-layer: "Cam mode"
 
-# Names the texts above fill in for things of the game. Each list goes by the key of the game without the part up to
-# the colon, so falling_anvil stands for minecraft:falling_anvil; write each name so that it fits into the texts that
-# use it. What the lists lack - from a newer version of the game, a data pack or another plugin - you can add the same
-# way, /cam reload takes it over. Until then a text names it by its key, with spaces for the underscores, and a mob by
-# the name the game gives it.
+# Names for things of the game, by their key without minecraft: (falling_anvil for minecraft:falling_anvil), each written to fit into the texts that use it.
+# What a list lacks - from a newer version, a data pack or another plugin - can be added the same way, /cam reload takes it over.
+# Until then a text names it by its key with spaces for the underscores, a mob by the name the game gives it.
 
-# What hurt the body, for {cause} in body-env-damage.
+# What hurt the body: {cause} in body-env-damage.
 damage-names:
   arrow: "an arrow"
   bad_respawn_point: "an exploding bed or respawn anchor"
@@ -1289,8 +1142,8 @@ damage-names:
   wither: "the wither effect"
   wither_skull: "a wither skull"
 
-# Which mob attacked the body, for {damager} in body-attacked, and which one is after it, for {mob} in
-# body-alarm-mob. Players and mobs with a name of their own go by that name.
+# Mobs: {damager} in body-attacked, {mob} in body-alarm-mob.
+# Players and mobs with a name of their own go by that name.
 mob-names:
   bee: "a bee"
   blaze: "a blaze"
@@ -1347,7 +1200,7 @@ mob-names:
   zombie_villager: "a zombie villager"
   zombified_piglin: "a zombified piglin"
 
-# Effects, for {effect} in body-got-effect and cam-effect-start.
+# Effects: {effect} in body-got-effect and cam-effect-start.
 effect-names:
   absorption: "absorption"
   bad_omen: "bad omen"
@@ -1391,8 +1244,7 @@ effect-names:
   wind_charged: "wind charged"
   wither: "wither"
 
-# Biomes, structures and dimensions camera mode is not allowed in, for {area} in cam-area-start,
-# cam-area-limit and portal-return-area.
+# Biomes cam mode is not allowed in (cam-area.forbidden-biomes): {area}.
 biome-names:
   badlands: "Badlands"
   bamboo_jungle: "Bamboo Jungle"
@@ -1463,6 +1315,7 @@ biome-names:
   windswept_savanna: "Windswept Savanna"
   wooded_badlands: "Wooded Badlands"
 
+# Structures cam mode is not allowed in (cam-area.forbidden-structures-...): {area}.
 structure-names:
   abandoned_camp_bamboo_jungle: "an abandoned camp"
   abandoned_camp_birch_forest: "an abandoned camp"
@@ -1517,18 +1370,18 @@ structure-names:
   village_snowy: "a snowy village"
   village_taiga: "a taiga village"
 
+# Dimensions (cam-area.dimensions): {area}.
 dimension-names:
   overworld: "the Overworld"
   nether: "the Nether"
   end: "the End"
 
-# Portals, for {portal} in portal-blocked.
+# Portals (portals in config.yml): {portal} in portal-blocked.
 portal-names:
   nether: "nether"
   end: "end"
 
-# The icons of the spots (viewpoints.icons in config.yml), for {icon} and the page that picks one. Without a name
-# here an icon goes by its key, with spaces for the underscores.
+# The icons of the spots (viewpoints.icons): {icon} and the page that picks one.
 map-names:
   filled_map: "Map"
   map: "Empty Map"
@@ -1549,7 +1402,6 @@ map-names:
   abandoned_camp_map: "Abandoned Camp Map"
   warm_ocean_ruins_map: "Warm Ocean Ruins Map"
 
-# Items, for {item} in cost-item (start-cost.items). Without a name here an item goes by its key, with
-# spaces for the underscores: ender_eye reads "ender eye". To give it a name of its own, add a list:
+# Items: {item} in cost-item (start-cost.items) - to give one a name, add a list like the ones above:
 #   item-names:
 #     ender_eye: "eye of ender"
