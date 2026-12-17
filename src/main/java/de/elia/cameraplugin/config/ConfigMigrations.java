@@ -123,7 +123,8 @@ final class ConfigMigrations {
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::viewTogetherPlayersFirst),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::jumpsAndTeleports),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::eachInItsGroup),
-            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::asInTheMenu));
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::asInTheMenu),
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::buttonsInOrder));
     }
 
     /**
@@ -301,6 +302,42 @@ final class ConfigMigrations {
         for (Map.Entry<String, String> comment : AS_IN_THE_MENU_COMMENTS.entrySet()) {
             file.rewordComment(comment.getKey(), comment.getValue());
         }
+    }
+
+    /**
+     * The seventeenth tidying up: on the first page of the menu back, resume,
+     * spots and follow stand from the left in the order of their buttons in
+     * menu.yml, of the line of {@code menu.access} and of the sections in
+     * config.yml - out of the box. Until then they stood the other way round,
+     * follow leftmost, see {@link MenuButton#oldDefaultSlot()}.
+     *
+     * <p>A file keeps the slots it has. Only one that lacks the slot of some
+     * of the four while another of them still stands at its old place - the
+     * owner took a line out - gets their old slots for the missing ones: at
+     * its new place a button would take the place of one still at its old
+     * one. {@link de.elia.cameraplugin.menu.MenuSettings} reads such a file
+     * the same way, should the update not be able to change it.</p>
+     */
+    private static void buttonsInOrder(ConfigUpdater file) {
+        boolean oldPlaces = false;
+        for (MenuButton button : MenuButton.values()) {
+            if (button.oldDefaultSlot() >= 0 && isNumber(file.value(menuSlot(button)), button.oldDefaultSlot())) {
+                oldPlaces = true;
+            }
+        }
+        if (!oldPlaces) {
+            return;
+        }
+        for (MenuButton button : MenuButton.values()) {
+            if (button.oldDefaultSlot() >= 0) {
+                file.add(menuSlot(button), String.valueOf(button.oldDefaultSlot()));
+            }
+        }
+    }
+
+    /** Where the slot of a button of the first page of the menu stands. */
+    static String menuSlot(MenuButton button) {
+        return "menu.buttons." + button.key() + ".slot";
     }
 
     /**
@@ -1036,6 +1073,18 @@ final class ConfigMigrations {
     /** Whether a value is the truth value true, the way YAML reads it. */
     private static boolean isTrue(String value) {
         return "true".equalsIgnoreCase(value);
+    }
+
+    /** Whether a value is this number, as the reader takes it: 11.0 is 11. */
+    private static boolean isNumber(String value, int number) {
+        if (value == null) {
+            return false;
+        }
+        try {
+            return Double.parseDouble(value.trim()) == number;
+        } catch (NumberFormatException ex) {
+            return false;
+        }
     }
 
     /** Whether a value is a number of 0 or less. */

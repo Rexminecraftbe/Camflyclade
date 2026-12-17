@@ -26,14 +26,14 @@ sounds:
     sound: entity.illusioner.mirror_move
     volume: 1.0
     pitch: 1.0
-  # Ende von außen: /cam reload, stop, ban, Zeitlimit, Akku leer, AFK, Teleport, Funksignal weg
-  end-forced:
-    sound: block.respawn_anchor.deplete
-    volume: 1.0
-    pitch: 1.0
   # Kurz vor dem Ende durch Zeitlimit, Akku oder AFK
   end-warning:
     sound: item.lodestone_compass.lock
+    volume: 1.0
+    pitch: 1.0
+  # Ende von außen: /cam reload, stop, ban, Zeitlimit, Akku leer, AFK, Teleport, Funksignal weg
+  end-forced:
+    sound: block.respawn_anchor.deplete
     volume: 1.0
     pitch: 1.0
   # An einer Grenze (höchstens alle 5 Sekunden)

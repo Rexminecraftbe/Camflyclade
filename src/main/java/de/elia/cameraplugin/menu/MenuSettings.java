@@ -5,6 +5,7 @@ import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.config.SettingValues;
 
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -94,19 +95,15 @@ public final class MenuSettings {
 
     /**
      * Reads a section of buttons, {@code menu.buttons} or
-     * {@code menu.admin-buttons}: the item and the slot of each. A slot that
-     * another button of the same page has taken already - other than start
-     * and end, which are never there together - is noted, and the button goes
-     * to its own slot of out of the box, or the first one free.
+     * {@code menu.admin-buttons}: the item and the slot of each, see
+     * {@link #readSlots} for the slots.
      */
     private <B extends MenuSlot> void readButtons(ConfigReader config, Messages messages, String section, B[] buttons,
                                                   Map<B, MenuIcon> icons, Map<B, Integer> slots) {
         icons.clear();
-        slots.clear();
         String allowed = messages.configMessage("config-allowed-menu-items");
         for (B button : buttons) {
-            String path = button.oldKey() == null ? section + "." + button.key()
-                    : config.renamed(section + "." + button.key(), section + "." + button.oldKey());
+            String path = path(config, section, button);
             String raw = config.getString(path + ".item", button.defaultItem());
             MenuIcon icon = MenuIcon.parse(raw);
             if (icon == null) {
@@ -114,18 +111,53 @@ public final class MenuSettings {
                 icon = MenuIcon.parse(button.defaultItem());
             }
             icons.put(button, icon);
-            int slot = config.getInt(path + ".slot", button.defaultSlot(), 0, MenuButton.SLOTS - 1);
+        }
+        slots.clear();
+        slots.putAll(readSlots(config, section, buttons));
+    }
+
+    /**
+     * Reads the slots of a section of buttons. A slot that another button of
+     * the same page has taken already - other than start and end, which are
+     * never there together - is noted, and the button goes to its own slot of
+     * out of the box, or the first one free.
+     *
+     * <p>A button that moved ({@link MenuSlot#oldDefaultSlot()}) and whose
+     * slot the file leaves out has its old slot of out of the box, while
+     * another one that moved with it still stands at its old one - as the
+     * update of the file writes it.</p>
+     */
+    static <B extends MenuSlot> Map<B, Integer> readSlots(ConfigReader config, String section, B[] buttons) {
+        boolean oldPlaces = false;
+        for (B button : buttons) {
+            if (button.oldDefaultSlot() >= 0
+                    && config.holds(path(config, section, button) + ".slot", button.oldDefaultSlot())) {
+                oldPlaces = true;
+            }
+        }
+        Map<B, Integer> slots = new LinkedHashMap<>();
+        for (B button : buttons) {
+            String path = path(config, section, button) + ".slot";
+            int own = oldPlaces && button.oldDefaultSlot() >= 0 ? button.oldDefaultSlot() : button.defaultSlot();
+            int slot = config.isSet(path) ? config.getInt(path, own, 0, MenuButton.SLOTS - 1) : own;
             B other = slotTakenBy(slots, button, slot);
             if (other != null) {
-                int free = slotTakenBy(slots, button, button.defaultSlot()) == null ? button.defaultSlot() : 0;
+                int free = slotTakenBy(slots, button, own) == null ? own : 0;
                 while (slotTakenBy(slots, button, free) != null) {
                     free++;
                 }
-                config.warnSlotTaken(path + ".slot", slot, section + "." + other.key() + ".slot", free);
+                config.warnSlotTaken(path, slot, section + "." + other.key() + ".slot", free);
                 slot = free;
             }
             slots.put(button, slot);
         }
+        return slots;
+    }
+
+    /** Where the file has a button: its section, or the one of its old name while the file has only that. */
+    private static String path(ConfigReader config, String section, MenuSlot button) {
+        return button.oldKey() == null ? section + "." + button.key()
+                : config.renamed(section + "." + button.key(), section + "." + button.oldKey());
     }
 
     /** The button that has this slot already and may not share it with this one, or {@code null}. */
