@@ -27,19 +27,19 @@ menu:
     # /cam back
     back:
       item: ender_pearl
-      slot: 11
+      slot: 9
     # /cam resume
     resume:
       item: recovery_compass
-      slot: 12
+      slot: 10
     # Die Aussichtspunkte (/cam spot)
     spots:
       item: filled_map
-      slot: 10
+      slot: 11
     # Folgen (/cam follow)
     follow:
       item: saddle
-      slot: 9
+      slot: 12
     # /cam photo
     photo:
       item: painting

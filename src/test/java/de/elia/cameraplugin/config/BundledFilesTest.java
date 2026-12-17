@@ -273,7 +273,7 @@ class BundledFilesTest {
         assertEquals("appearance.player-visibility", result.renamed().get("camera-mode.player_visibility_mode"));
         assertEquals(List.of("2", "always"), result.values().get("cam-area.level"));
         // Every default of before is the default of now, under its new name.
-        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -372,7 +372,7 @@ class BundledFilesTest {
         // Renamed in the third, the fifth, the seventh and the eleventh tidying up, which run on it as well.
         assertEquals(withInOrder(renamedSinceThird(), BEFORE_FEWER_SWITCHES), result.renamed());
         // Every default of before is the default of now.
-        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -481,7 +481,7 @@ class BundledFilesTest {
         // the switches that were off, in the fourth, the sixth and the seventh tidying up that run on it as well.
         assertEquals(valuesSinceFourth(), result.values());
         // Every default of before is the default of now.
-        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -685,7 +685,7 @@ class BundledFilesTest {
         assertEquals(withInOrder(renamedSinceFifth(), BEFORE_FOURTH_TIDY_UP), result.renamed());
         assertEquals(valuesSinceFourth(), result.values());
         // Every default of before is the default of now.
-        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -942,7 +942,7 @@ class BundledFilesTest {
         assertEquals(valuesSinceSixth(), result.values());
         // Every default of before is the default of now: 60 ticks are 3 seconds, and 80 percent of 300
         // seconds leave 60 before the end.
-        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -1198,7 +1198,7 @@ class BundledFilesTest {
         assertEquals(withInOrder(renamed, BEFORE_SIXTH_TIDY_UP), result.renamed());
         assertEquals(valuesSinceSixth(), result.values());
         // Every default of before is the default of now, and the version is the new one.
-        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -1426,7 +1426,7 @@ class BundledFilesTest {
         assertEquals(withInOrder(renamed, BEFORE_SEVENTH_TIDY_UP), result.renamed());
         assertEquals(COLOURS, result.values());
         // Every default of before is the default of now, and the version is the new one.
-        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -1650,7 +1650,7 @@ class BundledFilesTest {
         renamed.putAll(TENTH_TIDY_UP_RENAMED);
         assertEquals(withInOrder(renamed, BEFORE_EIGHTH_TIDY_UP), result.renamed());
         assertEquals(COLOURS, result.values());
-        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -1814,7 +1814,7 @@ class BundledFilesTest {
         renamed.putAll(TENTH_TIDY_UP_RENAMED);
         assertEquals(withInOrder(renamed, BEFORE_NINTH_TIDY_UP), result.renamed());
         assertEquals(COLOURS, result.values());
-        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -1921,7 +1921,7 @@ class BundledFilesTest {
         assertEquals(withInOrder(TENTH_TIDY_UP_RENAMED, BEFORE_TENTH_TIDY_UP), result.renamed());
         assertEquals(COLOURS, result.values());
         // Every default of before is the default of now.
-        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -2922,6 +2922,118 @@ class BundledFilesTest {
         assertEquals(ConfigMigrations.ADMIN_COMMANDS, lines.subList(at, at + 4));
         assertTrue(BuiltIn.text(BuiltIn.MENU).contains("  " + ConfigMigrations.AS_IN_THE_MENU_COMMENTS
                 .get(OLD_ADMIN_ACCESS) + "\n"));
+    }
+
+    @Test
+    void buttonsOfTheFirstPageStandInTheOrderOfTheirSlotsInTheJar() {
+        YamlConfiguration menu = BuiltIn.yaml(BuiltIn.text(BuiltIn.MENU));
+        List<String> buttons = new ArrayList<>(menu.getConfigurationSection("menu.buttons").getKeys(false));
+        // Since the seventeenth tidying up from the left as menu.yml lists them, as the line of menu.access and
+        // the sections of config.yml name them: start and end, which take the place in the middle, ahead of all,
+        // the way to the admins behind all.
+        assertEquals(List.of("start", "end"), buttons.subList(0, 2));
+        assertEquals("admin", buttons.getLast());
+        int slot = -1;
+        for (String button : buttons.subList(2, buttons.size() - 1)) {
+            int now = menu.getInt("menu.buttons." + button + ".slot");
+            assertTrue(now > slot, button + " stands left of the one above it: " + now);
+            slot = now;
+        }
+        assertEquals(List.of(9, 10, 11, 12), Stream.of("back", "resume", "spots", "follow")
+                .map(button -> menu.getInt("menu.buttons." + button + ".slot")).toList());
+        // The file and the code say the same.
+        for (MenuButton button : MenuButton.values()) {
+            assertEquals(button.defaultSlot(), menu.getInt("menu.buttons." + button.key() + ".slot"), button.key());
+        }
+    }
+
+    @Test
+    void soundsStandInTheOrderOfCameraModeInTheJar() {
+        YamlConfiguration sounds = BuiltIn.yaml(BuiltIn.text(BuiltIn.SOUNDS));
+        List<String> keys = new ArrayList<>(sounds.getConfigurationSection("sounds").getKeys(false));
+        // The wait ahead of the start, the warning ahead of the end it warns of.
+        assertEquals(List.of("start-delay", "start", "end", "end-body", "end-warning", "end-forced"),
+                keys.subList(0, 6));
+    }
+
+    /** config.yml and its parts as one, as the jar has them, with back, resume, spots and follow at their old slots. */
+    private static String withOldMenuSlots() {
+        String text = BuiltIn.config();
+        for (MenuButton button : MenuButton.values()) {
+            if (button.oldDefaultSlot() >= 0) {
+                String now = "item: " + button.defaultItem() + "\n      slot: " + button.defaultSlot() + "\n";
+                assertEquals(1, text.split(java.util.regex.Pattern.quote(now), -1).length - 1,
+                        "the test does not find the slot of " + button.key() + " once");
+                text = text.replace(now, "item: " + button.defaultItem() + "\n      slot: " + button.oldDefaultSlot()
+                        + "\n");
+            }
+        }
+        return text;
+    }
+
+    @Test
+    void fileWithTheOldSlotsOfTheMenuKeepsThem() {
+        ConfigUpdater.Result result = ConfigUpdater.update(withOldMenuSlots(), BuiltIn.config(),
+                CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
+
+        assertNull(result.failure());
+        assertFalse(result.changed());
+    }
+
+    @Test
+    void slotLeftOutNextToTheOldSlotsComesBackAtItsOldPlace() {
+        String before = withOldMenuSlots().replace("      item: recovery_compass\n      slot: 12\n",
+                "      item: recovery_compass\n");
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, BuiltIn.config(), CamSettings.UNLISTED_KEYS,
+                ConfigMigrations.CONFIG);
+
+        assertNull(result.failure());
+        assertEquals(List.of("menu.buttons.resume.slot"), result.added());
+        // At its new place, 10, it would take the place of the spots, which are still at theirs of before.
+        assertEquals(withOldMenuSlots(), result.text());
+    }
+
+    @Test
+    void buttonLeftOutNextToTheOldSlotsComesBackWholeAtItsOldPlace() {
+        String before = withOldMenuSlots().replace("    # /cam resume\n    resume:\n      item: recovery_compass\n"
+                + "      slot: 12\n", "");
+        assertFalse(before.contains("recovery_compass"));
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, BuiltIn.config(), CamSettings.UNLISTED_KEYS,
+                ConfigMigrations.CONFIG);
+
+        assertNull(result.failure());
+        assertEquals(List.of("menu.buttons.resume"), result.added());
+        assertEquals(withOldMenuSlots(), result.text());
+    }
+
+    @Test
+    void slotLeftOutNextToTheOldSlotsOfFollowUnderItsOldNameComesBackAtItsOldPlace() {
+        String before = withOldMenuSlots().replace("    follow:\n      item: saddle\n      slot: 9\n",
+                "    tour:\n      item: saddle\n      slot: 9\n").replace("      item: ender_pearl\n      slot: 11\n",
+                "      item: ender_pearl\n");
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, BuiltIn.config(), CamSettings.UNLISTED_KEYS,
+                ConfigMigrations.CONFIG);
+
+        assertNull(result.failure());
+        assertEquals(List.of("menu.buttons.back.slot"), result.added());
+        assertEquals(11, BuiltIn.yaml(result.text()).getInt("menu.buttons.back.slot"));
+        assertEquals(9, BuiltIn.yaml(result.text()).getInt("menu.buttons.follow.slot"));
+    }
+
+    @Test
+    void slotLeftOutNextToTheNewSlotsComesBackAtItsNewPlace() {
+        String before = BuiltIn.config().replace("      item: recovery_compass\n      slot: 10\n",
+                "      item: recovery_compass\n");
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, BuiltIn.config(), CamSettings.UNLISTED_KEYS,
+                ConfigMigrations.CONFIG);
+
+        assertNull(result.failure());
+        assertEquals(List.of("menu.buttons.resume.slot"), result.added());
+        assertEquals(BuiltIn.config(), result.text());
     }
 
     /**

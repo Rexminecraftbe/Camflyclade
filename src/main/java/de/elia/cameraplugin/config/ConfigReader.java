@@ -78,6 +78,14 @@ public final class ConfigReader {
     }
 
     /**
+     * Whether the file itself has this whole number here - without a note on
+     * anything else it may hold, which the reading of the value says.
+     */
+    public boolean holds(String path, int value) {
+        return isSet(path) && config.get(path) instanceof Number number && number.doubleValue() == value;
+    }
+
+    /**
      * The {@code config-version} the file itself has: 0 for one without it,
      * as the files of every version before there was one, see
      * {@link ConfigUpdater.Migration}. For a value that means something else

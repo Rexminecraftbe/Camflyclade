@@ -1,5 +1,6 @@
 package de.elia.cameraplugin.config;
 
+import de.elia.cameraplugin.menu.MenuButton;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -115,6 +116,20 @@ final class BuiltIn {
             config.loadFromString(text);
         } catch (InvalidConfigurationException ex) {
             throw new AssertionError("not readable as YAML: " + ex.getMessage(), ex);
+        }
+        return config;
+    }
+
+    /**
+     * The defaults of now as a file of before the seventeenth tidying up has
+     * them: back, resume, spots and follow at their slots of then, which the
+     * file keeps - an update changes no value the file has.
+     */
+    static YamlConfiguration withOldMenuSlots(YamlConfiguration config) {
+        for (MenuButton button : MenuButton.values()) {
+            if (button.oldDefaultSlot() >= 0) {
+                config.set(ConfigMigrations.menuSlot(button), button.oldDefaultSlot());
+            }
         }
         return config;
     }

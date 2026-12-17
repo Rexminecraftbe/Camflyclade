@@ -9645,7 +9645,7 @@ def gaestebuch_checks(env, bot):
 
     def punkte(client):
         befehl(client, "/cam menu", warten=1.0)
-        klick(client, 10)
+        klick(client, 11)
         return fenster(client).get("slots", {})
 
     def glocke_klicken(client, button=0):
@@ -9956,12 +9956,15 @@ def fuehrung_checks(env, bot):
     zuschauer = BotClient(env, name=ZUSCHAUER_NAME)
     dritter = BotClient(env, name=DRITTER_NAME)
     try:
-        FIND.test("Voreingestellt steht follow mit enabled: true, radius: 16, start-distance: 16, "
-                  "out-of-reach-seconds: 5 und max-followers: 5 da",
+        # Seit dem fuenfzehnten Aufraeumen das Einladen vor dem Folgen.
+        FIND.test("Voreingestellt steht follow mit enabled: true, radius: 16, max-followers: 5, "
+                  "start-distance: 16 und out-of-reach-seconds: 5 da",
                   re.search(r"(?m)^follow:\s*\n\s*enabled:\s*true\s*\n(?:\s*#.*\n)*\s*radius:\s*16\.0\s*\n"
+                            r"(?:\s*#.*\n)*\s*max-followers:\s*5\s*\n"
+                            r"(?:\s*#.*\n)*\s*invitation-seconds:\s*60\s*\n"
+                            r"(?:\s*#.*\n)*\s*invite-cooldown-seconds:\s*60\s*\n"
                             r"(?:\s*#.*\n)*\s*start-distance:\s*16\s*\n"
-                            r"(?:\s*#.*\n)*\s*out-of-reach-seconds:\s*5\s*\n"
-                            r"(?:\s*#.*\n)*\s*max-followers:\s*5\s*$", quelle_config(env)) is not None, "")
+                            r"(?:\s*#.*\n)*\s*out-of-reach-seconds:\s*5\s*$", quelle_config(env)) is not None, "")
         # Die Partikel der Kameras, die der Testserver sonst abschaltet.
         set_options(env, [("max-distance", "20.0"), ("out-of-reach-seconds", "8", "follow"),
                           ("particles-per-tick", "1", "camera-particles")])
@@ -9982,7 +9985,7 @@ def fuehrung_checks(env, bot):
                   gesagt(zeilen, rf"{ZUSCHAUER_NAME} is too far away") and ZUSCHAUER_NAME not in tabs,
                   f"{zeige(zeilen)} / {tabs}")
         befehl(bot, "/cam menu", warten=1.0)
-        klick(bot, 9)
+        klick(bot, 12)
         leer = item_text(fenster(bot).get("slots", {}).get("22"))
         FIND.test("Menue: niemand nah genug - die Seite sagt, wie nah: ohne Cam-Modus start-distance, im Cam-Modus "
                   "radius",
@@ -10096,9 +10099,9 @@ def fuehrung_checks(env, bot):
                   not kennt(bot, gast_nr) and kennt(zuschauer, fuehrer_nr), f"{gast_nr} / {fuehrer_nr}")
         befehl(zuschauer, "/cam menu", warten=1.0)
         knopf = fenster(zuschauer).get("slots", {})
-        FIND.test("Im Menue sagt der Knopf der Fuehrung auf Platz 9, wem er folgt",
-                  f"You follow {BOT_NAME}" in item_text(knopf.get("9")), item_text(knopf.get("9")))
-        klick(zuschauer, 9)
+        FIND.test("Im Menue sagt der Knopf der Fuehrung auf Platz 12, wem er folgt",
+                  f"You follow {BOT_NAME}" in item_text(knopf.get("12")), item_text(knopf.get("12")))
+        klick(zuschauer, 12)
         knopf = fenster(zuschauer).get("slots", {})
         FIND.test("Auf der Seite der Fuehrung: der Knopf des Blicks, er steht auf dem des Fuehrers",
                   "View while following" in item_text(knopf.get("13")) and "Now: the leader's" in item_text(knopf.get("13")),
@@ -10219,7 +10222,7 @@ def fuehrung_checks(env, bot):
                   and gesagt(hier, rf"{ZUSCHAUER_NAME} declined"), f"{zeige(dort)} / {zeige(hier)}")
 
         befehl(bot, "/cam menu", warten=1.0)
-        klick(bot, 9)
+        klick(bot, 12)
         f = fenster(bot)
         FIND.test("Menue: auf der Seite der Fuehrung steht der Spieler daneben, zum Einladen, mit seinem Abstand",
                   "Follow" in (f.get("title") or "") and ZUSCHAUER_NAME in item_text(f.get("slots", {}).get("0"))
@@ -10229,7 +10232,7 @@ def fuehrung_checks(env, bot):
         klick(bot, 0)
         bot.call("close_window", wait=10)
         befehl(zuschauer, "/cam menu", warten=1.0)
-        klick(zuschauer, 9)
+        klick(zuschauer, 12)
         f = fenster(zuschauer)
         FIND.test("Menue: beim Eingeladenen steht die Einladung",
                   BOT_NAME in item_text(f.get("slots", {}).get("0"))
@@ -10284,7 +10287,7 @@ def fuehrung_checks(env, bot):
             FIND.test("Die Fuehrung ist voll: der Fuehrer kann niemanden mehr einladen",
                       gesagt(zeilen, r"Follower limit reached \(1\)\."), zeige(zeilen))
             befehl(bot, "/cam menu", warten=1.0)
-            knopf = item_text(fenster(bot).get("slots", {}).get("9"))
+            knopf = item_text(fenster(bot).get("slots", {}).get("12"))
             FIND.test("Im Menue sagt der Knopf der Fuehrung \"Guests: 1/1\"", "Followers: 1/1" in knopf, knopf)
             bot.call("close_window", wait=10)
             befehl(zuschauer, "/cam follow leave")
@@ -10311,7 +10314,7 @@ def fuehrung_checks(env, bot):
                   gesagt(zeilen, r"expires in 5 seconds") and gesagt(dort, r"expires in 5 seconds"),
                   f"{zeige(zeilen)} / {zeige(dort)}")
         befehl(bot, "/cam menu", warten=1.0)
-        klick(bot, 9)
+        klick(bot, 12)
         f = fenster(bot)
         FIND.test("Menue: unter ihm steht, wann die Einladung ablaeuft",
                   ZUSCHAUER_NAME in item_text(f.get("slots", {}).get("0"))
@@ -10330,7 +10333,7 @@ def fuehrung_checks(env, bot):
                   gesagt(dort, rf"No valid invitation from {BOT_NAME}")
                   and not im_cam_modus(bot, ZUSCHAUER_NAME), zeige(dort))
         befehl(bot, "/cam menu", warten=1.0)
-        klick(bot, 9)
+        klick(bot, 12)
         f = fenster(bot)
         FIND.test("Menue: danach steht unter ihm, wann der Fuehrer ihn wieder einladen kann",
                   re.search(r"Again in \d+ s", item_text(f.get("slots", {}).get("0"))),
@@ -11203,7 +11206,7 @@ def alle_einladen_checks(env, bot):
     def seite():
         """Die Seite der Fuehrung des Bots, offen."""
         befehl(bot, "/cam menu", warten=1.0)
-        klick(bot, 9)
+        klick(bot, 12)
         return fenster(bot).get("slots", {})
 
     def knopf():
@@ -12060,7 +12063,7 @@ def menue_checks(env, bot):
         bot.call("close_window", wait=10)
 
         menue()
-        klick(10)
+        klick(11)
         f = fenster()
         FIND.test("Aussichtspunkte - die Seite der Punkte", f.get("open") and "Spots" in (f.get("title") or ""),
                   str(f)[:300])
@@ -12089,13 +12092,13 @@ def menue_checks(env, bot):
         bot.call("fly", wait=30, dx=-5, timeout=15000)
         time.sleep(1.0)
         menue()
-        klick(10)
+        klick(11)
         klick(0, warten=2.0)
         da = bot.server_pos()
         FIND.test("Linksklick auf den Punkt springt hin",
                   punkt is not None and da is not None and math.dist(punkt, da) < 0.5, f"{punkt} / {da}")
         menue()
-        klick(10)
+        klick(11)
         seit = bot.mark()
         klick(0, mode=1)
         zeilen = zeilen_seit(bot, seit)
@@ -12419,7 +12422,7 @@ def menue_checks(env, bot):
         log = strip_colors(server_log(env)[vorher:])
         FIND.test("menu.buttons: ein Knopf auf einem besetzten Platz wird gemeldet und kommt auf seinen eigenen",
                   "menu.buttons.back.slot: slot 17 is taken by menu.buttons.nightvision.slot already. "
-                  "Using slot 11 instead." in log, log.strip()[-300:] or "nichts im Log")
+                  "Using slot 9 instead." in log, log.strip()[-300:] or "nichts im Log")
         FIND.test("menu.buttons: ein unbekanntes Item wird gemeldet",
                   "Unknown value for menu.buttons.time.item: 'kein_item'" in log, log.strip()[-300:] or "nichts im Log")
         menue()
@@ -12429,8 +12432,8 @@ def menue_checks(env, bot):
                   "4" in knopf and "10" not in knopf, str(sorted(knopf)))
         bot.call("close_window", wait=10)
         knopf = menue().get("slots", {})
-        FIND.test("menu.buttons.start.slot: 4 - der Start steht auf Platz 4, back auf 11, die Zeit auf 15",
-                  all(str(i) in knopf for i in (4, 11, 15)) and "22" not in knopf, str(sorted(knopf)))
+        FIND.test("menu.buttons.start.slot: 4 - der Start steht auf Platz 4, back auf 9, die Zeit auf 15",
+                  all(str(i) in knopf for i in (4, 9, 15)) and "22" not in knopf, str(sorted(knopf)))
         klick(4, warten=2.0)
         FIND.test("menu.buttons.start.slot: 4 - der Knopf startet von dort", spielmodus_ist(bot, "adventure"), "")
         cam_off(bot)
@@ -12534,7 +12537,7 @@ def menue_live_checks(env, bot):
     Fenster: Der Bot zaehlt, wie oft der Server ein Fenster geoeffnet hat.
 
     Die erste Seite: Laedt der zweite Spieler den Bot ein, steht unter dem
-    Knopf des Folgens (9) von selbst "Invitations: 1", und er
+    Knopf des Folgens (12) von selbst "Invitations: 1", und er
     glaenzt; endet sein Cam-Modus, ist das wieder weg.
 
     Die Admin-Seite, wer im Cam-Modus ist: Startet der zweite Spieler, steht
@@ -12614,7 +12617,7 @@ def menue_live_checks(env, bot):
 
         # --- Die Seite des Folgens
         befehl(bot, "/cam menu", warten=1.0)
-        klick(bot, 9)
+        klick(bot, 12)
         f = fenster(bot)
         anfang = geoeffnet(bot)
         FIND.test("Die Seite des Folgens ist offen, niemand in der Naehe",
@@ -12672,13 +12675,13 @@ def menue_live_checks(env, bot):
             befehl(bot, "/cam menu", warten=1.0)
             anfang = geoeffnet(bot)
             FIND.test("Vorher steht unter dem Knopf des Folgens keine Einladung",
-                      "Invitations:" not in platz(bot, 9), platz(bot, 9))
+                      "Invitations:" not in platz(bot, 12), platz(bot, 12))
             befehl(zuschauer, f"/cam follow invite {BOT_NAME}", warten=0)
-            da, text = warten_auf(bot, 9, lambda t: "Invitations: 1" in t)
+            da, text = warten_auf(bot, 12, lambda t: "Invitations: 1" in t)
             FIND.test("Erste Seite: die Einladung steht von selbst unter dem Knopf des Folgens, und er glaenzt",
-                      da and (fenster(bot).get("slots", {}).get("9") or {}).get("glint"), text)
+                      da and (fenster(bot).get("slots", {}).get("12") or {}).get("glint"), text)
             cam_off(zuschauer)
-            da, text = warten_auf(bot, 9, lambda t: "Invitations:" not in t)
+            da, text = warten_auf(bot, 12, lambda t: "Invitations:" not in t)
             FIND.test("Endet sein Cam-Modus, ist die Einladung von selbst wieder weg", da, text)
             FIND.test("... im selben Fenster", geoeffnet(bot) == anfang, f"{anfang} -> {geoeffnet(bot)}")
             bot.call("close_window", wait=10)
@@ -12816,7 +12819,7 @@ def spotreiter_checks(env, bot):
 
     def punkte(client):
         befehl(client, "/cam menu", warten=1.0)
-        klick(client, 10)
+        klick(client, 11)
         return fenster(client)
 
     def namen(f):
@@ -13082,9 +13085,9 @@ def spotreiter_checks(env, bot):
         befehl(zuschauer, "/cam menu", warten=1.0)
         knopf = fenster(zuschauer).get("slots", {})
         FIND.test("Ein Angebot: beim anderen glaenzt der Knopf der Punkte und sagt, dass eins wartet",
-                  (knopf.get("10") or {}).get("glint") is True
-                  and "New offers: 1" in item_text(knopf.get("10")), item_text(knopf.get("10")))
-        klick(zuschauer, 10)
+                  (knopf.get("11") or {}).get("glint") is True
+                  and "New offers: 1" in item_text(knopf.get("11")), item_text(knopf.get("11")))
+        klick(zuschauer, 11)
         f = fenster(zuschauer)
         FIND.test("Er oeffnet auf dem Reiter der geteilten, vorn das Angebot",
                   "shared with you" in (f.get("title") or "")
@@ -13393,7 +13396,7 @@ def spotmoderation_checks(env, bot):
         FIND.test("Teilen darf er weiter", gesagt(zeilen, rf"offered|{BOT_NAME}"), zeige(zeilen))
 
         befehl(zuschauer, "/cam menu", warten=1.0)
-        klick(zuschauer, 10)
+        klick(zuschauer, 11)
         klick(zuschauer, 49)
         f = fenster(zuschauer)
         gesperrt = item_text(f.get("slots", {}).get("22"))
@@ -13451,14 +13454,14 @@ def spotmoderation_checks(env, bot):
                   gesagt(zeilen, r"Public spots are switched off permanently")
                   and not im_cam_modus(bot, ZUSCHAUER_NAME), zeige(zeilen))
         befehl(zuschauer, "/cam menu", warten=1.0)
-        klick(zuschauer, 10)
+        klick(zuschauer, 11)
         klick(zuschauer, 49)
         aus = item_text(fenster(zuschauer).get("slots", {}).get("22"))
         FIND.test("Fuer alle: der Reiter der oeffentlichen sagt, dass es abgeschaltet ist",
                   "Not available" in aus and "Off for everybody permanently" in aus, aus)
         zuschauer.call("close_window", wait=10)
         befehl(bot, "/cam menu", warten=1.0)
-        klick(bot, 10)
+        klick(bot, 11)
         klick(bot, 49)
         FIND.test("camplugin.spotadmin.bypass (op): der Bot sieht die oeffentlichen weiter",
                   platz(fenster(bot), "AdmPub") is not None, str(texte(fenster(bot))))
@@ -13582,7 +13585,7 @@ def spotoptionen_checks(env, bot):
 
     def punkte():
         befehl(bot, "/cam menu", warten=1.0)
-        klick(10)
+        klick(11)
         return fenster()
 
     def optionen(name):
@@ -13943,7 +13946,7 @@ def tourmoderation_checks(env, bot):
 
     def fuehrung_seite(client):
         befehl(client, "/cam menu", warten=1.0)
-        klick(client, 9)
+        klick(client, 12)
         f = fenster(client)
         client.call("close_window", wait=10)
         return f
@@ -22786,7 +22789,7 @@ def bedrock_checks(env, bot):
         FIND.test("apply-to: bedrock - hinter den Knoepfen von /cam spot list steht kein Befehl",
                   gesagt(zeilen, r"Grundstein") and not gesagt(zeilen, r"\(/cam spot"), zeige(zeilen))
         menue()
-        klick(10)
+        klick(11)
         f = fenster()
         unter = item_text((f.get("slots") or {}).get("0"))
         FIND.test("apply-to: bedrock - unter dem Punkt im Menue stehen die Klicks",
@@ -22817,7 +22820,7 @@ def bedrock_checks(env, bot):
         plaetze = f.get("slots") or {}
         FIND.test("apply-to: all - die Hauptseite ist auf sechs Reihen verteilt: Punkte und Zeit in der dritten, "
                   "Statistik, Start und Admin ganz unten",
-                  f.get("size") == 54 and platz_mit(f, "Spots") == str(gross(10)) == "19"
+                  f.get("size") == 54 and platz_mit(f, "Spots") == str(gross(11)) == "20"
                   and platz_mit(f, "Time of day") == str(gross(15)) == "24"
                   and platz_mit(f, "Statistics") == str(gross(21)) == "48"
                   and str(gross(22)) == "49" in plaetze and platz_mit(f, "Admin") == str(gross(23)) == "50"
@@ -22846,7 +22849,7 @@ def bedrock_checks(env, bot):
         befehl(bot, "/cam time reset")
 
         menue()
-        klick(gross(10))
+        klick(gross(11))
         f = fenster()
         unter = item_text((f.get("slots") or {}).get("0"))
         FIND.test("apply-to: all - unter dem eigenen Punkt steht, was ein Tippen kann",
@@ -22868,7 +22871,7 @@ def bedrock_checks(env, bot):
         bot.call("fly", wait=30, dx=-3, timeout=15000)
         time.sleep(1.0)
         menue()
-        klick(gross(10))
+        klick(gross(11))
         klick(0)
         springen = platz_mit(fenster(), "Jump there")
         if springen is not None:
@@ -22882,7 +22885,7 @@ def bedrock_checks(env, bot):
         bot.call("close_window", wait=10)
 
         menue()
-        klick(gross(9), warten=2.0)
+        klick(gross(12), warten=2.0)
         f = fenster()
         FIND.test("apply-to: all - der Knopf der Fuehrung oeffnet ihre Seite",
                   f.get("open") and platz_mit(f, "View while following") is not None,
@@ -22918,7 +22921,7 @@ def bedrock_checks(env, bot):
         bot.call("close_window", wait=10)
 
         menue()
-        klick(gross(10))
+        klick(gross(11))
         klick(0)
         f = fenster()
         optionen = platz_mit(f, "Options")
@@ -22999,7 +23002,7 @@ def bedrock_checks(env, bot):
         console(env, f"tp {ZUSCHAUER_NAME} {x + 4} {y} {z}", pause=0.5)
         seit = zuschauer.mark()
         menue()
-        klick(gross(9), warten=2.0)
+        klick(gross(12), warten=2.0)
         einladen = platz_mit(fenster(), ZUSCHAUER_NAME)
         if einladen is not None:
             klick(einladen, warten=2.0)
@@ -23181,7 +23184,7 @@ def spot_nur_im_cam_checks(env, bot):
                   f"{zeige(zeilen)} / {zeige(liste)}")
 
         befehl(bot, "/cam menu", warten=1.0)
-        bot.call("click_window", wait=15, slot=10, button=0, mode=0)
+        bot.call("click_window", wait=15, slot=11, button=0, mode=0)
         time.sleep(1.5)
         knopf = item_text(fenster(bot).get("slots", {}).get("53"))
         seit = bot.mark()
