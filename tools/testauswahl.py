@@ -89,7 +89,7 @@ SKRIPT_EGAL = {
     "CENTRAL", "FILL_API", "PAPER_API_DEPS", "EXPECTED_API_CALLS", "maven_url",
     "step_jdk", "step_build", "step_paperapi", "step_crosscheck", "APICHECK_JAVA",
     "step_apicheck", "MOBS_OHNE_ANGRIFF", "SCHADENSARTEN_ORDNER", "BIOME_ORDNER",
-    "STRUKTUREN_ORDNER", "spiel_jar", "namen_in", "step_names",
+    "STRUKTUREN_ORDNER", "NAMEN_VERSIONEN", "spiel_jar", "spiel_daten", "namen_in", "step_names",
     "summary", "main", "Abschnitt", "ABSCHNITTE", "AUSWAHL",
     "markieren", "auswahl_laden", "auswahl_zeigen", "letzte_fehler",
     # Wie die Abschnitte auf mehrere Server verteilt werden: Das aendert, wo
