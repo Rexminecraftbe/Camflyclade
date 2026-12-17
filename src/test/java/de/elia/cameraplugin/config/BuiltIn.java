@@ -39,18 +39,55 @@ final class BuiltIn {
 
     /**
      * message-settings.yml as a server gets it out of the switches of a file
-     * from before the parts: as the jar has it, but with enabled where it
-     * stood then, among the others in the order of the alphabet. Only the jar
-     * has it at the top since; an update does not sort a file anew.
+     * from before the parts (lang-before-parts.yml): as the jar has it,
+     * comments and all, but each switch where that file had it - an update
+     * does not sort a file anew. Since then the jar has enabled at the top
+     * and a few switches moved to their place in the order of the alphabet.
      */
     static String switchesInTheOldOrder() {
         String jar = text(SWITCHES);
-        String top = "\nmessage-settings:\n  enabled: true\n";
-        String before = "\n  end-warning-time-limit: true\n";
-        if (!jar.contains(top) || !jar.contains(before)) {
-            throw new IllegalStateException("enabled not at the top of " + SWITCHES + " any more");
+        String head = "\nmessage-settings:\n";
+        int start = jar.indexOf(head);
+        if (start < 0) {
+            throw new IllegalStateException("no message-settings in " + SWITCHES);
         }
-        return jar.replace(top, "\nmessage-settings:\n").replace(before, before + "  enabled: true\n");
+        start += head.length();
+        // Each switch of the jar with the lines of its comment above it.
+        java.util.Map<String, String> entries = new java.util.LinkedHashMap<>();
+        StringBuilder entry = new StringBuilder();
+        for (String line : jar.substring(start).split("\n")) {
+            entry.append(line).append('\n');
+            if (!line.startsWith("  #")) {
+                entries.put(switchKey(line, SWITCHES), entry.toString());
+                entry.setLength(0);
+            }
+        }
+        // In the order of the old file, whose section reaches to its end.
+        String old = text("lang-before-parts.yml");
+        StringBuilder switches = new StringBuilder(jar.substring(0, start));
+        for (String line : old.substring(old.indexOf(head) + head.length()).split("\n")) {
+            if (!line.startsWith("  #")) {
+                String key = switchKey(line, "lang-before-parts.yml");
+                String moved = entries.remove(key);
+                if (moved == null) {
+                    throw new IllegalStateException(key + " is not in " + SWITCHES);
+                }
+                switches.append(moved);
+            }
+        }
+        if (!entries.isEmpty() || entry.length() > 0) {
+            throw new IllegalStateException("not in lang-before-parts.yml: " + entries.keySet() + entry);
+        }
+        return switches.toString();
+    }
+
+    /** The key of a line of the switches, which is nothing but key: value. */
+    private static String switchKey(String line, String file) {
+        java.util.regex.Matcher key = java.util.regex.Pattern.compile("^ {2}([a-z0-9-]+): \\S+$").matcher(line);
+        if (!key.matches()) {
+            throw new IllegalStateException("not a switch in " + file + ": " + line);
+        }
+        return key.group(1);
     }
 
     /** config.yml and the files of its parts, by their names, as the jar has them. */

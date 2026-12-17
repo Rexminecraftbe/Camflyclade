@@ -338,8 +338,49 @@ class ConfigPartsTest {
         List<String> section = ConfigParts.sectionLines(language, Messages.SWITCHES);
         assertNotNull(section);
         String switches = ConfigParts.withSection(BuiltIn.text(BuiltIn.SWITCHES), Messages.SWITCHES, section);
+        // Completed as the plugin does it: the comments that came along in English read in German.
+        ConfigUpdater.Result result = ConfigUpdater.update(switches, BuiltIn.text(BuiltIn.SWITCHES), Set.of(),
+                ConfigMigrations.SWITCHES);
 
-        assertEquals(BuiltIn.switchesInTheOldOrder(), switches);
+        assertNull(result.failure());
+        assertEquals(List.of(), result.added());
+        assertEquals(BuiltIn.switchesInTheOldOrder(), result.text());
+    }
+
+    @Test
+    void englishCommentsOfTheSwitchesReadInGerman() {
+        String text = BuiltIn.text(BuiltIn.SWITCHES);
+        String before = text;
+        for (Map.Entry<List<String>, List<String>> comment : ConfigMigrations.GERMAN_SWITCH_COMMENTS.entrySet()) {
+            before = before.replace(indented(comment.getValue()), indented(comment.getKey()));
+        }
+        assertFalse(before.equals(text), "the test no longer finds its lines");
+        assertFalse(before.contains("# Die Hinweise"), "not every comment found");
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.SWITCHES);
+
+        assertNull(result.failure());
+        assertEquals(text, result.text());
+        assertFalse(ConfigUpdater.update(result.text(), text, Set.of(), ConfigMigrations.SWITCHES).changed());
+    }
+
+    @Test
+    void ownCommentOfTheSwitchesStays() {
+        String text = BuiltIn.text(BuiltIn.SWITCHES);
+        String own = "  # Meine Notiz\n  # always stand.\n  config-notes: true\n";
+        String before = text;
+        for (Map.Entry<List<String>, List<String>> comment : ConfigMigrations.GERMAN_SWITCH_COMMENTS.entrySet()) {
+            before = before.replace(indented(comment.getValue()), indented(comment.getKey()));
+        }
+        before = before.replaceFirst("(?m)^  # The notes on settings.*\\n  # always stand\\.\\n  config-notes: true\\n",
+                own);
+        assertTrue(before.contains(own), "the test no longer finds its lines");
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.SWITCHES);
+
+        assertNull(result.failure());
+        assertTrue(result.text().contains(own), result.text());
+        assertTrue(result.text().contains("  # Die Hinweise des Updaters"), "the other one still reads anew");
     }
 
     @Test
@@ -467,6 +508,15 @@ class ConfigPartsTest {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /** Lines of a comment as they stand in the section of the switches, each line indented and ending in \n. */
+    private static String indented(List<String> lines) {
+        StringBuilder text = new StringBuilder();
+        for (String line : lines) {
+            text.append("  ").append(line).append('\n');
+        }
+        return text.toString();
+    }
 
     private static ConfigParts.Update update(Map<String, String> texts) {
         return ConfigParts.update(texts, BuiltIn.configFiles(), CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
