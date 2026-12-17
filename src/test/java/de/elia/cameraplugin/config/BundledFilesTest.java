@@ -2266,6 +2266,22 @@ class BundledFilesTest {
     }
 
     @Test
+    void languageFileCountsTheReasonsOfAFailedUpdateRight() {
+        String text = BuiltIn.text(BuiltIn.LANGUAGE);
+        String before = text;
+        for (Map.Entry<String, String> comment : ConfigMigrations.FOUR_REASONS_COMMENT.entrySet()) {
+            before = before.replace(comment.getValue(), comment.getKey());
+        }
+        assertFalse(before.equals(text), "the test no longer finds its line");
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.LANGUAGE);
+
+        assertNull(result.failure());
+        assertEquals(text, result.text());
+        assertFalse(ConfigUpdater.update(result.text(), text, Set.of(), ConfigMigrations.LANGUAGE).changed());
+    }
+
+    @Test
     void fileTheUpdateCouldNotChangeHasNoUnknownKeysWhereCameraModeHadThem() {
         YamlConfiguration file = BuiltIn.yaml(beforeEleventhTidyUp(CAMERA_THROUGH_WALLS,
                 CAMERA_THROUGH_WALLS + "\n    color: red"));

@@ -11,14 +11,14 @@
 messages:
   actionbar-distance: "&aBody: &f{distance} blocks &e{arrow}"
   actionbar-distance-portal: "&aPortal: &f{distance} blocks &e{arrow}"
-  actionbar-off: "&cCam mode ended"
   # {hint} is replaced by actionbar-hint while exit-key is on, and {key} there by the key that swaps
   # the hands - the one the player has bound it to, F unless changed. While exit-key is off it is
   # replaced by actionbar-hint-command. Players on Bedrock, who have no such key (see bedrock in config.yml), get
   # actionbar-hint-bedrock in place of actionbar-hint.
   actionbar-hint: " &7- &f{key} &7or &f/cam &7to leave"
-  actionbar-hint-command: " &7- &f/cam &7to leave"
   actionbar-hint-bedrock: " &7- &f/cam &7to leave"
+  actionbar-hint-command: " &7- &f/cam &7to leave"
+  actionbar-off: "&cCam mode ended"
   actionbar-on: "&aCam mode activated{hint}"
   # With camera-mode.max-distance-mode: signal behind actionbar-distance. {icon} is the ping icon of the game, as the
   # tab list shows a connection: one bar to five, or a red cross once the signal is gone - on Spigot, which cannot show
@@ -106,9 +106,9 @@ messages:
   body-attacked: "&cCam mode ended: your body was attacked by {damager}."
   body-drowning: "&cCam mode ended: your body is drowning."
   body-env-damage: "&cCam mode ended: your body was hurt by {cause}."
-  body-got-effect: "&cCam mode ended: your body got {effect}."
   # The body is no longer there: another plugin took it away, or /kill.
   body-gone: "&cCam mode ended: your body is gone."
+  body-got-effect: "&cCam mode ended: your body got {effect}."
   body-moved: "&cCam mode ended: your body was moved."
   body-suffocating: "&cCam mode ended: your body is suffocating."
   # The bossbar of time-limit.show-bossbar, {time} is the time left.
@@ -120,6 +120,7 @@ messages:
   cam-command-blocked: "&cYou can't use /{command} in cam mode."
   cam-effect-start: "&cYou can't start cam mode with {effect}."
   cam-falling-start: "&cYou can't start cam mode while falling."
+  cam-lava-start: "&cYou can't start cam mode in lava."
   # The buttons behind each line of /cam list, see camplugin.teleport and /cam stop, and what hovering over them says.
   cam-list-body: "&a[Body]"
   cam-list-body-hover: "&7Teleport to {player}'s body"
@@ -131,7 +132,6 @@ messages:
   cam-list-header: "&eIn cam mode ({count}):"
   cam-list-stop: "&c[Stop]"
   cam-list-stop-hover: "&7End {player}'s cam mode"
-  cam-lava-start: "&cYou can't start cam mode in lava."
   # cam-safety.nearby-radius: {player} is the nearest other player, {radius} cam-safety.nearby-radius - how far
   # away from him cam mode starts -, {more} how many blocks further that is, {distance} how far away he is now.
   cam-nearby-player: "&cToo close to {player}: move {more} more blocks away."
@@ -189,13 +189,13 @@ messages:
   config-note-header-single: "&eOne thing in the configuration has no effect:"
   config-note-more: "&e... and {count} more. All of them are in the server console."
   config-out-of-range: "&cValue for {path} is out of range: {value}. Using {used} instead."
+  config-slot-taken: "&c{path}: slot {value} is taken by {other} already. Using slot {used} instead."
   config-syntax-extra-colon: 'there is one ":" too many here, or the value belongs in quotes'
   config-syntax-indentation: "the indentation here does not match the lines above"
   config-syntax-missing-colon: 'a "-" at the start of the line or a ":" after the name is missing here'
   config-syntax-missing-quote: "the closing quote is missing here"
   config-syntax-spot: "line {line}, column {column}"
   config-syntax-tab: "there is a tab here, indent with spaces only"
-  config-slot-taken: "&c{path}: slot {value} is taken by {other} already. Using slot {used} instead."
   config-syntax-unreadable: "unreadable"
   config-too-large: "&cValue for {path} is too large: {value}. Using {max} instead."
   config-too-small: "&cValue for {path} is too small: {value}. Using {min} instead."
@@ -215,7 +215,7 @@ messages:
   config-removed-single: "&e{file}: {keys} is not needed any more and was taken out. The file as it was is kept as {backup}."
   # A value that is called otherwise now, e.g. a number that became a word: {path} the setting, {old} and {new} the values.
   config-value-renamed: "&e{file}: {old} for {path} is called {new} now and was changed. The file as it was is kept as {backup}."
-  # The file lacks entries but could not be completed; {error} is one of the three below.
+  # The file lacks entries but could not be completed; {error} is one of the four below.
   config-update-failed: "&e{file} lacks entries of this version of the plugin but was left as it is ({error}). Their default values apply all the same."
   config-update-encoding: "it is not saved as UTF-8"
   config-update-layout: "it is written in a way the plugin cannot add to"
@@ -246,7 +246,6 @@ messages:
   cooldown-available: "&aCam mode available again"
   # The bossbar of cooldown.show-bossbar, {time} is the time left.
   cooldown-bossbar: "Cam mode again in {time}"
-  crash-restored: "&eServer crash during cam mode: back at your body, nothing lost."
   # cooldown.seconds: {time} is how long he still has to wait.
   cooldown-text: "&cCam mode again in {time}."
   # The parts of start-cost that cost-missing and cost-paid list, one after the other.
@@ -257,6 +256,7 @@ messages:
   cost-points: "{amount} XP points"
   cost-missing: "&cCam mode costs {cost}, you are missing {missing}."
   cost-paid: "&7Paid {cost}."
+  crash-restored: "&eServer crash during cam mode: back at your body, nothing lost."
   distance-from-body: "your body"
   distance-from-portal: "the portal"
   distance-limit: "&cYou can't go further than {distance} blocks from {from}."
@@ -565,6 +565,8 @@ messages:
   menu-icon-lore: "&7Pick this icon."
   menu-icons-title: "&8Icon: {spot}"
   menu-new-spot: "&aSave a spot here"
+  # Under the button of a new spot while viewpoints.set-in-cam-only is on.
+  menu-new-spot-cam-only: "&eOnly in cam mode"
   # The page of a new spot, menu-new-spot-title ({spot}: its name): on top the spot as it
   # will be, under it menu-new-spot-rename ({spot} in its -lore), menu-new-spot-icon ({icon}) and menu-new-spot-share,
   # which opens the same page as for a saved spot (menu-share-...) - under it -share-public or -private, and
@@ -579,13 +581,11 @@ messages:
   menu-new-spot-confirm-lore: "&7Saves &f{spot}&7 where you named it."
   menu-new-spot-confirm-invited-lore: "&7Then offers it to: &f{players}"
   menu-new-spot-confirm-public-lore: "&7Saves &f{spot}&7 where you named it\n&7and makes it public."
-  menu-new-spot-icon: "&eIcon: &f{icon}"
-  menu-new-spot-icon-lore: "&7Pick another icon."
   menu-new-spot-count: "&7Your spots: &f{count}/{max}"
   menu-new-spot-count-full: "&cYour spots: {count}/{max} - delete one first"
   menu-new-spot-count-unlimited: "&7Your spots: &f{count}"
-  # Under the button of a new spot while viewpoints.set-in-cam-only is on.
-  menu-new-spot-cam-only: "&eOnly in cam mode"
+  menu-new-spot-icon: "&eIcon: &f{icon}"
+  menu-new-spot-icon-lore: "&7Pick another icon."
   menu-new-spot-lore: "&7Saves your position and view."
   menu-new-spot-rename: "&eRename"
   menu-new-spot-rename-lore: "&7Name: &f{spot}"
@@ -603,14 +603,14 @@ messages:
   menu-nightvision-off: "never"
   menu-nightvision-on: "always"
   menu-nightvision-reset: "server default ({mode})"
-  # Under the buttons of the time, the weather and the night vision while the leader one follows shows his in their
-  # place (follow.leader-look): what one picks there holds once one stops following.
-  menu-own-later: "&6Following: you see the leader's.\n&6Yours applies afterwards."
   menu-off: "&c/cam menu is switched off."
   menu-offer: "&e{spot} &7({owner})"
   menu-offer-actions: "&eOffered to you\n&aLeft-click: accept\n&cRight-click: decline"
   menu-offer-actions-bedrock: "&eOffered to you\n&eTap: accept or decline"
   menu-only: "&eUse /cam menu for that."
+  # Under the buttons of the time, the weather and the night vision while the leader one follows shows his in their
+  # place (follow.leader-look): what one picks there holds once one stops following.
+  menu-own-later: "&6Following: you see the leader's.\n&6Yours applies afterwards."
   # The button of photo mode: under menu-photo-lore how it stands (menu-state, as below) and what it hides
   # (menu-photo-hides, {hidden} as in photo-started), then menu-photo-action. Its page, menu-photo-title, is where
   # one picks what it hides: menu-photo-players, -bodies, -mobs and -items, each with its -lore, under it menu-state
@@ -675,10 +675,10 @@ messages:
   menu-resume: "&bResume the last flight"
   menu-resume-lore: "&7Continue where your last\n&7flight ended."
   menu-share-everybody: "&ePublic"
-  menu-share-off-lore: "&7Not shared\n&eClick: offer"
-  menu-share-off-lore-bedrock: "&7Not shared\n&eTap: offer"
   menu-share-invited-lore: "&eOffered once the spot is saved\n&eClick: take back"
   menu-share-invited-lore-bedrock: "&eOffered once the spot is saved\n&eTap: take back"
+  menu-share-off-lore: "&7Not shared\n&eClick: offer"
+  menu-share-off-lore-bedrock: "&7Not shared\n&eTap: offer"
   menu-share-offered-lore: "&eOffered, not accepted yet\n&eClick: take back"
   menu-share-offered-lore-bedrock: "&eOffered, not accepted yet\n&eTap: take back"
   menu-share-on-lore: "&aShared\n&eClick: take back"
@@ -784,6 +784,8 @@ messages:
   menu-spots-title-private: "&8Spots: yours"
   menu-spots-title-public: "&8Spots: public"
   menu-spots-title-shared: "&8Spots: shared with you"
+  menu-start: "&aStart cam mode"
+  menu-start-lore: "&7Fly as a camera, your body stays here."
   # How photo mode stands now, under its button: menu-state with {state} being menu-state-on or -off (the view on
   # the page of /cam follow the same way, what photo mode hides on its page with menu-photo-hidden or -shown). The
   # tab of the spots that is open, and "for good" on the page of a ban, have menu-state-current under their name.
@@ -791,8 +793,6 @@ messages:
   menu-state-current: "&a» Now"
   menu-state-off: "&7off"
   menu-state-on: "&aon"
-  menu-start: "&aStart cam mode"
-  menu-start-lore: "&7Fly as a camera, your body stays here."
   menu-stats: "&bStatistics"
   menu-stats-actions: "&eClick: show in chat"
   menu-stats-actions-bedrock: "&eTap: show in chat"
@@ -810,15 +810,15 @@ messages:
   menu-time-ticks: "{ticks} ticks"
   menu-title: "&8Cam"
   menu-to-admin: "&7« Back"
+  menu-to-main: "&7« Back"
   menu-to-players: "&7« Back"
   menu-to-spot: "&7« Back"
   menu-to-spot-owners: "&7« Back"
+  menu-to-spots: "&7« Back"
   menu-to-spots-of: "&7« Back"
   menu-to-target: "&7« Back"
   menu-to-tour-players: "&7« Back"
   menu-to-trails: "&7« Back"
-  menu-to-main: "&7« Back"
-  menu-to-spots: "&7« Back"
   menu-tour: "&aFollow"
   menu-tour-candidate: "&f{player}"
   menu-tour-candidate-disabled-lore: "&cFollowing is switched off"
@@ -935,6 +935,8 @@ messages:
   portal-return-area: "&cCam mode is not allowed in {area}: brought back."
   portal-return-distance: "&cMore than {distance} blocks from {from}: brought back."
   reload-exit: "&cCam mode ended: plugin reload."
+  reload-start: "&eReloading CamFly..."
+  reload-success: "&aCamFly reloaded."
   # /cam resume (resume-command): resume-jumped comes in the action bar; {distance} is camera-mode.max-distance, {area}
   # as in cam-area-limit.
   resume-area: "&cYour last flight ended in {area}, where cam mode is not allowed."
@@ -945,8 +947,6 @@ messages:
   resume-off: "&c/cam resume is switched off."
   resume-other-world: "&cYour last flight ended in another world."
   resume-too-far: "&cYour last flight ended more than {distance} blocks from here."
-  reload-start: "&eReloading CamFly..."
-  reload-success: "&aCamFly reloaded."
   # The signal of camera-mode.max-distance-mode: signal is gone: signal-lost counts down in the action bar, {time} being
   # the time left to fly back into it. Then the camera is back at the body with signal-back-to-body, or cam mode ends
   # with signal-ended.
@@ -1121,9 +1121,9 @@ messages:
   spot-saved: "&aSpot &f{spot}&a saved."
   # After spot-saved or spot-moved, while the spot takes along a look of its own ({look}, see spot-look-...).
   spot-saved-look: "&7Saved with: &b{look}"
-  spot-share-everybody: "everybody"
   # viewpoints.set-in-cam-only: a spot is saved only in cam mode.
   spot-set-cam-only: "&cSpots can only be saved in cam mode."
+  spot-share-everybody: "everybody"
   spot-share-off: "&cSharing spots is switched off."
   spot-share-self: "&cYou can't share with yourself."
   spot-share-unknown-player: "&cUnknown player: {player}"
@@ -1277,8 +1277,8 @@ messages:
   tour-invited: "&aInvited {player} (expires in {time})."
   tour-invited-all: "&aInvited {count} players: {players} (expires in {time})."
   tour-joined: "&aYou follow {player} now. Stop with /cam follow leave."
-  tour-joined-menu: "&aYou follow {player} now. Stop in /cam menu."
   tour-joined-guide: "&a{player} follows you now."
+  tour-joined-menu: "&aYou follow {player} now. Stop in /cam menu."
   tour-kicked: "&e{player} removed you as a follower."
   tour-kicked-guide: "&e{player} no longer follows you."
   tour-left: "&eYou no longer follow {player}."
@@ -1294,10 +1294,10 @@ messages:
   tour-on-done: "&aFollowing is on again for everybody."
   tour-other-busy: "&c{player} already leads or follows."
   tour-other-not-in-cam: "&c{player} is not in cam mode."
+  tour-out-of-reach: "&cYou are out of {player}'s camera range."
   # After /cam time, /cam weather or /cam nightvision while the leader one follows shows his in its place: the choice
   # is kept and holds once one stops following.
   tour-own-later: "&7Saved: you see the leader's until you stop following."
-  tour-out-of-reach: "&cYou are out of {player}'s camera range."
   tour-reach-lost: "&c{player} was out of range too long: following ended."
   tour-reach-lost-guide: "&c{player} was out of range too long and stopped following."
   tour-reach-warning: "&c{player} out of range: following ends in {time}"
@@ -1334,6 +1334,7 @@ messages:
   trail-ago: "ended {time} ago"
   trail-all-entry: "&7#{number}: &f{distance} blocks in {time}, {when}, camera last at {place}"
   trail-all-header: "&eLast {count} flights of {player}:"
+  trail-at-start: "&aAt the start of {player}'s flight #{number}"
   trail-button: "&b[{number}]"
   trail-button-all: "&b[all]"
   trail-button-all-hover: "&7Show all flights of {player}"
@@ -1345,14 +1346,13 @@ messages:
   trail-elsewhere: "&eThe flight is in {world}, not in your world."
   trail-flights: "&7Flights:"
   trail-flying: "still in cam mode"
-  trail-at-start: "&aAt the start of {player}'s flight #{number}"
   trail-from: "&7From the body at &f{place}"
   trail-gone: "&eThat flight of {player} is no longer kept."
   trail-header: "&eFlight #{number} of {player}: {distance} blocks in {time}, {when}"
   trail-hidden: "&aFlight hidden."
-  trail-nothing-shown: "&eNo flight is shown right now, so there is nothing to hide."
   trail-no-such: "&eNo flight #{number}: {player} has only {count}."
   trail-none: "&e{player} has no recorded flights."
+  trail-nothing-shown: "&eNo flight is shown right now, so there is nothing to hide."
   trail-off: "&c/cam trail is switched off."
   trail-place: "{x} {y} {z} ({world})"
   trail-shown: "&aShown for {time}: green at the body, red at the camera."

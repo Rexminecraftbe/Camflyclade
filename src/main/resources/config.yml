@@ -61,10 +61,10 @@ camera-mode:
   # Nur Blöcke, durch die man nicht durchkommt - sonst nimmt das Plugin barrier.
   border-block: barrier
 
-  # Block der Wand in Wasser, Lava und Pulverschnee
+  # Block der Wand in Lava, Wasser und Pulverschnee
   # Ein Block, durch den man durchkommt (z. B. water), zählt hier wie border-block.
-  border-block-water: blue_stained_glass
   border-block-lava: magma_block
+  border-block-water: blue_stained_glass
   border-block-powder-snow: snow_block
 
   # Wie weit um den Spieler die Wand erscheint, in Blöcken (mindestens 1, höchstens view-distance aus server.properties mal 16)

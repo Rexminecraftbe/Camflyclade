@@ -14,8 +14,8 @@ message-settings:
   actionbar-distance: true
   actionbar-distance-portal: true
   actionbar-hint: true
-  actionbar-hint-command: true
   actionbar-hint-bedrock: true
+  actionbar-hint-command: true
   actionbar-off: true
   actionbar-on: true
   actionbar-signal: true
@@ -47,21 +47,21 @@ message-settings:
   banned-everybody-changed-until: true
   banned-everybody-now: true
   banned-now: true
-  body-alarm-mob: true
-  body-alarm-player: true
-  body-attacked: true
-  body-drowning: true
-  body-env-damage: true
-  body-got-effect: true
-  body-gone: true
-  body-moved: true
-  body-suffocating: true
   battery-bossbar: true
   battery-bossbar-charging: true
   battery-empty: true
   battery-low: actionbar
   bedrock-chat-command: true
   bedrock-chat-menu: true
+  body-alarm-mob: true
+  body-alarm-player: true
+  body-attacked: true
+  body-drowning: true
+  body-env-damage: true
+  body-gone: true
+  body-got-effect: true
+  body-moved: true
+  body-suffocating: true
   bossbar-text: true
   cam-area-limit: actionbar
   cam-area-start: actionbar
@@ -98,18 +98,18 @@ message-settings:
   cant-fly-in-powder-snow: actionbar
   cant-fly-in-water: actionbar
   config-errors: true
-  # The notes on settings that have no effect (config-no-effect), in the chat of who reloaded. In the console they
-  # always stand.
+  # Die Hinweise auf Einstellungen ohne Wirkung (config-no-effect) im Chat dessen, der neu geladen hat. In der Konsole
+  # stehen sie immer.
   config-notes: true
-  # The notes when config.yml or lang/en.yml was completed or a setting in it renamed (config-updated and
-  # those after it), in the chat of who reloaded. In the console they always stand.
+  # Die Hinweise des Updaters - eine Datei ergänzt, etwas umbenannt, herausgenommen oder verschoben (config-updated und
+  # die Texte dahinter in der Sprachdatei) - im Chat dessen, der neu geladen hat. In der Konsole stehen sie immer.
   config-updated: true
   cooldown-available: actionbar
   cooldown-bossbar: true
-  crash-restored: true
   cooldown-text: actionbar
   cost-missing: actionbar
   cost-paid: true
+  crash-restored: true
   distance-limit: actionbar
   end-warning-afk: true
   end-warning-battery: true
@@ -337,8 +337,8 @@ message-settings:
   tour-invited: true
   tour-invited-all: true
   tour-joined: true
-  tour-joined-menu: true
   tour-joined-guide: true
+  tour-joined-menu: true
   tour-kicked: true
   tour-kicked-guide: true
   tour-left: true
@@ -354,8 +354,8 @@ message-settings:
   tour-on-done: true
   tour-other-busy: true
   tour-other-not-in-cam: true
-  tour-own-later: true
   tour-out-of-reach: true
+  tour-own-later: true
   tour-reach-lost: actionbar
   tour-reach-lost-guide: actionbar
   tour-reach-warning: true
@@ -393,9 +393,9 @@ message-settings:
   trail-gone: true
   trail-header: true
   trail-hidden: actionbar
-  trail-nothing-shown: actionbar
   trail-no-such: true
   trail-none: true
+  trail-nothing-shown: actionbar
   trail-off: true
   trail-shown: true
   trail-shown-forever: true

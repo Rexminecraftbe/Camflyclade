@@ -24,10 +24,6 @@ menu:
     end:
       item: barrier
       slot: 22
-    # /cam nightvision (nur bei night-vision.player-choice: true)
-    nightvision:
-      item: night_vision_potion
-      slot: 17
     # /cam back
     back:
       item: ender_pearl
@@ -56,6 +52,10 @@ menu:
     weather:
       item: sunflower
       slot: 16
+    # /cam nightvision (nur bei night-vision.player-choice: true)
+    nightvision:
+      item: night_vision_potion
+      slot: 17
     # Die eigene Statistik (/cam stats)
     stats:
       item: book

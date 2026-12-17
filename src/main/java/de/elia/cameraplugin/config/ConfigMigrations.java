@@ -1074,6 +1074,15 @@ final class ConfigMigrations {
                     + "an outline.");
 
     /**
+     * The line of the comment of {@code config-update-failed} in the language
+     * file that counted three reasons for {@code {error}}, of the four that
+     * stand below it, as it came until then - and as it reads since.
+     */
+    static final Map<String, String> FOUR_REASONS_COMMENT = Map.of(
+            "# The file lacks entries but could not be completed; {error} is one of the three below.",
+            "# The file lacks entries but could not be completed; {error} is one of the four below.");
+
+    /**
      * The changes of {@code lang/en.yml}: the texts of the ways of the spot
      * menu that went with {@code viewpoints.create-page} and
      * {@code viewpoints.options.enabled} - the note of
@@ -1086,7 +1095,8 @@ final class ConfigMigrations {
      * leaves, which {@code storage: memory} keeps until a restart since the
      * eighth, and those of photo mode that named everything it hides, which
      * each player picks since the tenth - and the comment that named two keys
-     * of {@code appearance} where they stood until the eleventh.
+     * of {@code appearance} where they stood until the eleventh, and the one
+     * that counted the reasons of {@code config-update-failed} wrong.
      */
     static final List<ConfigUpdater.Migration> LANGUAGE = List.of(
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, file -> {
@@ -1132,7 +1142,33 @@ final class ConfigMigrations {
                 for (Map.Entry<String, String> comment : IN_ORDER_LANGUAGE_COMMENTS.entrySet()) {
                     file.rewordComment(comment.getKey(), comment.getValue());
                 }
+                // The comment of config-update-failed counts the reasons below
+                // it right, as long as it reads as it came.
+                for (Map.Entry<String, String> comment : FOUR_REASONS_COMMENT.entrySet()) {
+                    file.rewordComment(comment.getKey(), comment.getValue());
+                }
             }));
+
+    /**
+     * The comments of {@code config-notes} and {@code config-updated} in
+     * {@code message-settings.yml}, in English as they came along from the
+     * language file - also into a file of the switches taken over from an
+     * older one - and in German as they read since, each line for line.
+     */
+    static final Map<List<String>, List<String>> GERMAN_SWITCH_COMMENTS = Map.of(
+            List.of("# The notes on settings that have no effect (config-no-effect), in the chat of who reloaded. "
+                            + "In the console they",
+                    "# always stand."),
+            List.of("# Die Hinweise auf Einstellungen ohne Wirkung (config-no-effect) im Chat dessen, der neu "
+                            + "geladen hat. In der Konsole",
+                    "# stehen sie immer."),
+            List.of("# The notes when config.yml or lang/en.yml was completed or a setting in it renamed "
+                            + "(config-updated and",
+                    "# those after it), in the chat of who reloaded. In the console they always stand."),
+            List.of("# Die Hinweise des Updaters - eine Datei ergänzt, etwas umbenannt, herausgenommen oder "
+                            + "verschoben (config-updated und",
+                    "# die Texte dahinter in der Sprachdatei) - im Chat dessen, der neu geladen hat. In der Konsole "
+                            + "stehen sie immer."));
 
     /**
      * The changes of {@code message-settings.yml}, the switches of the
@@ -1141,12 +1177,18 @@ final class ConfigMigrations {
      * the ways of the spot menu, and those of the notes that {@code /cam stop}
      * is switched off, since the sixth tidying up, and {@code /cam ban} and
      * {@code /cam follow invite all}, since the seventh. A file that is taken
-     * over from an older language file still has them.
+     * over from an older language file still has them. And the comments of
+     * {@code config-notes} and {@code config-updated}, which came along from
+     * the language file in English, in German like the rest of the file.
      */
     static final List<ConfigUpdater.Migration> SWITCHES = List.of(
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, file -> {
                 for (String text : List.of("menu-spot-name-public", "stop-off", "ban-off", "tour-invite-all-off")) {
                     file.remove(Messages.SWITCHES + "." + text);
+                }
+                // As long as they read as they came: one of his own stays.
+                for (Map.Entry<List<String>, List<String>> comment : GERMAN_SWITCH_COMMENTS.entrySet()) {
+                    file.rewordComments(comment.getKey(), comment.getValue());
                 }
             }));
 
