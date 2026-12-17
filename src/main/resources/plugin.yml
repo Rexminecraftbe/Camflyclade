@@ -12,7 +12,7 @@ softdepend: [Vault, BlueMap, dynmap, squaremap, Geyser-Spigot, floodgate]
 commands:
   cam:
     description: Enables or disables camera mode
-    usage: /<command> [menu|back|resume|spot [set|delete] <name>|spot share|unshare <name> <player|all>|spot accept|decline|like <player>:<spot>|spot list|follow invite|accept|decline|kick <player>|follow invite all|follow leave|end|view|photo|time <time>|reset|weather clear|rain|reset|nightvision [on|off|dark|reset]|list|reload|stats [reset [name]|player <name>]|stop <name>|all|ban <name>|all [time] [reason]|unban <name>|all|banlist|tp <name> camera|body|trail [name [number|all]]]
+    usage: /<command> [menu|back|resume|spot [set|delete] <name>|spot share|unshare <name> <player|all>|spot accept|decline|like <player>:<spot>|spot list|follow invite|accept|decline|kick <player>|follow invite all|follow leave|end|view|photo|time <time>|reset|weather clear|rain|reset|nightvision [on|off|dark|reset]|stats [reset [name]|player <name>]|list|tp <name> camera|body|stop <name>|all|ban <name>|all [time] [reason]|unban <name>|all|banlist|trail [name [number|all]]|reload]
     permission: camplugin.use
     permission-message: "You don't have permission."
 
@@ -22,12 +22,6 @@ permissions:
     default: true
   camplugin.list:
     description: Allows /cam list while cam-list.access is admin
-    default: op
-  camplugin.stats.others:
-    description: Allows /cam stats player <name> while statistics.view-others is admin
-    default: op
-  camplugin.stats.reset:
-    description: Allows /cam stats reset <name> and shift-clicking a head in the statistics of the admin menu, to reset the statistics of others
     default: op
   camplugin.teleport:
     description: Allows the buttons of /cam list and /cam tp, to go to a camera or a body
@@ -40,6 +34,12 @@ permissions:
     default: op
   camplugin.ban.bypass:
     description: Lets a player use cam mode while /cam ban all keeps everybody else out
+    default: op
+  camplugin.stats.others:
+    description: Allows /cam stats player <name> while statistics.view-others is admin
+    default: op
+  camplugin.stats.reset:
+    description: Allows /cam stats reset <name> and shift-clicking a head in the statistics of the admin menu, to reset the statistics of others
     default: op
   camplugin.trail:
     description: Allows /cam trail, to see where the camera of a player flew, while cam-trail is on

@@ -9,7 +9,7 @@ menu:
   #   both    = über Menü und Befehle
   #   command = nur über Befehle, /cam menu ist aus
   access: menu
-  # Wie Admins an list, stats player, stats reset, stop, ban, unban, banlist, trail und tp kommen - Werte wie bei access.
+  # Wie Admins an list, tp, stop, ban, unban, banlist, stats player, stats reset und trail kommen - Werte wie bei access.
   # Bei access: command gibt es keine Admin-Seite, menu gilt dann als command.
   admin-access: menu
   # Die Knöpfe der ersten Seite (drei Reihen zu je neun Plätzen):

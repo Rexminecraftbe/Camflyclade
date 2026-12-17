@@ -167,7 +167,6 @@ messages:
   config-allowed-sounds: "a sound as /playsound names it, e.g. block.beacon.activate"
   config-broken: "&cThe configuration has an error in {file} and was not applied, the previous settings stay in effect: {error}"
   config-broken-startup: "&cThe configuration has an error in {file}: {error}"
-  config-start-failed: "&cStartup failed. To enable the plugin, fix the error in the configuration and restart the server."
   config-entry-in-both-lists: "&cThe entry '{value}' is in {path} and in {other}. It is ignored in both."
   config-error-header: "&cThe configuration has {count} invalid entries:"
   config-error-header-single: "&cThe configuration has one invalid entry:"
@@ -190,6 +189,7 @@ messages:
   config-note-more: "&e... and {count} more. All of them are in the server console."
   config-out-of-range: "&cValue for {path} is out of range: {value}. Using {used} instead."
   config-slot-taken: "&c{path}: slot {value} is taken by {other} already. Using slot {used} instead."
+  config-start-failed: "&cStartup failed. To enable the plugin, fix the error in the configuration and restart the server."
   config-syntax-extra-colon: 'there is one ":" too many here, or the value belongs in quotes'
   config-syntax-indentation: "the indentation here does not match the lines above"
   config-syntax-missing-colon: 'a "-" at the start of the line or a ":" after the name is missing here'
@@ -578,8 +578,8 @@ messages:
   menu-new-spot-cancel: "&cCancel"
   menu-new-spot-cancel-lore: "&7Nothing is saved."
   menu-new-spot-confirm: "&aSave spot"
-  menu-new-spot-confirm-lore: "&7Saves &f{spot}&7 where you named it."
   menu-new-spot-confirm-invited-lore: "&7Then offers it to: &f{players}"
+  menu-new-spot-confirm-lore: "&7Saves &f{spot}&7 where you named it."
   menu-new-spot-confirm-public-lore: "&7Saves &f{spot}&7 where you named it\n&7and makes it public."
   menu-new-spot-count: "&7Your spots: &f{count}/{max}"
   menu-new-spot-count-full: "&cYour spots: {count}/{max} - delete one first"
