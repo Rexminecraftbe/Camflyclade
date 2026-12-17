@@ -102,7 +102,7 @@ message-settings:
   # stehen sie immer.
   config-notes: true
   # Die Hinweise des Updaters - eine Datei ergänzt, etwas umbenannt, herausgenommen oder verschoben (config-updated und
-  # die Texte dahinter in der Sprachdatei) - im Chat dessen, der neu geladen hat. In der Konsole stehen sie immer.
+  # die Texte daneben in der Sprachdatei) - im Chat dessen, der neu geladen hat. In der Konsole stehen sie immer.
   config-updated: true
   cooldown-available: actionbar
   cooldown-bossbar: true

@@ -597,11 +597,12 @@ resume-command:
 
 # Aussichtspunkte: gespeicherte Stellen mit Blickrichtung, an die die Kamera springt.
 #   /cam spot set | delete <Name>                        = Punkt speichern oder löschen
-#   /cam spot <Name> | list                              = hinspringen oder alle anzeigen
+#   /cam spot <Name>                                     = hinspringen
 #   /cam spot share | unshare <Name> all                 = öffentlich machen oder wieder privat
 #   /cam spot share | unshare <Name> <Spieler>           = einem Spieler anbieten oder es zurücknehmen
 #   /cam spot accept | decline | like <Spieler>:<Name>   = Angebot annehmen, ablehnen, öffentlichen Punkt liken
 #   /cam spot <Spieler>:<Name>                           = zu einem geteilten oder öffentlichen Punkt springen
+#   /cam spot list                                       = alle anzeigen: eigene, angebotene, geteilte und öffentliche
 # Im Cam-Modus gesetzt, merkt sich ein Punkt auch die eigene Tageszeit, das Wetter und die Nachtsicht.
 # Gesprungen wird nur, wohin die Kamera auch fliegen dürfte.
 viewpoints:
@@ -760,7 +761,7 @@ cam-trail:
   # Nach wie vielen Tagen ein Flug gelöscht wird (0 = nie)
   keep-days: 30
 
-# Bedrock-Spieler (über Geyser, mit oder ohne Floodgate) bekommen, was Bedrock nicht kann (Chat-Knöpfe, Rechtsklick, Leuchtumriss, Taste F), auf einem anderen Weg.
+# Bedrock-Spieler (über Geyser, mit oder ohne Floodgate) bekommen, was Bedrock nicht kann (Rechtsklick, Chat-Knöpfe, Leuchtumriss, Taste F), auf einem anderen Weg.
 # Zum Testen ohne Bedrock-Gerät gilt das mit einer Zeile apply-to: all hier im Abschnitt auch für Java-Spieler.
 bedrock:
   # Anfang des Namens, an dem ein Bedrock-Spieler erkannt wird, wenn Geyser oder Floodgate es nicht sagen - wie username-prefix von Floodgate ("" = nicht am Namen)

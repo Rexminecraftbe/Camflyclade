@@ -202,26 +202,12 @@ messages:
   config-unknown-entry: "&cUnknown entry in {path}: '{value}'. It is ignored."
   config-unknown-key: "&cUnknown setting {path}. It is ignored, check its spelling and indentation."
   config-unknown-value: "&cUnknown value for {path}: '{value}'. Allowed: {allowed}. Using {used} instead."
-  # config.yml, menu.yml, sounds.yml, message-settings.yml or lang/en.yml lacked entries that the same file in the plugin has - from a newer version of the plugin,
-  # or deleted by mistake. They were added, each with its comment, at the place where it stands in the plugin's file.
-  # {keys} lists them, a section added whole as one; {backup} is the file as it was before.
-  config-updated: "&e{file} lacked {count} entries, now added with their default values: {keys}. The file as it was is kept as {backup}."
-  config-updated-single: "&e{file} lacked {keys}, now added with its default value. The file as it was is kept as {backup}."
-  # A setting that has a new name or place since the file was written, renamed in the file. Its value stays.
-  config-renamed: "&e{file}: {old} is called {new} now and was renamed. The file as it was is kept as {backup}."
-  # Entries the file no longer needs - settings the plugin no longer has, or one storage of a section that says what
-  # the storage for all of them says -, taken out of the file with their comments. {keys} lists them.
-  config-removed: "&e{file}: {count} entries are not needed any more and were taken out: {keys}. The file as it was is kept as {backup}."
-  config-removed-single: "&e{file}: {keys} is not needed any more and was taken out. The file as it was is kept as {backup}."
-  # A value that is called otherwise now, e.g. a number that became a word: {path} the setting, {old} and {new} the values.
-  config-value-renamed: "&e{file}: {old} for {path} is called {new} now and was changed. The file as it was is kept as {backup}."
-  # The file lacks entries but could not be completed; {error} is one of the four below.
-  config-update-failed: "&e{file} lacks entries of this version of the plugin but was left as it is ({error}). Their default values apply all the same."
-  config-update-encoding: "it is not saved as UTF-8"
-  config-update-layout: "it is written in a way the plugin cannot add to"
-  # {path} is where the completed file would no longer have said the same as before.
-  config-update-check: "it would have changed at {path}"
-  config-update-write: "it could not be written: {error}"
+  # The files of the config moved into a folder of their own, out of the folder of the plugin: {folder} is that
+  # folder, {files} the files that moved.
+  config-folder: "&eThe configuration has a folder of its own now, {folder}. Moved there: {files}."
+  # A file of the config that is still right in the folder of the plugin, next to the same one in {folder}: the one in
+  # {folder} is read.
+  config-folder-left: "&e{file} is not read where it is any more, the one in {folder} is. Delete the old one, or move it there in place of the other."
   # A section that has a file of its own since this version of the plugin, moved there with its values and comments:
   # {section} the section, {old} the file it stood in, {new} its own file, {backup} the old file as it was before.
   config-moved: "&e{section} has a file of its own now: {new}. It was moved there out of {old}, values and all. The file as it was is kept as {backup}."
@@ -231,16 +217,30 @@ messages:
   config-created: "&e{file} was missing and has been written anew with the default values."
   # A section that stands in two files with different values: {file} is read, {other} is left as it is.
   config-in-two-files: "&e{section} is in {file} and in {other}, with different values. {file} applies - delete {section} from {other}. Until then neither file is completed."
-  # A section that has a file of its own now but could not be moved there; {error} is one of the reasons above.
+  # A section that has a file of its own now but could not be moved there; {error} as in config-update-failed.
   config-move-failed: "&e{section} has a file of its own now, {new}, but was left in {old} ({error}). It is read from there all the same."
   # The switches of a language file that is not read for them any more, which could not be taken out of it.
   config-take-out-failed: "&e{old}: {section} is not read there any more, the switches are in {new} now - but it could not be taken out ({error})."
-  # The files of the config moved into a folder of their own, out of the folder of the plugin: {folder} is that
-  # folder, {files} the files that moved.
-  config-folder: "&eThe configuration has a folder of its own now, {folder}. Moved there: {files}."
-  # A file of the config that is still right in the folder of the plugin, next to the same one in {folder}: the one in
-  # {folder} is read.
-  config-folder-left: "&e{file} is not read where it is any more, the one in {folder} is. Delete the old one, or move it there in place of the other."
+  # A setting that has a new name or place since the file was written, renamed in the file. Its value stays.
+  config-renamed: "&e{file}: {old} is called {new} now and was renamed. The file as it was is kept as {backup}."
+  # Entries the file no longer needs - settings the plugin no longer has, or one storage of a section that says what
+  # the storage for all of them says -, taken out of the file with their comments. {keys} lists them.
+  config-removed: "&e{file}: {count} entries are not needed any more and were taken out: {keys}. The file as it was is kept as {backup}."
+  config-removed-single: "&e{file}: {keys} is not needed any more and was taken out. The file as it was is kept as {backup}."
+  # A value that is called otherwise now, e.g. a number that became a word: {path} the setting, {old} and {new} the values.
+  config-value-renamed: "&e{file}: {old} for {path} is called {new} now and was changed. The file as it was is kept as {backup}."
+  # config.yml, menu.yml, sounds.yml, message-settings.yml or lang/en.yml lacked entries that the same file in the plugin has - from a newer version of the plugin,
+  # or deleted by mistake. They were added, each with its comment, at the place where it stands in the plugin's file.
+  # {keys} lists them, a section added whole as one; {backup} is the file as it was before.
+  config-updated: "&e{file} lacked {count} entries, now added with their default values: {keys}. The file as it was is kept as {backup}."
+  config-updated-single: "&e{file} lacked {keys}, now added with its default value. The file as it was is kept as {backup}."
+  # The file lacks entries but could not be completed; {error} is one of the four below.
+  config-update-failed: "&e{file} lacks entries of this version of the plugin but was left as it is ({error}). Their default values apply all the same."
+  config-update-encoding: "it is not saved as UTF-8"
+  config-update-layout: "it is written in a way the plugin cannot add to"
+  # {path} is where the completed file would no longer have said the same as before.
+  config-update-check: "it would have changed at {path}"
+  config-update-write: "it could not be written: {error}"
   # Who {player} in stopped-by, banned-now and banlist is when the command comes from the console.
   console-name: "the server"
   cooldown-available: "&aCam mode available again"
@@ -1677,14 +1677,14 @@ structure-names:
   village_taiga: "a taiga village"
 
 dimension-names:
-  end: "the End"
-  nether: "the Nether"
   overworld: "the Overworld"
+  nether: "the Nether"
+  end: "the End"
 
 # Portals, for {portal} in portal-blocked.
 portal-names:
-  end: "end"
   nether: "nether"
+  end: "end"
 
 # The icons of the spots (viewpoints.icons in config.yml), for {icon} and the page that picks one. Without a name
 # here an icon goes by its key, with spaces for the underscores.

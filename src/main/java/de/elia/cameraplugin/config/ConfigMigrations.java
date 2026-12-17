@@ -1266,10 +1266,28 @@ final class ConfigMigrations {
             }));
 
     /**
+     * The comment of {@code config-updated} in {@code message-settings.yml}
+     * as it reads since the twentieth tidying up: the texts of the updater
+     * stand around config-updated in the language file, in the order they
+     * come - and as it read until then, when they stood behind it. A
+     * language file that is not new keeps its order, and the words of now
+     * hold for either.
+     */
+    static final List<String> UPDATER_SWITCH_COMMENT = List.of(
+            "# Die Hinweise des Updaters - eine Datei ergänzt, etwas umbenannt, herausgenommen oder "
+                    + "verschoben (config-updated und",
+            "# die Texte daneben in der Sprachdatei) - im Chat dessen, der neu geladen hat. In der Konsole "
+                    + "stehen sie immer.");
+    static final List<String> UPDATER_SWITCH_COMMENT_BEFORE = List.of(
+            UPDATER_SWITCH_COMMENT.get(0),
+            "# die Texte dahinter in der Sprachdatei) - im Chat dessen, der neu geladen hat. In der Konsole "
+                    + "stehen sie immer.");
+
+    /**
      * The comments of {@code config-notes} and {@code config-updated} in
      * {@code message-settings.yml}, in English as they came along from the
      * language file - also into a file of the switches taken over from an
-     * older one - and in German as they read since, each line for line.
+     * older one - and in German as they read now, each line for line.
      */
     static final Map<List<String>, List<String>> GERMAN_SWITCH_COMMENTS = Map.of(
             List.of("# The notes on settings that have no effect (config-no-effect), in the chat of who reloaded. "
@@ -1281,10 +1299,7 @@ final class ConfigMigrations {
             List.of("# The notes when config.yml or lang/en.yml was completed or a setting in it renamed "
                             + "(config-updated and",
                     "# those after it), in the chat of who reloaded. In the console they always stand."),
-            List.of("# Die Hinweise des Updaters - eine Datei ergänzt, etwas umbenannt, herausgenommen oder "
-                            + "verschoben (config-updated und",
-                    "# die Texte dahinter in der Sprachdatei) - im Chat dessen, der neu geladen hat. In der Konsole "
-                            + "stehen sie immer."));
+            UPDATER_SWITCH_COMMENT);
 
     /**
      * The changes of {@code message-settings.yml}, the switches of the
@@ -1295,7 +1310,9 @@ final class ConfigMigrations {
      * {@code /cam follow invite all}, since the seventh. A file that is taken
      * over from an older language file still has them. And the comments of
      * {@code config-notes} and {@code config-updated}, which came along from
-     * the language file in English, in German like the rest of the file.
+     * the language file in English, in German like the rest of the file -
+     * and that of {@code config-updated} without the texts "behind" it, since
+     * the twentieth tidying up.
      */
     static final List<ConfigUpdater.Migration> SWITCHES = List.of(
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, file -> {
@@ -1306,6 +1323,7 @@ final class ConfigMigrations {
                 for (Map.Entry<List<String>, List<String>> comment : GERMAN_SWITCH_COMMENTS.entrySet()) {
                     file.rewordComments(comment.getKey(), comment.getValue());
                 }
+                file.rewordComments(UPDATER_SWITCH_COMMENT_BEFORE, UPDATER_SWITCH_COMMENT);
             }));
 
     /**
