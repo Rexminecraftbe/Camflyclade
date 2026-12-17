@@ -1,7 +1,8 @@
 # CamFly
 
 Paper-Plugin für einen Cam-Modus. Kommentare in den Config-Dateien, Commit-Nachrichten und PR-Texte sind deutsch,
-die Sprachdatei `lang/en.yml` ist englisch.
+die Sprachdatei `lang/en.yml` ist englisch. Javadoc und Kommentare im Java-Code sind englisch, die Python-Tools unter
+`tools/` deutsch ohne Umlaute (`pruefen`), `tools/TESTUMGEBUNG.md` deutsch mit Umlauten.
 
 ## Reihenfolge in den Config-Dateien und der Sprachdatei
 
@@ -31,6 +32,9 @@ Testdateien und Tests, und bestehende Server bekommen eine neue Reihenfolge ohne
 - **`plugin.yml`**: `softdepend` in der Reihenfolge der `config.yml` (Vault, Geyser/Floodgate, Karten).
 
 ## Kommentare
+
+Die Kommentare sind nach dem zweiundzwanzigsten Aufräumen fertig. **Nicht nach Geschmack kürzen oder umformulieren**,
+nur wenn eine Regel unten verletzt ist oder ein Kommentar durch eine Änderung falsch wird.
 
 - **Sprachdateien (`lang/*.yml`)**: Kommentare stehen nur auf oberster Ebene: der Kopf der Datei, der Kopf über
   `messages` und je einer über jeder Namensliste (`damage-names`, `mob-names`, `effect-names`, `biome-names`,
@@ -81,6 +85,15 @@ Testdateien und Tests, und bestehende Server bekommen eine neue Reihenfolge ohne
 - Kürzere Kommentare im Jar ändern bestehende Dateien nicht: Ein Kommentar, der nur ausführlicher ist, ist nicht
   falsch und bleibt. Die Migrationen von Kommentaren in `ConfigMigrations` gelten weiter für bestehende Dateien,
   auch wenn das Jar ihren Text nicht mehr hat.
+
+## Neues an allen Stellen
+
+- Einstellung oder Ton: in die `config.yml` bzw. `sounds.yml` an ihren Platz, ein neuer Abschnitt der `config.yml`
+  auch in seine Gruppe im Inhaltsverzeichnis.
+- Befehl: die usage von `/cam` und sein Recht in der `plugin.yml`, hat er einen Knopf, auch `menu.yml` und
+  `menu.access`/`menu.admin-access`.
+- Text: in die `lang/en.yml`, hat er einen Schalter, an derselben Stelle in die `message-settings.yml`.
+- Test im Spiel: ein Eintrag in `ABSCHNITTE` in `tools/camfly_testenv.py`, sonst läuft er nie.
 
 ## Bauen und testen
 
