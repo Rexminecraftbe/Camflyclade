@@ -122,7 +122,8 @@ final class ConfigMigrations {
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::together),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::viewTogetherPlayersFirst),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::jumpsAndTeleports),
-            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::eachInItsGroup));
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::eachInItsGroup),
+            new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::asInTheMenu));
     }
 
     /**
@@ -273,6 +274,31 @@ final class ConfigMigrations {
     private static void eachInItsGroup(ConfigUpdater file) {
         file.move(CameraModeSettings.OLD_MOBS_LOOK, CameraModeSettings.MOBS_LOOK);
         for (Map.Entry<String, String> comment : EACH_IN_ITS_GROUP_COMMENTS.entrySet()) {
+            file.rewordComment(comment.getKey(), comment.getValue());
+        }
+    }
+
+    /**
+     * The sixteenth tidying up: as in the menu. What a camera player sees for
+     * himself stands in the order of its buttons - the photo mode, the time,
+     * the weather, the night vision -, and {@code /cam back} and
+     * {@code /cam resume} stand ahead of the spots, as the buttons and the
+     * line of {@code menu.access} have them. The commands of the admins over
+     * {@code cam-list} and in the line of {@code menu.admin-access} name
+     * {@code /cam list} first, as the admin page of the menu does, with
+     * {@code tp}, which its buttons are, right after it.
+     *
+     * <p>No key changes its name, and an update does not sort a file of the
+     * owner anew: only the lines of the table of contents and of those two
+     * comments say it anew, where the file still has them as the jar had them
+     * - the commands over {@code cam-list} trade places where all four still
+     * read so, one below the other. Run after {@link #eachInItsGroup}, which
+     * gives a file of before the fifteenth tidying up the words of now
+     * already.</p>
+     */
+    private static void asInTheMenu(ConfigUpdater file) {
+        file.rewordComments(ADMIN_COMMANDS_BEFORE, ADMIN_COMMANDS);
+        for (Map.Entry<String, String> comment : AS_IN_THE_MENU_COMMENTS.entrySet()) {
             file.rewordComment(comment.getKey(), comment.getValue());
         }
     }
@@ -1235,11 +1261,13 @@ final class ConfigMigrations {
 
     /**
      * The line of the table of contents for the camera and the flight, as the
-     * jar has it since the fifteenth tidying up, with the photo mode, without
-     * the teleports and with the fire, see {@link #eachInItsGroup}.
+     * jar has it since the sixteenth tidying up: with the photo mode, without
+     * the teleports, with the fire, see {@link #eachInItsGroup}, and what a
+     * camera player sees for himself in the order of the menu, see
+     * {@link #asInTheMenu}.
      */
     private static final String CAMERA_NOW = "#   Kamera & Flug ....... camera-mode, signal, flight-speed, "
-            + "night-vision, cam-time, cam-weather, photo-mode, fireguard, action-bar";
+            + "photo-mode, cam-time, cam-weather, night-vision, fireguard, action-bar";
 
     /** The line of the table of contents for the look since the fifteenth tidying up, without the fire. */
     private static final String LOOK_NOW = "#   Aussehen ............ appearance, camera-particles, camera-head";
@@ -1253,9 +1281,10 @@ final class ConfigMigrations {
 
     /**
      * The line of the table of contents for the jumps and the following, the
-     * group of the commands for players until the fourteenth tidying up.
+     * group of the commands for players until the fourteenth tidying up - in
+     * the order of the menu since the sixteenth, see {@link #asInTheMenu}.
      */
-    private static final String PLAYERS_NOW = "#   Springen & Folgen ... viewpoints, back-command, resume-command, follow";
+    private static final String PLAYERS_NOW = "#   Springen & Folgen ... back-command, resume-command, viewpoints, follow";
 
     /**
      * The line of the table of contents for the admins and the overview, as
@@ -1272,10 +1301,10 @@ final class ConfigMigrations {
      * as they read now: the groups of the table of contents that changed,
      * the comment of {@code cam-safety}, which says more than the fight now,
      * and the one that named the colour of the outline. The groups that the
-     * twelfth to the fifteenth tidying up changed again go straight to their
+     * twelfth to the sixteenth tidying up changed again go straight to their
      * words of now, see {@link #TOGETHER_COMMENTS},
-     * {@link #VIEW_TOGETHER_COMMENTS}, {@link #JUMPS_AND_TELEPORTS_COMMENTS}
-     * and {@link #EACH_IN_ITS_GROUP_COMMENTS}.
+     * {@link #VIEW_TOGETHER_COMMENTS}, {@link #JUMPS_AND_TELEPORTS_COMMENTS},
+     * {@link #EACH_IN_ITS_GROUP_COMMENTS} and {@link #AS_IN_THE_MENU_COMMENTS}.
      */
     static final Map<String, String> IN_ORDER_COMMENTS = Map.of(
             "#   Aussehen ............ camera-particles, camera-head, fireguard",
@@ -1298,10 +1327,10 @@ final class ConfigMigrations {
      * The lines of the table of contents that named the places of before the
      * twelfth tidying up, see {@link #together}, as the jar had them from the
      * eleventh tidying up on - and as they read now: the groups that the
-     * thirteenth to the fifteenth tidying up changed again go straight to
+     * thirteenth to the sixteenth tidying up changed again go straight to
      * their words, see {@link #VIEW_TOGETHER_COMMENTS},
-     * {@link #JUMPS_AND_TELEPORTS_COMMENTS} and
-     * {@link #EACH_IN_ITS_GROUP_COMMENTS}. A file of before the eleventh has its
+     * {@link #JUMPS_AND_TELEPORTS_COMMENTS}, {@link #EACH_IN_ITS_GROUP_COMMENTS}
+     * and {@link #AS_IN_THE_MENU_COMMENTS}. A file of before the eleventh has its
      * own words in two of the groups, which {@link #IN_ORDER_COMMENTS} brings
      * to these straight away.
      */
@@ -1322,8 +1351,9 @@ final class ConfigMigrations {
      * The lines of the table of contents that named the places of before the
      * thirteenth tidying up, see {@link #viewTogetherPlayersFirst}, as the jar
      * had them from the twelfth tidying up on - and as they read now: in the
-     * words of the fourteenth and the fifteenth tidying up straight away, see
-     * {@link #JUMPS_AND_TELEPORTS_COMMENTS} and {@link #EACH_IN_ITS_GROUP_COMMENTS}.
+     * words of the fourteenth to the sixteenth tidying up straight away, see
+     * {@link #JUMPS_AND_TELEPORTS_COMMENTS}, {@link #EACH_IN_ITS_GROUP_COMMENTS}
+     * and {@link #AS_IN_THE_MENU_COMMENTS}.
      */
     static final Map<String, String> VIEW_TOGETHER_COMMENTS = Map.of(
             "#   Kamera & Flug ....... camera-mode, signal, teleports, flight-speed, night-vision, cam-time, "
@@ -1345,7 +1375,7 @@ final class ConfigMigrations {
 
     /**
      * The two groups as they stand since the thirteenth tidying up: the
-     * players first - in the words of the fourteenth and the fifteenth
+     * players first - in the words of the fourteenth to the sixteenth
      * tidying up.
      */
     static final List<String> PLAYERS_FIRST = List.of(PLAYERS_NOW, ADMINS);
@@ -1391,6 +1421,45 @@ final class ConfigMigrations {
             "# Wie andere den Spieler im Cam-Modus sehen: wer ihn sieht, Unsichtbarkeit, Umriss und Name",
             "# Wie andere den Spieler im Cam-Modus sehen: wer ihn sieht, Unsichtbarkeit, Umriss, Name und ob Mobs "
                     + "ihn anschauen");
+
+    /**
+     * The lines of comments that named things in another order before the
+     * sixteenth tidying up, see {@link #asInTheMenu}, as the jar had them
+     * until then - and as they read since: the groups of the camera and of the
+     * jumps in the order of the menu, and the line of
+     * {@code menu.admin-access} in the order of the admin page. A file of
+     * before the fifteenth tidying up gets the words of now for the groups
+     * from the older tables straight away.
+     */
+    static final Map<String, String> AS_IN_THE_MENU_COMMENTS = Map.of(
+            "#   Kamera & Flug ....... camera-mode, signal, flight-speed, night-vision, cam-time, cam-weather, "
+                    + "photo-mode, fireguard, action-bar",
+            CAMERA_NOW,
+            "#   Springen & Folgen ... viewpoints, back-command, resume-command, follow",
+            PLAYERS_NOW,
+            "# Wie Admins an list, stats player, stats reset, stop, ban, unban, banlist, trail und tp kommen - Werte "
+                    + "wie bei access.",
+            "# Wie Admins an list, tp, stop, ban, unban, banlist, stats player, stats reset und trail kommen - Werte "
+                    + "wie bei access.");
+
+    /**
+     * The commands of the admins over {@code cam-list}, one below the other,
+     * as the jar had them until the sixteenth tidying up, see
+     * {@link #asInTheMenu}: {@code /cam list} last.
+     */
+    static final List<String> ADMIN_COMMANDS_BEFORE = List.of(
+            "#   /cam stop <Name|all>                 = den Cam-Modus eines Spielers oder aller beenden "
+                    + "(camplugin.stop)",
+            "#   /cam ban <Name|all> [Zeit] [Grund]   = aus dem Cam-Modus sperren, Zeit z. B. 30m, 2h, 1d - ohne Zeit "
+                    + "für immer (camplugin.ban)",
+            "#   /cam unban <Name|all> | banlist      = eine Sperre aufheben oder alle Sperren anzeigen "
+                    + "(camplugin.ban)",
+            "#   /cam list                            = wer gerade im Cam-Modus ist, mit Knöpfen zum Hinteleportieren "
+                    + "(camplugin.teleport) und Beenden");
+
+    /** The same lines since: {@code /cam list} first, as on the admin page of the menu. */
+    static final List<String> ADMIN_COMMANDS = List.of(ADMIN_COMMANDS_BEFORE.get(3), ADMIN_COMMANDS_BEFORE.get(0),
+            ADMIN_COMMANDS_BEFORE.get(1), ADMIN_COMMANDS_BEFORE.get(2));
 
     /** What is no setting any more. */
     private static final List<String> REMOVED = List.of(

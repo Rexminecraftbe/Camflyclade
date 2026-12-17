@@ -62,8 +62,11 @@ class ConfigPartsTest {
         // Each section in its file, below the head the jar gives the file, comments and all as they were.
         List<String> lines = lines(old);
         YamlOutline outline = YamlOutline.of(lines);
-        // Only the comments that spoke of where they stood speak of where they stand now.
-        assertEquals(reworded(head(BuiltIn.MENU) + block(lines, outline, "menu")), update.write().get(BuiltIn.MENU));
+        // Only the comments that spoke of where they stood speak of where they stand now - and the line of
+        // menu.admin-access names the commands of the admins in the order of their page, as the sixteenth tidying
+        // up has it.
+        assertEquals(SixteenthTidyUp.reworded(reworded(head(BuiltIn.MENU) + block(lines, outline, "menu"))),
+                update.write().get(BuiltIn.MENU));
         assertEquals(head(BuiltIn.SOUNDS) + block(lines, outline, "sounds"), update.write().get(BuiltIn.SOUNDS));
 
         // config.yml as it was without them, with the table of contents and the new version.
@@ -75,8 +78,9 @@ class ConfigPartsTest {
         String expected = reworded(withTableOfContents(String.join("\n", rest) + "\n")
                 .replace("config-version: 3", "config-version: " + ConfigParts.IN_PARTS));
         // What the eleventh tidying up moves stands at its new place as the jar has it there, and the comments
-        // that named the old places say it anew - so does the key of the mobs, which the fifteenth moves.
-        expected = EleventhTidyUp.reworded(expected, ConfigMigrations.IN_ORDER_COMMENTS);
+        // that named the old places say it anew - so does the key of the mobs, which the fifteenth moves. And
+        // /cam list stands first of the commands of the admins, as the sixteenth has it.
+        expected = SixteenthTidyUp.reworded(EleventhTidyUp.reworded(expected, ConfigMigrations.IN_ORDER_COMMENTS));
         String actual = update.write().get(MAIN);
         assertEquals(EleventhTidyUp.without(expected, FifteenthTidyUp.withOldPlace(EleventhTidyUp.oldPlaces())),
                 EleventhTidyUp.without(actual, EleventhTidyUp.newPlaces()));

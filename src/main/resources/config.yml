@@ -3,13 +3,13 @@
 
 # Inhalt - mit Strg+F nach dem Namen suchen:
 #   Grundlagen .......... language, storage
-#   Kamera & Flug ....... camera-mode, signal, flight-speed, night-vision, cam-time, cam-weather, photo-mode, fireguard, action-bar
+#   Kamera & Flug ....... camera-mode, signal, flight-speed, photo-mode, cam-time, cam-weather, night-vision, fireguard, action-bar
 #   Aussehen ............ appearance, camera-particles, camera-head
 #   Körper .............. body, body-alarm, nudge, mirror-damage
 #   Starten & Beenden ... cam-safety, cooldown, start-delay, start-cost, exit-key, exit-click-guard
 #   Limits .............. flight-limit, time-limit, battery, end-warning
 #   Schutz .............. cam-area, portals, teleports, cam-commands, anti-scouting, hide-ores, progress-guard, mob-spawning
-#   Springen & Folgen ... viewpoints, back-command, resume-command, follow
+#   Springen & Folgen ... back-command, resume-command, viewpoints, follow
 #   Admin & Überblick ... cam-list, afk, statistics, cam-log, cam-trail
 #   Andere Plugins ...... bedrock, web-map
 # In eigenen Dateien daneben:
@@ -126,18 +126,14 @@ flight-speed:
   # Wie viel ein Dreh am Mausrad ändert
   step: 0.5
 
-# Nachtsicht im Cam-Modus (nur der Spieler selbst sieht heller)
-night-vision:
-  # Wann:
-  #   true  = immer
-  #   false = nie
-  #   dark  = nur, wenn es um die Kamera dunkel ist (light-level)
-  mode: dark
-  # Bis zu welcher Helligkeit es als dunkel gilt, 0 bis 15 (Fackel daneben: 14, Nacht im Freien: 4)
-  light-level: 7
-  # Ob jeder Spieler selbst wählt (false = für alle gilt mode):
-  #   /cam nightvision on | off | dark | reset   = immer, nie, nur im Dunkeln, wieder wie mode
-  player-choice: true
+# /cam photo: Foto-Modus im Cam-Modus - blendet nur für den Spieler selbst aus, was im Bild stört. Was, wählt jeder im Menü oder mit /cam photo <Art>:
+#   players = andere Spieler
+#   bodies  = Körper im Cam-Modus
+#   mobs    = Monster, Tiere, Dorfbewohner ...
+#   items   = herumliegende Items und Erfahrungskugeln
+# Ausgeblendete Spieler fehlen solange auch in seiner Tab-Liste.
+photo-mode:
+  enabled: true
 
 # /cam time: eine eigene, stehende Tageszeit im Cam-Modus, nur für den Spieler selbst:
 #   /cam time day | noon | sunset | night | midnight | sunrise   = 1000, 6000, 12000, 13000, 18000, 23000
@@ -151,14 +147,18 @@ cam-time:
 cam-weather:
   enabled: true
 
-# /cam photo: Foto-Modus im Cam-Modus - blendet nur für den Spieler selbst aus, was im Bild stört. Was, wählt jeder im Menü oder mit /cam photo <Art>:
-#   players = andere Spieler
-#   bodies  = Körper im Cam-Modus
-#   mobs    = Monster, Tiere, Dorfbewohner ...
-#   items   = herumliegende Items und Erfahrungskugeln
-# Ausgeblendete Spieler fehlen solange auch in seiner Tab-Liste.
-photo-mode:
-  enabled: true
+# Nachtsicht im Cam-Modus (nur der Spieler selbst sieht heller)
+night-vision:
+  # Wann:
+  #   true  = immer
+  #   false = nie
+  #   dark  = nur, wenn es um die Kamera dunkel ist (light-level)
+  mode: dark
+  # Bis zu welcher Helligkeit es als dunkel gilt, 0 bis 15 (Fackel daneben: 14, Nacht im Freien: 4)
+  light-level: 7
+  # Ob jeder Spieler selbst wählt (false = für alle gilt mode):
+  #   /cam nightvision on | off | dark | reset   = immer, nie, nur im Dunkeln, wieder wie mode
+  player-choice: true
 
 # Feuer im Cam-Modus - nur die Optik, Schaden durch Feuer nimmt der Spieler im Cam-Modus nie.
 fireguard:
@@ -584,6 +584,17 @@ progress-guard:
 #   false  = gar nicht
 mob-spawning: body
 
+# /cam back: Die Kamera springt zurück zum Körper, der Cam-Modus läuft weiter.
+back-command:
+  enabled: true
+
+# /cam resume: Die Kamera macht dort weiter, wo der letzte Flug aufgehört hat (ohne Cam-Modus startet er dafür).
+# Gesprungen wird nur, wohin die Kamera auch fliegen dürfte.
+resume-command:
+  enabled: true
+  # Auch Tageszeit, Wetter und Nachtsicht des letzten Flugs wieder einstellen (jedes nur, wenn cam-time, cam-weather bzw. night-vision.player-choice an ist)
+  look: true
+
 # Aussichtspunkte: gespeicherte Stellen mit Blickrichtung, an die die Kamera springt.
 #   /cam spot set | delete <Name>                        = Punkt speichern oder löschen
 #   /cam spot <Name> | list                              = hinspringen oder alle anzeigen
@@ -636,17 +647,6 @@ viewpoints:
     - abandoned_camp_map
     - warm_ocean_ruins_map
 
-# /cam back: Die Kamera springt zurück zum Körper, der Cam-Modus läuft weiter.
-back-command:
-  enabled: true
-
-# /cam resume: Die Kamera macht dort weiter, wo der letzte Flug aufgehört hat (ohne Cam-Modus startet er dafür).
-# Gesprungen wird nur, wohin die Kamera auch fliegen dürfte.
-resume-command:
-  enabled: true
-  # Auch Tageszeit, Wetter und Nachtsicht des letzten Flugs wieder einstellen (jedes nur, wenn cam-time, cam-weather bzw. night-vision.player-choice an ist)
-  look: true
-
 # Folgen: Die Kameras anderer folgen einem Spieler, dem Leader - auch wenn er nicht im Cam-Modus ist (lead-without-cam).
 #   /cam follow invite <Spieler|all>        = einladen
 #   /cam follow accept | decline <Spieler>  = Einladung annehmen oder ablehnen
@@ -696,10 +696,10 @@ follow:
   mirror-experience: false
 
 # Befehle für Admins (Operatoren haben die Rechte; ausschalten: das Recht niemandem geben):
+#   /cam list                            = wer gerade im Cam-Modus ist, mit Knöpfen zum Hinteleportieren (camplugin.teleport) und Beenden
 #   /cam stop <Name|all>                 = den Cam-Modus eines Spielers oder aller beenden (camplugin.stop)
 #   /cam ban <Name|all> [Zeit] [Grund]   = aus dem Cam-Modus sperren, Zeit z. B. 30m, 2h, 1d - ohne Zeit für immer (camplugin.ban)
 #   /cam unban <Name|all> | banlist      = eine Sperre aufheben oder alle Sperren anzeigen (camplugin.ban)
-#   /cam list                            = wer gerade im Cam-Modus ist, mit Knöpfen zum Hinteleportieren (camplugin.teleport) und Beenden
 # Eine Sperre gilt auch für Operatoren - von /cam ban all ausgenommen ist, wer camplugin.ban.bypass hat.
 cam-list:
   # Wer /cam list benutzen darf (die Konsole immer):
