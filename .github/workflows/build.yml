@@ -49,7 +49,7 @@ jobs:
           path: target/CamFly-*.jar
           retention-days: 14
 
-      # paper-api, der Paper-Server für die Namen und was sonst geladen wird
+      # paper-api, die Paper-Server von 26.2 und 26.4 für die Namen und was sonst geladen wird
       - name: Downloads der Testumgebung aus dem Cache
         uses: actions/cache@v6
         with:

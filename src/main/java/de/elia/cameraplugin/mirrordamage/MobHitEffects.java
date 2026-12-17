@@ -2,11 +2,14 @@ package de.elia.cameraplugin.mirrordamage;
 
 import org.bukkit.Difficulty;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 import org.bukkit.World;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.entity.Bee;
 import org.bukkit.entity.CaveSpider;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Husk;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.ShulkerBullet;
@@ -24,8 +27,8 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * What a mob hands out with its hit on top of the damage: the poison of a cave
  * spider and of a bee, the wither of a wither skeleton and of a wither skull,
- * the hunger of a husk, the levitation of a shulker bullet and the fire of a
- * burning zombie.
+ * the hunger of a husk, the levitation of a shulker bullet, the fire of a
+ * burning zombie and the freezing of a frostbite.
  *
  * <p>The game hands all of that out only when the hit goes through, right
  * after the damage, in the attack of the mob or the hit of its projectile.
@@ -49,6 +52,17 @@ final class MobHitEffects {
     private static final int HUSK_HUNGER_TICKS = 140;
     /** The chance of a burning zombie to set its target on fire, for each step of the local difficulty. */
     private static final float ZOMBIE_FIRE_CHANCE = 0.3f;
+    /** How long the freezing of a frostbite's hit lasts, in ticks, on every difficulty. */
+    private static final int FROSTBITE_FREEZING_TICKS = 60;
+
+    /**
+     * The frostbite and its freezing, both new in 26.4. They are looked up by
+     * their keys, not by their names in the API: the plugin is built against
+     * an older one and runs on servers that have neither, where nothing
+     * matches them.
+     */
+    private static final NamespacedKey FROSTBITE = NamespacedKey.minecraft("frostbite");
+    private static final NamespacedKey FREEZING = NamespacedKey.minecraft("freezing");
 
     private MobHitEffects() {
     }
@@ -92,6 +106,19 @@ final class MobHitEffects {
                 give(victim, PotionEffectType.HUNGER, HUSK_HUNGER_TICKS * (int) local, 0);
             }
         }
+        // A frostbite hits as a zombie does, fire and all, and freezes on top
+        // of it - whatever it holds. Its ice ball freezes nobody: when one
+        // hits, the damager is the ball, not the frostbite.
+        if (isFrostbite(damager)) {
+            give(victim, Registry.EFFECT.get(FREEZING), FROSTBITE_FREEZING_TICKS, 0);
+        }
+    }
+
+    /** Whether it is a frostbite: there is none before 26.4, and then nothing is one. */
+    private static boolean isFrostbite(Entity damager) {
+        EntityType type = damager.getType();
+        // UNKNOWN has no key and would throw.
+        return type != EntityType.UNKNOWN && FROSTBITE.equals(type.getKey());
     }
 
     /**
@@ -106,8 +133,9 @@ final class MobHitEffects {
         };
     }
 
+    /** Gives the effect; one the server does not know, {@code null}, is none. */
     private static void give(Player victim, PotionEffectType type, int ticks, int amplifier) {
-        if (ticks > 0) {
+        if (type != null && ticks > 0) {
             victim.addPotionEffect(new PotionEffect(type, ticks, amplifier));
         }
     }

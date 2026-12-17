@@ -3315,6 +3315,18 @@ class BundledFilesTest {
     }
 
     @Test
+    void theLongListsOfNamesStandInTheOrderOfTheAlphabetInTheJar() {
+        YamlConfiguration language = BuiltIn.yaml(BuiltIn.text(BuiltIn.LANGUAGE));
+        // What a new version of the game brings - since 26.3 the abandoned camps, since 26.4 the frostbite and its
+        // freezing - goes in where the alphabet has it, not at the end. Underscores count before letters, as the
+        // keys are compared: ender_dragon comes before enderman.
+        for (String list : List.of("damage-names", "mob-names", "effect-names", "biome-names", "structure-names")) {
+            List<String> names = new ArrayList<>(language.getConfigurationSection(list).getKeys(false));
+            assertEquals(names.stream().sorted().toList(), names, list);
+        }
+    }
+
+    @Test
     void namesOfDimensionsAndPortalsStandInTheOrderOfTheConfigInTheJar() {
         YamlConfiguration language = BuiltIn.yaml(BuiltIn.text(BuiltIn.LANGUAGE));
         YamlConfiguration config = BuiltIn.yaml(BuiltIn.text(BuiltIn.CONFIG));

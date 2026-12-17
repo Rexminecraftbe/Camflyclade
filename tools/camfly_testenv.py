@@ -64,12 +64,20 @@ PAPER_API_VERSION = f"{MC_VERSION}.build.{PAPER_BUILD}-stable"
 PROTOCOL_VERSION = 776          # 26.2; minecraft-data kennt nur 775 (26.1)
 FALLBACK_DATA_VERSION = "26.1"  # von dort borgen wir die Paketdaten
 
+# Die Versionen, gegen deren Daten der Schritt names die Namenslisten der
+# Sprachdatei prueft, je mit ihrem Build: die des Testservers und die neueste,
+# deren Namen die Sprachdatei schon hat. Das Plugin laeuft auf allen dazwischen,
+# also braucht alles einen Namen, was es in einer davon gibt. 26.4 hat noch
+# keinen stabilen Build, 71 ist alpha.
+NAMEN_VERSIONEN = ((MC_VERSION, PAPER_BUILD), ("26.4", 71))
+
 JDK_URL = ("https://api.adoptium.net/v3/binary/latest/25/ga/linux/x64/"
            "jdk/hotspot/normal/eclipse")
 
 PAPER_REPO = "https://repo.papermc.io/repository/maven-public"
 CENTRAL = "https://repo1.maven.org/maven2"
-FILL_API = f"https://fill.papermc.io/v3/projects/paper/versions/{MC_VERSION}/builds/{PAPER_BUILD}"
+# Was die API von Paper zu einem Build sagt, darunter, wo sein Download liegt.
+FILL_API = "https://fill.papermc.io/v3/projects/paper/versions/{version}/builds/{build}"
 
 # paper-api und alles, was es zum Uebersetzen braucht.
 # groupId, artifactId, version, repo
@@ -738,24 +746,56 @@ BIOME_ORDNER = "data/minecraft/worldgen/biome/"
 STRUKTUREN_ORDNER = "data/minecraft/worldgen/structure/"
 
 
-def spiel_jar(env):
+def spiel_jar(env, version=MC_VERSION, build=PAPER_BUILD):
     """Das Jar des Servers, in dem die Daten des Spiels lesbar liegen.
 
     Der Download von Paper traegt sie nur als Patch auf das Jar von Mojang.
     Zusammengesetzt werden sie beim ersten Start des Servers - oder hier,
     mit paperclip.patchonly, ohne dass ein Server startet. Der Server findet
     das Jar danach fertig vor und setzt es nicht noch einmal zusammen.
+
+    Eine andere Version als die des Testservers - fuer den Schritt names,
+    siehe NAMEN_VERSIONEN - setzt Paperclip in einem eigenen Ordner zusammen,
+    spiel-<Version>: Im Ordner des Servers laege sie ihm nur im Weg.
     """
-    jar = env.server / "versions" / MC_VERSION / f"paper-{MC_VERSION}.jar"
+    ordner = env.server if version == MC_VERSION else env.work / f"spiel-{version}"
+    jar = ordner / "versions" / version / f"paper-{version}.jar"
     if not jar.exists():
         if not env.java.exists():
             raise RuntimeError("Erst Schritt 'jdk' laufen lassen")
-        paperclip = paper_jar(env)
-        env.server.mkdir(parents=True, exist_ok=True)
-        Log.info("Paperclip setzt das Jar des Servers zusammen ...")
+        paperclip = paper_jar(env, version, build)
+        ordner.mkdir(parents=True, exist_ok=True)
+        Log.info(f"Paperclip setzt das Jar von Paper {version} zusammen ...")
         run([str(env.java), "-Dpaperclip.patchonly=true", "-jar", str(paperclip)],
-            cwd=env.server, timeout=900)
+            cwd=ordner, timeout=900)
     return jar
+
+
+def spiel_daten(jar):
+    """Womit der Schritt names die Listen der Sprachdatei vergleicht, aus dem
+    Jar einer Version: die Schluessel der Schadensarten, Effekte, Biome und
+    Strukturen unter dem Namen ihrer Liste, dazu alle Entitaeten und die Mobs
+    mit Spawn-Ei."""
+    with zipfile.ZipFile(jar) as z:
+        lang = json.loads(z.read("assets/minecraft/lang/en_us.json"))
+        dateien = z.namelist()
+
+    def im_ordner(ordner):
+        return {n[len(ordner):-len(".json")] for n in dateien
+                if n.startswith(ordner) and n.endswith(".json") and "/" not in n[len(ordner):]}
+
+    def aus_sprache(vorn, hinten=""):
+        return {k[len(vorn):len(k) - len(hinten)] for k in lang
+                if k.startswith(vorn) and k.endswith(hinten) and k.count(".") == 2}
+
+    return {
+        "damage-names": im_ordner(SCHADENSARTEN_ORDNER),
+        "effect-names": aus_sprache("effect.minecraft."),
+        "biome-names": im_ordner(BIOME_ORDNER),
+        "structure-names": im_ordner(STRUKTUREN_ORDNER),
+        "entitaeten": aus_sprache("entity.minecraft."),
+        "mit_ei": aus_sprache("item.minecraft.", "_spawn_egg"),
+    }
 
 
 def namen_in(text, abschnitt):
@@ -770,7 +810,8 @@ def namen_in(text, abschnitt):
 
 
 def step_names(env):
-    """Ob die Namenslisten der Sprachdatei zum Spiel passen.
+    """Ob die Namenslisten der Sprachdatei zum Spiel passen - zu jeder der
+    Versionen in NAMEN_VERSIONEN.
 
     Jede Schadensart, jeder Effekt, jedes Biom und jede Struktur des Spiels
     braucht einen Namen unter damage-names, effect-names, biome-names und
@@ -781,58 +822,63 @@ def step_names(env):
     nichts, es nennt etwas ohne Namen nur bei seinem Schluessel und einen Mob
     so, wie das Spiel ihn nennt.
 
+    Das Plugin laeuft auf der Version des Testservers und den neueren: Was
+    eine der Versionen hat, braucht einen Namen, und ein Name ist nur dann
+    zu viel, wenn es ihn in keiner gibt. Was nicht alle haben, steht in der
+    Meldung mit den Versionen, die es haben.
+
     Mobs ohne Spawn-Ei, etwa den Illusioner, sieht diese Pruefung nicht.
     dimension-names und portal-names auch nicht: Ihre Schluessel gibt das
     Plugin vor, nicht das Spiel.
     """
     Log.step("6. Namen der Sprachdatei gegen die Daten des Spiels")
-    jar = spiel_jar(env)
-    if not FIND.test("Daten des Spiels lesbar", jar.exists(), str(jar)):
-        return False
-    with zipfile.ZipFile(jar) as z:
-        lang = json.loads(z.read("assets/minecraft/lang/en_us.json"))
-        dateien = z.namelist()
+    daten = {}
+    for version, build in NAMEN_VERSIONEN:
+        jar = spiel_jar(env, version, build)
+        if not FIND.test(f"Daten des Spiels lesbar ({version})", jar.exists(), str(jar)):
+            return False
+        daten[version] = spiel_daten(jar)
+    versionen = " und ".join(daten)
 
-    def im_ordner(ordner):
-        return {n[len(ordner):-len(".json")] for n in dateien
-                if n.startswith(ordner) and n.endswith(".json") and "/" not in n[len(ordner):]}
+    def im_spiel(art):
+        return set().union(*(d[art] for d in daten.values()))
 
-    def aus_sprache(vorn, hinten=""):
-        return {k[len(vorn):len(k) - len(hinten)] for k in lang
-                if k.startswith(vorn) and k.endswith(hinten) and k.count(".") == 2}
+    def liste(namen, art):
+        teile = []
+        for name in sorted(namen):
+            mit = [version for version, d in daten.items() if name in d[art]]
+            teile.append(name if len(mit) in (0, len(daten)) else f"{name} ({', '.join(mit)})")
+        return ", ".join(teile)
 
-    entitaeten = aus_sprache("entity.minecraft.")
-    mit_ei = aus_sprache("item.minecraft.", "_spawn_egg")
     text = (env.repo / "src" / "main" / "resources" / SPRACHDATEI).read_text(encoding="utf-8")
     mob_names = namen_in(text, "mob-names")
 
-    def liste(namen):
-        return ", ".join(sorted(namen))
-
     ergebnisse = []
-    for abschnitt, im_spiel, jede, zu_einer, mehrzahl in (
-            ("damage-names", im_ordner(SCHADENSARTEN_ORDNER), "Jede Schadensart", "einer Schadensart",
-             "Schadensarten"),
-            ("effect-names", aus_sprache("effect.minecraft."), "Jeder Effekt", "einem Effekt", "Effekte"),
-            ("biome-names", im_ordner(BIOME_ORDNER), "Jedes Biom", "einem Biom", "Biome"),
-            ("structure-names", im_ordner(STRUKTUREN_ORDNER), "Jede Struktur", "einer Struktur",
-             "Strukturen")):
+    for abschnitt, jede, zu_einer, mehrzahl in (
+            ("damage-names", "Jede Schadensart", "einer Schadensart", "Schadensarten"),
+            ("effect-names", "Jeder Effekt", "einem Effekt", "Effekte"),
+            ("biome-names", "Jedes Biom", "einem Biom", "Biome"),
+            ("structure-names", "Jede Struktur", "einer Struktur", "Strukturen")):
         namen = namen_in(text, abschnitt)
-        fehlen = im_spiel - namen
-        veraltet = namen - im_spiel
+        alle = im_spiel(abschnitt)
+        fehlen = alle - namen
+        veraltet = namen - alle
         ergebnisse.append(FIND.test(
-            f"{jede} des Spiels hat einen Namen in {abschnitt}", bool(im_spiel) and not fehlen,
-            f"{len(im_spiel)} {mehrzahl}" if not fehlen else f"es fehlen: {liste(fehlen)}"))
+            f"{jede} des Spiels hat einen Namen in {abschnitt}", bool(alle) and not fehlen,
+            f"{len(alle)} {mehrzahl} aus {versionen}" if not fehlen
+            else f"es fehlen: {liste(fehlen, abschnitt)}"))
         ergebnisse.append(FIND.test(
             f"Jeder Name in {abschnitt} gehoert zu {zu_einer} des Spiels", not veraltet,
-            "" if not veraltet else f"gibt es nicht: {liste(veraltet)}"))
+            "" if not veraltet else f"gibt es nicht: {liste(veraltet, abschnitt)}"))
 
+    mit_ei = im_spiel("mit_ei")
     neu = mit_ei - mob_names - set(MOBS_OHNE_ANGRIFF)
-    unbekannt = (mob_names | set(MOBS_OHNE_ANGRIFF)) - entitaeten
+    unbekannt = (mob_names | set(MOBS_OHNE_ANGRIFF)) - im_spiel("entitaeten")
     ergebnisse.append(FIND.test("Jeder Mob mit Spawn-Ei steht in mob-names oder in MOBS_OHNE_ANGRIFF", not neu,
-                                f"{len(mit_ei)} Mobs" if not neu else f"neu: {liste(neu)}"))
+                                f"{len(mit_ei)} Mobs aus {versionen}" if not neu
+                                else f"neu: {liste(neu, 'mit_ei')}"))
     ergebnisse.append(FIND.test("Jeden Mob aus mob-names und MOBS_OHNE_ANGRIFF gibt es im Spiel", not unbekannt,
-                                "" if not unbekannt else f"gibt es nicht: {liste(unbekannt)}"))
+                                "" if not unbekannt else f"gibt es nicht: {liste(unbekannt, 'entitaeten')}"))
     return all(ergebnisse)
 
 
@@ -858,22 +904,24 @@ allow-flight=true
 """
 
 
-def paper_jar_url():
-    out = run(["curl", "-sSL", "--fail", "--retry", "4", "--retry-delay", "2", FILL_API]).stdout
+def paper_jar_url(version=MC_VERSION, build=PAPER_BUILD):
+    out = run(["curl", "-sSL", "--fail", "--retry", "4", "--retry-delay", "2",
+               FILL_API.format(version=version, build=build)]).stdout
     info = json.loads(out)
     dl = info["downloads"]["server:default"]
     return dl["url"], dl["name"]
 
 
-def paper_jar(env):
-    """Der Download von Paper, aus dem Cache oder frisch geholt.
+def paper_jar(env, version=MC_VERSION, build=PAPER_BUILD):
+    """Der Download von Paper, aus dem Cache oder frisch geholt - der des
+    Testservers oder, fuer den Schritt names, einer anderen Version.
 
     Wie die Datei heisst und wo sie liegt, sagt die API von Paper. Die
     Antwort bleibt neben der Datei liegen: Ein Build aendert sich nicht mehr,
     und so fragt nicht jeder Start eines Servers dort nach - mehrere Server
     nebeneinander starten zugleich, der Absturztest startet seinen mehrmals.
     """
-    zettel = env.cache / f"paper-{MC_VERSION}-{PAPER_BUILD}.json"
+    zettel = env.cache / f"paper-{version}-{build}.json"
     try:
         jar = env.cache / json.loads(zettel.read_text(encoding="utf-8"))["name"]
         if jar.exists() and jar.stat().st_size > 0:
@@ -881,8 +929,8 @@ def paper_jar(env):
             return jar
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    url, name = paper_jar_url()
-    jar = download(url, env.cache / name, f"Paper {MC_VERSION} Build {PAPER_BUILD}")
+    url, name = paper_jar_url(version, build)
+    jar = download(url, env.cache / name, f"Paper {version} Build {build}")
     zettel.write_text(json.dumps({"url": url, "name": name}), encoding="utf-8")
     return jar
 
@@ -6328,7 +6376,7 @@ def statistik_checks(env, bot):
                   gesagt(z, r"Unknown player: NiemandHier"), zeige(z))
         z = befehl(bot, "/cam stats quatsch")
         FIND.test("/cam stats mit einem unbekannten Wort sagt, wie es geht",
-                  gesagt(z, r"Use /cam stats, /cam stats reset \[name\] or /cam stats player"), zeige(z))
+                  gesagt(z, r"Use /cam stats, /cam stats player <name> or /cam stats reset \[name\]"), zeige(z))
         vorher = len(server_log(env))
         console(env, f"cam stats player {BOT_NAME}", pause=1.5)
         log = strip_colors(server_log(env)[vorher:])
