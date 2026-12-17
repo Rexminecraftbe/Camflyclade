@@ -388,6 +388,27 @@ class ConfigPartsTest {
     }
 
     @Test
+    void commentOfTheUpdaterSwitchNoLongerSendsTheReaderBehindConfigUpdated() {
+        // Since the twentieth tidying up the texts of the updater stand in the language file in the order they come,
+        // config-updated among them: "daneben" holds for that order and for the one an older file keeps.
+        String text = BuiltIn.text(BuiltIn.SWITCHES);
+        String before = text.replace(indented(ConfigMigrations.UPDATER_SWITCH_COMMENT),
+                indented(ConfigMigrations.UPDATER_SWITCH_COMMENT_BEFORE));
+        assertFalse(before.equals(text), "the test no longer finds its lines");
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, text, Set.of(), ConfigMigrations.SWITCHES);
+
+        assertNull(result.failure());
+        assertEquals(text, result.text());
+
+        // One the owner changed stays as it is.
+        String own = before.replace("verschoben (config-updated und\n", "verschoben (config-updated und - meins\n");
+        assertFalse(own.equals(before), "the test no longer finds its line");
+
+        assertFalse(ConfigUpdater.update(own, text, Set.of(), ConfigMigrations.SWITCHES).changed());
+    }
+
+    @Test
     void ownSwitchesOfAnOlderLanguageFileAreTakenOverAndCompleted() {
         String language = BuiltIn.text(LANGUAGE_BEFORE_PARTS)
                 .replace("  battery-low: actionbar\n", "  battery-low: false\n")

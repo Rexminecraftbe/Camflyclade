@@ -3250,6 +3250,110 @@ class BundledFilesTest {
         }
     }
 
+    /**
+     * The texts of the updater in the language file, since the twentieth
+     * tidying up in the order they come at the start: the folder of the
+     * config, the sections that move into a file of their own and what can go
+     * wrong with that, then file by file what the updater changed - and why
+     * it could not, with its four reasons.
+     */
+    private static final List<String> TEXTS_OF_THE_UPDATER = List.of(
+            "config-folder", "config-folder-left",
+            "config-moved", "config-moved-unused", "config-created",
+            "config-in-two-files", "config-move-failed", "config-take-out-failed",
+            "config-renamed", "config-removed", "config-removed-single", "config-value-renamed",
+            "config-updated", "config-updated-single",
+            "config-update-failed", "config-update-encoding", "config-update-layout", "config-update-check",
+            "config-update-write");
+
+    /** The keys of a file at two spaces, as they stand: the texts of the language file and its names. */
+    private static List<String> keysAtTwoSpaces(String text) {
+        return lines(text).stream().filter(line -> line.matches("  [A-Za-z0-9_.-]+:.*"))
+                .map(line -> line.substring(2, line.indexOf(':'))).toList();
+    }
+
+    @Test
+    void textsOfTheUpdaterStandInTheOrderTheyComeInTheJar() {
+        List<String> texts = keysAtTwoSpaces(BuiltIn.text(BuiltIn.LANGUAGE));
+        int start = texts.indexOf(TEXTS_OF_THE_UPDATER.getFirst());
+        assertEquals(TEXTS_OF_THE_UPDATER, texts.subList(start, start + TEXTS_OF_THE_UPDATER.size()));
+        // In one piece, where the alphabet has the texts of the configuration end.
+        assertEquals("config-unknown-value", texts.get(start - 1));
+        assertEquals("console-name", texts.get(start + TEXTS_OF_THE_UPDATER.size()));
+        // No comment sends the reader up any more: config-move-failed names where its reasons are.
+        List<String> lines = lines(BuiltIn.text(BuiltIn.LANGUAGE));
+        assertTrue(commentOver(lines, "config-move-failed").endsWith("{error} as in config-update-failed."),
+                commentOver(lines, "config-move-failed"));
+        assertTrue(commentOver(lines, "config-update-failed").endsWith("{error} is one of the four below."));
+        // Until then the jar had config-updated first and the folder last - an owner's file keeps that order, see
+        // languageFileFromBeforeTheNineteenthTidyUpStaysAsItIs.
+        List<String> then = keysAtTwoSpaces(BuiltIn.text(LANGUAGE_BEFORE_NINETEENTH_TIDY_UP));
+        assertEquals("config-updated", then.get(then.indexOf("config-unknown-value") + 1));
+        assertEquals("config-folder-left", then.get(then.indexOf("console-name") - 1));
+    }
+
+    @Test
+    void languageFileLackingTheTextsOfTheUpdaterGetsThemBackAsTheJarHasThem() {
+        String text = BuiltIn.text(BuiltIn.LANGUAGE);
+        List<String> lines = lines(text);
+        for (String key : TEXTS_OF_THE_UPDATER) {
+            int at = lines.indexOf(lines.stream().filter(line -> line.startsWith("  " + key + ":")).findFirst()
+                    .orElseThrow());
+            lines.remove(at);
+            while (lines.get(at - 1).startsWith("  #")) {
+                lines.remove(--at);
+            }
+        }
+
+        ConfigUpdater.Result result = ConfigUpdater.update(String.join("\n", lines), text, Set.of(),
+                ConfigMigrations.LANGUAGE);
+
+        assertNull(result.failure());
+        assertEquals(TEXTS_OF_THE_UPDATER.stream().map(key -> "messages." + key).sorted().toList(),
+                result.added().stream().sorted().toList());
+        assertEquals(text, result.text());
+    }
+
+    @Test
+    void namesOfDimensionsAndPortalsStandInTheOrderOfTheConfigInTheJar() {
+        YamlConfiguration language = BuiltIn.yaml(BuiltIn.text(BuiltIn.LANGUAGE));
+        YamlConfiguration config = BuiltIn.yaml(BuiltIn.text(BuiltIn.CONFIG));
+        // Since the twentieth tidying up like map-names, which has the order of viewpoints.icons: overworld, nether,
+        // end as in cam-area.dimensions, nether ahead of end as in portals. Among two or three names the alphabet
+        // helps find none - the long lists of names stay in its order.
+        assertEquals(new ArrayList<>(config.getConfigurationSection("cam-area.dimensions").getKeys(false)),
+                new ArrayList<>(language.getConfigurationSection("dimension-names").getKeys(false)));
+        assertEquals(List.of("nether", "end", "return-to"),
+                new ArrayList<>(config.getConfigurationSection("portals").getKeys(false)));
+        assertEquals(List.of("nether", "end"),
+                new ArrayList<>(language.getConfigurationSection("portal-names").getKeys(false)));
+        assertEquals(config.getStringList("viewpoints.icons"),
+                new ArrayList<>(language.getConfigurationSection("map-names").getKeys(false)));
+    }
+
+    @Test
+    void whatACommentListsStandsInTheOrderOfTheRestInTheJar() {
+        String config = BuiltIn.text(BuiltIn.CONFIG);
+        List<String> lines = lines(config);
+        // Since the twentieth tidying up /cam spot list last of the commands over viewpoints, as in the usage of
+        // /cam and in spot-usage: it shows them all, the spots of others too.
+        List<String> spot = lines.stream().filter(line -> line.startsWith("#   /cam spot ")).toList();
+        assertTrue(spot.getFirst().startsWith("#   /cam spot set | delete <Name> "), spot.getFirst());
+        assertTrue(spot.getLast().startsWith("#   /cam spot list "), spot.getLast());
+        assertTrue(BuiltIn.yaml(BuiltIn.text(BuiltIn.LANGUAGE)).getString("messages.spot-usage")
+                .endsWith(" or /cam spot list."));
+        String usage = BuiltIn.yaml(BuiltIn.text("plugin.yml")).getString("commands.cam.usage");
+        assertTrue(usage.indexOf("|spot list|") > usage.indexOf("|spot accept|"), usage);
+        // The head of bedrock names what Bedrock cannot do in the order of the keys that make up for it: the
+        // right-click in a window (menu), the buttons in the chat (invitation-forms), the outline (glow-particle).
+        String head = lines.get(lines.indexOf("bedrock:") - 2);
+        assertTrue(head.indexOf("Rechtsklick") < head.indexOf("Chat-Knöpfe")
+                && head.indexOf("Chat-Knöpfe") < head.indexOf("Leuchtumriss"), head);
+        List<String> bedrock = new ArrayList<>(BuiltIn.yaml(config).getConfigurationSection("bedrock").getKeys(false));
+        assertTrue(bedrock.indexOf("menu") < bedrock.indexOf("invitation-forms")
+                && bedrock.indexOf("invitation-forms") < bedrock.indexOf("glow-particle"), bedrock.toString());
+    }
+
     /** config.yml and its parts as one, as the jar has them, with back, resume, spots and follow at their old slots. */
     private static String withOldMenuSlots() {
         String text = BuiltIn.config();
