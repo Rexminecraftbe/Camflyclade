@@ -2222,16 +2222,15 @@ class BundledFilesTest {
 
     @Test
     void commentsOfTheOldPlacesReadAsTheJarHadThemAndHasThemNow() {
-        // The words of now are those the jar had until the twenty-first tidying up, which gave some of these
-        // comments fewer words or took them out: a file of before gets the words a file of then has.
         List<String> old = lines(BuiltIn.text(BEFORE_ELEVENTH_TIDY_UP));
-        List<String> then = lines(BuiltIn.text(BEFORE_TWENTY_FIRST_TIDY_UP));
         List<String> now = lines(BuiltIn.text(BuiltIn.CONFIG));
         for (Map.Entry<String, String> comment : ConfigMigrations.IN_ORDER_COMMENTS.entrySet()) {
             assertTrue(old.stream().anyMatch(line -> line.strip().equals(comment.getKey())), comment.getKey());
-            assertTrue(then.stream().anyMatch(line -> line.strip().equals(comment.getValue())), comment.getValue());
+            assertTrue(now.stream().anyMatch(line -> line.strip().equals(comment.getValue())), comment.getValue());
             assertFalse(now.stream().anyMatch(line -> line.strip().equals(comment.getKey())), comment.getKey());
         }
+        // The language file has had no comment between its texts since the twenty-first tidying up: a file of
+        // before gets the words a file of then has.
         List<String> language = lines(BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP));
         List<String> languageNow = lines(BuiltIn.text(BuiltIn.LANGUAGE));
         for (Map.Entry<String, String> comment : ConfigMigrations.IN_ORDER_LANGUAGE_COMMENTS.entrySet()) {
@@ -3116,7 +3115,7 @@ class BundledFilesTest {
     /**
      * config.yml and lang/en.yml as the jar had them before the twenty-first
      * tidying up, which gave the comments of config.yml fewer words - what a
-     * setting does, its values in one line, what is special about it - and
+     * setting does, its values one line each, what is special about it - and
      * took every comment between the texts of the language file out, leaving
      * a short head over the first text of each group. What every server has
      * until its first start with this one; the menu, the sounds and the
@@ -3127,8 +3126,9 @@ class BundledFilesTest {
 
     /**
      * menu.yml and sounds.yml as the jar had them before the twenty-first
-     * tidying up, which put their values in one line each, as in config.yml -
-     * message-settings.yml see {@link BuiltIn#SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP}.
+     * tidying up, whose rules hold for every config file - which these two
+     * kept as they were. message-settings.yml see
+     * {@link BuiltIn#SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP}.
      */
     private static final String MENU_BEFORE_TWENTY_FIRST_TIDY_UP = "menu-before-twenty-first-tidy-up.yml";
     private static final String SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP = "sounds-before-twenty-first-tidy-up.yml";
@@ -3533,17 +3533,18 @@ class BundledFilesTest {
 
     @Test
     void commentsOfTheConfigFilesSayWhatASettingDoesInAtMostThreeLines() throws Exception {
-        // Since the twenty-first tidying up, see CLAUDE.md: what the setting does, its values and what they do,
-        // what is special about it - each in one line at most. Only the lines of a table stand beside them: the
-        // table of contents, the commands of a section and the examples of web-map.link. In every config file.
+        // Since the twenty-first tidying up, see CLAUDE.md: what the setting does, then its values, what is special
+        // about it - each in one line at most. Beside them stand only the lines of a table: the values, one line
+        // each, the table of contents, the commands of a section and the examples of web-map.link. In every config
+        // file.
         List<String> files = configFiles();
         assertTrue(files.containsAll(List.of(BuiltIn.CONFIG, BuiltIn.MENU, BuiltIn.SOUNDS, BuiltIn.SWITCHES)),
                 files.toString());
         for (String file : files) {
             List<String> block = new ArrayList<>();
             for (String line : lines(BuiltIn.text(file))) {
-                // A table of values - "#   true  = ..." one below the other - is one line now: a = ..., b = ...
-                assertFalse(line.matches("\\s*#   [^/\\s]\\S*\\s+= .*"), file + ": values in a table: " + line);
+                // The line of a value does not go on in the next one: one value, one line.
+                assertFalse(line.matches("\\s*#\\s{4,}\\S.*"), file + ": a line of a table that goes on: " + line);
                 if (line.strip().startsWith("#")) {
                     if (!line.strip().startsWith("#   ")) {
                         block.add(line.strip());
@@ -3552,6 +3553,26 @@ class BundledFilesTest {
                     assertTrue(block.size() <= 3, file + ": a comment of more than three lines: " + block);
                     block.clear();
                 }
+            }
+        }
+    }
+
+    @Test
+    void valuesOfTheConfigFilesStandOneInEachLineAsBefore() {
+        // Each value one can write into a file has a line of its own, one below the other - as before the
+        // twenty-first tidying up, which had put them into one line for a while. Every line of a value of then stands
+        // in the jar again; one that went on in the next line then stands there in one.
+        Map<String, String> before = Map.of(BuiltIn.CONFIG, BEFORE_TWENTY_FIRST_TIDY_UP,
+                BuiltIn.MENU, MENU_BEFORE_TWENTY_FIRST_TIDY_UP, BuiltIn.SOUNDS, SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP,
+                BuiltIn.SWITCHES, BuiltIn.SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP);
+        for (Map.Entry<String, String> file : before.entrySet()) {
+            List<String> now = lines(BuiltIn.text(file.getKey()));
+            List<String> values = lines(BuiltIn.text(file.getValue())).stream()
+                    .filter(line -> line.matches("\\s*#   [^/\\s].* = .*")).toList();
+            assertFalse(values.isEmpty(), file.getValue());
+            for (String value : values) {
+                assertTrue(now.stream().anyMatch(line -> line.startsWith(value.stripTrailing())),
+                        file.getKey() + ": the value is no longer in a line of its own: " + value);
             }
         }
     }

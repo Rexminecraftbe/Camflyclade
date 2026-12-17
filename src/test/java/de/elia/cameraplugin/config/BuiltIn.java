@@ -20,7 +20,7 @@ final class BuiltIn {
 
     /**
      * message-settings.yml as the jar had it before the twenty-first tidying
-     * up, which gave its comments fewer words and a sentence each line: the
+     * up, which gave its comments a sentence each line, a value each line: the
      * words that the comments of config-notes and config-updated get in a
      * file of a server, see ConfigMigrations.SWITCHES.
      */

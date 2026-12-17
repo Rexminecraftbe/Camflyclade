@@ -48,15 +48,23 @@ Testdateien und Tests, und bestehende Server bekommen eine neue Reihenfolge ohne
   `plugin.yml` ist keine Config-Datei): Kommentare sind keine halben internen Code-Anleitungen, sondern kompakt und
   leserlich. Idealaufbau eines Kommentarblocks:
   1. eine Zeile: kurz und klar, was das Feature macht,
-  2. nach Bedarf eine Zeile: die möglichen Werte/Einstellungen und was sie bewirken (`a = ..., b = ...`),
+  2. nach Bedarf die möglichen Werte - **je Wert, den man in die Datei schreiben kann, eine eigene Zeile**, als
+     Tabelle darunter, nie mehrere Werte zusammen in einer Zeile:
+     ```
+     # Wer den Spieler im Cam-Modus sehen darf:
+     #   cam   = nur Spieler, die selbst im Cam-Modus sind
+     #   true  = alle
+     #   false = niemand
+     ```
   3. nach Bedarf eine Zeile: wichtige Sonderfälle („Warum geht das nicht?“).
 
   Keine künstliche Quetschung auf 100 Zeichen, aber auch kein unnötiges Ausschweifen: ein Satz wird nicht auf zwei
-  Zeilen umbrochen. Nur die Befehle eines Abschnitts (`/cam spot ...`, `/cam follow ...`) und Beispiele zum
-  Abschreiben (`web-map.link`) stehen als Tabelle, eine Zeile je Eintrag, Befehle in der Reihenfolge der usage von
-  `/cam`. Das Inhaltsverzeichnis oben in der `config.yml` bleibt, wie es ist. Der `BundledFilesTest` prüft jede
-  `.yml` neben der `config.yml` im Jar auf höchstens drei Zeilen je Block und auf Wertetabellen (`#   a = ...`
-  untereinander), eine neue Datei also von selbst.
+  Zeilen umbrochen, auch die Zeile eines Werts nicht. Ebenso als Tabelle, eine Zeile je Eintrag: die Befehle eines
+  Abschnitts (`/cam spot ...`, `/cam follow ...`, in der Reihenfolge der usage von `/cam`) und Beispiele zum
+  Abschreiben (`web-map.link`). Das Inhaltsverzeichnis oben in der `config.yml` bleibt, wie es ist. Der
+  `BundledFilesTest` prüft jede `.yml` neben der `config.yml` im Jar: höchstens drei Zeilen je Block neben den
+  Tabellen, keine Zeile eines Werts, die in der nächsten weitergeht, und die Wertetabellen von vor dem
+  einundzwanzigsten Aufräumen stehen alle noch da - eine neue Datei wird also von selbst geprüft.
 
 ## Bestehende Server
 
