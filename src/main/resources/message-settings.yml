@@ -7,6 +7,11 @@
 #   false     = gar nicht
 # Zeilen mit Knöpfen (Liste der Aussichtspunkte, Einladungen, angebotene Aussichtspunkte) kommen immer in den Chat.
 # enabled schaltet alle auf einmal aus: true oder false.
+
+# zu den beiden schalter:
+# config-errors: Die Hinweise auf Einstellungen ohne Wirkung (config-no-effect) im Chat dessen, der neu geladen hat. In der Konsole stehen sie immer.
+# config-notes: Die Hinweise des Updaters - eine Datei ergänzt, etwas umbenannt, herausgenommen oder verschoben (config-updated und die Texte daneben in der Sprachdatei) - im Chat dessen, der neu geladen hat.
+# In der Konsole stehen sie immer.
 message-settings:
   enabled: true
   actionbar-distance: true
@@ -96,11 +101,7 @@ message-settings:
   cant-fly-in-powder-snow: actionbar
   cant-fly-in-water: actionbar
   config-errors: true
-  # Die Hinweise auf Einstellungen ohne Wirkung (config-no-effect) im Chat dessen, der neu geladen hat.
-  # In der Konsole stehen sie immer.
   config-notes: true
-  # Die Hinweise des Updaters - eine Datei ergänzt, etwas umbenannt, herausgenommen oder verschoben (config-updated und die Texte daneben in der Sprachdatei) - im Chat dessen, der neu geladen hat.
-  # In der Konsole stehen sie immer.
   config-updated: true
   cooldown-available: actionbar
   cooldown-bossbar: true

@@ -38,19 +38,19 @@ camera-mode:
   #   fixed  = feste Grenze, dort passiert, was border-mode sagt
   #   signal = Funksignal: Blöcke dazwischen schwächen es, unter der Erde reicht es weniger weit (Abschnitt signal)
   #   false  = gar nicht, die Kamera fliegt beliebig weit
-  max-distance-mode: fixed
+  max-distance-mode: signal
 
   # Maximale Entfernung der Kamera zum Körper in Blöcken (bei max-distance-mode: signal die Reichweite des Funks in freier Luft)
-  max-distance: 100.0
+  max-distance: 256.0
 
   # Flug durch Lava (false = an der Lava ist Schluss, und in Lava startet der Cam-Modus nicht)
-  allow-lava-flight: true
+  allow-lava-flight: false
 
   # Flug durch Wasser (false = am Wasser ist Schluss, und im Wasser startet der Cam-Modus nicht)
   allow-water-flight: true
 
   # Flug durch Pulverschnee (false = am Pulverschnee ist Schluss, und darin startet der Cam-Modus nicht)
-  allow-powder-snow-flight: true
+  allow-powder-snow-flight: ture
 
   # Was an einer Grenze passiert (max-distance, cam-area, gesperrte Lava, Wasser, Pulverschnee):
   #   barrier   = eine Wand nur für den Spieler im Cam-Modus
@@ -102,8 +102,6 @@ signal:
     "*copper_block": 12.0
     "*copper": 12.0
     lodestone: 15.0
-    # Getöntes Glas
-    tinted_glass: 5.0
   # Was passiert, wenn das Signal weg bleibt:
   #   back = die Kamera springt zurück zum Körper, der Cam-Modus läuft weiter
   #   end  = der Cam-Modus endet
@@ -197,7 +195,7 @@ appearance:
   #   sight = nur, solange ihn ein anderer direkt sehen könnte
   #   false = kein Umriss
   # Bedrock zeigt keinen Umriss, dort gibt es statt dessen Partikel (bedrock.glow-particle).
-  glowing-outline: true
+  glowing-outline: sight
 
   # Farbe des Umrisses (kein RGB/Hex).
   # black, dark_blue, dark_green, dark_aqua, dark_red, dark_purple, gold, gray, dark_gray, blue, green, aqua, red, light_purple, yellow oder white
@@ -222,7 +220,7 @@ appearance:
     # Dunkler Hintergrund wie bei einem Namensschild
     background: true
     # Schatten unter der Schrift
-    shadow: false
+    shadow: true
     # Größe (1 = wie ein Namensschild, 0.1 bis 10)
     scale: 1.0
 
@@ -243,7 +241,7 @@ camera-particles:
 
 # Kamera-Kopf auf dem Spieler im Cam-Modus (auch zu sehen, wenn der Spieler unsichtbar ist)
 camera-head:
-  enabled: false
+  enabled: true
   # Skin des Kopfs (auch des Menü-Knopfs camera_head in der menu.yml): Adresse von textures.minecraft.net, die lange Zahl am Ende oder der Base64-"Value" von Seiten wie minecraft-heads.com
   texture: "http://textures.minecraft.net/texture/bfef5141d0d29154efa496144e117d18c257b4705ad10d29ba07ec7f45fcabc3"
 
@@ -252,7 +250,7 @@ body:
   # Art des Körpers:
   #   armorstand = Rüstungsständer mit dem Kopf des Spielers
   #   mannequin  = Mannequin mit dem Skin des Spielers
-  type: armorstand
+  type: mannequin
 
   # Körper sichtbar (false = unsichtbar, nur der Name bleibt)
   visible: true
@@ -272,7 +270,7 @@ body:
     # Dunkler Hintergrund wie bei einem Namensschild
     background: true
     # Schatten unter der Schrift
-    shadow: false
+    shadow: true
     # Größe (1 = wie ein Namensschild, 0.1 bis 10)
     scale: 1.0
 
@@ -311,7 +309,7 @@ body:
   #   vanilla = mit ihrer normalen Sichtweite (Zombie: 16 Blöcke)
   #   custom  = mit mob-target-radius, für alle gleich
   #   false   = nie
-  mob-target: false
+  mob-target: vanilla
 
   # Reichweite für mob-target: custom, in Blöcken (1 bis 64)
   mob-target-radius: 16.0
@@ -365,11 +363,11 @@ cam-safety:
   # Auch nach ausgeteiltem Schaden so lange warten (Geschosse des Spielers zählen mit)
   after-attack:
     # Nach einem Treffer auf einen anderen Spieler (auch auf seinen Körper im Cam-Modus)
-    players: false
+    players: true
     # Nach einem Treffer auf einen feindlichen Mob
-    mobs: false
+    mobs: true
     # Nach einem Treffer auf etwas Friedliches: Tiere, Dorfbewohner, Golems, NPCs anderer Plugins
-    friendly: false
+    friendly: true
   # Kein Start, solange ein anderer Spieler näher ist als so viele Blöcke (0 = aus, höchstens 64) - Spieler im Cam-Modus, Zuschauer und NPCs zählen nicht
   nearby-radius: 0.0
   # Ob man den Cam-Modus mit Trankeffekten starten darf (sie pausieren währenddessen):
@@ -459,7 +457,7 @@ cam-area:
   #   false  = aus, die Listen werden nicht geprüft
   #   start  = nur beim Start
   #   always = beim Start und im Flug - an der Grenze geht es nicht weiter (wie, sagt camera-mode.border-mode)
-  level: always
+  level: false
 
   # Verbotene Biome ([] = keine)
   forbidden-biomes:
@@ -477,8 +475,8 @@ cam-area:
   # Dimensionen, in denen der Cam-Modus erlaubt ist (eigene Dimensionen von Plugins sperrt nur forbidden-worlds)
   dimensions:
     overworld: true
-    nether: false
-    end: false
+    nether: true
+    end: true
 
   # Verbotene Welten nach Namen, z. B. [lobby, event] ([] = keine)
   forbidden-worlds: []
