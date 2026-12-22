@@ -457,20 +457,16 @@ cam-area:
   #   false  = aus, die Listen werden nicht geprüft
   #   start  = nur beim Start
   #   always = beim Start und im Flug - an der Grenze geht es nicht weiter (wie, sagt camera-mode.border-mode)
-  level: false
+  level: always
 
-  # Verbotene Biome ([] = keine)
-  forbidden-biomes:
-    - lush_caves
-    - dripstone_caves
-    - deep_dark
-    - sulfur_caves
+  # Verbotene Biome, z. B. [lush_caves, deep_dark] ([] = keine)
+  forbidden-biomes: []
 
   # Verbotene Strukturen, in zwei Listen ([] = keine; jede Struktur nur in eine):
   #   -box        = der ganze Bereich der Struktur, für kompakte Bauten, z. B. [monument, swamp_hut, pillager_outpost]
-  #   -components = nur die Bauteile, dazwischen frei, für weitläufige, z. B. [mansion, fortress, ancient_city, trial_chambers]
-  forbidden-structures-box: []
-  forbidden-structures-components: []
+  #   -components = nur die Bauteile, dazwischen frei, für weitläufige, z. B. [fortress, ancient_city, trial_chambers]
+  forbidden-structures-box: [monument, swamp_hut, pillager_outpost, mansion, bastion_remnant]
+  forbidden-structures-components: [fortress, ancient_city, trial_chambers, end_city]
 
   # Dimensionen, in denen der Cam-Modus erlaubt ist (eigene Dimensionen von Plugins sperrt nur forbidden-worlds)
   dimensions:

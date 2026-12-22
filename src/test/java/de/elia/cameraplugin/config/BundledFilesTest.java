@@ -172,6 +172,22 @@ class BundledFilesTest {
         assertEquals(List.of(), wrong, file + ": no value of the setting");
     }
 
+    @Test
+    void forbiddenAreasOfTheJarHaveNamesAndStandInOneListOnly() {
+        YamlConfiguration config = BuiltIn.yaml(BuiltIn.text(BuiltIn.CONFIG));
+        YamlConfiguration language = BuiltIn.yaml(BuiltIn.text(BuiltIn.LANGUAGE));
+        List<String> structures = new ArrayList<>(config.getStringList("cam-area.forbidden-structures-box"));
+        structures.addAll(config.getStringList("cam-area.forbidden-structures-components"));
+
+        // The language file names every structure and every biome of the game: a typo is none of them.
+        assertEquals(List.of(), structures.stream()
+                .filter(structure -> !language.contains("structure-names." + structure)).toList());
+        assertEquals(List.of(), config.getStringList("cam-area.forbidden-biomes").stream()
+                .filter(biome -> !language.contains("biome-names." + biome)).toList());
+        // One that stands in both lists, or twice in one, is forbidden by neither.
+        assertEquals(structures.stream().distinct().toList(), structures);
+    }
+
     @TestFactory
     Stream<DynamicTest> everyKeyOfTheConfigFileComesBack() {
         String text = BuiltIn.config();
@@ -623,8 +639,12 @@ class BundledFilesTest {
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals("start", actual.getString("cam-area.level"));
         // The rest of the section as the jar has it.
-        assertEquals(List.of("lush_caves", "dripstone_caves", "deep_dark", "sulfur_caves"),
-                actual.getStringList("cam-area.forbidden-biomes"));
+        YamlConfiguration jar = BuiltIn.yaml(text);
+        for (String path : jar.getConfigurationSection("cam-area").getKeys(true)) {
+            if (!path.equals("level") && !jar.isConfigurationSection("cam-area." + path)) {
+                assertEquals(jar.get("cam-area." + path), actual.get("cam-area." + path), path);
+            }
+        }
         assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
                 .changed());
     }
@@ -3724,7 +3744,9 @@ class BundledFilesTest {
         for (Map.Entry<String, String> file : before.entrySet()) {
             List<String> now = lines(BuiltIn.text(file.getKey()));
             List<String> values = lines(BuiltIn.text(file.getValue())).stream()
-                    .filter(line -> line.matches("\\s*#   [^/\\s].* = .*")).toList();
+                    .filter(line -> line.matches("\\s*#   [^/\\s].* = .*"))
+                    // The mansion is no example of a wide structure any more, it stands in the list of compact ones.
+                    .map(line -> line.replace("[mansion, fortress, ", "[fortress, ")).toList();
             assertFalse(values.isEmpty(), file.getValue());
             for (String value : values) {
                 assertTrue(now.stream().anyMatch(line -> line.startsWith(value.stripTrailing())),

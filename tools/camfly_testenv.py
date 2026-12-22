@@ -2766,7 +2766,9 @@ GRUNDSTELLUNG = [
     ("enabled", "false", "camera-head"),
     ("type", "armorstand", "body"), ("shadow", "false", "body"), ("mob-target", "false", "body"),
     ("players", "false", "cam-safety"), ("mobs", "false", "cam-safety"), ("friendly", "false", "cam-safety"),
-    ("level", "always", "cam-area"), ("nether", "false", "cam-area"), ("end", "false", "cam-area"),
+    ("forbidden-biomes", "[lush_caves, dripstone_caves, deep_dark, sulfur_caves]", "cam-area"),
+    ("forbidden-structures-box", "[]", "cam-area"), ("forbidden-structures-components", "[]", "cam-area"),
+    ("nether", "false", "cam-area"), ("end", "false", "cam-area"),
 ]
 
 
@@ -7617,6 +7619,135 @@ def welten_checks(env, bot):
     finally:
         cam_off(bot)
         set_options(env, [("forbidden-worlds", "[]"), ("level", "always", "cam-area")])
+
+
+def strukturen_checks(env, bot):
+    """cam-area.forbidden-structures-components und -box an einer echten
+    Netherfestung.
+
+    In den beiden Listen steht, was das Plugin mitbringt - gelesen aus der
+    ausgelieferten Datei, der Testserver startet mit leeren. Die Festung sucht
+    /locate, und ob ein Block zu einem ihrer Bauteile gehoert, sagt das Spiel
+    selbst (location_check). Gefragt wird am Rand ihres ersten Bauteils, einer
+    Kreuzung von 19 mal 19 Bloecken: In seiner letzten Reihe startet der
+    Cam-Modus nicht, und die Meldung nennt die Festung - die Boxen des Servers
+    reichen nur bis an diese Reihe heran, zwischen zwei Gaengen stand sie
+    offen. Einen Block weiter, zwischen den Bauteilen, startet er. Steht die
+    Festung in der anderen Liste, startet er auch dort nicht: Dann zaehlt ihr
+    ganzer Bereich.
+    """
+    listen = ("forbidden-structures-box", "forbidden-structures-components")
+    mitgeliefert = {name: re.search(rf"(?m)^  {name}:\s*\[(.*)\]\s*$", quelle_config(env)) for name in listen}
+    if not FIND.test("Voreingestellt steht die Festung in forbidden-structures-components, das Monument in -box",
+                     all(mitgeliefert.values())
+                     and "fortress" in mitgeliefert[listen[1]].group(1).split(", ")
+                     and "monument" in mitgeliefert[listen[0]].group(1).split(", "),
+                     str({name: m and m.group(1) for name, m in mitgeliefert.items()})):
+        return
+    box, bauteile = (mitgeliefert[name].group(1).split(", ") for name in listen)
+    nether = "execute in minecraft:the_nether"
+    heim = bot.server_pos()
+
+    def in_festung(stellen):
+        """Welche dieser Stellen in einem Bauteil der Festung liegen. Gefragt
+        wird in der Konsole, viele auf einmal, aber nicht mehr, als in die
+        FIFO passen: Sonst haengt das Schreiben."""
+        antworten = []
+        for anfang in range(0, len(stellen), 200):
+            fragen = stellen[anfang:anfang + 200]
+            stand = log_stand(env)
+            with open(env.server / "console.fifo", "w") as konsole:
+                konsole.write("".join(f"{nether} positioned {x} {y} {z} if predicate {{condition:location_check,"
+                                      "predicate:{structures:fortress}}\n" for x, y, z in fragen))
+            ende = time.time() + 20
+            neue = []
+            while len(neue) < len(fragen) and time.time() < ende:
+                time.sleep(0.2)
+                neue = re.findall(r"Test (passed|failed)", log_seit(env, stand))
+            antworten += neue
+        return {stelle for stelle, antwort in zip(stellen, antworten) if antwort == "passed"}
+
+    def start_bei(x, y, z):
+        """Was /cam an dieser Stelle sagt, und ob der Cam-Modus damit anging."""
+        bot.chat(f"/{nether} run tp @s {x + 0.5} {y} {z + 0.5}")
+        time.sleep(2.0)
+        stand = bot.server_pos()
+        zeilen = befehl(bot, "/cam")
+        an = gesagt(zeilen, r"[Cc]am mode activated")
+        if an:
+            cam_off(bot)
+        return an, zeilen + [f"{stand} statt {x + 0.5} {y} {z + 0.5}"]
+
+    try:
+        cam_off(bot)
+        stand = log_stand(env)
+        console(env, f"{nether} positioned 0 64 0 run locate structure minecraft:fortress", pause=0.5)
+        ende = time.time() + 60
+        fund = None
+        while fund is None and time.time() < ende:
+            # Die Konsole faerbt die Koordinaten ein.
+            fund = re.search(r"fortress is at \S*?\[(-?\d+), ~, (-?\d+)\]", log_seit(env, stand))
+            time.sleep(0.2)
+        if not FIND.test("Im Nether gibt es eine Festung", fund is not None, ""):
+            return
+        # Das erste Bauteil faengt zwei Bloecke neben der Ecke seines Chunks an.
+        mx, mz = int(fund.group(1)) + 2 + 9, int(fund.group(2)) + 2 + 9
+        console(env, f"{nether} run forceload add {mx - 24} {mz - 24} {mx + 24} {mz + 24}", pause=1.0)
+        bot.chat(f"/{nether} run tp @s {mx} 130 {mz}")
+        for _ in range(60):
+            if all(server_says(bot, f"/{nether} if loaded {mx + dx} 64 {mz + dz} run say {{marke}}")
+                   for dx in (-24, 24) for dz in (-24, 24)):
+                break
+            time.sleep(0.5)
+        # Zehn hoch ist es, die Hoehe wuerfelt das Spiel aus. In seiner Mitte
+        # liegen die Gaenge, die davon abgehen.
+        hoehen = sorted(y for _, y, _ in in_festung([(mx, y, mz) for y in range(40, 100)]))
+        if not FIND.test("Das erste Bauteil der Festung ist gefunden", bool(hoehen), f"{mx} {mz}"):
+            return
+        y = hoehen[0] + 5
+        teile = in_festung([(mx + dx, y, mz + dz) for dx in range(-12, 13) for dz in range(-12, 13)])
+        # Die letzte Reihe nach Osten oder Sueden, wo daneben kein Bauteil
+        # anschliesst. In jeder Richtung liegt noch eines weiter draussen: So
+        # gehoert auch der Block daneben zum ganzen Bereich.
+        rand = [((mx + 9, y, mz + d), (mx + 10, y, mz + d)) for d in range(-9, 10)]
+        rand += [((mx + d, y, mz + 9), (mx + d, y, mz + 10)) for d in range(-9, 10)]
+        rand = [(drin, daneben) for drin, daneben in rand
+                if drin in teile and daneben not in teile
+                and min(x for x, _, _ in teile) < daneben[0] < max(x for x, _, _ in teile)
+                and min(z for _, _, z in teile) < daneben[2] < max(z for _, _, z in teile)]
+        if not FIND.test("Am Rand des Bauteils liegt ein freier Block zwischen den Bauteilen", bool(rand),
+                         f"{mx} {y} {mz}, {len(teile)} von 625"):
+            return
+        drin, daneben = rand[len(rand) // 2]
+        x1, x2 = sorted((drin[0], daneben[0]))
+        z1, z2 = sorted((drin[2], daneben[2]))
+        console(env, f"{nether} run fill {x1 - 1} {y - 1} {z1 - 1} {x2 + 1} {y - 1} {z2 + 1} minecraft:netherrack")
+        console(env, f"{nether} run fill {x1 - 1} {y} {z1 - 1} {x2 + 1} {y + 2} {z2 + 1} minecraft:air")
+
+        # Drueben nimmt der Bot beim Ankommen manchmal Schaden, und die Sperre
+        # danach ist hier nicht gefragt.
+        set_options(env, [("nether", "true", "cam-area"), ("delay", "0", "cam-safety")]
+                    + [(name, f"[{mitgeliefert[name].group(1)}]", "cam-area") for name in listen])
+        an, zeilen = start_bei(*drin)
+        FIND.test("In der letzten Reihe eines Bauteils startet der Cam-Modus nicht, die Meldung nennt die Festung",
+                  not an and gesagt(zeilen, r"can't start cam mode in a nether fortress"), zeige(zeilen))
+        an, zeilen = start_bei(*daneben)
+        FIND.test("Zwischen den Bauteilen startet er", an, zeige(zeilen))
+
+        bauteile.remove("fortress")
+        set_options(env, [(listen[0], f"[{', '.join(box + ['fortress'])}]", "cam-area"),
+                          (listen[1], f"[{', '.join(bauteile)}]", "cam-area")])
+        an, zeilen = start_bei(*daneben)
+        FIND.test("Mit der Festung in forbidden-structures-box auch dort nicht: Ihr ganzer Bereich zaehlt",
+                  not an and gesagt(zeilen, r"can't start cam mode in a nether fortress"), zeige(zeilen))
+    finally:
+        cam_off(bot)
+        console(env, f"{nether} run forceload remove all")
+        if heim is not None:
+            bot.chat("/execute in minecraft:overworld run tp @s {:.1f} {:.1f} {:.1f}".format(*heim))
+            time.sleep(1.0)
+        set_options(env, [("nether", "false", "cam-area"), ("delay", "5", "cam-safety")]
+                    + [(name, "[]", "cam-area") for name in listen])
 
 
 def auslieferung_checks(env, bot):
@@ -24313,6 +24444,7 @@ ABSCHNITTE = [
     Abschnitt("stopp", stopp_checks, "stop list"),
     Abschnitt("bann", bann_checks, "ban"),
     Abschnitt("welten", welten_checks, "area"),
+    Abschnitt("strukturen", strukturen_checks, "area"),
     Abschnitt("angriff", angriff_checks, "start/StartChecks"),
     Abschnitt("afk", afk_checks, "afk"),
     Abschnitt("herzen_am_namen", herzen_am_namen_checks,
@@ -24786,7 +24918,7 @@ DAUER_VORGABE = {
     "auslieferung": 15, "liste": 21, "aktionsleiste": 34, "tempo": 32, "nachtsicht": 32, "toene": 28, "taste": 32,
     "protokoll": 26, "akku": 46, "kosten": 28, "statistik": 34, "alte_absturzdatei": 10,
     "zurueck": 23, "endwarnung": 48, "alarm": 49, "knoepfe": 38, "stopp": 41, "bann": 93,
-    "welten": 18, "angriff": 62, "afk": 56, "herzen_am_namen": 34, "herzen": 18, "wartezeit": 46, "akku_speicher": 35,
+    "welten": 18, "strukturen": 40, "angriff": 62, "afk": 56, "herzen_am_namen": 34, "herzen": 18, "wartezeit": 46, "akku_speicher": 35,
     "startverzoegerung": 44, "flugspur": 58, "vorschlaege": 10, "aussichtspunkte": 103, "foto": 84,
     "zeit_wetter": 46, "nachtsicht_wahl": 66, "naehe": 60, "einstellungen": 89, "teilen": 92,
     "fuehrung": 199, "fuehrung_ohne_cam": 148, "herzen_folgen": 60, "gaestebuch": 178, "weiter": 34,
