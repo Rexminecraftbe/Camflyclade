@@ -220,7 +220,7 @@ appearance:
     # Dunkler Hintergrund wie bei einem Namensschild
     background: true
     # Schatten unter der Schrift
-    shadow: true
+    shadow: false
     # Größe (1 = wie ein Namensschild, 0.1 bis 10)
     scale: 1.0
 
@@ -270,7 +270,7 @@ body:
     # Dunkler Hintergrund wie bei einem Namensschild
     background: true
     # Schatten unter der Schrift
-    shadow: true
+    shadow: false
     # Größe (1 = wie ein Namensschild, 0.1 bis 10)
     scale: 1.0
 

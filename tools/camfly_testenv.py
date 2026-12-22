@@ -2762,9 +2762,8 @@ def karten_attrappen_bauen(env, plugins):
 GRUNDSTELLUNG = [
     ("max-distance-mode", "fixed", "camera-mode"), ("max-distance", "100.0", "camera-mode"),
     ("allow-lava-flight", "true", "camera-mode"),
-    ("glowing-outline", "true", "appearance"), ("shadow", "false", "appearance"),
-    ("enabled", "false", "camera-head"),
-    ("type", "armorstand", "body"), ("shadow", "false", "body"), ("mob-target", "false", "body"),
+    ("glowing-outline", "true", "appearance"), ("enabled", "false", "camera-head"),
+    ("type", "armorstand", "body"), ("mob-target", "false", "body"),
     ("players", "false", "cam-safety"), ("mobs", "false", "cam-safety"), ("friendly", "false", "cam-safety"),
     ("forbidden-biomes", "[lush_caves, dripstone_caves, deep_dark, sulfur_caves]", "cam-area"),
     ("forbidden-structures-box", "[]", "cam-area"), ("forbidden-structures-components", "[]", "cam-area"),
