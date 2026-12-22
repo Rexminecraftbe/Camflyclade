@@ -14,18 +14,23 @@ import org.bukkit.Registry;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
+import org.bukkit.entity.AbstractCubeMob;
 import org.bukkit.entity.Boat;
 import org.bukkit.entity.Creaking;
 import org.bukkit.entity.Enderman;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.MagmaCube;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.PigZombie;
 import org.bukkit.entity.Piglin;
 import org.bukkit.entity.PiglinAbstract;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Slime;
 import org.bukkit.entity.Spider;
 import org.bukkit.entity.Tameable;
 import org.bukkit.entity.Warden;
@@ -59,6 +64,15 @@ public final class MobTargeting implements Listener {
      * to send after it, in ticks.
      */
     private static final long MOB_TARGET_INTERVAL = 20L;
+
+    /** How often it is looked for slimes that touch the body, see {@link #hurtByTouch}, in ticks. */
+    private static final long TOUCH_INTERVAL = 5L;
+
+    /** How far to its sides a mob reaches with its hit, in blocks, as the game has it. */
+    private static final double MELEE_REACH = Math.sqrt(2.04) - 0.6;
+
+    /** What a magma cube deals on top of its attack damage. */
+    private static final double MAGMA_CUBE_BONUS = 2.0;
 
     /**
      * The range of a mob that carries no follow range attribute, in blocks.
@@ -286,6 +300,8 @@ public final class MobTargeting implements Listener {
         }
         stopMobTargeting(player);
         SessionTask task = new SessionTask() {
+            private long ticks;
+
             @Override
             public void run() {
                 if (!cameraPlayers.contains(player.getUniqueId()) || !player.isOnline()
@@ -294,10 +310,14 @@ public final class MobTargeting implements Listener {
                     mobTargetTasks.remove(player.getUniqueId(), this);
                     return;
                 }
-                sendMobsAfterBody(player, damageTarget);
+                if (ticks % MOB_TARGET_INTERVAL == 0L) {
+                    sendMobsAfterBody(player, damageTarget);
+                }
+                ticks += TOUCH_INTERVAL;
+                hurtByTouch(damageTarget);
             }
         };
-        task.runTaskTimer(sessions, player, 0L, MOB_TARGET_INTERVAL);
+        task.runTaskTimer(sessions, player, 0L, TOUCH_INTERVAL);
         mobTargetTasks.put(player.getUniqueId(), task);
     }
 
@@ -362,6 +382,31 @@ public final class MobTargeting implements Listener {
                 continue;
             }
             mob.setTarget(damageTarget);
+        }
+    }
+
+    /**
+     * A slime or a magma cube that touches the body hurts it, as it would the
+     * player. The game does that only where one touches a player: after the
+     * body, they hopped about on it for good and never did it any harm. The
+     * smallest slime harms nobody.
+     */
+    private static void hurtByTouch(LivingEntity body) {
+        for (Entity entity : body.getNearbyEntities(1.0, 0.5, 1.0)) {
+            boolean magmaCube = entity instanceof MagmaCube;
+            if (!(entity instanceof AbstractCubeMob cube) || !magmaCube && !(entity instanceof Slime && cube.getSize() > 1)
+                    || !cube.hasAI() || cube.isDead()) {
+                continue;
+            }
+            AttributeInstance attack = cube.getAttribute(Attribute.ATTACK_DAMAGE);
+            if (attack != null && cube.getBoundingBox().expand(MELEE_REACH, 0.0, MELEE_REACH).overlaps(body.getBoundingBox())
+                    && cube.hasLineOfSight(body)) {
+                body.damage(attack.getValue() + (magmaCube ? MAGMA_CUBE_BONUS : 0.0),
+                        DamageSource.builder(DamageType.MOB_ATTACK).withCausingEntity(cube).withDirectEntity(cube).build());
+                // One hit is all it takes, and what else touches it would run
+                // into the invulnerability of this one.
+                return;
+            }
         }
     }
 

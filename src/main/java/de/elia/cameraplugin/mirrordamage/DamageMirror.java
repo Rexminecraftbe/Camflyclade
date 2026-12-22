@@ -458,7 +458,8 @@ public final class DamageMirror implements Listener {
             owner.setNoDamageTicks(20);
             owner.setLastDamage(rawDamage);
             if (attacker != null) {
-                CamPotionGuard.passOnArrowEffects(attacker, owner);
+                CamPotionGuard.passOnArrowEffects(attacker, owner,
+                        settings.mirrorDamage().damageMode() == DamageMode.MIRROR);
             }
             // The armour follows its own mode: that no hearts are passed on
             // does not mean the hit left the armour alone.
@@ -563,7 +564,8 @@ public final class DamageMirror implements Listener {
             // body handed to nobody. After the damage, as the game does it: an
             // arrow of harming is to find him already hit.
             if (attacker != null) {
-                CamPotionGuard.passOnArrowEffects(attacker, owner);
+                CamPotionGuard.passOnArrowEffects(attacker, owner,
+                        settings.mirrorDamage().damageMode() == DamageMode.MIRROR);
             }
         }
         if (saved != null && !owner.isDead()) {

@@ -286,7 +286,7 @@ public final class CamSpots implements PluginPart {
         if (!maySetHere(player)) {
             return null;
         }
-        return save(player, typed, player.getLocation(), lookOf(player), null);
+        return save(player, typed, plugin.getTour().viewOf(player), lookOf(player), null);
     }
 
     /**
@@ -446,7 +446,7 @@ public final class CamSpots implements PluginPart {
             return null;
         }
         SpotLook look = lookOf(player);
-        Spot moved = Spot.at(spot.name(), player.getLocation(), spot.created(), look, spot.icon());
+        Spot moved = Spot.at(spot.name(), plugin.getTour().viewOf(player), spot.created(), look, spot.icon());
         if (!replace(player.getUniqueId(), key, moved)) {
             return null;
         }

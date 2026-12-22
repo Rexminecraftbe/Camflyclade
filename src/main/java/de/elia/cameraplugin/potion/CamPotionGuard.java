@@ -104,8 +104,12 @@ public final class CamPotionGuard implements Listener {
      * the hit counts, and not as soon as the arrow touches the body: a hit a
      * protected region turned away left the camera running and the player
      * poisoned all the same.</p>
+     *
+     * @param harming whether an arrow of harming does its damage as well: not
+     *                while {@code mirror-damage.damage-mode} says what a hit
+     *                costs
      */
-    public static void passOnArrowEffects(Entity damager, Player player) {
+    public static void passOnArrowEffects(Entity damager, Player player, boolean harming) {
         if (damager instanceof SpectralArrow spectral) {
             player.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, spectral.getGlowingTicks(), 0));
             return;
@@ -116,11 +120,17 @@ public final class CamPotionGuard implements Listener {
         double scale = arrow.getItem().getType() == Material.TIPPED_ARROW ? TIPPED_ARROW_SCALE : 1.0;
         var base = arrow.getBasePotionType();
         if (base != null) {
-            base.getPotionEffects().forEach(effect -> player.addPotionEffect(lasting(effect, scale), true));
+            base.getPotionEffects().forEach(effect -> passOn(effect, scale, player, harming));
         }
         var custom = arrow.getCustomEffects();
         if (custom != null) {
-            custom.forEach(effect -> player.addPotionEffect(lasting(effect, scale), true));
+            custom.forEach(effect -> passOn(effect, scale, player, harming));
+        }
+    }
+
+    private static void passOn(PotionEffect effect, double scale, Player player, boolean harming) {
+        if (harming || !PotionEffectType.INSTANT_DAMAGE.equals(effect.getType())) {
+            player.addPotionEffect(lasting(effect, scale), true);
         }
     }
 

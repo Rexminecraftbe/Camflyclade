@@ -451,6 +451,7 @@ public final class CameraMode {
         // What the flight showed, for /cam resume: before a tour he follows
         // ends, and before the sky of the world comes back.
         SpotLook lastLook = plugin.getSpots().lookOf(player);
+        Location seenFrom = plugin.getTour().viewOf(player);
         // First: his guests are dropped while he is still where his camera is.
         plugin.getTour().stopFor(player);
         plugin.getTimeLimit().cancelTimeLimit(player);
@@ -472,7 +473,7 @@ public final class CameraMode {
         // For the log, before he is put back at his body.
         Location cameraAt = player.getLocation();
         // Where /cam resume goes on.
-        plugin.getResume().remember(player, cameraData, cameraAt, lastLook);
+        plugin.getResume().remember(player, cameraData, seenFrom, lastLook);
         // Before the teleport to the body as well, which is no part of the flight.
         plugin.getTrail().stopFor(player, cameraAt);
 

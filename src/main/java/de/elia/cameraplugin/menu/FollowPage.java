@@ -71,7 +71,7 @@ final class FollowPage {
             menu.put(page, 11, head(guide, messages.getMessage("menu-tour-guide").replace("{player}", guide.getName()),
                     lines(messages.getMessage("menu-tour-guide-lore").replace("{player}", guide.getName()))),
                     NOTHING);
-            viewButton(player, page, 13);
+            viewButton(player, page, 13, 0);
             menu.put(page, 15, Material.BARRIER, "menu-tour-leave", click -> menu.act(player, () -> tour.leave(player)));
             menu.put(page, SLOT_SMALL_BACK, Material.ARROW, "menu-to-main", click -> menu.later(() -> menu.mainPage.openMain(player)));
             menu.show(player, page, EVERY_SECOND, () -> openTour(player, 0));
@@ -89,7 +89,7 @@ final class FollowPage {
                 if (click.isRightClick()) {
                     menu.later(() -> {
                         tour.decline(player, inviter, name);
-                        openTour(player, 0);
+                        openTour(player, pageNumber);
                     });
                 } else if (click.isLeftClick()) {
                     menu.act(player, () -> tour.accept(player, inviter, name));
@@ -117,7 +117,7 @@ final class FollowPage {
                     messages.getMessage("menu-tour-guest").replace("{player}", name),
                     lines(menu.text(player, "menu-tour-guest-lore"))), click -> menu.later(() -> {
                         tour.kick(player, guest, name);
-                        openTour(player, 0);
+                        openTour(player, pageNumber);
                     }))));
         }
         // Whom he could invite - unless he may not lead; one who may not take
@@ -144,7 +144,7 @@ final class FollowPage {
                         messages.getMessage("menu-tour-candidate").replace("{player}", name), lines(lore)),
                         click -> menu.later(() -> {
                             tour.invite(player, other, name);
-                            openTour(player, 0);
+                            openTour(player, pageNumber);
                         }))));
             }
         }
@@ -173,9 +173,9 @@ final class FollowPage {
             menu.put(page, SLOT_TOUR_END, tourKept(TourBans.What.JOIN, join), NOTHING);
         }
         if (lead == null && tour.canLead(player)) {
-            inviteAllButton(player, page);
+            inviteAllButton(player, page, number);
         }
-        viewButton(player, page, SLOT_TOUR_VIEW);
+        viewButton(player, page, SLOT_TOUR_VIEW, number);
         menu.paging(page, number, listed.pages(), n -> openTour(player, n));
         menu.show(player, page, EVERY_SECOND, () -> openTour(player, number));
     }
@@ -188,7 +188,7 @@ final class FollowPage {
      * invited - not those already invited, those he may not invite again
      * yet, nor those kept from taking part.
      */
-    void inviteAllButton(Player player, Page page) {
+    void inviteAllButton(Player player, Page page, int pageNumber) {
         int count = plugin.getTour().invitable(player).size();
         if (count == 0) {
             return;
@@ -202,7 +202,7 @@ final class FollowPage {
         menu.put(page, SLOT_EVERYBODY, shine(item(Material.BEACON, messages.getMessage("menu-tour-invite-all"),
                 lines(lore)), true), click -> menu.later(() -> {
                     plugin.getTour().inviteAll(player);
-                    openTour(player, 0);
+                    openTour(player, pageNumber);
                 }));
     }
 
@@ -222,7 +222,7 @@ final class FollowPage {
      * freely: how it stands under its name; a click switches. Only where the
      * guide's view works at all.
      */
-    void viewButton(Player player, Page page, int slot) {
+    void viewButton(Player player, Page page, int slot, int pageNumber) {
         CamTour tour = plugin.getTour();
         if (!tour.viewWorks()) {
             return;
@@ -234,7 +234,7 @@ final class FollowPage {
         menu.put(page, slot, item(guide ? Material.ENDER_EYE : Material.SPYGLASS, messages.getMessage("menu-tour-view"),
                 lore), click -> menu.later(() -> {
                     tour.toggleView(player);
-                    openTour(player, 0);
+                    openTour(player, pageNumber);
                 }));
     }
 }

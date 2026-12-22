@@ -100,6 +100,17 @@ class NoEffectNotesTest {
         assertEquals(List.of(), notes("statistics.enabled", false, "statistics.min-seconds", 5.0));
     }
 
+    /** With the battery, /cam stats still has something to show, of others as well. */
+    @Test
+    void viewOfOthersCountsForTheBatteryToo() {
+        assertEquals(List.of(), notes("statistics.enabled", false, "flight-limit", "battery",
+                "statistics.view-others", "all"));
+        assertEquals(List.of("config-no-effect statistics.min-seconds: 30 | statistics.enabled: false"),
+                notes("statistics.enabled", false, "flight-limit", "battery", "statistics.view-others", "all",
+                        "statistics.min-seconds", 30));
+        assertEquals(1, notes("statistics.enabled", false, "statistics.view-others", "all").size());
+    }
+
     @Test
     void notInvisibleWhileNobodySeesTheCameraHasNoEffect() {
         assertEquals(List.of("config-no-effect appearance.invisible: false | appearance.player-visibility: false"),

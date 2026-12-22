@@ -24,6 +24,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityPortalEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
@@ -689,6 +690,20 @@ public final class BodySpawner implements Listener {
                     entity.remove();
                 }
             }
+        }
+    }
+
+    /**
+     * No portal takes the body along. It takes whatever stands in it at once,
+     * only a player has to wait: left behind by somebody who came through a
+     * portal and still stood in it, the body went back into the world he came
+     * from, and he after it at the end of camera mode, into a world the
+     * portals of camera mode may well keep him out of.
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onBodyPortal(EntityPortalEvent event) {
+        if (cameraPlayers.getBodyOrHitboxOwner(event.getEntity()) != null) {
+            event.setCancelled(true);
         }
     }
 

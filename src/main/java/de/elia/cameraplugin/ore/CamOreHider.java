@@ -117,9 +117,6 @@ public final class CamOreHider implements Listener, PluginPart {
     /** How far around a block that changes Paper sends the real blocks anew, with its Anti-Xray switched on. */
     private static final int ANTI_XRAY_RADIUS = 2;
 
-    /** The six sides of a block. */
-    private static final int[][] SIDES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-
     private final CameraPlugin plugin;
     private final CamSettings settings;
 
@@ -391,6 +388,17 @@ public final class CamOreHider implements Listener, PluginPart {
         coverForEverybody(event.getBlock());
     }
 
+    /** The chunk of a block, and those next door - over the corner as well - that lie up to so many blocks from it. */
+    static Set<ChunkId> chunksAround(Block block, int radius) {
+        Set<ChunkId> ids = new LinkedHashSet<>();
+        for (int x = -radius; x <= radius; x += radius) {
+            for (int z = -radius; z <= radius; z += radius) {
+                ids.add(ChunkId.ofBlock(block.getWorld(), block.getX() + x, block.getZ() + z));
+            }
+        }
+        return ids;
+    }
+
     private void coverForEverybody(Block block) {
         if (shown.isEmpty()) {
             return;
@@ -413,12 +421,8 @@ public final class CamOreHider implements Listener, PluginPart {
         if (his == null || !player.isOnline() || !world.equals(player.getWorld()) || !his.world.equals(world.getUID())) {
             return;
         }
-        Set<ChunkId> ids = new LinkedHashSet<>();
-        for (int[] side : SIDES) {
-            ids.add(ChunkId.ofBlock(world, clicked.getX() + side[0] * radius, clicked.getZ() + side[2] * radius));
-        }
         List<BlockState> blocks = new ArrayList<>();
-        for (ChunkId id : ids) {
+        for (ChunkId id : chunksAround(clicked, radius)) {
             for (Ore ore : his.chunks.getOrDefault(id, List.of())) {
                 if (Math.abs(ore.x() - clicked.getX()) > radius || Math.abs(ore.y() - clicked.getY()) > radius
                         || Math.abs(ore.z() - clicked.getZ()) > radius) {
@@ -448,7 +452,12 @@ public final class CamOreHider implements Listener, PluginPart {
     private void chunkDropped(Player player, Chunk chunk) {
         Shown his = player == null ? null : shown.get(player.getUniqueId());
         if (his != null) {
-            his.chunks.remove(ChunkId.of(chunk.getWorld(), chunk.getX(), chunk.getZ()));
+            ChunkId id = ChunkId.of(chunk.getWorld(), chunk.getX(), chunk.getZ());
+            his.chunks.remove(id);
+            Set<UUID> waiters = waiting.get(id);
+            if (waiters != null) {
+                waiters.remove(player.getUniqueId());
+            }
         }
     }
 
@@ -611,10 +620,16 @@ public final class CamOreHider implements Listener, PluginPart {
         if (world == null) {
             return;
         }
+        if (waiters != null) {
+            // Whoever has left camera mode since waits for nothing: where
+            // something changes all the time, the chunk would be looked at
+            // over and over for nobody.
+            waiters.removeIf(waiter -> !shown.containsKey(waiter));
+        }
         boolean last = changes.getOrDefault(id, 0) == change;
         if (last) {
             changes.remove(id);
-        } else if (waiters == null) {
+        } else if (waiters == null || waiters.isEmpty()) {
             return;
         } else {
             waiting.put(id, waiters);
@@ -697,6 +712,11 @@ public final class CamOreHider implements Listener, PluginPart {
             List<ChunkId> view = chunksOf(player);
             Set<ChunkId> inView = new HashSet<>(view);
             his.chunks.keySet().removeIf(id -> !inView.contains(id));
+            waiting.forEach((id, waiters) -> {
+                if (!inView.contains(id)) {
+                    waiters.remove(entry.getKey());
+                }
+            });
             for (ChunkId id : view) {
                 if (!his.chunks.containsKey(id) && !waiting.containsKey(id)) {
                     want(player, id);
@@ -790,12 +810,7 @@ public final class CamOreHider implements Listener, PluginPart {
         if (shown.isEmpty() && found.isEmpty()) {
             return;
         }
-        World world = block.getWorld();
-        Set<ChunkId> ids = new LinkedHashSet<>();
-        for (int[] side : SIDES) {
-            ids.add(ChunkId.ofBlock(world, block.getX() + side[0] * ANTI_XRAY_RADIUS,
-                    block.getZ() + side[2] * ANTI_XRAY_RADIUS));
-        }
+        Set<ChunkId> ids = chunksAround(block, ANTI_XRAY_RADIUS);
         for (ChunkId id : ids) {
             found.remove(id);
             changes.merge(id, 1, Integer::sum);

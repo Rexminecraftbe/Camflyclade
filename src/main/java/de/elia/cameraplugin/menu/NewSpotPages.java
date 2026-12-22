@@ -84,8 +84,8 @@ final class NewSpotPages {
                 askNewName(player, "menu-spot-name-again");
                 return;
             }
-            menu.newSpots.put(player.getUniqueId(), new NewSpot(name, player.getLocation(), spots.lookOf(player),
-                    spots.firstIcon()));
+            menu.newSpots.put(player.getUniqueId(), new NewSpot(name, plugin.getTour().viewOf(player),
+                    spots.lookOf(player), spots.firstIcon()));
             openNewSpot(player);
         });
     }

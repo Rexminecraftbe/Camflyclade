@@ -160,7 +160,9 @@ public final class NoEffectNotes {
         when(off("back-command.enabled").and(isNot("camera-mode.max-distance-mode", "signal")
                 .or(isNot("signal.lost", "back"))), "sounds.back");
 
-        when(off("statistics.enabled"), "statistics.view-others", "statistics.min-seconds");
+        // Without the statistics, /cam stats still shows the battery.
+        when(off("statistics.enabled").and(isNot("flight-limit", "battery")), "statistics.view-others");
+        when(off("statistics.enabled"), "statistics.min-seconds");
         when(off("cam-log.enabled"), "cam-log.console", "cam-log.keep-days");
 
         // How long a flight may last, and when nobody does anything.

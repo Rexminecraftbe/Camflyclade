@@ -23919,6 +23919,8 @@ def friedliche_mobs_checks(env, bot):
     niemand ansieht, und eine Spinne am hellen Tag laufen auf keinen Spieler
     zu. Neben dem Koerper haben sie nach acht Sekunden kein Ziel, und der
     Cam-Modus laeuft noch. Gegenprobe ist ein Zombie: Der greift den Koerper an.
+    Ebenso ein Schleim und ein Magmawuerfel, die nur mit ihrer Beruehrung
+    verletzen: Der Cam-Modus endet.
     """
     if not FIND.test("Cam-Modus ist vor dem Test der friedlichen Mobs aus", cam_off(bot), ""):
         return
@@ -23957,6 +23959,21 @@ def friedliche_mobs_checks(env, bot):
                           "er hat ein Ziel" if ziel else "" if laeuft else "der Cam-Modus endete")
             console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
             cam_off(bot)
+        for name, art in (("Schleim", "slime"), ("Magmawuerfel", "magma_cube")):
+            hinstellen(bot, x, y, z)
+            if not FIND.test(f"/cam startet fuer den {name}", cam_on(bot), ""):
+                continue
+            hinstellen(bot, x, y + 12, z)
+            console(env, f'summon minecraft:{art} {x + 2} {y} {z} {{Tags:["{INTERACT_TAG}"],PersistenceRequired:1b,'
+                         f'Silent:1b,Size:1}}', pause=0.5)
+            ende = time.time() + 15.0
+            while time.time() < ende and spielmodus_ist(bot, "adventure"):
+                time.sleep(0.5)
+            FIND.test(f"Ein {name}, der den Koerper beruehrt, verletzt ihn: der Cam-Modus endet",
+                      not spielmodus_ist(bot, "adventure"), "")
+            console(env, f"kill @e[type=minecraft:{art}]", pause=0.3)
+            console(env, f"kill @e[type=minecraft:{art}]", pause=0.3)
+            cam_off(bot)
     finally:
         console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
         console(env, "difficulty peaceful", pause=0.3)
@@ -23979,6 +23996,8 @@ def treffer_genau_checks(env, bot):
     obwohl der Server den Schaden eines Mobs dort umrechnet. Die Ruestung
     leidet mit damage-armor-mode: mirror dabei so viel wie ohne Cam-Modus,
     und gar nicht, wenn ein God-Mode den Treffer vom Spieler abhaelt.
+    Ein Pfeil des Schadens kostet mit damage-mode: custom nur, was dort
+    steht, und mit false nichts.
     Auch ein Treffer gleich nach der Rueckkehr aus dem Ende kommt an, und
     die Wolke eines verweilenden Tranks der Heilung am Koerper heilt ihn.
     """
@@ -24129,6 +24148,17 @@ def treffer_genau_checks(env, bot):
             FIND.test("Haelt ein God-Mode den Treffer vom Spieler ab, leidet auch seine Ruestung nicht",
                       fast(leben, 20.0) and not leid, f"Leben: {leben}, Schaden am Brustpanzer: {leid}")
         console(env, f"clear {BOT_NAME}", pause=0.3)
+
+        set_option(env, "custom-damage-hearts", "0.5", "mirror-damage")
+        for modus, soll in (("custom", 1.0), ("false", 0.0)):
+            set_option(env, "damage-mode", modus, "mirror-damage")
+            if FIND.test(f"/cam startet fuer den Pfeil des Schadens mit damage-mode: {modus}", bereit(), ""):
+                console(env, f'summon minecraft:arrow {x} {y + 4} {z} {{item:{{id:"minecraft:tipped_arrow",count:1,'
+                             f'components:{{"minecraft:potion_contents":{{potion:"minecraft:harming"}}}}}},'
+                             f"Motion:[0.0,-1.0,0.0]}}", pause=1.0)
+                weg = verloren()
+                FIND.test(f"damage-mode: {modus} - ein Pfeil des Schadens kostet {soll / 2} Herzen und nicht mehr",
+                          fast(weg, soll), f"verloren: {weg}")
     finally:
         console(env, "testgottmodus aus", pause=0.2)
         cam_off(bot)
@@ -24381,15 +24411,16 @@ def menue_seiten_checks(env, bot):
 
     viewpoints.icons mit fuenfzig Symbolen: Auf der ersten Seite stehen 45,
     unten rechts geht es zur zweiten mit den letzten fuenf, und eins davon
-    laesst sich waehlen. Die Flugspuren von zweien, die nacheinander denselben
+    laesst sich waehlen. Wer auf der zweiten Seite der oeffentlichen Punkte
+    einen liked, bleibt auf ihr. Die Flugspuren von zweien, die nacheinander denselben
     Namen hatten: Beide stehen mit ihren Fluegen in der Liste, und ein Klick
     zeigt die des Angeklickten.
     """
     def fenster():
         return bot.call("window_slots", wait=10)
 
-    def klick(slot, warten=1.2):
-        bot.call("click_window", wait=15, slot=int(slot), button=0, mode=0)
+    def klick(slot, warten=1.2, button=0):
+        bot.call("click_window", wait=15, slot=int(slot), button=button, mode=0)
         time.sleep(warten)
 
     def plaetze(f):
@@ -24400,6 +24431,8 @@ def menue_seiten_checks(env, bot):
     konfig = konfig_ordner(env) / "config.yml"
     vorher_text = konfig.read_text(encoding="utf-8")
     spuren = env.server / "plugins" / "CamFly" / "playerdata" / "trails"
+    geteilte = env.server / "plugins" / "CamFly" / "playerdata" / "shared-spots.yml"
+    geteilte_vorher = geteilte.read_text(encoding="utf-8") if geteilte.is_file() else None
     farben = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan",
               "purple", "blue", "brown", "green", "red", "black")
     symbole = [f"{f}_{a}" for a in ("wool", "carpet", "concrete", "terracotta") for f in farben][:50]
@@ -24428,6 +24461,27 @@ def menue_seiten_checks(env, bot):
                   f"{gewaehlt} / {f.get(13)}")
         bot.call("close_window", wait=10)
         konfig.write_text(vorher_text, encoding="utf-8")
+
+        geteilte.write_text(
+            f"{uuid.uuid4()}:\n  name: Baumeister\n  spots:\n"
+            + "".join(f"    bau{i}:\n      name: Bau{i}\n      world: world\n      x: {i}.5\n      y: 80.0\n"
+                      f"      z: 0.5\n      yaw: 0.0\n      pitch: 0.0\n      created: {1700000000000 + i}\n"
+                      f"      everyone: true\n" for i in range(50)), encoding="utf-8")
+        console(env, "cam reload", pause=1.5)
+        befehl(bot, "/cam menu", warten=1.0)
+        klick(11)
+        klick(49)
+        erste = [t for s, t in plaetze(fenster()).items() if s < 45]
+        klick(52)
+        zweite = [t for s, t in plaetze(fenster()).items() if s < 45]
+        klick(0, button=1)
+        f = fenster()
+        danach = [t for s, t in plaetze(f).items() if s < 45]
+        FIND.test("Ein Like auf der zweiten Seite der oeffentlichen Punkte: er bleibt auf ihr",
+                  len(erste) == 45 and len(zweite) == 5 and len(danach) == 5
+                  and (f.get("slots", {}).get("0") or {}).get("glint") is True,
+                  f"{len(erste)} / {len(zweite)} / {len(danach)}: {danach[:1]}")
+        bot.call("close_window", wait=10)
 
         shutil.rmtree(spuren, ignore_errors=True)
         jetzt = int(time.time() * 1000)
@@ -24460,9 +24514,205 @@ def menue_seiten_checks(env, bot):
     finally:
         bot.call("close_window", wait=10)
         konfig.write_text(vorher_text, encoding="utf-8")
+        if geteilte_vorher is None:
+            geteilte.unlink(missing_ok=True)
+        else:
+            geteilte.write_text(geteilte_vorher, encoding="utf-8")
         console(env, "cam reload", pause=1.0)
         spots_loeschen(bot, "Seiten")
         shutil.rmtree(spuren, ignore_errors=True)
+
+
+def kamera_ziel_checks(env, bot):
+    """Was nicht auf den Spieler zielt, trifft im Cam-Modus auf die Kamera
+    oder den Koerper: Geschosse, Werfer und Portale.
+
+    Ein Pfeil fliegt durch die Kamera hindurch und trifft den Koerper hinter
+    ihr: Der Cam-Modus endet. Prallte er an ihr ab, laege er davor. Ein Werfer mit einem Brustpanzer
+    zieht ihn weder der Kamera noch dem Koerper an, sondern wirft ihn aus -
+    angezogen waere er am Ende weg. Und wer in einem Netherportal steht und
+    /cam tippt, dessen Koerper bleibt dort stehen: Ein Portal nimmt alles
+    ausser einem Spieler sofort mit.
+    """
+    if not FIND.test("Cam-Modus ist vor dem Test dessen, was die Kamera trifft, aus", cam_off(bot), ""):
+        return
+    heim = bot.server_pos()
+    if heim is None:
+        return
+    bx, by, bz = _floor(heim[0]), BODEN_Y + 1, _floor(heim[2])
+    x, y, z = bx + 0.5, by, bz + 0.5
+    portal = (bx + 5, by, bz + 6)
+    panzer = 'minecraft:item,nbt={{Item:{{id:"minecraft:diamond_chestplate"}}}}'
+    drueben = (portal[0] // 8, portal[2] // 8)
+
+    def ausgeworfen():
+        return server_says(bot, "/execute if entity @e[type=" + panzer + "] run say {marke}")
+
+    try:
+        set_options(env, [("delay", "0", "cam-safety"), ("nether", "false", "portals")])
+        bot.chat(f"/effect give {BOT_NAME} minecraft:resistance infinite 255 true")
+        console(env, f"fill {bx - 2} {by} {bz - 2} {bx + 11} {by + 9} {bz + 2} minecraft:air", pause=0.5)
+
+        hinstellen(bot, x, y, z)
+        if FIND.test("/cam startet fuer den Pfeil durch die Kamera", cam_on(bot), ""):
+            hinstellen(bot, x + 3, y + 0.2, z)
+            console(env, f"summon minecraft:arrow {x + 7} {y + 1.3} {z} {{Motion:[-2.0,0.0,0.0]}}", pause=2.0)
+            FIND.test("Ein Pfeil fliegt durch die Kamera hindurch und trifft den Koerper hinter ihr",
+                      not spielmodus_ist(bot, "adventure"), "")
+            console(env, "kill @e[type=#minecraft:arrows]", pause=0.3)
+            cam_off(bot)
+
+        hinstellen(bot, x, y, z)
+        if FIND.test("/cam startet fuer die Werfer", cam_on(bot), ""):
+            inhalt = '{Items:[{Slot:0b,id:"minecraft:diamond_chestplate",count:1}]}'
+            hinstellen(bot, x + 8, y + 1, z)
+            console(env, f"setblock {bx + 8} {by} {bz} minecraft:dispenser[facing=up]{inhalt}", pause=0.3)
+            console(env, f"setblock {bx + 9} {by} {bz} minecraft:redstone_block", pause=1.0)
+            traegt = server_says(bot, f"/execute if items entity {BOT_NAME} armor.chest * run say {{marke}}")
+            liegt = ausgeworfen()
+            FIND.test("Ein Werfer zieht der Kamera keine Ruestung an, sondern wirft sie aus", liegt and not traegt,
+                      f"an der Kamera: {traegt}, als Item: {liegt}")
+            console(env, "kill @e[type=minecraft:item]", pause=0.3)
+            hinstellen(bot, x + 4, y + 5, z)
+            console(env, f"setblock {bx + 1} {by} {bz} minecraft:dispenser[facing=west]{inhalt}", pause=0.3)
+            console(env, f"setblock {bx + 2} {by} {bz} minecraft:redstone_block", pause=1.0)
+            traegt = server_says(bot, f"/execute positioned {x} {y} {z} as @e[type=!minecraft:player,distance=..1.5] "
+                                      f"if items entity @s armor.chest * run say {{marke}}")
+            liegt = ausgeworfen()
+            FIND.test("Ein Werfer zieht dem Koerper keine Ruestung an, sondern wirft sie aus", liegt and not traegt,
+                      f"am Koerper: {traegt}, als Item: {liegt}")
+            console(env, "kill @e[type=minecraft:item]", pause=0.3)
+        cam_off(bot)
+        console(env, f"fill {bx} {by} {bz} {bx + 9} {by} {bz} minecraft:air", pause=0.3)
+
+        if FIND.test("Testportal fuer den Koerper steht", build_portal(bot, "minecraft:overworld", *portal), str(portal)):
+            hinstellen(bot, portal[0] + 0.5, portal[1], portal[2] + 0.5)
+            if FIND.test("/cam startet im Netherportal", cam_on(bot), ""):
+                bot.chat("/execute in minecraft:overworld run tp @s {} {} {}".format(x, y + 3, z))
+                time.sleep(3.0)
+                steht = server_says(bot, f"/execute in minecraft:overworld positioned {portal[0] + 0.5} {portal[1]} "
+                                         f"{portal[2] + 0.5} if entity @e[type=minecraft:mannequin,distance=..1.5] "
+                                         f"run say {{marke}}")
+                FIND.test("Der Koerper bleibt im Netherportal stehen", steht and spielmodus_ist(bot, "adventure"), "")
+                cam_off(bot)
+                FIND.test("Nach dem Cam-Modus ist er in der Overworld",
+                          server_says(bot, "/execute if dimension minecraft:overworld run say {marke}"), "")
+    finally:
+        cam_off(bot)
+        bot.chat(f"/execute in minecraft:overworld run tp @s {heim[0]} {heim[1]} {heim[2]}")
+        time.sleep(1.5)
+        console(env, f"fill {portal[0] - 2} {portal[1] - 1} {portal[2] - 1} {portal[0] + 3} {portal[1] + 4} "
+                     f"{portal[2] + 1} minecraft:air", pause=0.3)
+        console(env, f"fill {portal[0] - 2} {portal[1] - 1} {portal[2] - 1} {portal[0] + 3} {portal[1] - 1} "
+                     f"{portal[2] + 1} minecraft:grass_block", pause=0.3)
+        clear_nether_portals(bot, drueben)
+        console(env, "kill @e[type=minecraft:item]", pause=0.3)
+        bot.chat("/effect clear @s")
+        time.sleep(0.5)
+        set_option(env, "delay", "5", "cam-safety")
+
+
+def leader_blick_checks(env, bot):
+    """Was ein Gast im Blick des Leaders speichert und wohin er danach schaut.
+
+    Durch die Augen des Leaders meldet sein Client weder, wo er ist, noch
+    wohin er schaut. Ein Punkt, den er dort speichert, zeigt trotzdem das
+    Bild, das er sah: Stelle und Blick des Leaders. Springt er von der
+    Fuehrung weg zu einem Punkt, dreht der Server ihn danach nicht mehr
+    zurueck, wie fine-hold es auf der Fuehrung tut. Und /cam resume stellt
+    ihn dorthin, wo der Leader war, als er den Cam-Modus beendete.
+    """
+    def drehung(name):
+        """Yaw und Pitch eines Spielers, wie der Server sie fuehrt."""
+        vorher = len(server_log(env))
+        console(env, f"data get entity {name} Rotation", pause=1.0)
+        text = re.sub(r"\x1b\[[0-9;]*m", "", strip_colors(server_log(env)[vorher:]))
+        treffer = re.search(rf"{name} has the following entity data: \[(-?[\d.]+)f?, (-?[\d.]+)f?\]", text)
+        return (float(treffer.group(1)), float(treffer.group(2))) if treffer else None
+
+    def gleich(a, b, spiel=1.5):
+        return a is not None and b is not None and abs((a[0] - b[0] + 180.0) % 360.0 - 180.0) <= spiel \
+            and abs(a[1] - b[1]) <= spiel
+
+    def stelle(name):
+        return bot.call("server_pos", selector=name).get("pos")
+
+    if not FIND.test("Cam-Modus ist vor dem Test des Blicks des Leaders aus", cam_off(bot), ""):
+        return
+    heim = bot.server_pos()
+    if heim is None:
+        return
+    x, y, z = _floor(heim[0]) + 0.5, BODEN_Y + 1, _floor(heim[2]) + 0.5
+    console(env, f"fill {_floor(x) - 10} {y} {_floor(z) - 4} {_floor(x) + 16} {y + 8} {_floor(z) + 4} minecraft:air",
+            pause=0.5)
+    gast = BotClient(env, name=ZUSCHAUER_NAME)
+    try:
+        set_options(env, [("delay", "0", "cam-safety"), ("invite-cooldown-seconds", "0", "follow")])
+        gast.start()
+        if not FIND.test("Zweiter Spieler fuer den Blick des Leaders kommt herein",
+                         gast.call("wait_spawn", wait=90, timeout=75000).get("spawned"), ""):
+            return
+        time.sleep(1.5)
+        cam_off(gast)
+        for name in ("Ziel", "Blick"):
+            befehl(gast, f"/cam spot delete {name}", warten=0.5)
+        console(env, f"tp {ZUSCHAUER_NAME} {x - 6} {y} {z} -90 0", pause=1.0)
+        cam_on(gast)
+        befehl(gast, "/cam spot set Ziel")
+        cam_off(gast)
+        hinstellen(bot, x, y, z)
+        cam_on(bot)
+        bot.call("look", wait=15, yaw=0, pitch=0)
+        gast.call("velocity", on=True)
+
+        def folgen():
+            befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
+            return gesagt(befehl(gast, f"/cam follow accept {BOT_NAME}", warten=3.0), rf"You follow {BOT_NAME} now")
+
+        if not FIND.test("Der zweite Spieler folgt", folgen(), ""):
+            return
+        bot.call("fly", wait=30, dx=6, dy=2, timeout=15000)
+        bot.call("look", wait=15, yaw=150, pitch=20)
+        time.sleep(1.5)
+        blick, wo = drehung(BOT_NAME), stelle(BOT_NAME)
+        gespeichert = befehl(gast, "/cam spot set Blick")
+
+        seit, dreh = gast.mark(), gast.call("rotations").get("count", 0)
+        gast.chat("/cam spot Ziel")
+        time.sleep(2.0)
+        da = next((m.get("t", 0) for m in gast.call("messages", since=seit).get("messages", [])
+                   if "At spot" in strip_colors(m["text"])), None)
+        zurueck = [p for p in gast.call("rotations", since=dreh).get("packets", []) if da is not None and p["t"] > da]
+        FIND.test("Von der Fuehrung weg zu einem Punkt gesprungen, dreht ihn der Server danach nicht mehr zurueck",
+                  da is not None and len(zurueck) <= 1, f"Sprung: {da is not None}, Drehungen danach: {len(zurueck)}")
+
+        befehl(gast, "/cam spot Blick", warten=2.0)
+        dort, dreht = stelle(ZUSCHAUER_NAME), drehung(ZUSCHAUER_NAME)
+        FIND.test("Ein Punkt, im Blick des Leaders gespeichert, zeigt, was er sah: Stelle und Blick des Leaders",
+                  gesagt(gespeichert, r"Spot Blick saved") and gleich(dreht, blick)
+                  and dort is not None and wo is not None and math.dist(dort, wo) < 0.5,
+                  f"Leader {wo} {blick}, Punkt {dort} {dreht}, {zeige(gespeichert)}")
+
+        if FIND.test("Der zweite Spieler folgt noch einmal", folgen(), ""):
+            bot.call("fly", wait=30, dx=3, timeout=15000)
+            bot.call("look", wait=15, yaw=-120, pitch=10)
+            time.sleep(1.5)
+            blick, wo = drehung(BOT_NAME), stelle(BOT_NAME)
+            aus = cam_off(gast)
+            befehl(gast, "/cam resume", warten=2.5)
+            dort, dreht = stelle(ZUSCHAUER_NAME), drehung(ZUSCHAUER_NAME)
+            FIND.test("/cam resume nach einem Ende im Blick des Leaders: Stelle und Blick des Leaders",
+                      aus and gleich(dreht, blick) and dort is not None and wo is not None
+                      and math.dist(dort, wo) < 0.5, f"Leader {wo} {blick}, danach {dort} {dreht}")
+    finally:
+        if gast.proc is not None:
+            cam_off(gast)
+            for name in ("Ziel", "Blick"):
+                befehl(gast, f"/cam spot delete {name}", warten=0.5)
+            gast.stop()
+        cam_off(bot)
+        set_options(env, [("delay", "5", "cam-safety"), ("invite-cooldown-seconds", "60", "follow")])
+        hinstellen(bot, heim[0], heim[1], heim[2])
 
 
 class Abschnitt:
@@ -25606,6 +25856,10 @@ def erze_antixray_checks(env, bot):
     finally:
         cam_off(bot)
         if zuschauer.proc is not None:
+            # Seine Welt ist gleich weg: Beim naechsten Mal kaeme er an derselben
+            # Stelle der Oberwelt herein, hoch in der Luft.
+            console(env, f"execute in minecraft:overworld run tp {ZUSCHAUER_NAME} {heim[0]} {heim[1]} {heim[2]}",
+                    pause=1.5)
             zuschauer.stop()
         bot.chat(f"/execute in minecraft:overworld run tp @s {heim[0]} {heim[1]} {heim[2]}")
         time.sleep(2.0)
@@ -25779,6 +26033,9 @@ ABSCHNITTE = [
     Abschnitt("treffer_genau", treffer_genau_checks, "mirrordamage potion/CamPotionGuard"),
     Abschnitt("menue_fenster", menue_fenster_checks, "menu/CamMenu"),
     Abschnitt("welt_weg", welt_weg_checks, "session"),
+    Abschnitt("kamera_ziel", kamera_ziel_checks, "inventory/CamInventoryLock interaction/CamInteractionGuard "
+                                                 "body/BodySpawner"),
+    Abschnitt("leader_blick", leader_blick_checks, "tour spot resume"),
     Abschnitt("begleiter", begleiter_checks, "mob/MobTargeting start/CamStarter resume"),
     Abschnitt("menue_seiten", menue_seiten_checks, "menu/NewSpotPages menu/TrailPages trail/CamTrail"),
     Abschnitt("abschalten", abschalten_checks,
@@ -26151,7 +26408,7 @@ DAUER_VORGABE = {
     "zerschlagen": 72, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
     "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 59, "fuehrung_kette": 41, "umgebung": 23,
     "ende_ausgang": 60, "folgen_grenzen": 75, "friedliche_mobs": 60, "treffer_genau": 129, "menue_fenster": 20,
-    "welt_weg": 25, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129, "plugin_aus": 5,
+    "welt_weg": 25, "kamera_ziel": 45, "leader_blick": 60, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129, "plugin_aus": 5,
 }
 
 # So lange braucht ein Server, bis sein erster Abschnitt anfaengt: starten,

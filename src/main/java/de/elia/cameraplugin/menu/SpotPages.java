@@ -90,17 +90,17 @@ final class SpotPages {
                 case PUBLIC -> {
                     for (Share share : sorted(spots.publicSpots(), sort, Share::getSpot, Share::getOwnerName,
                             Share::likes, share -> spots.views(share.getOwner(), share.getSpot()), from)) {
-                        entries.add(new Row(shareKey(share), slot -> putPublicSpot(player, page, slot, share)));
+                        entries.add(new Row(shareKey(share), slot -> putPublicSpot(player, page, slot, share, pageNumber)));
                     }
                 }
                 case SHARED -> {
                     // An offer he accepts stays where it is, as one of the spots shared with him.
                     for (Share share : spots.offers(player)) {
-                        entries.add(new Row(shareKey(share), slot -> putOffer(player, page, slot, share)));
+                        entries.add(new Row(shareKey(share), slot -> putOffer(player, page, slot, share, pageNumber)));
                     }
                     for (Share share : sorted(spots.accepted(player), sort, Share::getSpot, Share::getOwnerName,
                             Share::likes, share -> spots.views(share.getOwner(), share.getSpot()), from)) {
-                        entries.add(new Row(shareKey(share), slot -> putSharedSpot(player, page, slot, share)));
+                        entries.add(new Row(shareKey(share), slot -> putSharedSpot(player, page, slot, share, pageNumber)));
                     }
                 }
             }
@@ -287,8 +287,10 @@ final class SpotPages {
      * player: left-click jumps to it like to one of his own, in camera mode
      * and within reach, right-click likes it or no longer does; it shines
      * while he likes it.
+     *
+     * @param pageNumber the page of the list it is on, where he stays after a like
      */
-    void putPublicSpot(Player player, Page page, int slot, Share share) {
+    void putPublicSpot(Player player, Page page, int slot, Share share, int pageNumber) {
         CamSpots spots = plugin.getSpots();
         Spot spot = share.getSpot();
         boolean own = share.getOwner().equals(player.getUniqueId());
@@ -332,7 +334,7 @@ final class SpotPages {
             if (click.isRightClick()) {
                 menu.later(() -> {
                     spots.like(player, share);
-                    openSpots(player, SpotTab.PUBLIC, 0);
+                    openSpots(player, SpotTab.PUBLIC, pageNumber);
                 });
             } else if (click.isLeftClick()) {
                 menu.act(player, () -> spots.jump(player, share));
@@ -344,7 +346,7 @@ final class SpotPages {
     }
 
     /** A spot offered to him: left-click accepts it, right-click turns it down. */
-    void putOffer(Player player, Page page, int slot, Share share) {
+    void putOffer(Player player, Page page, int slot, Share share, int pageNumber) {
         CamSpots spots = plugin.getSpots();
         List<String> lore = spotLore(share.getOwner(), share.getSpot());
         lore.addAll(lines(menu.text(player, "menu-offer-actions")));
@@ -354,12 +356,12 @@ final class SpotPages {
             if (click.isRightClick()) {
                 menu.later(() -> {
                     spots.decline(player, share);
-                    openSpots(player, SpotTab.SHARED, 0);
+                    openSpots(player, SpotTab.SHARED, pageNumber);
                 });
             } else if (click.isLeftClick()) {
                 menu.later(() -> {
                     spots.accept(player, share);
-                    openSpots(player, SpotTab.SHARED, 0);
+                    openSpots(player, SpotTab.SHARED, pageNumber);
                 });
             }
         };
@@ -373,7 +375,7 @@ final class SpotPages {
      * one of his own, in camera mode and within reach, right-click takes it
      * off his list.
      */
-    void putSharedSpot(Player player, Page page, int slot, Share share) {
+    void putSharedSpot(Player player, Page page, int slot, Share share, int pageNumber) {
         CamSpots spots = plugin.getSpots();
         List<String> lore = spotLore(share.getOwner(), share.getSpot());
         lore.addAll(reachLore());
@@ -388,7 +390,7 @@ final class SpotPages {
             if (click.isRightClick()) {
                 menu.later(() -> {
                     spots.decline(player, share);
-                    openSpots(player, SpotTab.SHARED, 0);
+                    openSpots(player, SpotTab.SHARED, pageNumber);
                 });
             } else if (click.isLeftClick()) {
                 menu.act(player, () -> spots.jump(player, share));

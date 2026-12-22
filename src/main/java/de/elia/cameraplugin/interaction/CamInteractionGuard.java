@@ -16,6 +16,7 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.BlockReceiveGameEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityMountEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
@@ -148,6 +149,20 @@ public final class CamInteractionGuard implements Listener {
         if (cameraPlayers.contains(shooter.getUniqueId())) {
             event.setCancelled(true); // Generell Projektile verhindern
             messages.sendConfiguredMessage(shooter, "no-projectiles");
+        }
+    }
+
+    /**
+     * What others shoot flies through the camera. It takes no damage, so an
+     * arrow would only bounce off it: a camera hovering in front of somebody,
+     * or of its own body, would be a shield nobody sees, and a fishing rod
+     * would get hold of it. First of all, so that a plugin that does something
+     * of its own where a projectile hits knows that it did not.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onProjectileHit(ProjectileHitEvent event) {
+        if (event.getHitEntity() instanceof Player player && cameraPlayers.contains(player.getUniqueId())) {
+            event.setCancelled(true);
         }
     }
 

@@ -2,9 +2,11 @@ package de.elia.cameraplugin.inventory;
 
 import de.elia.cameraplugin.menu.CamMenu;
 import de.elia.cameraplugin.session.CameraPlayers;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockDispenseArmorEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
@@ -42,6 +44,20 @@ public final class CamInventoryLock implements Listener {
     @EventHandler
     public void onPlayerPickupArrow(PlayerPickupArrowEvent event) {
         if (cameraPlayers.contains(event.getPlayer().getUniqueId())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * A dispenser puts armour on whoever stands in front of it with that slot
+     * free, and the camera wears none of its own. Whatever it put on there, or
+     * on his body, was gone with the end of camera mode. Turned away, the
+     * dispenser throws the piece out as it does with nobody there.
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onDispensedArmor(BlockDispenseArmorEvent event) {
+        Entity target = event.getTargetEntity();
+        if (cameraPlayers.contains(target.getUniqueId()) || cameraPlayers.getBodyOrHitboxOwner(target) != null) {
             event.setCancelled(true);
         }
     }

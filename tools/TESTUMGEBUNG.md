@@ -84,6 +84,8 @@ rechnen damit.
 | `TrailFileTest`      | Die Datei eines gemerkten Flugs unter `playerdata/trails` (`TrailFile`): alles kommt so zurück, wie es hineinging, die Punkte auf ein Hundertstel, die Linie steht zuletzt, und der Kopf lässt sich ohne sie lesen - auch wenn sie kaputt ist. Dazu Dateien, die jemand von Hand geändert hat. |
 | `TrailSettingsTest`  | `cam-trail.flights`, `storage` und `keep-days`: in Dateien ohne Grenze und 0 = alle, im Arbeitsspeicher höchstens 20, was nicht geht, wird mit einem Hinweis ersetzt. Dazu `show-seconds` für `fixed` und die vier Zeiten von `dynamic`: voreingestellt bis 50 Blöcke 10 Sekunden, ab 1500 fünf Minuten, und das Längste nie kürzer als das Kürzeste. |
 | `NameDisplayTest`    | Die Farbe der Namen über Körper und Kamera: der Farbcode vorn im Text, ohne einen gelb (Körper) oder die Standardfarbe der Kamera (die des Umrisses, ohne Umriss weiß), die Zeilen der Follower in der Farbe von `player.name-format`, und ein `color`, das eine ältere Datei noch hat, geht vor. |
+| `ChunksAroundTest`   | In welchen Chunks ein Erz neben einem Block liegen kann: mitten im Chunk nur der eigene, am Rand der daneben, in der Ecke auch der schräg gegenüber. |
+| `CamInventoryLockTest` | Ein Werfer zieht der Kamera, ihrem Körper und dessen Trefferfläche keine Rüstung an, jedem anderen schon. |
 | `OreSettingsTest`    | `hide-ores.max-y`: eine Höhe, oder `false` für jede Höhe - auch ein `off` ohne Anführungszeichen, das YAML als `false` liest. |
 | `StatsSettingsTest`  | Ein `statistics.view-others: false` von vor dem achten Aufräumen zählt als `admin`. |
 | `AfkSettingsTest`    | `afk.seconds`: 0 zählt jede Sekunde und beendet nichts, sonst mindestens 10; mit `end: true` endet der Cam-Modus nach derselben Zeit, und `warning-seconds` wird nur dann auf `seconds - 1` begrenzt. Eine Datei, die der Updater nicht ändern konnte, mit `afk-end` und `statistics.afk-seconds` so, wie das Update sie zusammenlegt - samt den Schaltern von vor dem siebten Aufräumen (ohne sie in einer Datei von davor aus) und dem Prozent der Warnung von vor dem fünften. |
@@ -2214,7 +2216,8 @@ dabei, ist die Zeile gleich weg · kann der Leader nach `start-delay` niemanden
 mehr führen, hört es der Gast · die Flugspur eines Followers ist so lang wie
 der Weg des Leaders · mit `mob-target: vanilla` lassen ein ruhiger
 zombifizierter Piglin, ein Enderman und eine Spinne am hellen Tag den Körper in
-Ruhe, ein Zombie nicht · ein getränkter Pfeil auf den Körper bringt ein Achtel
+Ruhe, ein Zombie nicht, und ein Schleim oder Magmawürfel, der ihn berührt,
+verletzt ihn · ein getränkter Pfeil auf den Körper bringt ein Achtel
 der Zeit des Tranks, der Feuerball einer Lohe zündet den Spieler an, ein
 Treffer kommt auch an, während die Kamera im Ende ist, `damage-counts-armor:
 false` kostet auch in Diamantrüstung den vollen Schaden, und vier Herzen unter
@@ -2249,7 +2252,15 @@ seinem Kopf trotzdem weg · die Erze einer Höhle sind auch verborgen, während 
 im selben Chunk durch Kolben an schnellen Takten in jedem Tick etwas ändert, und mit dem Anti-Xray von
 Paper auch, wenn jemand daneben zu graben anfängt · wer zum ersten Mal da war,
 nachdem das Plugin sich die Namen aller gemerkt hat, ist `/cam stats player`
-bekannt · ein leerer Text `spot-guestbook-entry` schickt keine leere Zeile ·
+bekannt · ein leerer Text `spot-guestbook-entry` schickt keine leere Zeile · ein
+Pfeil fliegt durch die Kamera hindurch und trifft den Körper hinter ihr, ein
+Werfer zieht weder der Kamera noch dem Körper Rüstung an, und der Körper bleibt
+in einem Netherportal stehen · ein Pfeil des Schadens kostet mit `damage-mode:
+custom` nur, was dort steht, und mit `false` nichts · was ein Gast im Blick des
+Leaders speichert, ein Punkt wie die Stelle für `/cam resume`, liegt und schaut
+dort, wo der Leader es tat, und wer von der Führung weg zu einem Punkt springt,
+schaut danach auch dorthin · ein Like auf der zweiten Seite der öffentlichen
+Punkte lässt den Spieler auf ihr ·
 Server-Log ohne Fehler des Plugins.
 
 Am Ende steht eine Zusammenfassung im Terminal, dazu `ergebnis.json` im

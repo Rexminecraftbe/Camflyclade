@@ -411,6 +411,17 @@ public final class CamTour implements Listener, PluginPart {
         return state != null && state.viewing ? Bukkit.getPlayer(guideId) : null;
     }
 
+    /**
+     * Where what this player sees is seen from, and which way it looks: his
+     * own camera, or the one of the guide whose eyes he sees through, see
+     * {@link #seenThrough}. For whatever is to show the same again later, a
+     * spot he saves or {@code /cam resume}.
+     */
+    public Location viewOf(Player player) {
+        Player through = seenThrough(player);
+        return (through != null && through.getWorld().equals(player.getWorld()) ? through : player).getLocation();
+    }
+
     /** His guests, in the order they joined. */
     public List<Player> guestsOf(Player guide) {
         List<Player> guests = new ArrayList<>();
@@ -810,6 +821,9 @@ public final class CamTour implements Listener, PluginPart {
         if (guest == null) {
             mirror.forget(guestId);
         } else {
+            // Not turned back any more: he may be put down somewhere else in
+            // this very tick, and is to look the way he is put down there.
+            fineHold.release(guest);
             // His own hearts and hands back on his screen.
             mirror.clear(guest);
             // His own camera back, whatever the tour thought his client saw:
