@@ -75,12 +75,12 @@ public final class CamAreaRules {
             "cam-area.structures-enabled", "cam-area.worlds-enabled");
 
     /** The structures forbidden out of the box as a whole: compact ones that hostile mobs live in. */
-    private static final List<String> DEFAULT_BOX_STRUCTURES =
+    static final List<String> DEFAULT_BOX_STRUCTURES =
             List.of("monument", "swamp_hut", "pillager_outpost", "mansion", "bastion_remnant");
 
     /** The ones forbidden piece by piece: far apart, with a lot of world between the pieces. */
-    private static final List<String> DEFAULT_COMPONENT_STRUCTURES =
-            List.of("fortress", "ancient_city", "trial_chambers", "end_city");
+    static final List<String> DEFAULT_COMPONENT_STRUCTURES =
+            List.of("fortress", "ancient_city", "trial_chambers", "stronghold", "end_city");
 
     /**
      * How many chunks the structure lookup keeps at once, some 50 KB: enough

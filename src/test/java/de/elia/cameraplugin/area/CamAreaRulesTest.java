@@ -1,7 +1,13 @@
 package de.elia.cameraplugin.area;
 
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.util.BoundingBox;
 import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -12,6 +18,18 @@ class CamAreaRulesTest {
     /** A piece from its first to its last block, the way the server hands it over. */
     private static BoundingBox piece(int firstX, int lastX) {
         return new BoundingBox(firstX, 48, 10, lastX, 57, 14);
+    }
+
+    @Test
+    void listsWithoutAnEntryInTheFileAreThoseOfTheJar() throws IOException {
+        try (Reader in = new InputStreamReader(CamAreaRules.class.getResourceAsStream("/config.yml"),
+                StandardCharsets.UTF_8)) {
+            YamlConfiguration jar = YamlConfiguration.loadConfiguration(in);
+
+            assertEquals(jar.getStringList("cam-area.forbidden-structures-box"), CamAreaRules.DEFAULT_BOX_STRUCTURES);
+            assertEquals(jar.getStringList("cam-area.forbidden-structures-components"),
+                    CamAreaRules.DEFAULT_COMPONENT_STRUCTURES);
+        }
     }
 
     @Test
