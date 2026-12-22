@@ -140,6 +140,54 @@ class BundledFilesTest {
         assertEquals(List.of(), describe(reader.getWarnings()));
     }
 
+    /** The line of a value in the table over a setting, like "#   signal = ...": the value itself. */
+    private static final java.util.regex.Pattern LINE_OF_A_VALUE =
+            java.util.regex.Pattern.compile("\\s*#   ([a-z0-9-]+)\\s+= .*");
+
+    @ParameterizedTest
+    @ValueSource(strings = {BuiltIn.CONFIG, BuiltIn.MENU, BuiltIn.SOUNDS})
+    void defaultsAreValuesTheirCommentsName(String file) {
+        // A default with a typo, like ture for true, would have every server start with a note about it.
+        String text = BuiltIn.text(file);
+        YamlOutline outline = YamlOutline.of(lines(text));
+        YamlConfiguration now = BuiltIn.yaml(text);
+        YamlConfiguration before = BuiltIn.yaml(BuiltIn.configBeforeTwentyFirstTidyUp());
+        List<String> wrong = new ArrayList<>();
+        for (YamlOutline.Node node : keys(outline)) {
+            // A switch may be on or off, whatever its comment says, and a list has values of its own.
+            if (!node.children.isEmpty() || now.isList(node.path)
+                    || now.isBoolean(node.path) && before.isBoolean(node.path)) {
+                continue;
+            }
+            String value = String.valueOf(now.get(node.path));
+            List<String> allowed = outline.lines().subList(outline.commentStart(node), node.line).stream()
+                    .map(LINE_OF_A_VALUE::matcher).filter(java.util.regex.Matcher::matches)
+                    .map(line -> line.group(1)).toList();
+            // Without a table of values a switch is true or false and nothing else.
+            if (allowed.isEmpty() ? before.isBoolean(node.path) : !allowed.contains(value)) {
+                wrong.add(node.path + ": " + value);
+            }
+        }
+
+        assertEquals(List.of(), wrong, file + ": no value of the setting");
+    }
+
+    @Test
+    void forbiddenAreasOfTheJarHaveNamesAndStandInOneListOnly() {
+        YamlConfiguration config = BuiltIn.yaml(BuiltIn.text(BuiltIn.CONFIG));
+        YamlConfiguration language = BuiltIn.yaml(BuiltIn.text(BuiltIn.LANGUAGE));
+        List<String> structures = new ArrayList<>(config.getStringList("cam-area.forbidden-structures-box"));
+        structures.addAll(config.getStringList("cam-area.forbidden-structures-components"));
+
+        // The language file names every structure and every biome of the game: a typo is none of them.
+        assertEquals(List.of(), structures.stream()
+                .filter(structure -> !language.contains("structure-names." + structure)).toList());
+        assertEquals(List.of(), config.getStringList("cam-area.forbidden-biomes").stream()
+                .filter(biome -> !language.contains("biome-names." + biome)).toList());
+        // One that stands in both lists, or twice in one, is forbidden by neither.
+        assertEquals(structures.stream().distinct().toList(), structures);
+    }
+
     @TestFactory
     Stream<DynamicTest> everyKeyOfTheConfigFileComesBack() {
         String text = BuiltIn.config();
@@ -273,8 +321,8 @@ class BundledFilesTest {
         // Straight to where it stands since the eleventh tidying up.
         assertEquals("appearance.player-visibility", result.renamed().get("camera-mode.player_visibility_mode"));
         assertEquals(List.of("2", "always"), result.values().get("cam-area.level"));
-        // Every default of before is the default of now, under its new name.
-        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
+        // Every default of before is still in the file, under its new name - an update changes no value.
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(BuiltIn.oldDefaults(result.added())));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -372,8 +420,8 @@ class BundledFilesTest {
         assertEquals(valuesSinceFourth(), result.values());
         // Renamed in the third, the fifth, the seventh and the eleventh tidying up, which run on it as well.
         assertEquals(withInOrder(renamedSinceThird(), BEFORE_FEWER_SWITCHES), result.renamed());
-        // Every default of before is the default of now.
-        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
+        // Every default of before is still in the file: an update changes no value.
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(BuiltIn.oldDefaults(result.added())));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -481,8 +529,8 @@ class BundledFilesTest {
         // The border of the file out of the box is one that holds: nothing about it changes. What does are
         // the switches that were off, in the fourth, the sixth and the seventh tidying up that run on it as well.
         assertEquals(valuesSinceFourth(), result.values());
-        // Every default of before is the default of now.
-        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
+        // Every default of before is still in the file: an update changes no value.
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(BuiltIn.oldDefaults(result.added())));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -591,8 +639,12 @@ class BundledFilesTest {
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals("start", actual.getString("cam-area.level"));
         // The rest of the section as the jar has it.
-        assertEquals(List.of("lush_caves", "dripstone_caves", "deep_dark", "sulfur_caves"),
-                actual.getStringList("cam-area.forbidden-biomes"));
+        YamlConfiguration jar = BuiltIn.yaml(text);
+        for (String path : jar.getConfigurationSection("cam-area").getKeys(true)) {
+            if (!path.equals("level") && !jar.isConfigurationSection("cam-area." + path)) {
+                assertEquals(jar.get("cam-area." + path), actual.get("cam-area." + path), path);
+            }
+        }
         assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
                 .changed());
     }
@@ -685,8 +737,8 @@ class BundledFilesTest {
         assertEquals(removed, result.removed());
         assertEquals(withInOrder(renamedSinceFifth(), BEFORE_FOURTH_TIDY_UP), result.renamed());
         assertEquals(valuesSinceFourth(), result.values());
-        // Every default of before is the default of now.
-        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
+        // Every default of before is still in the file: an update changes no value.
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(BuiltIn.oldDefaults(result.added())));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -941,9 +993,9 @@ class BundledFilesTest {
         assertEquals(withInOrder(renamedSinceFifth(), BEFORE_FIFTH_TIDY_UP), result.renamed());
         // The sixth and the seventh tidying up run on it as well.
         assertEquals(valuesSinceSixth(), result.values());
-        // Every default of before is the default of now: 60 ticks are 3 seconds, and 80 percent of 300
+        // Every default of before is still in the file: 60 ticks are 3 seconds, and 80 percent of 300
         // seconds leave 60 before the end.
-        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(BuiltIn.oldDefaults(result.added())));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -1198,8 +1250,8 @@ class BundledFilesTest {
         renamed.putAll(TENTH_TIDY_UP_RENAMED);
         assertEquals(withInOrder(renamed, BEFORE_SIXTH_TIDY_UP), result.renamed());
         assertEquals(valuesSinceSixth(), result.values());
-        // Every default of before is the default of now, and the version is the new one.
-        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
+        // Every default of before is still in the file, and the version is the new one.
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(BuiltIn.oldDefaults(result.added())));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -1426,8 +1478,8 @@ class BundledFilesTest {
         renamed.putAll(TENTH_TIDY_UP_RENAMED);
         assertEquals(withInOrder(renamed, BEFORE_SEVENTH_TIDY_UP), result.renamed());
         assertEquals(COLOURS, result.values());
-        // Every default of before is the default of now, and the version is the new one.
-        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
+        // Every default of before is still in the file, and the version is the new one.
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(BuiltIn.oldDefaults(result.added())));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -1651,7 +1703,7 @@ class BundledFilesTest {
         renamed.putAll(TENTH_TIDY_UP_RENAMED);
         assertEquals(withInOrder(renamed, BEFORE_EIGHTH_TIDY_UP), result.renamed());
         assertEquals(COLOURS, result.values());
-        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(BuiltIn.oldDefaults(result.added())));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -1815,7 +1867,7 @@ class BundledFilesTest {
         renamed.putAll(TENTH_TIDY_UP_RENAMED);
         assertEquals(withInOrder(renamed, BEFORE_NINTH_TIDY_UP), result.renamed());
         assertEquals(COLOURS, result.values());
-        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(BuiltIn.oldDefaults(result.added())));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -1921,8 +1973,8 @@ class BundledFilesTest {
         assertEquals(TENTH_TIDY_UP_REMOVED, result.removed());
         assertEquals(withInOrder(TENTH_TIDY_UP_RENAMED, BEFORE_TENTH_TIDY_UP), result.renamed());
         assertEquals(COLOURS, result.values());
-        // Every default of before is the default of now.
-        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(text));
+        // Every default of before is still in the file: an update changes no value.
+        YamlConfiguration expected = BuiltIn.withOldMenuSlots(BuiltIn.yaml(BuiltIn.oldDefaults(result.added())));
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -2055,13 +2107,13 @@ class BundledFilesTest {
         // And since the menu and the sounds have files of their own: the table of contents, once, and the version.
         expected = withTableOfContents(expected, text).replace("config-version: 3", "config-version: 4");
         // And the eleventh tidying up: the comments that named the old places say it anew, and what it moves
-        // stands at its new place as the jar has it there - the values of before are the defaults of now -, next
+        // stands at its new place as the jar has it there - with the values of before -, next
         // to the keys it stands next to in the jar. So does the key of the mobs, which the fifteenth moves.
         expected = EleventhTidyUp.reworded(expected, ConfigMigrations.IN_ORDER_COMMENTS);
         assertEquals(EleventhTidyUp.without(expected, FifteenthTidyUp.withOldPlace(EleventhTidyUp.oldPlaces())),
                 EleventhTidyUp.without(result.text(), EleventhTidyUp.newPlaces()));
         for (String place : EleventhTidyUp.newPlaces()) {
-            assertEquals(blockOf(text, place), blockOf(result.text(), place), place);
+            assertEquals(blockOf(BuiltIn.oldDefaults(), place), blockOf(result.text(), place), place);
         }
         assertEquals("action-bar", EleventhTidyUp.keyBefore(result.text(), CameraModeSettings.APPEARANCE));
         assertEquals("cam-safety.nearby-radius",
@@ -2140,8 +2192,8 @@ class BundledFilesTest {
         assertEquals(List.of(), result.removed());
         assertEquals(FifteenthTidyUp.with(ELEVENTH_TIDY_UP_RENAMED, before), result.renamed());
         assertEquals(Map.of(), result.values());
-        // Every default of before is the default of now.
-        YamlConfiguration expected = BuiltIn.yaml(text);
+        // Every default of before is still in the file: an update changes no value.
+        YamlConfiguration expected = BuiltIn.yaml(BuiltIn.oldDefaults());
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -2159,7 +2211,7 @@ class BundledFilesTest {
         assertEquals(EleventhTidyUp.without(reworded, FifteenthTidyUp.withOldPlace(EleventhTidyUp.oldPlaces())),
                 EleventhTidyUp.without(result.text(), EleventhTidyUp.newPlaces()));
         for (String place : EleventhTidyUp.newPlaces()) {
-            assertEquals(blockOf(text, place), blockOf(result.text(), place), place);
+            assertEquals(blockOf(BuiltIn.oldDefaults(), place), blockOf(result.text(), place), place);
         }
         assertEquals("action-bar", EleventhTidyUp.keyBefore(result.text(), CameraModeSettings.APPEARANCE));
         assertEquals("cam-safety.nearby-radius",
@@ -2210,8 +2262,7 @@ class BundledFilesTest {
     @Test
     void keyAlreadyAtItsNewPlaceLeavesTheOldOneOnlyToGo() {
         String text = BuiltIn.config();
-        String own = text.replace("  max-distance-mode: fixed\n", "  max-distance-mode: fixed\n  invisible: false\n");
-        assertFalse(own.equals(text), "the test no longer finds its line");
+        String own = withLinesAfter(text, "camera-mode.max-distance-mode", List.of("  invisible: false"));
 
         ConfigUpdater.Result result = ConfigUpdater.update(own, text, CamSettings.UNLISTED_KEYS,
                 ConfigMigrations.CONFIG);
@@ -2447,7 +2498,7 @@ class BundledFilesTest {
         assertEquals(List.of(), result.removed());
         assertEquals(FifteenthTidyUp.RENAMED, result.renamed());
         assertEquals(Map.of(), result.values());
-        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration expected = BuiltIn.yaml(BuiltIn.oldDefaults());
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -2539,7 +2590,7 @@ class BundledFilesTest {
         assertEquals(List.of(), result.removed());
         assertEquals(FifteenthTidyUp.RENAMED, result.renamed());
         assertEquals(Map.of(), result.values());
-        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration expected = BuiltIn.yaml(BuiltIn.oldDefaults());
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -2655,7 +2706,7 @@ class BundledFilesTest {
         assertEquals(List.of(), result.removed());
         assertEquals(FifteenthTidyUp.RENAMED, result.renamed());
         assertEquals(Map.of(), result.values());
-        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration expected = BuiltIn.yaml(BuiltIn.oldDefaults());
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -2769,7 +2820,7 @@ class BundledFilesTest {
         assertEquals(List.of(), result.removed());
         assertEquals(FifteenthTidyUp.RENAMED, result.renamed());
         assertEquals(Map.of(), result.values());
-        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration expected = BuiltIn.yaml(BuiltIn.oldDefaults());
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -2836,9 +2887,7 @@ class BundledFilesTest {
     @Test
     void keyOfTheMobsAlreadyInAppearanceLeavesTheOldOneOnlyToGo() {
         String text = BuiltIn.config();
-        String own = text.replace("  max-distance-mode: fixed\n",
-                "  max-distance-mode: fixed\n  mobs-look-at-player: true\n");
-        assertFalse(own.equals(text), "the test no longer finds its line");
+        String own = withLinesAfter(text, "camera-mode.max-distance-mode", List.of("  mobs-look-at-player: true"));
 
         ConfigUpdater.Result result = ConfigUpdater.update(own, text, CamSettings.UNLISTED_KEYS,
                 ConfigMigrations.CONFIG);
@@ -2949,7 +2998,7 @@ class BundledFilesTest {
         assertEquals(List.of(), result.removed());
         assertEquals(Map.of(), result.renamed());
         assertEquals(Map.of(), result.values());
-        YamlConfiguration expected = BuiltIn.yaml(text);
+        YamlConfiguration expected = BuiltIn.yaml(BuiltIn.oldDefaults());
         YamlConfiguration actual = BuiltIn.yaml(result.text());
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -3114,15 +3163,12 @@ class BundledFilesTest {
     private static final String LANGUAGE_BEFORE_NINETEENTH_TIDY_UP = "lang-before-nineteenth-tidy-up.yml";
 
     /**
-     * config.yml and lang/en.yml as the jar had them before the twenty-first
-     * tidying up, which gave the comments of config.yml fewer words - what a
-     * setting does, its values one line each, what is special about it - and
-     * took every comment between the texts of the language file out, leaving
-     * a short head over the first text of each group. What every server has
-     * until its first start with this one; the menu, the sounds and the
-     * switches are those of the jar here.
+     * lang/en.yml as the jar had it before the twenty-first tidying up, which
+     * took every comment between its texts out, leaving a short head over the
+     * first text of each group. What every server has until its first start
+     * with this one. config.yml, menu.yml and sounds.yml of then see
+     * {@link BuiltIn#CONFIG_BEFORE_TWENTY_FIRST_TIDY_UP}.
      */
-    private static final String BEFORE_TWENTY_FIRST_TIDY_UP = "config-before-twenty-first-tidy-up.yml";
     private static final String LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP = "lang-before-twenty-first-tidy-up.yml";
 
     /**
@@ -3134,15 +3180,6 @@ class BundledFilesTest {
      * server has until its first start with this one.
      */
     private static final String LANGUAGE_BEFORE_TWENTY_SECOND_TIDY_UP = "lang-before-twenty-second-tidy-up.yml";
-
-    /**
-     * menu.yml and sounds.yml as the jar had them before the twenty-first
-     * tidying up, whose rules hold for every config file - which these two
-     * kept as they were. message-settings.yml see
-     * {@link BuiltIn#SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP}.
-     */
-    private static final String MENU_BEFORE_TWENTY_FIRST_TIDY_UP = "menu-before-twenty-first-tidy-up.yml";
-    private static final String SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP = "sounds-before-twenty-first-tidy-up.yml";
 
     /** config.yml and its parts from before the nineteenth tidying up, as one. */
     private static String beforeNineteenthTidyUp() {
@@ -3162,7 +3199,7 @@ class BundledFilesTest {
         // No key changed its name, its place or its value, and no update sorts a file anew: nothing to do.
         assertNull(result.failure());
         assertFalse(result.changed());
-        YamlConfiguration expected = BuiltIn.yaml(BuiltIn.config());
+        YamlConfiguration expected = BuiltIn.yaml(BuiltIn.oldDefaults());
         YamlConfiguration actual = BuiltIn.yaml(before);
         assertEquals(expected.getKeys(true), actual.getKeys(true));
         for (String path : expected.getKeys(true)) {
@@ -3625,11 +3662,7 @@ class BundledFilesTest {
 
     @Test
     void fileFromBeforeTheTwentyFirstTidyUpStaysAsItIs() {
-        Map<String, String> files = BuiltIn.configFiles();
-        files.put(BuiltIn.CONFIG, BuiltIn.text(BEFORE_TWENTY_FIRST_TIDY_UP));
-        files.put(BuiltIn.MENU, BuiltIn.text(MENU_BEFORE_TWENTY_FIRST_TIDY_UP));
-        files.put(BuiltIn.SOUNDS, BuiltIn.text(SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP));
-        String before = ConfigParts.builtInWhole(files);
+        String before = BuiltIn.configBeforeTwentyFirstTidyUp();
 
         ConfigUpdater.Result result = ConfigUpdater.update(before, BuiltIn.config(), CamSettings.UNLISTED_KEYS,
                 ConfigMigrations.CONFIG);
@@ -3638,10 +3671,8 @@ class BundledFilesTest {
         // config.yml, menu.yml and sounds.yml alike.
         assertNull(result.failure());
         assertFalse(result.changed());
-        for (String[] file : new String[][] {{BuiltIn.CONFIG, BEFORE_TWENTY_FIRST_TIDY_UP},
-                {BuiltIn.MENU, MENU_BEFORE_TWENTY_FIRST_TIDY_UP}, {BuiltIn.SOUNDS, SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP}}) {
-            assertEquals(withoutComments(BuiltIn.text(file[0])), withoutComments(BuiltIn.text(file[1])), file[0]);
-        }
+        // The jar has the same keys in the same order, only with defaults of its own.
+        assertEquals(withoutComments(BuiltIn.oldDefaults()), withoutComments(before));
     }
 
     @Test
@@ -3652,10 +3683,12 @@ class BundledFilesTest {
                 ConfigMigrations.SWITCHES);
 
         // The comments of config-notes and config-updated keep their words of then, on two lines that break a
-        // sentence: they are not wrong.
+        // sentence, over their switches: they are not wrong. The jar has them at the top of the file by now, in a
+        // block of their own - so with a blank line more.
         assertNull(result.failure());
         assertFalse(result.changed());
-        assertEquals(withoutComments(BuiltIn.text(BuiltIn.SWITCHES)), withoutComments(before));
+        assertEquals(withoutComments(BuiltIn.text(BuiltIn.SWITCHES)).stream().filter(line -> !line.isBlank()).toList(),
+                withoutComments(before).stream().filter(line -> !line.isBlank()).toList());
     }
 
     /**
@@ -3704,13 +3737,16 @@ class BundledFilesTest {
         // Each value one can write into a file has a line of its own, one below the other - as before the
         // twenty-first tidying up, which had put them into one line for a while. Every line of a value of then stands
         // in the jar again; one that went on in the next line then stands there in one.
-        Map<String, String> before = Map.of(BuiltIn.CONFIG, BEFORE_TWENTY_FIRST_TIDY_UP,
-                BuiltIn.MENU, MENU_BEFORE_TWENTY_FIRST_TIDY_UP, BuiltIn.SOUNDS, SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP,
+        Map<String, String> before = Map.of(BuiltIn.CONFIG, BuiltIn.CONFIG_BEFORE_TWENTY_FIRST_TIDY_UP,
+                BuiltIn.MENU, BuiltIn.MENU_BEFORE_TWENTY_FIRST_TIDY_UP,
+                BuiltIn.SOUNDS, BuiltIn.SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP,
                 BuiltIn.SWITCHES, BuiltIn.SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP);
         for (Map.Entry<String, String> file : before.entrySet()) {
             List<String> now = lines(BuiltIn.text(file.getKey()));
             List<String> values = lines(BuiltIn.text(file.getValue())).stream()
-                    .filter(line -> line.matches("\\s*#   [^/\\s].* = .*")).toList();
+                    .filter(line -> line.matches("\\s*#   [^/\\s].* = .*"))
+                    // The mansion is no example of a wide structure any more, it stands in the list of compact ones.
+                    .map(line -> line.replace("[mansion, fortress, ", "[fortress, ")).toList();
             assertFalse(values.isEmpty(), file.getValue());
             for (String value : values) {
                 assertTrue(now.stream().anyMatch(line -> line.startsWith(value.stripTrailing())),

@@ -42,7 +42,10 @@ import java.util.UUID;
  * measured: {@code forbidden-structures-box} takes the whole box a structure
  * occupies, {@code forbidden-structures-components} only the boxes of its
  * single pieces. The nether fortress is the reason for the second one - its
- * box holds far more empty nether than fortress.</p>
+ * box holds far more empty nether than fortress. Out of the box the ones
+ * hostile mobs live in are named, each in the list that fits it: the pieces of
+ * a mansion leave some of its rooms and corridors open to the camera, the
+ * whole box of a fortress would be most of the nether around it.</p>
  *
  * <p>This class only says whether a spot is forbidden, see
  * {@link #forbiddenArea(Location)}. What follows from that - no start, or no
@@ -61,7 +64,7 @@ public final class CamAreaRules {
     }
 
     /** The dimensions camera mode is allowed in out of the box. */
-    private static final Set<String> ALLOWED_BY_DEFAULT = Set.of("overworld");
+    private static final Set<String> ALLOWED_BY_DEFAULT = Set.of("overworld", "nether", "end");
 
     /**
      * The switches of the three lists, until an empty list said the same. The
@@ -71,10 +74,13 @@ public final class CamAreaRules {
     public static final List<String> OLD_SWITCHES = List.of("cam-area.biomes-enabled",
             "cam-area.structures-enabled", "cam-area.worlds-enabled");
 
-    /** The biomes forbidden out of the box: the caves nobody is meant to peek into. */
-    private static final List<String> DEFAULT_FORBIDDEN_BIOMES =
-            List.of("lush_caves", "dripstone_caves", "deep_dark", "sulfur_caves");
+    /** The structures forbidden out of the box as a whole: compact ones that hostile mobs live in. */
+    static final List<String> DEFAULT_BOX_STRUCTURES =
+            List.of("monument", "swamp_hut", "pillager_outpost", "mansion", "bastion_remnant");
 
+    /** The ones forbidden piece by piece: far apart, with a lot of world between the pieces. */
+    static final List<String> DEFAULT_COMPONENT_STRUCTURES =
+            List.of("fortress", "ancient_city", "trial_chambers", "stronghold", "end_city");
 
     /**
      * How many chunks the structure lookup keeps at once, some 50 KB: enough
@@ -141,12 +147,12 @@ public final class CamAreaRules {
         // the old switch off are read all the same, so that a mistyped name
         // is reported now.
         biomesEnabled = config.getBoolean(OLD_SWITCHES.get(0), true);
-        readKeys(config, "cam-area.forbidden-biomes", DEFAULT_FORBIDDEN_BIOMES,
+        readKeys(config, "cam-area.forbidden-biomes", List.of(),
                 Registry.BIOME, forbiddenBiomes);
         structuresEnabled = config.getBoolean(OLD_SWITCHES.get(1), true);
-        readKeys(config, "cam-area.forbidden-structures-box", List.of(),
+        readKeys(config, "cam-area.forbidden-structures-box", DEFAULT_BOX_STRUCTURES,
                 Registry.STRUCTURE, boxStructures);
-        readKeys(config, "cam-area.forbidden-structures-components", List.of(),
+        readKeys(config, "cam-area.forbidden-structures-components", DEFAULT_COMPONENT_STRUCTURES,
                 Registry.STRUCTURE, componentStructures);
         dropStructuresInBothLists(config);
         knownChunks.clear();
@@ -333,7 +339,7 @@ public final class CamAreaRules {
             }
             List<BoundingBox> boxes = byPieces
                     ? pieceBoxesIn(generated, chunkBox)
-                    : List.of(generated.getBoundingBox());
+                    : List.of(wholeBlocks(generated.getBoundingBox()));
             if (!boxes.isEmpty()) {
                 found.add(new ForbiddenStructure(structure, boxes));
             }
@@ -349,16 +355,28 @@ public final class CamAreaRules {
     private static List<BoundingBox> pieceBoxesIn(GeneratedStructure generated, BoundingBox chunk) {
         Collection<StructurePiece> pieces = generated.getPieces();
         if (pieces.isEmpty()) {
-            return List.of(generated.getBoundingBox());
+            return List.of(wholeBlocks(generated.getBoundingBox()));
         }
         List<BoundingBox> boxes = new ArrayList<>();
         for (StructurePiece piece : pieces) {
-            BoundingBox box = piece.getBoundingBox();
+            BoundingBox box = wholeBlocks(piece.getBoundingBox());
             if (box.overlaps(chunk)) {
                 boxes.add(box);
             }
         }
         return List.copyOf(boxes);
+    }
+
+    /**
+     * The box of a structure or a piece with all of its blocks in it. The
+     * server hands over the numbers of its first and its last block, and a
+     * {@link BoundingBox} ends at the near side of the last one: without the
+     * block added here, the last layer towards east, south and up is left out,
+     * and between two pieces of a corridor there is a gap to look in through.
+     */
+    static BoundingBox wholeBlocks(BoundingBox box) {
+        return new BoundingBox(box.getMinX(), box.getMinY(), box.getMinZ(),
+                box.getMaxX() + 1.0, box.getMaxY() + 1.0, box.getMaxZ() + 1.0);
     }
 
     // getKey is marked as outdated on both sides, but it is the only way both

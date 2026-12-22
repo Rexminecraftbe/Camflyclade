@@ -8,10 +8,9 @@
 # Zeilen mit Knöpfen (Liste der Aussichtspunkte, Einladungen, angebotene Aussichtspunkte) kommen immer in den Chat.
 # enabled schaltet alle auf einmal aus: true oder false.
 
-# zu den beiden schalter:
-# config-errors: Die Hinweise auf Einstellungen ohne Wirkung (config-no-effect) im Chat dessen, der neu geladen hat. In der Konsole stehen sie immer.
-# config-notes: Die Hinweise des Updaters - eine Datei ergänzt, etwas umbenannt, herausgenommen oder verschoben (config-updated und die Texte daneben in der Sprachdatei) - im Chat dessen, der neu geladen hat.
-# In der Konsole stehen sie immer.
+# Zu zwei Schaltern - in der Konsole stehen diese Hinweise immer, der Schalter gilt für den Chat dessen, der neu geladen hat:
+#   config-notes   = Hinweise auf Einstellungen ohne Wirkung (config-no-effect)
+#   config-updated = Hinweise des Updaters: eine Datei ergänzt, etwas umbenannt, herausgenommen oder verschoben (config-updated und die Texte daneben in der Sprachdatei)
 message-settings:
   enabled: true
   actionbar-distance: true

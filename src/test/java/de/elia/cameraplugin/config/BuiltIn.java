@@ -8,6 +8,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 /** The files built into the jar, and YAML read the way Bukkit reads it, for the tests. */
 final class BuiltIn {
@@ -25,6 +28,16 @@ final class BuiltIn {
      * file of a server, see ConfigMigrations.SWITCHES.
      */
     static final String SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP = "message-settings-before-twenty-first-tidy-up.yml";
+
+    /**
+     * config.yml, menu.yml and sounds.yml as the jar had them before the
+     * twenty-first tidying up, whose rules hold for every config file. The
+     * values in them are the defaults of then, which the files of all servers
+     * from before have, see {@link #oldDefaults}.
+     */
+    static final String CONFIG_BEFORE_TWENTY_FIRST_TIDY_UP = "config-before-twenty-first-tidy-up.yml";
+    static final String MENU_BEFORE_TWENTY_FIRST_TIDY_UP = "menu-before-twenty-first-tidy-up.yml";
+    static final String SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP = "sounds-before-twenty-first-tidy-up.yml";
 
     private BuiltIn() {
     }
@@ -118,6 +131,62 @@ final class BuiltIn {
      */
     static String config() {
         return ConfigParts.builtInWhole(configFiles());
+    }
+
+    /** The same three files from before the twenty-first tidying up, as one. */
+    static String configBeforeTwentyFirstTidyUp() {
+        java.util.Map<String, String> files = configFiles();
+        files.put(CONFIG, text(CONFIG_BEFORE_TWENTY_FIRST_TIDY_UP));
+        files.put(MENU, text(MENU_BEFORE_TWENTY_FIRST_TIDY_UP));
+        files.put(SOUNDS, text(SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP));
+        return ConfigParts.builtInWhole(files);
+    }
+
+    /**
+     * {@link #config()} with the defaults of before in place of those of now:
+     * what a file of before says after the update, which changes no value the
+     * file has. So a default of the jar can change without a word in the tests
+     * of the older files. The entries of a section the updater does not list
+     * ({@link CamSettings#UNLISTED_KEYS}) are the ones of then as a whole.
+     *
+     * @param added the keys the update gave the file, which come with the default of now
+     */
+    static String oldDefaults(java.util.Collection<String> added) {
+        List<String> then = lines(configBeforeTwentyFirstTidyUp());
+        YamlOutline before = YamlOutline.of(then);
+        List<String> lines = lines(config());
+        List<YamlOutline.Node> values = new ArrayList<>();
+        collectValues(YamlOutline.of(lines).root(), values);
+        // From the end of the file up, so that the lines of the keys above stay where the outline has them.
+        for (YamlOutline.Node value : values.reversed()) {
+            YamlOutline.Node old = before.node(value.path);
+            if (old != null && added.stream().noneMatch(path -> (value.path + ".").startsWith(path + "."))) {
+                List<String> now = lines.subList(value.line, value.end + 1);
+                now.clear();
+                now.addAll(then.subList(old.line, old.end + 1));
+            }
+        }
+        return String.join("\n", lines);
+    }
+
+    /** The same for a file of before that has every key. */
+    static String oldDefaults() {
+        return oldDefaults(List.of());
+    }
+
+    /** The keys below this one that hold a value, in the order of the file: a section only where it is one value. */
+    private static void collectValues(YamlOutline.Node node, List<YamlOutline.Node> into) {
+        for (YamlOutline.Node child : node.children) {
+            if (child.children.isEmpty() || CamSettings.UNLISTED_KEYS.contains(child.path)) {
+                into.add(child);
+            } else {
+                collectValues(child, into);
+            }
+        }
+    }
+
+    private static List<String> lines(String text) {
+        return new ArrayList<>(Arrays.asList(text.split("\n", -1)));
     }
 
     /** A text read as Bukkit reads a config file; a text it cannot read fails the test. */

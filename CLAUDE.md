@@ -98,7 +98,12 @@ nur wenn eine Regel unten verletzt ist oder ein Kommentar durch eine Änderung f
 ## Bauen und testen
 
 - JDK 25: `python3 tools/camfly_testenv.py --steps jdk` legt es nach `~/camfly-testenv/jdk25`.
-- Unit-Tests: `JAVA_HOME=~/camfly-testenv/jdk25 mvn -B package`.
+- Unit-Tests: `JAVA_HOME=~/camfly-testenv/jdk25 mvn -B package`. Fehlgeschlagene Tests stehen rot in der Ausgabe
+  (`[ERROR]`), das Jar wird trotzdem gebaut: `BUILD SUCCESS` heißt nicht, dass alle bestanden sind - auf `Tests run:
+  ... Failures: 0, Errors: 0` sehen.
+- Neue Voreinstellung in der `config.yml`: Die Unit-Tests vergleichen alte Dateien mit den Werten von damals
+  (`BuiltIn.oldDefaults`) und brauchen meist nichts (Ausnahmen in `tools/TESTUMGEBUNG.md`). Gehen Tests im Spiel vom alten Wert aus, kommt er in `GRUNDSTELLUNG` in
+  `tools/camfly_testenv.py`.
 - Prüfungen ohne Server wie in der CI: `python3 tools/camfly_testenv.py --steps jdk,paperapi,crosscheck,apicheck,names`.
 - Tests im Spiel: `python3 tools/camfly_testenv.py` fährt die Abschnitte, die die Testauswahl für den Stand vorschlägt
   (`--nur-auswahl` zeigt sie). Neue Tests werden in `tools/TESTUMGEBUNG.md` beschrieben.

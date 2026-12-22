@@ -52,6 +52,7 @@ import threading
 import time
 import uuid
 import zipfile
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -405,7 +406,27 @@ def step_build(env):
     FIND.test("mvn package", True, f"{main[0].name}, {n} Klassen, {len(warnings)} Warnungen")
     for w in warnings[:10]:
         Log.detail(w.strip())
+    # Ein fehlgeschlagener schneller Test bricht mvn package nicht ab
+    # (maven.test.failure.ignore in der pom.xml). Das Jar ist also da, und die
+    # Tests im Spiel laufen damit - gemeldet wird er hier trotzdem.
+    gelaufen, durchgefallen = schnelle_tests(env)
+    FIND.test("Schnelle Tests (JUnit)", gelaufen > 0 and not durchgefallen,
+              f"{len(durchgefallen)} von {gelaufen} durchgefallen: {', '.join(durchgefallen[:10])}"
+              if durchgefallen else f"{gelaufen} Tests")
     return True
+
+
+def schnelle_tests(env):
+    """Wie viele JUnit-Tests beim letzten Bauen liefen und welche davon
+    durchfielen, aus den Berichten von Surefire (target/surefire-reports)."""
+    gelaufen, durchgefallen = 0, []
+    for bericht in sorted((env.repo / "target" / "surefire-reports").glob("TEST-*.xml")):
+        for probe in ElementTree.parse(bericht).getroot().iter("testcase"):
+            gelaufen += 1
+            if probe.find("failure") is not None or probe.find("error") is not None:
+                klasse = probe.get("classname", "?").rsplit(".", 1)[-1]
+                durchgefallen.append(f"{klasse}.{probe.get('name')}")
+    return gelaufen, durchgefallen
 
 
 # ---------------------------------------------------------------------------
@@ -2731,6 +2752,25 @@ def karten_attrappen_bauen(env, plugins):
         shutil.copy2(jar, plugins / f"Fake{name}.jar")
 
 
+# Die Grundstellung der Tests: Werte der config.yml, von denen die Abschnitte
+# ausgehen und auf die sie am Ende zurueckstellen, wo das Plugin etwas anderes
+# mitbringt. So prueft jeder Abschnitt dasselbe wie vorher, wenn sich eine
+# Voreinstellung aendert - die Kamera fliegt mit fester Grenze, der Koerper ist
+# ein Ruestungsstaender, ein Schlag sperrt nicht. Hat eine neue Voreinstellung
+# einen Abschnitt zum Stolpern gebracht, gehoert der alte Wert hierher. Die
+# config.yml, wie das Plugin sie mitbringt, faehrt auslieferung_checks.
+GRUNDSTELLUNG = [
+    ("max-distance-mode", "fixed", "camera-mode"), ("max-distance", "100.0", "camera-mode"),
+    ("allow-lava-flight", "true", "camera-mode"),
+    ("glowing-outline", "true", "appearance"), ("enabled", "false", "camera-head"),
+    ("type", "armorstand", "body"), ("mob-target", "false", "body"),
+    ("players", "false", "cam-safety"), ("mobs", "false", "cam-safety"), ("friendly", "false", "cam-safety"),
+    ("forbidden-biomes", "[lush_caves, dripstone_caves, deep_dark, sulfur_caves]", "cam-area"),
+    ("forbidden-structures-box", "[]", "cam-area"), ("forbidden-structures-components", "[]", "cam-area"),
+    ("nether", "false", "cam-area"), ("end", "false", "cam-area"),
+]
+
+
 def prepare_server_files(env):
     env.server.mkdir(parents=True, exist_ok=True)
     (env.server / "eula.txt").write_text("eula=true\n", encoding="utf-8")
@@ -2755,6 +2795,10 @@ def prepare_server_files(env):
     # Das Menue hat seit config-version 4 eine Datei fuer sich, ebenso die
     # Toene und die Schalter der Meldungen.
     menu_text = (env.repo / "src" / "main" / "resources" / TEIL_DATEIEN["menu"]).read_text(encoding="utf-8")
+    for schluessel, wert, abschnitt in GRUNDSTELLUNG:
+        text, n = replace_option(text, schluessel, wert, abschnitt)
+        if n != 1:
+            Log.warn(f"{abschnitt}.{schluessel} steht {n} Mal in der Konfiguration")
     # Partikel aus. Der Bot liest ein Partikelpaket nur bis vor den Partikel -
     # minecraft-data 26.1 kennt die 26.2-IDs nicht, und frueher starb er daran -,
     # aber die eines Cam-Spielers mischten sich sonst unter die, die der Test
@@ -2901,6 +2945,10 @@ def step_server(env):
     # beide ab, und Tiere wie Nacht kamen trotzdem.
     console(env, "gamerule spawn_mobs false")
     console(env, "gamerule advance_time false")
+    # Auch das Wetter steht still, ohne Regen: Der kam sonst irgendwann von
+    # selbst, und im Regen geht das Feuer aus, das feuerhieb_checks prueft.
+    console(env, "gamerule advance_weather false")
+    console(env, "weather clear")
     console(env, "time set day")
     return True
 
@@ -4632,8 +4680,8 @@ KOERPERTYPEN = ("armorstand", "mannequin")
 
 @contextlib.contextmanager
 def mit_koerpertyp(env, typ):
-    """Fuer die Dauer des Blocks mit diesem body.type, danach wieder mit der
-    Voreinstellung armorstand. Jede Probe darin traegt den Typ in ihrem Namen,
+    """Fuer die Dauer des Blocks mit diesem body.type, danach wieder mit
+    armorstand aus der GRUNDSTELLUNG. Jede Probe darin traegt den Typ in ihrem Namen,
     sonst stuende in der Zusammenfassung zweimal dasselbe da."""
     set_option(env, "type", typ)
     FIND.zusatz = f" (Koerpertyp {typ})"
@@ -6948,8 +6996,8 @@ def alarm_checks(env, bot):
 
     Ein Zombie acht Bloecke vom Koerper: Mit body.mob-target: vanilla geht er
     auf den Koerper los, und es kommt "Watch out: a zombie is after your
-    body!" mit dem Ton von sounds.body-alarm, bevor er zuschlaegt. Mit der
-    Voreinstellung false laesst er den Koerper in Ruhe, und es kommt kein
+    body!" mit dem Ton von sounds.body-alarm, bevor er zuschlaegt. Mit
+    false laesst er den Koerper in Ruhe, und es kommt kein
     Alarm. Ein zweiter Spieler drei Bloecke neben dem Koerper loest
     voreingestellt keinen aus (player-radius: 0), mit player-radius: 10 schon. Fuer den
     Zombie steht der Server auf easy, in peaceful verschwaende er sofort; der
@@ -7576,15 +7624,187 @@ def welten_checks(env, bot):
         set_options(env, [("forbidden-worlds", "[]"), ("level", "always", "cam-area")])
 
 
+def strukturen_checks(env, bot):
+    """cam-area.forbidden-structures-components und -box an einer echten
+    Netherfestung.
+
+    In den beiden Listen steht, was das Plugin mitbringt - gelesen aus der
+    ausgelieferten Datei, der Testserver startet mit leeren. Die Festung sucht
+    /locate, und ob ein Block zu einem ihrer Bauteile gehoert, sagt das Spiel
+    selbst (location_check). Gefragt wird am Rand ihres ersten Bauteils, einer
+    Kreuzung von 19 mal 19 Bloecken: In seiner letzten Reihe startet der
+    Cam-Modus nicht, und die Meldung nennt die Festung - die Boxen des Servers
+    reichen nur bis an diese Reihe heran, zwischen zwei Gaengen stand sie
+    offen. Einen Block weiter, zwischen den Bauteilen, startet er. Steht die
+    Festung in der anderen Liste, startet er auch dort nicht: Dann zaehlt ihr
+    ganzer Bereich.
+    """
+    listen = ("forbidden-structures-box", "forbidden-structures-components")
+    mitgeliefert = {name: re.search(rf"(?m)^  {name}:\s*\[(.*)\]\s*$", quelle_config(env)) for name in listen}
+    if not FIND.test("Voreingestellt steht die Festung in forbidden-structures-components, das Monument in -box",
+                     all(mitgeliefert.values())
+                     and "fortress" in mitgeliefert[listen[1]].group(1).split(", ")
+                     and "monument" in mitgeliefert[listen[0]].group(1).split(", "),
+                     str({name: m and m.group(1) for name, m in mitgeliefert.items()})):
+        return
+    box, bauteile = (mitgeliefert[name].group(1).split(", ") for name in listen)
+    nether = "execute in minecraft:the_nether"
+    heim = bot.server_pos()
+
+    def in_festung(stellen):
+        """Welche dieser Stellen in einem Bauteil der Festung liegen. Gefragt
+        wird in der Konsole, viele auf einmal, aber nicht mehr, als in die
+        FIFO passen: Sonst haengt das Schreiben."""
+        antworten = []
+        for anfang in range(0, len(stellen), 200):
+            fragen = stellen[anfang:anfang + 200]
+            stand = log_stand(env)
+            with open(env.server / "console.fifo", "w") as konsole:
+                konsole.write("".join(f"{nether} positioned {x} {y} {z} if predicate {{condition:location_check,"
+                                      "predicate:{structures:fortress}}\n" for x, y, z in fragen))
+            ende = time.time() + 20
+            neue = []
+            while len(neue) < len(fragen) and time.time() < ende:
+                time.sleep(0.2)
+                neue = re.findall(r"Test (passed|failed)", log_seit(env, stand))
+            antworten += neue
+        return {stelle for stelle, antwort in zip(stellen, antworten) if antwort == "passed"}
+
+    def start_bei(x, y, z):
+        """Was /cam an dieser Stelle sagt, und ob der Cam-Modus damit anging."""
+        bot.chat(f"/{nether} run tp @s {x + 0.5} {y} {z + 0.5}")
+        time.sleep(2.0)
+        stand = bot.server_pos()
+        zeilen = befehl(bot, "/cam")
+        an = gesagt(zeilen, r"[Cc]am mode activated")
+        if an:
+            cam_off(bot)
+        return an, zeilen + [f"{stand} statt {x + 0.5} {y} {z + 0.5}"]
+
+    try:
+        cam_off(bot)
+        stand = log_stand(env)
+        console(env, f"{nether} positioned 0 64 0 run locate structure minecraft:fortress", pause=0.5)
+        ende = time.time() + 60
+        fund = None
+        while fund is None and time.time() < ende:
+            # Die Konsole faerbt die Koordinaten ein.
+            fund = re.search(r"fortress is at \S*?\[(-?\d+), ~, (-?\d+)\]", log_seit(env, stand))
+            time.sleep(0.2)
+        if not FIND.test("Im Nether gibt es eine Festung", fund is not None, ""):
+            return
+        # Das erste Bauteil faengt zwei Bloecke neben der Ecke seines Chunks an.
+        mx, mz = int(fund.group(1)) + 2 + 9, int(fund.group(2)) + 2 + 9
+        console(env, f"{nether} run forceload add {mx - 24} {mz - 24} {mx + 24} {mz + 24}", pause=1.0)
+        bot.chat(f"/{nether} run tp @s {mx} 130 {mz}")
+        for _ in range(60):
+            if all(server_says(bot, f"/{nether} if loaded {mx + dx} 64 {mz + dz} run say {{marke}}")
+                   for dx in (-24, 24) for dz in (-24, 24)):
+                break
+            time.sleep(0.5)
+        # Zehn hoch ist es, die Hoehe wuerfelt das Spiel aus. In seiner Mitte
+        # liegen die Gaenge, die davon abgehen.
+        hoehen = sorted(y for _, y, _ in in_festung([(mx, y, mz) for y in range(40, 100)]))
+        if not FIND.test("Das erste Bauteil der Festung ist gefunden", bool(hoehen), f"{mx} {mz}"):
+            return
+        y = hoehen[0] + 5
+        teile = in_festung([(mx + dx, y, mz + dz) for dx in range(-12, 13) for dz in range(-12, 13)])
+        # Die letzte Reihe nach Osten oder Sueden, wo daneben kein Bauteil
+        # anschliesst. In jeder Richtung liegt noch eines weiter draussen: So
+        # gehoert auch der Block daneben zum ganzen Bereich.
+        rand = [((mx + 9, y, mz + d), (mx + 10, y, mz + d)) for d in range(-9, 10)]
+        rand += [((mx + d, y, mz + 9), (mx + d, y, mz + 10)) for d in range(-9, 10)]
+        rand = [(drin, daneben) for drin, daneben in rand
+                if drin in teile and daneben not in teile
+                and min(x for x, _, _ in teile) < daneben[0] < max(x for x, _, _ in teile)
+                and min(z for _, _, z in teile) < daneben[2] < max(z for _, _, z in teile)]
+        if not FIND.test("Am Rand des Bauteils liegt ein freier Block zwischen den Bauteilen", bool(rand),
+                         f"{mx} {y} {mz}, {len(teile)} von 625"):
+            return
+        drin, daneben = rand[len(rand) // 2]
+        x1, x2 = sorted((drin[0], daneben[0]))
+        z1, z2 = sorted((drin[2], daneben[2]))
+        console(env, f"{nether} run fill {x1 - 1} {y - 1} {z1 - 1} {x2 + 1} {y - 1} {z2 + 1} minecraft:netherrack")
+        console(env, f"{nether} run fill {x1 - 1} {y} {z1 - 1} {x2 + 1} {y + 2} {z2 + 1} minecraft:air")
+
+        # Drueben nimmt der Bot beim Ankommen manchmal Schaden, und die Sperre
+        # danach ist hier nicht gefragt.
+        set_options(env, [("nether", "true", "cam-area"), ("delay", "0", "cam-safety")]
+                    + [(name, f"[{mitgeliefert[name].group(1)}]", "cam-area") for name in listen])
+        an, zeilen = start_bei(*drin)
+        FIND.test("In der letzten Reihe eines Bauteils startet der Cam-Modus nicht, die Meldung nennt die Festung",
+                  not an and gesagt(zeilen, r"can't start cam mode in a nether fortress"), zeige(zeilen))
+        an, zeilen = start_bei(*daneben)
+        FIND.test("Zwischen den Bauteilen startet er", an, zeige(zeilen))
+
+        bauteile.remove("fortress")
+        set_options(env, [(listen[0], f"[{', '.join(box + ['fortress'])}]", "cam-area"),
+                          (listen[1], f"[{', '.join(bauteile)}]", "cam-area")])
+        an, zeilen = start_bei(*daneben)
+        FIND.test("Mit der Festung in forbidden-structures-box auch dort nicht: Ihr ganzer Bereich zaehlt",
+                  not an and gesagt(zeilen, r"can't start cam mode in a nether fortress"), zeige(zeilen))
+    finally:
+        cam_off(bot)
+        console(env, f"{nether} run forceload remove all")
+        if heim is not None:
+            bot.chat("/execute in minecraft:overworld run tp @s {:.1f} {:.1f} {:.1f}".format(*heim))
+            time.sleep(1.0)
+        set_options(env, [("nether", "false", "cam-area"), ("delay", "5", "cam-safety")]
+                    + [(name, "[]", "cam-area") for name in listen])
+
+
+def auslieferung_checks(env, bot):
+    """Die config.yml Zeichen fuer Zeichen so, wie das Plugin sie mitbringt.
+
+    Alle anderen Abschnitte gehen von der GRUNDSTELLUNG aus und von dem, was
+    prepare_server_files sonst umstellt. Dieser legt die mitgelieferte Datei
+    hin, wie ein neuer Server sie bekommt: Der Reload meldet keinen Wert, den es
+    nicht gibt, keinen ohne Wirkung und nichts, was fehlt. Der Cam-Modus
+    startet damit, zeigt den Koerper, den body.type nennt, laeuft weiter und
+    endet mit /cam. Was die Datei einstellt, liest der Abschnitt aus ihr: Eine
+    andere Voreinstellung braucht hier keine Aenderung.
+    """
+    if not FIND.test("Cam-Modus ist vor dem Test der mitgelieferten config.yml aus", cam_off(bot), ""):
+        return
+    config = konfig_ordner(env) / "config.yml"
+    vorher = config.read_text(encoding="utf-8")
+    try:
+        config.write_text(quelle_config(env), encoding="utf-8")
+        stand = log_stand(env)
+        neu_laden(env)
+        log = strip_colors(log_seit(env, stand))
+        FIND.test("Die mitgelieferte config.yml: der Reload geht ohne einen Hinweis durch",
+                  "CamFly reloaded" in log
+                  and not re.search(r"invalid entr|Unknown|no effect|lacked|WARN|ERROR", log), log.strip()[-400:])
+        FIND.test("... und das Plugin aendert nichts an ihr",
+                  config.read_text(encoding="utf-8") == quelle_config(env), "")
+        art = "armor_stand" if koerpertyp_jetzt(env) == "armorstand" else "mannequin"
+        # Die Koerper frueherer Abschnitte zaehlen nicht mit.
+        frei = anzahl(bot, f"@e[type=minecraft:{art},distance=..3]")
+        if FIND.test("Mit ihr startet der Cam-Modus", cam_on(bot), ""):
+            FIND.test(f"Der Koerper ist, was body.type nennt ({art})",
+                      anzahl(bot, f"@e[type=minecraft:{art},distance=..3]") > frei, "")
+            time.sleep(3.0)
+            modus = server_option(env, "gamemode", "camera-mode")
+            FIND.test("Der Cam-Modus laeuft nach drei Sekunden noch",
+                      modus == "keep" or spielmodus_ist(bot, modus), str(modus))
+            FIND.test("Er endet mit /cam, und der Koerper ist weg",
+                      cam_off(bot) and anzahl(bot, f"@e[type=minecraft:{art},distance=..3]") == frei, "")
+    finally:
+        config.write_text(vorher, encoding="utf-8")
+        neu_laden(env)
+        cam_off(bot)
+
+
 def angriff_checks(env, bot):
     """cam-safety.after-attack: Wer zuschlaegt, wartet wie einer, der
     getroffen wurde - mit einem Schalter fuer Spieler, einem fuer feindliche
     Mobs und einem fuer Friedliches.
 
     Neben dem Bot stehen der zweite Spieler, ein Wuestenzombie und ein
-    Schwein. Voreingestellt sind alle drei Schalter aus - nachgesehen in der
-    ausgelieferten Datei -, und der Cam-Modus startet gleich nach einem
-    Schlag. Mit players sperrt nur der Schlag auf den Spieler, mit mobs nur
+    Schwein. Voreingestellt sind alle drei Schalter an - nachgesehen in der
+    mitgelieferten Datei. Sind alle drei aus, startet der Cam-Modus gleich
+    nach einem Schlag. Mit players sperrt nur der Schlag auf den Spieler, mit mobs nur
     der auf den Zombie, mit friendly nur der auf das Schwein, jeweils bis
     die fuenf Sekunden von cam-safety.delay um sind. Geschlagen wird jedes
     Mal frisch vor dem /cam. Gezielt wird nach dem Platz, nicht nach der
@@ -7644,9 +7864,9 @@ def angriff_checks(env, bot):
                          f'Silent:1b,PersistenceRequired:1b}}', pause=0.3)
         time.sleep(0.5)
 
-        block = re.search(r"(?ms)^cam-safety:.*?(?=^\S)", ausgeliefert(env))
-        FIND.test("Voreingestellt stehen players, mobs und friendly unter cam-safety.after-attack auf false",
-                  block is not None and all(re.search(rf"(?m)^\s*{k}:\s*false\s*$", block.group(0))
+        block = re.search(r"(?ms)^cam-safety:.*?(?=^\S)", quelle_config(env))
+        FIND.test("Voreingestellt stehen players, mobs und friendly unter cam-safety.after-attack auf true",
+                  block is not None and all(re.search(rf"(?m)^\s*{k}:\s*true\s*$", block.group(0))
                                             for k in ("players", "mobs", "friendly")), "")
         sperrt_nicht("alle drei aus - nach einem Schlag auf einen Spieler startet der Cam-Modus gleich", spieler)
 
@@ -14403,8 +14623,8 @@ def funk_checks(env, bot):
     """camera-mode.max-distance-mode: signal - die Kamera fliegt auf einem
     Funksignal ihres Koerpers, und Bloecke dazwischen schwaechen es.
 
-    Voreingestellt ist fixed, wie bisher - nachgesehen in der ausgelieferten
-    Datei. Fuer den Test reicht das Signal 30 Bloecke (max-distance), jeder
+    Voreingestellt ist signal mit 256 Bloecken - nachgesehen in der
+    mitgelieferten Datei. Fuer den Test reicht das Signal 30 Bloecke (max-distance), jeder
     Block dazwischen kostet 5, und nach dem Abreissen bleiben 2 Sekunden.
     Gestellt wird die Kamera mit /tp auf den Boden, dort steht sie, und der
     Abstand ist genau der, den der Test will.
@@ -14474,8 +14694,9 @@ def funk_checks(env, bot):
         return pos is not None and math.dist(pos, (x, y, z)) < 1.5, pos
 
     try:
-        FIND.test("Voreingestellt steht camera-mode.max-distance-mode: fixed da",
-                  re.search(r"(?m)^\s*max-distance-mode:\s*fixed\s*$", ausgeliefert(env)) is not None, "")
+        FIND.test("Voreingestellt steht camera-mode.max-distance-mode: signal mit max-distance: 256.0 da",
+                  re.search(r"(?m)^\s*max-distance-mode:\s*signal\s*$", quelle_config(env)) is not None
+                  and re.search(r"(?m)^\s*max-distance:\s*256\.0\s*$", quelle_config(env)) is not None, "")
         sprache = (konfig_ordner(env) / SPRACHDATEI).read_text(encoding="utf-8")
         FIND.test("Voreingestellt steht actionbar-signal mit Symbol und Wort da, ohne Prozent",
                   re.search(r'(?m)^  actionbar-signal: " &7\| \{icon\} &7Signal: \{quality\}"$', sprache) is not None,
@@ -16983,10 +17204,9 @@ def name_checks(env, bot):
         return cam_on(bot)
 
     try:
-        # --- Voreingestellt: armorstand, sichtbar ---
-        text = (konfig_ordner(env) / "config.yml").read_text(encoding="utf-8")
-        FIND.test("Voreingestellt steht body.type: armorstand da",
-                  re.search(r"(?m)^\s*type:\s*armorstand\s*$", text) is not None, "")
+        # --- Grundstellung: armorstand, sichtbar ---
+        FIND.test("Voreingestellt steht body.type: mannequin da",
+                  re.search(r"(?m)^\s*type:\s*mannequin\s*$", quelle_config(env)) is not None, "")
         if not FIND.test("/cam startet fuer den Namenstest", start(), ""):
             return
         FIND.test("Der Name steht als TextDisplay ueber dem Ruestungsstaender, "
@@ -17010,7 +17230,7 @@ def name_checks(env, bot):
                            "{see_through:0b}"),
                           ("Voreingestellt hat er den Hintergrund eines Namensschilds",
                            "{default_background:1b}"),
-                          ("Voreingestellt hat er keinen Schatten", "{shadow:0b}"),
+                          ("Mit shadow: false hat er keinen Schatten", "{shadow:0b}"),
                           ("Voreingestellt hat er die Groesse 1",
                            "{transformation:{scale:[1.0f,1.0f,1.0f]}}"),
                           ("Voreingestellt ist er 64 Bloecke weit zu sehen", "{view_range:1.0f}"),
@@ -17442,7 +17662,7 @@ def spielername_checks(env, bot):
                            "{see_through:0b}"),
                           ("Voreingestellt hat er den Hintergrund eines Namensschilds",
                            "{default_background:1b}"),
-                          ("Voreingestellt hat er keinen Schatten", "{shadow:0b}"),
+                          ("Mit shadow: false hat er keinen Schatten", "{shadow:0b}"),
                           ("Voreingestellt hat er die Groesse 1",
                            "{transformation:{scale:[1.0f,1.0f,1.0f]}}"),
                           ("Voreingestellt ist er 64 Bloecke weit zu sehen", "{view_range:1.0f}"),
@@ -17997,8 +18217,9 @@ def medium_checks(env, bot):
     ehe die Fuesse sie erreichen. Eine Sperre, die nur auf die Fuesse sieht,
     liesse die Kamera also hindurchschauen.
 
-    Jede Probe steht zweimal da: mit der Voreinstellung true, die
-    nachgesehen und nicht gesetzt wird, und mit false. Die erste ist die
+    Jede Probe steht zweimal da: mit true, der GRUNDSTELLUNG, und mit
+    false. Voreingestellt ist nur die Lava gesperrt, nachgesehen in der
+    mitgelieferten Datei. Die erste ist die
     Gegenprobe - ohne sie sagte die zweite nur, dass die Kamera nicht
     ankam, und das sagt sie auch, wenn der Flug des Bots gar nicht erst
     losgeht.
@@ -18126,18 +18347,21 @@ def medium_checks(env, bot):
                          gebaut, ""):
             return
 
-        # --- Voreinstellung: alles offen, nachgesehen und nicht gesetzt ---
+        FIND.test("Voreingestellt ist der Flug durch Lava aus, durch Wasser und Pulverschnee an",
+                  all(re.search(rf"(?m)^  {name}: {wert}\s*$", quelle_config(env))
+                      for name, wert in zip(schalter, ("false", "true", "true"))), "")
+        # --- Grundstellung: alles offen ---
         ergebnis = medium_flug(bot, heim, in_die_lava)
-        FIND.test("Gegenprobe: voreingestellt fliegt die Kamera in die Lava",
+        FIND.test("Gegenprobe: mit true fliegt die Kamera in die Lava",
                   drin_bis(ergebnis, oben - 1), zeige(ergebnis))
         ergebnis = medium_flug(bot, heim, ins_becken)
-        FIND.test("Gegenprobe: voreingestellt fliegt die Kamera ins Wasser",
+        FIND.test("Gegenprobe: mit true fliegt die Kamera ins Wasser",
                   drin_bis(ergebnis, oben - 1), zeige(ergebnis))
         ergebnis = medium_flug(bot, heim, in_den_wuerfel)
-        FIND.test("Gegenprobe: voreingestellt fliegt die Kamera in den Pulverschnee",
+        FIND.test("Gegenprobe: mit true fliegt die Kamera in den Pulverschnee",
                   drin_bis(ergebnis, oben - 1), zeige(ergebnis))
         ergebnis = medium_flug(bot, unter_der_decke, durch_die_decke)
-        FIND.test("Gegenprobe: voreingestellt schauen die Augen der Kamera ueber "
+        FIND.test("Gegenprobe: mit true schauen die Augen der Kamera ueber "
                   "die Pulverschnee-Decke",
                   ergebnis is not None and ergebnis[0] is not None
                   and ergebnis[0][1] + 1.62 > by + 6, zeige(ergebnis))
@@ -18145,14 +18369,14 @@ def medium_checks(env, bot):
         # der Lava, nimmt dort sofort Schaden und beendet den Cam-Modus
         # gleich wieder. Die Zeile der Action-Bar kommt vorher.
         lief, gesagt = start_in_lava()
-        FIND.test("Gegenprobe: voreingestellt startet /cam in der Lava",
+        FIND.test("Gegenprobe: mit true startet /cam in der Lava",
                   gesagt_hat(gesagt, "cam mode activated"),
                   "; ".join(gesagt) or "nichts im Chat")
         lief, gesagt = medium_start(bot, im_becken, heim)
-        FIND.test("Gegenprobe: voreingestellt startet /cam im Wasser", lief,
+        FIND.test("Gegenprobe: mit true startet /cam im Wasser", lief,
                   "; ".join(gesagt) or "nichts im Chat")
         lief, gesagt = medium_start(bot, im_wuerfel, heim)
-        FIND.test("Gegenprobe: voreingestellt startet /cam im Pulverschnee", lief,
+        FIND.test("Gegenprobe: mit true startet /cam im Pulverschnee", lief,
                   "; ".join(gesagt) or "nichts im Chat")
         # Und keine Wand: Die Lava ist frei, also sieht der Client auch dicht
         # davor Lava und kein Magma.
@@ -18161,7 +18385,7 @@ def medium_checks(env, bot):
                      cam_on(bot), ""):
             gesehen = wand_sicht(ueber_der_lava, lava_oben)
             cam_off(bot)
-            FIND.test("Gegenprobe: voreingestellt bleibt die Lava auch dicht vor der "
+            FIND.test("Gegenprobe: mit true bleibt die Lava auch dicht vor der "
                       "Kamera Lava", gesehen == "lava", f"sieht: {gesehen}")
 
         # --- Alles zu ---
@@ -18348,7 +18572,7 @@ def medium_checks(env, bot):
 FALL_HOEHE = 24
 
 # Das unsichtbare Mannequin im Koerper, das die Treffer nimmt - bei
-# Koerpertyp armorstand, der Voreinstellung, steht es im Ruestungsstaender.
+# Koerpertyp armorstand, der Grundstellung, steht es im Ruestungsstaender.
 MANNEQUIN = "@e[type=minecraft:mannequin,distance=..12,sort=nearest,limit=1]"
 
 
@@ -19085,7 +19309,7 @@ def treffer_unterwegs_checks(env, bot):
 GRENZ_LAUF_MS = 3500
 
 # Was der Test fuer max-distance einstellt, in Bloecken. Klein, damit der Bot
-# in einer Probe hinkommt; die Voreinstellung 100 steht danach wieder da.
+# in einer Probe hinkommt; die 100 der GRUNDSTELLUNG steht danach wieder da.
 GRENZ_ABSTAND = 6
 
 # Der groesste border-radius, den der Testserver annimmt: so weit, wie er bei
@@ -24200,6 +24424,8 @@ ABSCHNITTE = [
               "config/Messages config/ConfigFile config/ConfigReader config/ConfigIssue display/CamActionBar"),
     Abschnitt("konfig_ergaenzen", konfig_ergaenzen_checks,
               "config/ConfigUpdater config/YamlOutline config/ConfigMigrations config/ConfigFile"),
+    Abschnitt("auslieferung", auslieferung_checks,
+              "config/CamSettings config/ConfigReader config/NoEffectNotes session/CameraMode"),
     Abschnitt("liste", liste_checks, "list"),
     Abschnitt("aktionsleiste", aktionsleiste_checks, "display/CamActionBar display/ActionBarDisplay"),
     Abschnitt("tempo", tempo_checks, "speed"),
@@ -24221,6 +24447,7 @@ ABSCHNITTE = [
     Abschnitt("stopp", stopp_checks, "stop list"),
     Abschnitt("bann", bann_checks, "ban"),
     Abschnitt("welten", welten_checks, "area"),
+    Abschnitt("strukturen", strukturen_checks, "area"),
     Abschnitt("angriff", angriff_checks, "start/StartChecks"),
     Abschnitt("afk", afk_checks, "afk"),
     Abschnitt("herzen_am_namen", herzen_am_namen_checks,
@@ -24691,10 +24918,10 @@ def step_tests(env):
 # wie der mittlere.
 DAUER_VORGABE = {
     "hunger": 17, "heilung": 33, "effekte_beim_start": 15, "meldungen": 23, "sprache": 23,
-    "liste": 21, "aktionsleiste": 34, "tempo": 32, "nachtsicht": 32, "toene": 28, "taste": 32,
+    "auslieferung": 15, "liste": 21, "aktionsleiste": 34, "tempo": 32, "nachtsicht": 32, "toene": 28, "taste": 32,
     "protokoll": 26, "akku": 46, "kosten": 28, "statistik": 34, "alte_absturzdatei": 10,
     "zurueck": 23, "endwarnung": 48, "alarm": 49, "knoepfe": 38, "stopp": 41, "bann": 93,
-    "welten": 18, "angriff": 62, "afk": 56, "herzen_am_namen": 34, "herzen": 18, "wartezeit": 46, "akku_speicher": 35,
+    "welten": 18, "strukturen": 40, "angriff": 62, "afk": 56, "herzen_am_namen": 34, "herzen": 18, "wartezeit": 46, "akku_speicher": 35,
     "startverzoegerung": 44, "flugspur": 58, "vorschlaege": 10, "aussichtspunkte": 103, "foto": 84,
     "zeit_wetter": 46, "nachtsicht_wahl": 66, "naehe": 60, "einstellungen": 89, "teilen": 92,
     "fuehrung": 199, "fuehrung_ohne_cam": 148, "herzen_folgen": 60, "gaestebuch": 178, "weiter": 34,

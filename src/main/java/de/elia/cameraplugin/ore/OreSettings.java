@@ -18,7 +18,7 @@ import java.util.Map;
  * <p>Until the tenth tidying up it had {@code where: biomes} as well, with a
  * list {@code biomes}: the ores of these biomes alone, under the sky or not.
  * Out of the box they were the caves the game has as biomes of their own -
- * the very ones {@code cam-area.forbidden-biomes} keeps the camera out of -,
+ * the very ones {@code cam-area.forbidden-biomes} kept the camera out of -,
  * and an ordinary cave kept its ores. The caves of {@code where: caves} hold
  * them all, so that is the one way now; the update takes both keys out, see
  * {@link #OLD_KEYS}.</p>

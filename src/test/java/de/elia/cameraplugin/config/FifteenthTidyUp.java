@@ -68,7 +68,7 @@ final class FifteenthTidyUp {
     static void assertMoved(String expected, String actual) {
         assertEquals(EleventhTidyUp.without(expected, List.of(CameraModeSettings.OLD_MOBS_LOOK)),
                 EleventhTidyUp.without(actual, List.of(CameraModeSettings.MOBS_LOOK)));
-        assertEquals(EleventhTidyUp.block(BuiltIn.text(BuiltIn.CONFIG), CameraModeSettings.MOBS_LOOK),
+        assertEquals(EleventhTidyUp.block(BuiltIn.oldDefaults(), CameraModeSettings.MOBS_LOOK),
                 EleventhTidyUp.block(actual, CameraModeSettings.MOBS_LOOK));
         assertEquals(CameraModeSettings.APPEARANCE + ".name",
                 EleventhTidyUp.keyBefore(actual, CameraModeSettings.MOBS_LOOK));

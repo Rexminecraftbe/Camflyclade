@@ -85,7 +85,7 @@ class ConfigPartsTest {
         assertEquals(EleventhTidyUp.without(expected, FifteenthTidyUp.withOldPlace(EleventhTidyUp.oldPlaces())),
                 EleventhTidyUp.without(actual, EleventhTidyUp.newPlaces()));
         for (String place : EleventhTidyUp.newPlaces()) {
-            assertEquals(EleventhTidyUp.block(BuiltIn.text(MAIN), place), EleventhTidyUp.block(actual, place), place);
+            assertEquals(EleventhTidyUp.block(BuiltIn.oldDefaults(), place), EleventhTidyUp.block(actual, place), place);
         }
 
         // And together they say what the file said - what the eleventh and the fifteenth tidying up move under
