@@ -177,12 +177,13 @@ public final class CamTrail implements Listener, PluginPart {
      * Ends the flight of a player leaving camera mode, and with
      * {@code storage: file} writes it into its file.
      *
-     * @param cameraAt where the camera was, before he is put back at his body
+     * @param cameraAt  where the camera was, before he is put back at his body
+     * @param following whether he was still following a guide
      */
-    public void stopFor(Player player, Location cameraAt) {
+    public void stopFor(Player player, Location cameraAt, boolean following) {
         FlightTrail trail = flying(player.getUniqueId());
         if (trail != null) {
-            trail.end(cameraAt);
+            trail.end(cameraAt, following);
             if (inFiles()) {
                 save(trail);
             }

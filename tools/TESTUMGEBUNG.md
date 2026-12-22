@@ -77,7 +77,7 @@ rechnen damit.
 | `BeforeDifficultyTest` | Ein fester Schaden kommt an, wie er dasteht: Der Server rechnet den Treffer eines Mobs auf `easy` und `hard` um, und das Plugin gibt ihm den Wert, der danach stimmt. Die Rüstung leidet für den Schaden, den der Server daraus macht. |
 | `CamPotionGuardTest` | Was ein getränkter Pfeil und ein Splash-Trank auf den Körper beim Spieler bewirken: die Zeit eines Effekts mit dem Anteil des Treffers, mindestens ein Tick, und wie viel ein Heiltrank nah und weiter weg heilt. |
 | `CamBorderWallTest`  | Die Glasblöcke am Rand der Reichweite: Jeder wird jedes zehnte Mal, wenn er an der Reihe ist, noch einmal geschickt, gleich wie viele Runden dazwischenliegen. |
-| `FlightTrailTest`    | Die Flugspur eines Followers: Schritte, die das Netz ungleich liefert, ergeben eine Linie, und nur ein Sprung fängt ein neues Stück an. |
+| `FlightTrailTest`    | Die Flugspur eines Followers: Schritte, die das Netz ungleich liefert, ergeben eine Linie, auch bis zum Ende kurz vor dem letzten Schritt, und nur ein Sprung fängt ein neues Stück an. |
 | `PlayerFileTest`     | Die Datei eines Spielers unter `playerdata/stats` (`PlayerFile`): alles kommt so zurück, wie es hineinging, Dateien älterer Versionen, Zahlen unter 0, unsinnige Einstellungen und Text, der kein YAML ist. Was der Foto-Modus ausblendet, auch „nichts“, und ein Wort, das keine Art nennt, fällt weg. |
 | `CameraHeadTest`     | `camera-head.texture` (`CameraHead`): die Adresse von textures.minecraft.net (http oder https, Groß- und Kleinschreibung egal), nur die Zahl am Ende oder der Base64-„Value“ werden zur selben Adresse; andere Seiten, Pfade und Texte werden abgewiesen. Jede Textur hat ein eigenes Profil, die voreingestellte das von immer. |
 | `FollowSettingsTest` | Die Schalter von `follow`, die für mehrere stehen (`leader-look`, `mirror-hands`, `mirror-effects`), und die, deren Platz sie nahmen - in einer Datei, die der Updater nicht ändern konnte. Ebenso `max-guests`, `guide-view`, `guide-name` und `guide-look`, solange ihre neuen Namen fehlen; stehen beide da, gilt der neue. |
@@ -95,6 +95,7 @@ rechnen damit.
 | `NoEffectNotesTest`  | Die Hinweise beim Laden auf Einstellungen, die nichts tun, weil eine andere abschaltet, wozu sie gehören (`config-no-effect`): keiner für die Datei, wie sie kommt, und keiner für eine Einstellung, die mit dem Ganzen ebenfalls auf aus steht; mehrere einer Regel in einem Hinweis, jede Einstellung nur einmal, `appearance.outline-color` ohne Umriss, eine mit einer Warnung bleibt dieser überlassen, eine Datei, die der Updater nicht ändern konnte, ganz. Dazu, dass jeder Name in den Regeln in der `config.yml` steht. |
 | `MirrorDamageSettingsTest` | `custom-damage-hearts` und `custom-armor-damage` unter `custom`: eine 0 wird gemeldet und auf 0.1 und 1 gehoben - nur in einer Datei von vor dem siebten Aufräumen, die der Updater nicht ändern konnte, heißt sie weiter „kein Schaden“. |
 | `MenuSettingsTest`   | `menu.access` und `menu.admin-access`: Ohne `/cam menu` (`access: command`) gilt `admin-access: menu` als `command`, mit einem Hinweis - `both` bleibt ohne einen. Dazu die Plätze der ersten Seite: von links `back`, `resume`, `spots`, `follow`; ein ausgelassener Platz neben den alten Plätzen der vier (auch neben `tour` von früher) ist sein alter, neben den neuen sein neuer, beides ohne Hinweis; ein Knopf auf einem besetzten Platz kommt mit Hinweis auf seinen eigenen. |
+| `TourFollowingTest`  | Wie schnell die Kamera eines Gastes dem Leiter nachgeschickt wird: sein Schritt und ein Teil des Abstands, im Blick des Leiters nur der Schritt, und nie schneller als die Grenze. |
 | `TourTrailTest`      | Der Weg, dem die Kameras der Gäste beim Folgen zwei Ticks hinter dem Leiter nachfliegen (`TourTrail`): verlorene, doppelte und gesprungene Schritte, Anhalten, ein Weltwechsel. |
 
 Ohne Server kennt ein `Material` seine Eigenschaften nicht: `isBlock()` oder
@@ -2255,11 +2256,17 @@ nachdem das Plugin sich die Namen aller gemerkt hat, ist `/cam stats player`
 bekannt · ein leerer Text `spot-guestbook-entry` schickt keine leere Zeile · ein
 Pfeil fliegt durch die Kamera hindurch und trifft den Körper hinter ihr, ein
 Werfer zieht weder der Kamera noch dem Körper Rüstung an, und der Körper bleibt
-in einem Netherportal stehen · ein Pfeil des Schadens kostet mit `damage-mode:
-custom` nur, was dort steht, und mit `false` nichts · was ein Gast im Blick des
+in einem Netherportal stehen, wie auch der Spieler selbst nach dem Flug in dem,
+durch das er kam, und über einer Schwefelquelle wird der Kamera nicht übel · ein Pfeil des Schadens kostet mit `damage-mode:
+custom` nur, was dort steht, und mit `false` nichts, der Strahl eines Wächters
+drei Herzen, und ein Schneeball stößt niemanden · wo PvP aus ist oder ein Team
+kein `friendlyFire` hat, läuft der Cam-Modus nach einem Schlag auf den Körper
+weiter, ein Streitkolben neben der Kamera stößt sie nicht weg, und wo sie
+schwebt, lässt sich ein Block setzen · was ein Gast im Blick des
 Leaders speichert, ein Punkt wie die Stelle für `/cam resume`, liegt und schaut
-dort, wo der Leader es tat, und wer von der Führung weg zu einem Punkt springt,
-schaut danach auch dorthin · ein Like auf der zweiten Seite der öffentlichen
+dort, wo der Leader es tat, wer von der Führung weg zu einem Punkt springt,
+schaut danach auch dorthin, und steht der Leader still, zieht der Server den
+Gast nicht weiter · ein Like auf der zweiten Seite der öffentlichen
 Punkte lässt den Spieler auf ihr ·
 Server-Log ohne Fehler des Plugins.
 

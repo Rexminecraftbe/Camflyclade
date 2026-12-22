@@ -252,6 +252,7 @@ public final class CameraMode {
         cameraData.setMovementAtStart(CamProgressGuard.readMovement(player));
         cameraData.setHeartsAtStart(health, absorption);
         cameraData.setFireTicksAtStart(fireTicks);
+        cameraData.setPortalCooldownAtStart(player.getPortalCooldown());
         // Before the flight speed of camera mode is set, further down.
         cameraData.setFlySpeedAtStart(player.getFlySpeed());
         // Before he joins the team of camera mode, further down: the crash file
@@ -452,6 +453,7 @@ public final class CameraMode {
         // ends, and before the sky of the world comes back.
         SpotLook lastLook = plugin.getSpots().lookOf(player);
         Location seenFrom = plugin.getTour().viewOf(player);
+        boolean following = plugin.getTour().isFollowing(player);
         // First: his guests are dropped while he is still where his camera is.
         plugin.getTour().stopFor(player);
         plugin.getTimeLimit().cancelTimeLimit(player);
@@ -470,12 +472,10 @@ public final class CameraMode {
         plugin.getOreHider().stopFor(player);
         LivingEntity body = cameraData.getBody();
         Mannequin hitbox = cameraData.getHitbox();
-        // For the log, before he is put back at his body.
-        Location cameraAt = player.getLocation();
         // Where /cam resume goes on.
         plugin.getResume().remember(player, cameraData, seenFrom, lastLook);
         // Before the teleport to the body as well, which is no part of the flight.
-        plugin.getTrail().stopFor(player, cameraAt);
+        plugin.getTrail().stopFor(player, seenFrom, following);
 
         // The name comes off before the teleport: while it sits on the
         // player as a passenger, Spigot turns the teleport down.
@@ -486,6 +486,11 @@ public final class CameraMode {
             // turns the teleport down after keepHomeTeleport let it through.
             plugin.getLogger().warning("Another plugin kept " + player.getName() + " from going back to his"
                     + " body at the end of cam mode, he stays where his camera was.");
+        }
+        if (toBody && cameraData.getPortalCooldownAtStart() > 0) {
+            // Back in the portal he came out of, which is not to take him
+            // back: the game keeps this going for as long as he stands in it.
+            player.setPortalCooldown(cameraData.getPortalCooldownAtStart());
         }
         plugin.getParticles().stopCameraParticles(player);
         plugin.getSightGlow().stopSightGlow(player);
@@ -598,7 +603,7 @@ public final class CameraMode {
         // one thing that would give it to him after a crash.
         plugin.getCrashGuard().delete(player);
         plugin.getStats().record(player, cameraData);
-        plugin.getCamLog().ended(player, cameraData, reason, cameraAt);
+        plugin.getCamLog().ended(player, cameraData, reason, seenFrom);
         if (!plugin.isShuttingDown()) {
             plugin.getTimeLimit().startCooldown(player, reason);
         }

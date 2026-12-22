@@ -138,6 +138,7 @@ public final class CamCrashGuard implements Listener {
         file.set("absorption", data.getAbsorptionAtStart());
         // Paused like the effects, see CameraMode.
         file.set("fire-ticks", data.getFireTicksAtStart());
+        file.set("portal-cooldown", data.getPortalCooldownAtStart());
         file.set("game-mode", data.getOriginalGameMode().name());
         file.set("allow-flight", data.getOriginalAllowFlight());
         file.set("flying", data.getOriginalFlying());
@@ -321,6 +322,8 @@ public final class CamCrashGuard implements Listener {
         player.setFlySpeed(Math.max(-1.0f, Math.min(1.0f, flySpeed)));
         // A file from before the fire was kept has none.
         player.setFireTicks(Math.max(0, file.getInt("fire-ticks", 0)));
+        // Nor the portal he still stood in, see CameraData.
+        player.setPortalCooldown(Math.max(player.getPortalCooldown(), file.getInt("portal-cooldown", 0)));
         player.setFallDistance(0.0f);
         // What the camera moved before the crash, set back. A file from
         // before the statistics were kept has none.

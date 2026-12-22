@@ -103,6 +103,7 @@ public class CameraData {
     private double absorptionAtStart;
     /** How long he would still have burnt when camera mode started, in ticks. */
     private int fireTicksAtStart;
+    private int portalCooldownAtStart;
     private ItemStack[] heldForMode;
     private float flySpeedAtStart = 0.1f;
     /**
@@ -225,6 +226,15 @@ public class CameraData {
      */
     public int getFireTicksAtStart() { return fireTicksAtStart; }
     public void setFireTicksAtStart(int fireTicks) { this.fireTicksAtStart = Math.max(0, fireTicks); }
+
+    /**
+     * How long no portal would have taken him when camera mode started, in
+     * ticks. Whoever came through one and still stands in it is not taken
+     * back, as the game starts that time anew each tick; the camera flies out
+     * of it and lets it run out.
+     */
+    public int getPortalCooldownAtStart() { return portalCooldownAtStart; }
+    public void setPortalCooldownAtStart(int ticks) { this.portalCooldownAtStart = Math.max(0, ticks); }
 
     /**
      * What a plugin keeping an inventory for each game mode put into his

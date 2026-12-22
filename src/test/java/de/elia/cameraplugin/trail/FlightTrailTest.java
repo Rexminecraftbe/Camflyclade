@@ -89,6 +89,26 @@ class FlightTrailTest {
     }
 
     @Test
+    void endAheadOfTheLastStepBehindAGuideStaysOnTheLine() {
+        FlightTrail trail = trail();
+        trail.led(at(2.0), REACH);
+        trail.end(at(4.0), true);
+
+        assertEquals(1, trail.pieces().size());
+        assertEquals(4.0, trail.distanceFlown(), 1e-6);
+    }
+
+    @Test
+    void endAfterHeLeftTheGuideIsNoStepBackToHisOwnCamera() {
+        FlightTrail trail = trail();
+        trail.led(at(5.0), REACH);
+        trail.end(at(1.0), false);
+
+        assertEquals(2, trail.pieces().size());
+        assertEquals(5.0, trail.distanceFlown(), 1e-6);
+    }
+
+    @Test
     void stepOfHisOwnThatStartsSomewhereElseBreaksItOff() {
         FlightTrail trail = trail();
         trail.moved(at(0.0), at(1.0));

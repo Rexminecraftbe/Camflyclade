@@ -289,10 +289,8 @@ final class TourFollowing {
             state.sinceView = VIEW_REFRESH;
             return null;
         }
-        Vector speed = pace.clone().add(gap.multiply(PULL));
-        if (speed.lengthSquared() > MAX_SPEED * MAX_SPEED) {
-            speed.normalize().multiply(MAX_SPEED);
-        }
+        // Through the guide's camera his client does not say where his own is.
+        Vector speed = speed(pace, gap, state.viewing && !state.turning && !tours.geyserCamera(guest));
         boolean still = speed.lengthSquared() < 1.0E-4;
         if (!still || !state.resting) {
             guest.setVelocity(still ? new Vector() : speed);
@@ -309,6 +307,27 @@ final class TourFollowing {
         plugin.getAfk().noteActive(guest);
         updateView(guide, guest, state);
         return null;
+    }
+
+    /**
+     * How fast the camera of a guest is sent after the guide: the step the
+     * guide took, and a share of the gap on top, see {@link #PULL}.
+     *
+     * @param silent whether his client says nothing of where his camera is,
+     *               as while he sees through the guide's: the gap then stays
+     *               what it is however far the camera flies, and would send
+     *               it on for good, far away from a guide who stands still.
+     *               The steps alone take it the guide's way.
+     */
+    static Vector speed(Vector pace, Vector gap, boolean silent) {
+        Vector speed = pace.clone();
+        if (!silent) {
+            speed.add(gap.clone().multiply(PULL));
+        }
+        if (speed.lengthSquared() > MAX_SPEED * MAX_SPEED) {
+            speed.normalize().multiply(MAX_SPEED);
+        }
+        return speed;
     }
 
     /**

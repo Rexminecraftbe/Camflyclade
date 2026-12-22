@@ -18,6 +18,7 @@ import org.bukkit.damage.DamageType;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Guardian;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.SmallFireball;
@@ -157,6 +158,15 @@ public final class DamageMirror implements Listener {
         if (event.getDamageSource().getDamageType() == DamageType.GENERIC_KILL) {
             plugin.exitCameraMode(owner, EndReason.BODY);
             messages.sendMessage(owner, "body-gone");
+            return;
+        }
+
+        // Where the game lets no player hurt the other, because PvP is off or
+        // by their team, his body is no more to be hit than he is: passed on,
+        // the hit would cost him nothing but his flight, as often as somebody
+        // likes. The body is no player to the game, which does not ask.
+        if (event.getDamageSource().getCausingEntity() instanceof Player other && !other.equals(owner)
+                && !(damagedEntity.getWorld().getPVP() && plugin.getNoCollisionTeam().mayHurt(other, owner))) {
             return;
         }
 
@@ -437,6 +447,14 @@ public final class DamageMirror implements Listener {
         UUID ownerId = owner.getUniqueId();
         pendingMirrorHit.remove(ownerId);
 
+        if (rawDamage <= 0) {
+            // A snowball or an egg: it does nothing to a player it hits, no
+            // damage, no push and no pause.
+            reportMirroredHit(owner, amount, source, armor, toughness, knockbackResistance,
+                    healthBefore, speed, waitedTicks, framesBefore, lastBefore, fireBefore,
+                    null, armorNote(false, 0));
+            return;
+        }
         if (amount <= 0) {
             // Nothing to pass on - but the hit did happen, it only landed on
             // the body standing in for the player. The pause it leaves behind
@@ -512,6 +530,7 @@ public final class DamageMirror implements Listener {
             } else {
                 owner.damage(dealt, attacker);
             }
+            hitWithBeam(owner, source);
         } finally {
             wearsCopies = null;
             damageImmunityBypass.remove(ownerId);
@@ -575,6 +594,25 @@ public final class DamageMirror implements Listener {
         // Died from the hit: the copies are what he dropped, and they carry the
         // same pieces. Handing the originals back into an inventory the server
         // has just emptied would only put them into the world twice.
+    }
+
+    /**
+     * The other half of the beam of a guardian. It hits twice at once, with a
+     * little magic and with the attack of the guardian right after, which
+     * takes what it has beyond the first. The body is gone with the first, so
+     * the second never got anywhere: the beam cost a point instead of six.
+     */
+    private void hitWithBeam(Player owner, org.bukkit.damage.DamageSource source) {
+        if (settings.mirrorDamage().damageMode() != DamageMode.MIRROR || source == null || owner.isDead()
+                || source.getDamageType() != DamageType.INDIRECT_MAGIC
+                || !(source.getCausingEntity() instanceof Guardian guardian)) {
+            return;
+        }
+        double attack = attributeValue(guardian, Attribute.ATTACK_DAMAGE);
+        if (attack > 0) {
+            owner.damage(attack, org.bukkit.damage.DamageSource.builder(DamageType.MOB_ATTACK)
+                    .withCausingEntity(guardian).withDirectEntity(guardian).build());
+        }
     }
 
     /**
@@ -984,8 +1022,8 @@ public final class DamageMirror implements Listener {
     }
 
     /** The value of one of the player's attributes, or zero when he has none. */
-    private double attributeValue(Player player, Attribute attribute) {
-        AttributeInstance instance = player.getAttribute(attribute);
+    private double attributeValue(LivingEntity entity, Attribute attribute) {
+        AttributeInstance instance = entity.getAttribute(attribute);
         return instance == null ? 0.0 : instance.getValue();
     }
 

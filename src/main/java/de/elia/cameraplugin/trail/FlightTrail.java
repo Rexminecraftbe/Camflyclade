@@ -172,6 +172,8 @@ final class FlightTrail {
     private Location lastSeen;
     /** The name of the world of {@link #lastSeen}. */
     private String lastWorld;
+    /** How long a step after a guide may be, in blocks, as the last one had it, see {@link #led}. */
+    private double ledWithin;
 
     FlightTrail(UUID playerId, String playerName, Location start) {
         this.playerId = playerId;
@@ -250,10 +252,20 @@ final class FlightTrail {
         Location last = lastSeen;
         moved(last.getWorld() != null && last.getWorld().equals(to.getWorld())
                 && last.distanceSquared(to) <= reach * reach ? last : to, to);
+        ledWithin = reach;
     }
 
-    /** The flight is over, with the camera at this spot. */
-    void end(Location cameraAt) {
+    /**
+     * The flight is over, with the camera at this spot.
+     *
+     * @param following whether he was still the guest of a guide
+     */
+    void end(Location cameraAt, boolean following) {
+        if (following) {
+            // His camera is a few ticks behind the way of the guide, or he saw
+            // through the guide's, which is ahead of it.
+            led(cameraAt, ledWithin);
+        }
         if (close(lastSeen, cameraAt)) {
             finishPiece();
         } else {

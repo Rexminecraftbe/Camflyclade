@@ -5,13 +5,19 @@ import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.EndReason;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.EnderCrystal;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.FallingBlock;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TNTPrimed;
+import org.bukkit.entity.Vehicle;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockCanBuildEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.BlockReceiveGameEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -27,6 +33,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.vehicle.VehicleDamageEvent;
 import org.bukkit.event.vehicle.VehicleDestroyEvent;
 import org.bukkit.event.vehicle.VehicleEnterEvent;
+import org.bukkit.util.BoundingBox;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -164,6 +171,36 @@ public final class CamInteractionGuard implements Listener {
         if (event.getHitEntity() instanceof Player player && cameraPlayers.contains(player.getUniqueId())) {
             event.setCancelled(true);
         }
+    }
+
+    /**
+     * The camera is in nobody's way where he builds: without this, a block
+     * could not be put where it hovers, and whoever does not see it would not
+     * know why. First of all, so that a plugin that keeps him from building
+     * there has the last word.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onBuildCheck(BlockCanBuildEvent event) {
+        if (event.isBuildable() || cameraPlayers.isEmpty() || !event.getBlockData().isSupported(event.getBlock())) {
+            return;
+        }
+        boolean camera = false;
+        for (Entity entity : event.getBlock().getWorld().getNearbyEntities(BoundingBox.of(event.getBlock()))) {
+            if (entity instanceof Player player && cameraPlayers.contains(player.getUniqueId())) {
+                camera = true;
+            } else if (keepsBlocksOut(entity)) {
+                return;
+            }
+        }
+        if (camera) {
+            event.setBuildable(true);
+        }
+    }
+
+    /** Whether the game puts no block where this entity is. */
+    private static boolean keepsBlocksOut(Entity entity) {
+        return entity instanceof LivingEntity || entity instanceof Vehicle || entity instanceof EnderCrystal
+                || entity instanceof FallingBlock || entity instanceof TNTPrimed;
     }
 
     @EventHandler

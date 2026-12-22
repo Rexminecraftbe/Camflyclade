@@ -9,13 +9,14 @@ import org.bukkit.event.EventException;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityEvent;
 import org.bukkit.event.entity.EntityKnockbackByEntityEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.lang.reflect.Method;
 
 /**
- * Nothing the camera player hits is knocked away.
+ * Nothing the camera player hits is knocked away, and he is not either.
  *
  * <p>Nearly every hit ends in {@link CamInteractionGuard#onPlayerAttack} before
  * it can push anything: the damage is turned away there, and the push only
@@ -23,6 +24,9 @@ import java.lang.reflect.Method;
  * exception - a fist does it no harm at all, so the game knocks it away without
  * asking about damage first. What is left to turn away is the push itself, and
  * with it the extra push of a sprinting hit.</p>
+ *
+ * <p>The other way round it is the mace: slamming down on somebody near the
+ * camera, it pushes everybody around without asking about damage.</p>
  *
  * <p>Walking into such a cube pushes it as well, and that push comes without
  * any event; it is held off by
@@ -79,7 +83,7 @@ public final class CamKnockbackGuard {
                 return;
             }
             try {
-                turnAway((Cancellable) event, (Entity) pusher.invoke(event));
+                turnAway((Cancellable) event, ((EntityEvent) event).getEntity(), (Entity) pusher.invoke(event));
             } catch (ReflectiveOperationException ex) {
                 throw new EventException(ex);
             }
@@ -87,10 +91,14 @@ public final class CamKnockbackGuard {
         return true;
     }
 
-    private void turnAway(Cancellable push, Entity pusher) {
-        if (pusher instanceof Player player && cameraPlayers.contains(player.getUniqueId())) {
+    private void turnAway(Cancellable push, Entity pushed, Entity pusher) {
+        if (isCamera(pusher) || isCamera(pushed)) {
             push.setCancelled(true);
         }
+    }
+
+    private boolean isCamera(Entity entity) {
+        return entity instanceof Player player && cameraPlayers.contains(player.getUniqueId());
     }
 
     /**
@@ -101,7 +109,7 @@ public final class CamKnockbackGuard {
 
         @EventHandler(ignoreCancelled = true)
         public void onKnockback(EntityKnockbackByEntityEvent event) {
-            turnAway(event, event.getSourceEntity());
+            turnAway(event, event.getEntity(), event.getSourceEntity());
         }
     }
 }

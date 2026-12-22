@@ -3067,6 +3067,8 @@ let dead = false;
 let knock = null;
 // Was 'velocity' an die Pakete der Geschwindigkeit haengt, solange es laeuft.
 let follower = null;
+// Wie oft der Server ihn bewegen wollte, waehrend er stumm bleibt, siehe velocity.
+let gezogen = 0;
 // Durch welche Entitaet der Server den Bot sehen liess (Paket camera), mit der Zeit.
 const cameras = [];
 // Was watch_blocks gerade mitschreibt, bis watch_stop es abholt.
@@ -3678,7 +3680,9 @@ async function handle(cmd) {
       // Fliegt mit der Geschwindigkeit, die der Server schickt, wie ein
       // echter Client im Flug: ohne Schwerkraft, und mit der Zahl aus dem
       // Paket - mineflayer teilt das lpVec3 von 26.x noch durch 8000, siehe
-      // knock_start. 'on: false' hoert damit auf.
+      // knock_start. 'on: false' hoert damit auf. Mit 'stumm: true' bleibt er
+      // stehen und zaehlt nur, wie oft ihn der Server bewegen will - wie ein
+      // Client, der durch fremde Augen sieht und nicht meldet, wo er ist.
       if (follower) {
         bot._client.removeListener('entity_velocity', follower);
         follower = null;
@@ -3687,13 +3691,17 @@ async function handle(cmd) {
         follower = (packet) => {
           if (!bot.entity || packet.entityId !== bot.entity.id) return;
           const v = packet.velocity;
+          if (cmd.stumm) {
+            if (Math.hypot(v.x, v.y, v.z) > 0.1) gezogen++;
+            return;
+          }
           bot.entity.velocity.set(v.x, v.y, v.z);
         };
         bot._client.on('entity_velocity', follower);
         try { bot.creative.startFlying(); } catch (e) { /* egal */ }
         bot.physics.gravity = 0;
       }
-      return { ok: true };
+      return { ok: true, gezogen };
     }
     case 'knock_start': {
       // Schreibt mit, was den Bot nach einem Treffer bewegt: jedes Paket mit
@@ -23040,6 +23048,11 @@ def schlaeger_checks(env, bot):
     Spieler schlaegt erst den Bot selbst, dann seinen Koerper, und beides
     muss gleich ausgehen. Sein Fallschaden zaehlt zehnfach, damit ein
     abgefangener Fall und einer, der weiterging, sicher auseinanderliegen.
+
+    Wo das Spiel keinen Spieler einen anderen verletzen laesst - PvP aus oder
+    ein Team ohne friendlyFire -, laeuft der Cam-Modus nach dem Schlag weiter.
+    Ein Streitkolben, der neben der Kamera ein Schwein trifft, stoesst sie
+    nicht weg, und wo sie schwebt, laesst sich ein Block setzen.
     """
     heim = bot.server_pos()
     if heim is None:
@@ -23116,7 +23129,54 @@ def schlaeger_checks(env, bot):
             FIND.test(f"Ein Streitkolben von oben auf {wo} faengt den Fall des Schlaegers ab: kein Fallschaden",
                       schlag.get("done") and heil, str(schlag))
             cam_off(bot)
+
+        waffe("minecraft:iron_sword")
+        console(env, f"tp {ZUSCHAUER_NAME} {x + 2} {y} {z} 90 0", pause=0.5)
+        for wie, vorher, nachher in (
+                ("mit gamerule pvp false", ["gamerule pvp false"], ["gamerule pvp true"]),
+                ("im selben Team ohne friendlyFire",
+                 ["team add camfly_freunde", "team modify camfly_freunde friendlyFire false",
+                  f"team join camfly_freunde {BOT_NAME}", f"team join camfly_freunde {ZUSCHAUER_NAME}"],
+                 ["team remove camfly_freunde"])):
+            for zeile in vorher:
+                console(env, zeile, pause=0.3)
+            if FIND.test(f"Ziel steht fuer den Schwerthieb {wie}", ziel(True), ""):
+                schlag = schlaeger.call("attack_entity", wait=20, radius=1.5, at=[x, y, z])
+                time.sleep(1.0)
+                laeuft = spielmodus_ist(bot, "adventure")
+                FIND.test(f"Ein Schwerthieb auf den Koerper {wie}: der Cam-Modus laeuft weiter",
+                          schlag.get("done") and laeuft, str(schlag))
+            for zeile in nachher:
+                console(env, zeile, pause=0.3)
+            cam_off(bot)
+
+        waffe("minecraft:mace")
+        hinstellen(bot, x, y, z - 6)
+        if FIND.test("/cam startet neben dem Schwein", cam_on(bot), ""):
+            hinstellen(bot, x - 2, y + 0.5, z)
+            console(env, f'summon minecraft:pig {x} {y} {z} {{Tags:["{INTERACT_TAG}"],NoAI:1b,Silent:1b,Health:100f,'
+                         f'attributes:[{{id:"minecraft:max_health",base:100}}]}}', pause=0.5)
+            davor = bot.call("velocity", on=True, stumm=True).get("gezogen", 0)
+            console(env, f"tp {ZUSCHAUER_NAME} {x + 1.6} {y + 3.4} {z} 90 70", pause=0)
+            time.sleep(0.3)
+            schlag = schlaeger.call("attack_entity", wait=20, radius=1.0, at=[x, y + 0.5, z], aim=0.8)
+            time.sleep(1.5)
+            danach = bot.call("velocity", on=False).get("gezogen", 0)
+            FIND.test("Ein Streitkolben auf ein Schwein neben der Kamera stoesst sie nicht weg",
+                      schlag.get("done") and danach == davor, f"{schlag}, gestossen: {danach - davor}")
+            console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+
+            waffe("minecraft:stone")
+            bx, bz = _floor(x), _floor(z)
+            console(env, f"tp {ZUSCHAUER_NAME} {x + 2.5} {y} {z} 90 40", pause=0.5)
+            hinstellen(bot, x, y + 0.1, z)
+            schlaeger.call("place", wait=15, x=bx, y=y - 1, z=bz)
+            time.sleep(0.5)
+            FIND.test("Wo die Kamera schwebt, laesst sich ein Block setzen",
+                      block_is(bot, "minecraft:overworld", f"{bx} {y} {bz}", "minecraft:stone"), "")
+            console(env, f"setblock {bx} {y} {bz} minecraft:air", pause=0.3)
     finally:
+        console(env, "gamerule pvp true", pause=0.3)
         cam_off(bot)
         schlaeger.stop()
         console(env, "gamerule natural_health_regeneration true", pause=0.3)
@@ -23997,7 +24057,8 @@ def treffer_genau_checks(env, bot):
     leidet mit damage-armor-mode: mirror dabei so viel wie ohne Cam-Modus,
     und gar nicht, wenn ein God-Mode den Treffer vom Spieler abhaelt.
     Ein Pfeil des Schadens kostet mit damage-mode: custom nur, was dort
-    steht, und mit false nichts.
+    steht, und mit false nichts. Der Strahl eines Waechters kostet beide
+    Teile, den Zauber und den Angriff, und ein Schneeball stoesst niemanden.
     Auch ein Treffer gleich nach der Rueckkehr aus dem Ende kommt an, und
     die Wolke eines verweilenden Tranks der Heilung am Koerper heilt ihn.
     """
@@ -24148,6 +24209,26 @@ def treffer_genau_checks(env, bot):
             FIND.test("Haelt ein God-Mode den Treffer vom Spieler ab, leidet auch seine Ruestung nicht",
                       fast(leben, 20.0) and not leid, f"Leben: {leben}, Schaden am Brustpanzer: {leid}")
         console(env, f"clear {BOT_NAME}", pause=0.3)
+
+        console(env, "difficulty normal", pause=0.3)
+        set_options(env, [("damage-mode", "mirror", "mirror-damage"), ("mob-target", "vanilla", "body")])
+        if FIND.test("/cam startet fuer den Waechter", bereit(), ""):
+            console(env, f'summon minecraft:guardian {x + 5} {y} {z} {{Tags:["{INTERACT_TAG}"],PersistenceRequired:1b,'
+                         f'Silent:1b,Motion:[0.0,0.0,0.0]}}', pause=0.5)
+            ende = time.time() + 15.0
+            while time.time() < ende and spielmodus_ist(bot, "adventure"):
+                time.sleep(0.2)
+            console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.7)
+            weg = verloren()
+            FIND.test("Der Strahl eines Waechters auf den Koerper kostet drei Herzen wie ohne Cam-Modus, nicht ein halbes",
+                      fast(weg, 6.0), f"verloren: {weg}")
+        set_option(env, "mob-target", "false", "body")
+        if FIND.test("/cam startet fuer den Schneeball", bereit(), ""):
+            davor = bot.call("velocity", on=True, stumm=True).get("gezogen", 0)
+            console(env, f"summon minecraft:snowball {x + 3} {y + 1.2} {z} {{Motion:[-1.0,0.0,0.0]}}", pause=2.0)
+            danach = bot.call("velocity", on=False).get("gezogen", 0)
+            FIND.test("Ein Schneeball auf den Koerper stoesst den Spieler nicht weg, wie ohne Cam-Modus",
+                      not spielmodus_ist(bot, "adventure") and danach == davor, f"gestossen: {danach - davor}")
 
         set_option(env, "custom-damage-hearts", "0.5", "mirror-damage")
         for modus, soll in (("custom", 1.0), ("false", 0.0)):
@@ -24532,7 +24613,10 @@ def kamera_ziel_checks(env, bot):
     zieht ihn weder der Kamera noch dem Koerper an, sondern wirft ihn aus -
     angezogen waere er am Ende weg. Und wer in einem Netherportal steht und
     /cam tippt, dessen Koerper bleibt dort stehen: Ein Portal nimmt alles
-    ausser einem Spieler sofort mit.
+    ausser einem Spieler sofort mit. Er selbst bleibt auch nach dem Flug, wo
+    er ist, wenn er durch das Portal gekommen war: Ohne Cam-Modus nimmt es
+    ihn erst wieder mit, wenn er einmal herausgetreten ist. Dem Gas ueber
+    einer Schwefelquelle entgeht die Kamera, wie der Uebelkeit davon.
     """
     if not FIND.test("Cam-Modus ist vor dem Test dessen, was die Kamera trifft, aus", cam_off(bot), ""):
         return
@@ -24549,7 +24633,7 @@ def kamera_ziel_checks(env, bot):
         return server_says(bot, "/execute if entity @e[type=" + panzer + "] run say {marke}")
 
     try:
-        set_options(env, [("delay", "0", "cam-safety"), ("nether", "false", "portals")])
+        set_options(env, [("delay", "0", "cam-safety"), ("nether", "false", "portals"), ("nether", "true", "cam-area")])
         bot.chat(f"/effect give {BOT_NAME} minecraft:resistance infinite 255 true")
         console(env, f"fill {bx - 2} {by} {bz - 2} {bx + 11} {by + 9} {bz + 2} minecraft:air", pause=0.5)
 
@@ -24585,6 +24669,26 @@ def kamera_ziel_checks(env, bot):
         cam_off(bot)
         console(env, f"fill {bx} {by} {bz} {bx + 9} {by} {bz} minecraft:air", pause=0.3)
 
+        hinstellen(bot, x, y, z)
+        # Das Gas trifft nur den, der die Augen gerade noch ueber dem Wasser hat.
+        console(env, f"setblock {bx + 5} {by - 3} {bz} minecraft:potent_sulfur", pause=0.3)
+        console(env, f"fill {bx + 5} {by - 2} {bz} {bx + 5} {by - 1} {bz} minecraft:water", pause=0.5)
+        hinstellen(bot, x + 5, y - 1.2, z)
+        time.sleep(3.0)
+        uebel = '{active_effects:[{id:"minecraft:nausea"}]}'
+        ohne = nbt_frage(bot, BOT_NAME, uebel)
+        bot.chat("/effect clear @s minecraft:nausea")
+        hinstellen(bot, x, y, z)
+        if FIND.test("Ueber der Schwefelquelle wird einem ohne Cam-Modus uebel (Gegenprobe)", ohne, "") \
+                and FIND.test("/cam startet fuer die Schwefelquelle", cam_on(bot), ""):
+            hinstellen(bot, x + 5, y - 1.2, z)
+            time.sleep(3.0)
+            FIND.test("Der Kamera wird ueber der Schwefelquelle nicht uebel",
+                      not nbt_frage(bot, BOT_NAME, uebel), "")
+        cam_off(bot)
+        console(env, f"fill {bx + 5} {by - 3} {bz} {bx + 5} {by - 2} {bz} minecraft:dirt", pause=0.3)
+        console(env, f"setblock {bx + 5} {by - 1} {bz} minecraft:grass_block", pause=0.3)
+
         if FIND.test("Testportal fuer den Koerper steht", build_portal(bot, "minecraft:overworld", *portal), str(portal)):
             hinstellen(bot, portal[0] + 0.5, portal[1], portal[2] + 0.5)
             if FIND.test("/cam startet im Netherportal", cam_on(bot), ""):
@@ -24597,6 +24701,19 @@ def kamera_ziel_checks(env, bot):
                 cam_off(bot)
                 FIND.test("Nach dem Cam-Modus ist er in der Overworld",
                           server_says(bot, "/execute if dimension minecraft:overworld run say {marke}"), "")
+            hinstellen(bot, x, y, z)
+            time.sleep(1.0)
+            hinstellen(bot, portal[0] + 0.5, portal[1], portal[2] + 0.5)
+            ende = time.time() + 20.0
+            while time.time() < ende and not in_nether(bot):
+                time.sleep(0.5)
+            if FIND.test("Ohne Cam-Modus bringt ihn das Portal in den Nether", in_nether(bot), "") \
+                    and FIND.test("/cam startet drueben im Portal", cam_on(bot), ""):
+                bot.chat("/tp @s ~ ~ ~3")
+                time.sleep(2.0)
+                cam_off(bot)
+                time.sleep(6.0)
+                FIND.test("Nach dem Flug nimmt ihn das Portal, durch das er kam, nicht wieder mit", in_nether(bot), "")
     finally:
         cam_off(bot)
         bot.chat(f"/execute in minecraft:overworld run tp @s {heim[0]} {heim[1]} {heim[2]}")
@@ -24609,7 +24726,7 @@ def kamera_ziel_checks(env, bot):
         console(env, "kill @e[type=minecraft:item]", pause=0.3)
         bot.chat("/effect clear @s")
         time.sleep(0.5)
-        set_option(env, "delay", "5", "cam-safety")
+        set_options(env, [("delay", "5", "cam-safety"), ("nether", "false", "cam-area")])
 
 
 def leader_blick_checks(env, bot):
@@ -24620,7 +24737,9 @@ def leader_blick_checks(env, bot):
     Bild, das er sah: Stelle und Blick des Leaders. Springt er von der
     Fuehrung weg zu einem Punkt, dreht der Server ihn danach nicht mehr
     zurueck, wie fine-hold es auf der Fuehrung tut. Und /cam resume stellt
-    ihn dorthin, wo der Leader war, als er den Cam-Modus beendete.
+    ihn dorthin, wo der Leader war, als er den Cam-Modus beendete. Steht der
+    Leader still, zieht der Server den Gast nicht weiter, obwohl dessen Client
+    nicht meldet, wo er ist: Sonst floege seine eigene Kamera endlos davon.
     """
     def drehung(name):
         """Yaw und Pitch eines Spielers, wie der Server sie fuehrt."""
@@ -24694,9 +24813,16 @@ def leader_blick_checks(env, bot):
                   f"Leader {wo} {blick}, Punkt {dort} {dreht}, {zeige(gespeichert)}")
 
         if FIND.test("Der zweite Spieler folgt noch einmal", folgen(), ""):
+            davor = gast.call("velocity", on=True, stumm=True).get("gezogen", 0)
             bot.call("fly", wait=30, dx=3, timeout=15000)
             bot.call("look", wait=15, yaw=-120, pitch=10)
             time.sleep(1.5)
+            unterwegs = gast.call("velocity", on=True, stumm=True).get("gezogen", 0)
+            time.sleep(2.0)
+            danach = gast.call("velocity", on=True, stumm=True).get("gezogen", 0)
+            FIND.test("Steht der Leader still, zieht der Server den Gast in seinem Blick nicht endlos weiter",
+                      unterwegs > davor and danach == unterwegs,
+                      f"im Flug {unterwegs - davor} Mal, danach in zwei Sekunden {danach - unterwegs} Mal")
             blick, wo = drehung(BOT_NAME), stelle(BOT_NAME)
             aus = cam_off(gast)
             befehl(gast, "/cam resume", warten=2.5)

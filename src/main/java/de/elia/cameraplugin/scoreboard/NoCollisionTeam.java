@@ -135,6 +135,22 @@ public final class NoCollisionTeam implements PluginPart {
     }
 
     /**
+     * Whether their teams let one player hurt another: not while they stand
+     * in the same one and it has friendly fire switched off. The team counts
+     * a camera player stood in before he joined {@code cam_no_push}.
+     */
+    public boolean mayHurt(Player attacker, Player victim) {
+        Scoreboard main = Bukkit.getScoreboardManager().getMainScoreboard();
+        String former = formerTeams.get(attacker.getName());
+        Team team = former != null ? main.getTeam(former) : attacker.getScoreboard().getEntryTeam(attacker.getName());
+        if (team == null || team.allowFriendlyFire()) {
+            return true;
+        }
+        former = formerTeams.get(victim.getName());
+        return !team.hasEntry(victim.getName()) && (former == null || !team.equals(main.getTeam(former)));
+    }
+
+    /**
      * Puts a player whose camera mode a crash ended back into the team he
      * stood in when it started.
      *

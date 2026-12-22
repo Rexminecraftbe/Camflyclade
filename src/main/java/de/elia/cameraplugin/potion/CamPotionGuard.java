@@ -258,7 +258,7 @@ public final class CamPotionGuard implements Listener {
     /**
      * What the world hands to the players around it gives nothing to the
      * camera: a beacon, a conduit, the warden, the sculk shrieker, the elder
-     * guardian and the wither rose.
+     * guardian, the wither rose and the gas over potent sulfur.
      *
      * <p>All of them hand their effect to every player in their reach, and
      * the camera is one to the game. With regeneration camera mode healed: fly
@@ -276,10 +276,19 @@ public final class CamPotionGuard implements Listener {
      */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onCameraPlayerEffect(EntityPotionEffectEvent event) {
-        if (event.getNewEffect() != null && FROM_THE_WORLD.contains(event.getCause())
+        PotionEffect effect = event.getNewEffect();
+        if (effect != null && (FROM_THE_WORLD.contains(event.getCause()) || isSulfurGas(effect, event.getCause()))
                 && event.getEntity() instanceof Player player && cameraPlayers.contains(player.getUniqueId())) {
             event.setCancelled(true);
         }
+    }
+
+    /**
+     * The nausea of the gas over potent sulfur, which the server hands out
+     * without a cause of its own. A plugin and a command have theirs.
+     */
+    private static boolean isSulfurGas(PotionEffect effect, EntityPotionEffectEvent.Cause cause) {
+        return cause == EntityPotionEffectEvent.Cause.UNKNOWN && PotionEffectType.NAUSEA.equals(effect.getType());
     }
 
     /** The causes of what the world hands out to the players around it, see {@link #onCameraPlayerEffect}. */
