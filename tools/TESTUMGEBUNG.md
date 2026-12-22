@@ -1209,6 +1209,10 @@ einzutragen.
   `spawn_mobs`, `doDaylightCycle` ist `advance_time`. Mit den alten Namen
   lehnte der Server beide ab - es spawnten Tiere, und auf `easy` griff ein
   Zombie den Körper an, ehe die Probe anfing.
+* **Das Wetter der Testwelt steht still** (`advance_weather false`), ohne Regen.
+  Er kam sonst nach einer zufälligen Zeit von selbst und löschte das Feuer,
+  das `feuerhieb` prüft: Der Abschnitt fiel dann durch, ohne dass am Plugin
+  etwas war.
 * **Mobs reizt der Test mit `/damage`.** Den Kamera-Spieler sehen sie nicht,
   und den Körper nehmen sie nur mit `body.mob-target` - und auch dann nicht
   jeder: Ein Eisengolem denkt gar nicht an ihn. Ohne Cam-Modus geht der Reiz

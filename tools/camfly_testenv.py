@@ -2946,6 +2946,10 @@ def step_server(env):
     # beide ab, und Tiere wie Nacht kamen trotzdem.
     console(env, "gamerule spawn_mobs false")
     console(env, "gamerule advance_time false")
+    # Auch das Wetter steht still, ohne Regen: Der kam sonst irgendwann von
+    # selbst, und im Regen geht das Feuer aus, das feuerhieb_checks prueft.
+    console(env, "gamerule advance_weather false")
+    console(env, "weather clear")
     console(env, "time set day")
     return True
 
