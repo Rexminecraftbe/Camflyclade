@@ -267,8 +267,7 @@ final class TourFollowing {
         }
         // The line of his flight goes where the guide went, however his camera
         // gets there.
-        plugin.getTrail().followed(guest, behind.toLocation(at.getWorld()),
-                behind.clone().add(pace).toLocation(at.getWorld()));
+        plugin.getTrail().followed(guest, behind.toLocation(at.getWorld()), CATCH_UP);
         Location from = guest.getLocation();
         Vector gap = behind.clone().subtract(from.toVector()).subtract(ahead(guest, state));
         if (!from.getWorld().equals(at.getWorld()) || gap.lengthSquared() > CATCH_UP * CATCH_UP) {

@@ -1104,6 +1104,9 @@ def stop_server(env, quiet=False):
 #                                  eigener Angriff es taete (attack()): cave_spider, bee,
 #                                  wither_skeleton, husk; wither_skull und shulker_bullet
 #                                  fliegen darauf zu, wither_skull_daneben in den Boden daneben
+#   testwelt an|aus              - laedt die leere Welt camflytest und entlaedt sie wieder, wie ein
+#                                  Plugin fuer mehrere Welten es mit einer tut, in der keiner ist
+#   testpapagei <spieler>        - setzt ihm einen zahmen Papagei auf die Schulter
 #   testwiederzeigen <spieler> <fuer> - verbirgt ihn vor dem anderen (hidePlayer) und zeigt ihn
 #                                  fuenf Ticks spaeter wieder, wie ein Vanish-Plugin: Dessen
 #                                  Client lernt ihn neu kennen, mit allem in einem Buendel
@@ -1291,6 +1294,35 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
             fuer.hidePlayer(this, wer);
             Bukkit.getScheduler().runTaskLater(this, () -> fuer.showPlayer(this, wer), 5L);
             sender.sendMessage("testwiederzeigen: ok");
+            return true;
+        }
+        if (name.equals("testwelt")) {
+            boolean an = args.length == 1 && args[0].equals("an");
+            if (an) {
+                World welt = new org.bukkit.WorldCreator("camflytest").type(org.bukkit.WorldType.FLAT)
+                        .generateStructures(false).generatorSettings("{\"layers\":[],\"biome\":\"minecraft:plains\"}")
+                        .createWorld();
+                for (int bx = -3; bx <= 3; bx++) {
+                    for (int bz = -3; bz <= 3; bz++) {
+                        welt.getBlockAt(bx, 64, bz).setType(Material.STONE);
+                    }
+                }
+                sender.sendMessage("testwelt: an als " + welt.getKey());
+            } else {
+                sender.sendMessage("testwelt: aus " + Bukkit.unloadWorld("camflytest", false));
+            }
+            return true;
+        }
+        if (name.equals("testpapagei")) {
+            Player wer = args.length == 1 ? Bukkit.getPlayerExact(args[0]) : null;
+            if (wer == null) {
+                return false;
+            }
+            org.bukkit.entity.Parrot papagei = wer.getWorld().spawn(wer.getLocation(), org.bukkit.entity.Parrot.class);
+            papagei.setOwner(wer);
+            papagei.addScoreboardTag("camflypapagei");
+            wer.setShoulderEntityLeft(papagei);
+            sender.sendMessage("testpapagei: " + (wer.getShoulderEntityLeft() != null ? "ok" : "abgelehnt"));
             return true;
         }
         if (name.equals("testgiftpfeil")) {
@@ -1591,6 +1623,10 @@ commands:
   testmobhieb:
     permission: camflytest.plugintp
   testwiederzeigen:
+    permission: camflytest.plugintp
+  testwelt:
+    permission: camflytest.plugintp
+  testpapagei:
     permission: camflytest.plugintp
 permissions:
   camflytest.plugintp:
@@ -6220,8 +6256,9 @@ def akku_checks(env, bot):
     fuenf Sekunden endet der Cam-Modus mit der Meldung dazu, und die Bossbar
     zeigt das Laden - auch nach dem Neuanmelden. Ein neuer Start wird
     abgelehnt und nennt die Zeit, bis es wieder reicht, und /cam stats zeigt
-    den leeren Akku. Mit 1 pro Sekunde reicht es nach ein paar Sekunden
-    wieder, und ist er voll, verschwindet die Bossbar. Mit
+    den leeren Akku. Mit recharge-offline: false laedt er sich nicht, waehrend
+    er abgemeldet ist, und /cam stats player sagt das auch. Mit 1 pro Sekunde
+    reicht es nach ein paar Sekunden wieder, und ist er voll, verschwindet die Bossbar. Mit
     show-bossbar-charging: false gibt es nach dem Ende keine.
     """
     def loeschen():
@@ -6271,6 +6308,22 @@ def akku_checks(env, bot):
             da, titel = balken(r"Battery charging")
             FIND.test("battery: nach dem Betreten zeigt die Bossbar weiter, wie er laedt", da, str(titel))
 
+        set_options(env, [("capacity", "60", "battery"), ("recharge-offline", "false", "battery")])
+        abgemeldet = []
+
+        def nachsehen():
+            # Reload und Abmelden legen den Ladestand ab, erst danach laedt er schnell.
+            set_option(env, "recharge-per-second", "5.0", "battery")
+            time.sleep(3.0)
+            vorher = len(server_log(env))
+            console(env, f"cam stats player {BOT_NAME}", pause=1.5)
+            abgemeldet.append(re.sub(r"\x1b\[[0-9;]*m", "", strip_colors(server_log(env)[vorher:])))
+
+        if FIND.test("Bot meldet sich fuer recharge-offline: false neu an", neu_anmelden(bot, nachsehen), ""):
+            FIND.test("battery.recharge-offline: false - /cam stats player sagt den Ladestand, den er beim Abmelden hatte",
+                      re.search(r"Battery: [0-3] seconds? of", abgemeldet[0]) is not None, abgemeldet[0][-400:])
+        set_options(env, [("capacity", "5", "battery"), ("recharge-offline", "true", "battery")])
+
         set_option(env, "recharge-per-second", "1.0", "battery")
         time.sleep(2)
         FIND.test("battery: mit 1 pro Sekunde reicht es nach ein paar Sekunden wieder", cam_on(bot), "")
@@ -6292,7 +6345,7 @@ def akku_checks(env, bot):
         cam_off(bot)
         set_options(env, [("flight-limit", "false"), ("capacity", "300", "battery"),
                           ("recharge-per-second", "0.5", "battery"), ("min-start", "10", "battery"),
-                          ("show-bossbar-charging", "true", "battery")])
+                          ("recharge-offline", "true", "battery"), ("show-bossbar-charging", "true", "battery")])
 
 
 def kosten_checks(env, bot):
@@ -6759,6 +6812,11 @@ def statistik_folgen_checks(env, bot):
                   zahl(z2, r"Flights: (\d+)") == 1 and 16 <= weg <= 25 and 16 <= weitest <= 23, zeige(z2))
         FIND.test("/cam trail eines Followers: seine Flugspur geht denselben Weg mit, beide Male, und nicht doppelt",
                   len(spur) == 2 and all(16 <= s <= 25 for s in spur), str(spur))
+        # Ein neues Stueck beginnt nur nach einem Sprung: beim Annehmen und beim Verlassen.
+        stuecke = [len(re.findall(r"(?m)^- world:", d.read_text(encoding="utf-8")))
+                   for d in sorted((spuren / offline_uuid(ZUSCHAUER_NAME)).glob("*.yml"))]
+        FIND.test("Die Flugspur eines Followers ist eine Linie und nicht in Stuecke zerrissen",
+                  len(stuecke) >= 2 and all(1 <= s <= 2 for s in stuecke), str(stuecke))
     finally:
         befehl(bot, "/cam follow end")
         cam_off(bot)
@@ -19045,6 +19103,9 @@ def herzen_checks(env, bot):
 
     Danach muss beides so stehen wie vor dem Cam-Modus. cam-safety ist dafuer
     aus: Die Absorption wird mit /damage angebrochen.
+
+      * Unter einem staerkeren Effekt, der kurz haelt, wartet ein schwaecherer,
+        der laenger haelt - nach dem Cam-Modus wartet er dort noch.
     """
     if not FIND.test("Cam-Modus ist vor dem Test der Herzen aus", cam_off(bot), ""):
         return
@@ -19085,6 +19146,23 @@ def herzen_checks(env, bot):
             FIND.test("Nach dem Cam-Modus hat er seine Extra-Herzen noch, er steht bei seinem Leben von vorher",
                       nachher is not None and nachher >= vorher - 0.01,
                       f"vorher {vorher}, nachher {nachher}")
+        bot.chat("/effect clear @s")
+        time.sleep(0.5)
+
+        # --- Ein Effekt unter einem anderen ---
+        darunter = 'active_effects[{id:"minecraft:speed"}].hidden_effect.duration'
+        bot.chat("/effect give @s minecraft:speed 300 0")
+        time.sleep(0.5)
+        bot.chat("/effect give @s minecraft:speed 60 1")
+        time.sleep(0.5)
+        vorher = bot.server_data(darunter)
+        if FIND.test("Unter Tempo II fuer eine Minute wartet Tempo I fuer fuenf", vorher is not None, str(vorher)) \
+                and FIND.test("/cam startet fuer den Test des verborgenen Effekts", cam_on(bot), ""):
+            cam_off(bot)
+            nachher = bot.server_data(darunter)
+            stufe = bot.server_data('active_effects[{id:"minecraft:speed"}].amplifier')
+            FIND.test("Nach dem Cam-Modus wartet Tempo I noch unter Tempo II",
+                      stufe == 1 and nachher is not None and nachher > 4000, f"Stufe {stufe}, darunter {nachher}")
     finally:
         if spielmodus_ist(bot, "adventure"):
             cam_off(bot)
@@ -22262,6 +22340,20 @@ def team_checks(env, bot):
         cam_off(bot)
         FIND.test("Nach dem Cam-Modus steht er wieder in seinem Team", ist_im_team(bot, team), "")
 
+        # Nimmt jemand waehrend des Flugs den Zaehler cam_mode weg, endet der
+        # Cam-Modus trotzdem ganz, und der naechste legt ihn neu an.
+        if FIND.test("/cam startet fuer den Test des Zaehlers", cam_on(bot), ""):
+            console(env, "scoreboard objectives remove cam_mode", pause=0.5)
+            vorher = len(log_problems(env))
+            aus = cam_off(bot)
+            neu = log_problems(env)[vorher:]
+            FIND.test("Ist der Zaehler cam_mode weg, endet der Cam-Modus trotzdem, und er steht in seinem Team",
+                      aus and not neu and ist_im_team(bot, team), "; ".join(neu[:2]))
+            an = cam_on(bot)
+            FIND.test("... und der naechste Flug legt ihn neu an, mit 1 fuer den Spieler", an and server_says(
+                bot, "/execute if score @s cam_mode matches 1 run say {marke}"), "")
+            cam_off(bot)
+
         # Wird das Team waehrend des Flugs aufgeloest, steht er danach in
         # keinem - und das Ende geht trotzdem glatt.
         if FIND.test("/cam startet noch einmal", cam_on(bot), ""):
@@ -23839,7 +23931,10 @@ def treffer_genau_checks(env, bot):
     sein Leben ist danach um den Schaden kleiner. Mit damage-counts-armor:
     false kostet ein Treffer von sechs Punkten auch in Diamantruestung sechs;
     mit damage-mode: custom kosten vier Herzen auf easy und hard vier Herzen,
-    obwohl der Server den Schaden eines Mobs dort umrechnet.
+    obwohl der Server den Schaden eines Mobs dort umrechnet. Die Ruestung
+    leidet mit damage-armor-mode: mirror dabei so viel wie ohne Cam-Modus.
+    Auch ein Treffer gleich nach der Rueckkehr aus dem Ende kommt an, und
+    die Wolke eines verweilenden Tranks der Heilung am Koerper heilt ihn.
     """
     if not FIND.test("Cam-Modus ist vor dem Test der genauen Treffer aus", cam_off(bot), ""):
         return
@@ -23913,6 +24008,29 @@ def treffer_genau_checks(env, bot):
                       drueben and fast(weg, 6.0) and not server_says(
                           bot, "/execute if dimension minecraft:the_end run say {marke}"),
                       f"drueben: {drueben}, verloren: {weg}")
+        if FIND.test("/cam startet fuer den Treffer gleich nach der Rueckkehr", bereit(), ""):
+            bot.chat("/execute in minecraft:the_end run tp @s 600.5 90 600.5")
+            time.sleep(3.0)
+            bot.call("confirm_delay", ms=1500)
+            console(env, f"execute in minecraft:overworld run tp {BOT_NAME} {x - 8} {y + 4} {z}", pause=0.2)
+            console(env, f"{koerper} damage @s 6 minecraft:generic", pause=3.0)
+            bot.call("confirm_delay", ms=0)
+            weg = verloren()
+            FIND.test("Ein Treffer auf den Koerper, gleich nachdem die Kamera aus dem Ende zurueck ist, kommt an",
+                      fast(weg, 6.0), f"verloren: {weg}")
+        cam_off(bot)
+        hinstellen(bot, x, y, z)
+        console(env, f"damage {BOT_NAME} 10 minecraft:generic", pause=1.0)
+        if FIND.test("/cam startet fuer die Wolke der Heilung", cam_on(bot), ""):
+            hinstellen(bot, x - 8, y + 4, z)
+            vorher = bot.server_data("Health")
+            console(env, f"summon minecraft:area_effect_cloud {x} {y} {z} {{Radius:3.0f,Duration:30,WaitTime:0,"
+                         f'potion_contents:{{potion:"minecraft:healing"}}}}', pause=2.5)
+            nachher = bot.server_data("Health")
+            FIND.test("Die Wolke eines verweilenden Tranks der Heilung am Koerper heilt den Spieler, wie ohne Cam-Modus",
+                      vorher is not None and nachher is not None and vorher < 12.0 and nachher >= vorher + 2.0,
+                      f"vorher {vorher}, nachher {nachher}")
+            cam_off(bot)
         set_options(env, [("max-distance-mode", "fixed"), ("damage-counts-armor", "false", "mirror-damage")])
 
         for platz, teil in ruestung:
@@ -23935,6 +24053,24 @@ def treffer_genau_checks(env, bot):
                 FIND.test(f"damage-mode: custom mit vier Herzen - ein Zombie kostet auf {stufe} vier Herzen",
                           fast(weg, 8.0), f"verloren: {weg}")
                 console(env, "kill @e[tag=camflymobhieb]", pause=0.3)
+
+        # Der Server rechnet den Hieb eines Mobs um, ehe er die Ruestung
+        # trifft: 8 Punkte sind auf easy 5 und auf hard 12, und jedes Teil
+        # leidet um ein Viertel davon.
+        brust = 'equipment.chest.components."minecraft:damage"'
+        for stufe, soll in (("easy", 1), ("hard", 3)):
+            console(env, f"difficulty {stufe}", pause=0.3)
+            console(env, f"item replace entity {BOT_NAME} armor.chest with minecraft:diamond_chestplate", pause=0.3)
+            if FIND.test(f"/cam startet fuer die Ruestung auf {stufe}", bereit(), ""):
+                console(env, f"summon minecraft:zombie {x + 2} {y} {z} {{NoAI:1b,Silent:1b,Tags:[\"camflymobhieb\"]}}",
+                        pause=0.3)
+                console(env, f"{koerper} damage @s 8 minecraft:mob_attack by @e[tag=camflymobhieb,limit=1]", pause=0.3)
+                verloren()
+                leid = bot.server_data(brust)
+                FIND.test(f"damage-armor-mode: mirror - der Brustpanzer leidet auf {stufe} um {soll}, wie ohne Cam-Modus",
+                          leid == soll, f"Schaden am Brustpanzer: {leid}")
+                console(env, "kill @e[tag=camflymobhieb]", pause=0.3)
+            console(env, f"clear {BOT_NAME}", pause=0.3)
     finally:
         cam_off(bot)
         bot.chat(f"/execute in minecraft:overworld run tp @s {heim[0]} {heim[1]} {heim[2]}")
@@ -23995,6 +24131,249 @@ def menue_fenster_checks(env, bot):
         console(env, "testplugin an CamFly", pause=1.0)
         bot.call("close_window", wait=10)
         cam_off(bot)
+
+
+def welt_weg_checks(env, bot):
+    """Die Welt des Koerpers wird entladen, waehrend die Kamera in einer anderen ist.
+
+    Fuer den Server ist sie leer: In ihr steht nur das Mannequin. Ein Plugin
+    fuer mehrere Welten entlaedt sie also. Der Cam-Modus endet, der Spieler
+    steht am Spawn der Hauptwelt, hoert, dass sein Koerper weg ist, und ist
+    in keinem Zustand dazwischen: Danach laeuft /cam wie vorher.
+    """
+    if not FIND.test("Cam-Modus ist vor dem Test der entladenen Welt aus", cam_off(bot), ""):
+        return
+    heim = bot.server_pos()
+    if heim is None:
+        return
+    try:
+        set_option(env, "max-distance-mode", "false")
+        vorher = len(server_log(env))
+        console(env, "testwelt an", pause=4.0)
+        treffer = re.search(r"testwelt: an als (\S+)", strip_colors(server_log(env)[vorher:]))
+        if not FIND.test("Eine zweite, leere Welt ist geladen", treffer is not None,
+                         strip_colors(server_log(env)[vorher:])[-300:]):
+            return
+        welt = treffer.group(1)
+        bot.chat(f"/execute in {welt} run tp @s 0.5 65 0.5")
+        time.sleep(2.0)
+        dort = server_says(bot, f"/execute if dimension {welt} run say {{marke}}")
+        since = bot.mark()
+        an = cam_on(bot)
+        if not FIND.test("Der Bot steht in ihr und startet den Cam-Modus", dort and an,
+                         f"dort: {dort}, {zeige(zeilen_seit(bot, since))}"):
+            return
+        bot.chat(f"/execute in minecraft:overworld run tp @s {heim[0]} {heim[1] + 5} {heim[2]}")
+        time.sleep(2.0)
+        drueben = server_says(bot, "/execute if dimension minecraft:overworld run say {marke}")
+        if not FIND.test("Seine Kamera ist in der Hauptwelt, der Cam-Modus laeuft", drueben
+                         and spielmodus_ist(bot, "adventure"), f"in der Hauptwelt: {drueben}"):
+            return
+        since = bot.mark()
+        fehler = len(log_problems(env))
+        vorher = len(server_log(env))
+        console(env, "testwelt aus", pause=2.5)
+        log = strip_colors(server_log(env)[vorher:])
+        neu = log_problems(env)[fehler:]
+        FIND.test("Die Welt des Koerpers wird entladen: der Cam-Modus endet, er hoert es, und kein Fehler im Log",
+                  "testwelt: aus true" in log and not spielmodus_ist(bot, "adventure") and not neu
+                  and gesagt(zeilen_seit(bot, since), r"body"),
+                  f"{zeige(zeilen_seit(bot, since))} / {'; '.join(neu[:2])} / {log[-200:]}")
+        FIND.test("Er steht in der Hauptwelt, und /cam laeuft wieder",
+                  server_says(bot, "/execute if dimension minecraft:overworld run say {marke}") and cam_on(bot), "")
+    finally:
+        cam_off(bot)
+        bot.chat(f"/execute in minecraft:overworld run tp @s {heim[0]} {heim[1]} {heim[2]}")
+        time.sleep(2.0)
+        console(env, "testwelt aus", pause=1.0)
+        set_option(env, "max-distance-mode", "fixed")
+
+
+def begleiter_checks(env, bot):
+    """Die Tiere eines Spielers bleiben bei seinem Koerper.
+
+    Ein zahmer Wolf, der seinen Spieler aus den Augen verliert, springt ihm
+    mit einem Teleport nach - nicht aber der Kamera: Er bleibt am Koerper. Zu
+    Fuss, ohne Cam-Modus, springt er dem Spieler weiter nach. Ein Schaf an
+    seiner Leine haelt solange der Koerper fest. Ein Papagei auf
+    der Schulter steigt am Koerper ab, auch wenn die Kamera mit /cam resume
+    gleich weit weg anfaengt.
+    """
+    if not FIND.test("Cam-Modus ist vor dem Test der Begleiter aus", cam_off(bot), ""):
+        return
+    heim = bot.server_pos()
+    if heim is None:
+        return
+    x, y, z = _floor(heim[0]) + 0.5, BODEN_Y + 1, _floor(heim[2]) + 0.5
+    nummer = uuid.UUID(offline_uuid(BOT_NAME)).int
+    teile = [((nummer >> s) & 0xFFFFFFFF) for s in (96, 64, 32, 0)]
+    besitzer = "[I;" + ",".join(str(t - (1 << 32) if t >= 1 << 31 else t) for t in teile) + "]"
+
+    def bei(art, tag, mx, umkreis):
+        return server_says(bot, f"/execute positioned {mx} {y} {z} if entity "
+                                f"@e[type=minecraft:{art},tag={tag},distance=..{umkreis}] run say {{marke}}")
+
+    try:
+        console(env, f"fill {_floor(x) - 3} {y} {_floor(z) - 4} {_floor(x) + 30} {y + 5} {_floor(z) + 4} minecraft:air",
+                pause=0.5)
+        hinstellen(bot, x, y, z)
+        if FIND.test("/cam startet fuer den Wolf", cam_on(bot), ""):
+            # Der Wolf kommt erst, wenn die Kamera oben ist: Unter ihr ist
+            # kein Boden, zu dem er springen koennte.
+            hinstellen(bot, x, y + 30, z)
+            console(env, f'summon minecraft:wolf {x + 1} {y} {z} {{Tags:["{INTERACT_TAG}"],Owner:{besitzer},'
+                         f'PersistenceRequired:1b,Silent:1b}}', pause=0.5)
+            # Zaun drumherum: Er soll springen und nicht laufen.
+            for wand in (f"{_floor(x) - 2} {y} {_floor(z) - 2} {_floor(x) + 3} {y + 2} {_floor(z) - 2}",
+                         f"{_floor(x) - 2} {y} {_floor(z) + 2} {_floor(x) + 3} {y + 2} {_floor(z) + 2}",
+                         f"{_floor(x) - 2} {y} {_floor(z) - 2} {_floor(x) - 2} {y + 2} {_floor(z) + 2}",
+                         f"{_floor(x) + 3} {y} {_floor(z) - 2} {_floor(x) + 3} {y + 2} {_floor(z) + 2}"):
+                console(env, f"fill {wand} minecraft:barrier", pause=0.2)
+            hinstellen(bot, x + 22, y, z)
+            time.sleep(6.0)
+            FIND.test("Ein zahmer Wolf springt der Kamera nicht nach, er bleibt am Koerper",
+                      bei("wolf", INTERACT_TAG, x, 4) and not bei("wolf", INTERACT_TAG, x + 22, 12), "")
+            cam_off(bot)
+            hinstellen(bot, x + 22, y, z)
+            time.sleep(6.0)
+            # Bis zehn Bloecke weit weg streift er dort herum.
+            FIND.test("Ohne Cam-Modus springt er seinem Spieler nach (Gegenprobe)",
+                      bei("wolf", INTERACT_TAG, x + 22, 12), "")
+        console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+        console(env, f"fill {_floor(x) - 2} {y} {_floor(z) - 2} {_floor(x) + 3} {y + 2} {_floor(z) + 2} minecraft:air",
+                pause=0.5)
+
+        hinstellen(bot, x, y, z)
+        console(env, f'summon minecraft:sheep {x + 2} {y} {z} {{Tags:["{INTERACT_TAG}"],leash:{{UUID:{besitzer}}}}}',
+                pause=1.0)
+        schaf = f"@e[type=minecraft:sheep,tag={INTERACT_TAG},limit=1]"
+        if FIND.test("/cam startet mit einem Schaf an der Leine", cam_on(bot), ""):
+            bot.call("fly", wait=30, dx=0, dy=9, timeout=8000)
+            time.sleep(1.5)
+            haelt = server_says(bot, f"/execute as {schaf} on leasher if entity @s[type=minecraft:mannequin] "
+                                     f"run say {{marke}}")
+            unten = server_says(bot, f"/execute as {schaf} at @s if entity @s[y={y - 1},dy=2] run say {{marke}}")
+            FIND.test("Ein Schaf an der Leine bleibt am Koerper stehen, die Kamera zieht es nicht hoch",
+                      haelt and unten, f"am Koerper: {haelt}, am Boden: {unten}")
+            cam_off(bot)
+            time.sleep(1.0)
+            FIND.test("Nach dem Cam-Modus haelt der Spieler die Leine wieder", server_says(
+                bot, f"/execute as {schaf} on leasher if entity @s[name={BOT_NAME}] run say {{marke}}"), "")
+        console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+
+        hinstellen(bot, x, y, z)
+        if FIND.test("/cam startet fuer den Papagei", cam_on(bot), ""):
+            hinstellen(bot, x + 22, y + 1, z)
+            cam_off(bot)
+            hinstellen(bot, x, y, z)
+            vorher = len(server_log(env))
+            console(env, f"testpapagei {BOT_NAME}", pause=0.2)
+            # Nach einer Sekunde kann er wieder absteigen.
+            time.sleep(1.5)
+            zeilen = befehl(bot, "/cam resume", warten=2.5)
+            weg = bot.server_pos()
+            ok = "testpapagei: ok" in strip_colors(server_log(env)[vorher:])
+            FIND.test("Mit einem Papagei auf der Schulter: /cam resume faengt am letzten Platz der Kamera an",
+                      ok and spielmodus_ist(bot, "adventure") and weg is not None and weg[0] > x + 15,
+                      f"Papagei {ok}, {weg}, {zeige(zeilen)}")
+            FIND.test("... und der Papagei ist am Koerper abgestiegen, nicht bei der Kamera",
+                      bei("parrot", "camflypapagei", x, 8) and not bei("parrot", "camflypapagei", x + 22, 8), "")
+    finally:
+        cam_off(bot)
+        console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.2)
+        console(env, "kill @e[tag=camflypapagei]", pause=0.2)
+        console(env, f"fill {_floor(x) - 2} {y} {_floor(z) - 2} {_floor(x) + 3} {y + 2} {_floor(z) + 2} minecraft:air",
+                pause=0.3)
+        hinstellen(bot, heim[0], heim[1], heim[2])
+
+
+def menue_seiten_checks(env, bot):
+    """Zwei Seiten des Menues mit mehr, als auf eine passt oder einen Namen hat.
+
+    viewpoints.icons mit fuenfzig Symbolen: Auf der ersten Seite stehen 45,
+    unten rechts geht es zur zweiten mit den letzten fuenf, und eins davon
+    laesst sich waehlen. Die Flugspuren von zweien, die nacheinander denselben
+    Namen hatten: Beide stehen mit ihren Fluegen in der Liste, und ein Klick
+    zeigt die des Angeklickten.
+    """
+    def fenster():
+        return bot.call("window_slots", wait=10)
+
+    def klick(slot, warten=1.2):
+        bot.call("click_window", wait=15, slot=int(slot), button=0, mode=0)
+        time.sleep(warten)
+
+    def plaetze(f):
+        return {int(k): item_text(i) for k, i in (f.get("slots") or {}).items()}
+
+    if not FIND.test("Cam-Modus ist vor dem Test der Seiten des Menues aus", cam_off(bot), ""):
+        return
+    konfig = konfig_ordner(env) / "config.yml"
+    vorher_text = konfig.read_text(encoding="utf-8")
+    spuren = env.server / "plugins" / "CamFly" / "playerdata" / "trails"
+    farben = ("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan",
+              "purple", "blue", "brown", "green", "red", "black")
+    symbole = [f"{f}_{a}" for a in ("wool", "carpet", "concrete", "terracotta") for f in farben][:50]
+    try:
+        neu, wie_oft = re.subn(r"(?m)^  icons:\s*\n(?:    - .*\n)+",
+                               "  icons:\n" + "".join(f"    - {s}\n" for s in symbole), vorher_text)
+        konfig.write_text(neu, encoding="utf-8")
+        console(env, "cam reload", pause=1.5)
+        spots_loeschen(bot, "Seiten")
+        befehl(bot, "/cam menu", warten=1.0)
+        klick(11)
+        klick(53)
+        befehl(bot, "Seiten")
+        klick(13)
+        erste = plaetze(fenster())
+        weiter = next((s for s, t in erste.items() if s >= 45 and "Next" in t), 50)
+        klick(weiter)
+        zweite = plaetze(fenster())
+        FIND.test("viewpoints.icons mit 50 Symbolen: 45 auf der ersten Seite, die letzten fuenf auf der zweiten",
+                  wie_oft == 1 and sum(1 for s in erste if s < 45) == 45 and sum(1 for s in zweite if s < 45) == 5,
+                  f"{len(erste)} / {({s: t for s, t in erste.items() if s >= 45})} / {len(zweite)}")
+        gewaehlt = zweite.get(4, "").split("\n")[0]
+        klick(4)
+        f = plaetze(fenster())
+        FIND.test("Eins der zweiten Seite laesst sich waehlen", bool(gewaehlt) and f"Icon: {gewaehlt}" in f.get(13, ""),
+                  f"{gewaehlt} / {f.get(13)}")
+        bot.call("close_window", wait=10)
+        konfig.write_text(vorher_text, encoding="utf-8")
+
+        shutil.rmtree(spuren, ignore_errors=True)
+        jetzt = int(time.time() * 1000)
+        for nummer, alt, anzahl in ((offline_uuid(BOT_NAME), 3600, 1), (str(uuid.uuid4()), 7200, 2)):
+            ordner = spuren / nummer
+            ordner.mkdir(parents=True, exist_ok=True)
+            for i in range(anzahl):
+                start = jetzt - (alt + i * 60) * 1000
+                (ordner / f"{start}.yml").write_text(
+                    f"format: 1\nplayer: {nummer}\nname: {BOT_NAME}\nstarted: {start}\nended: {start + 30000}\n"
+                    f"distance: 10.0\nstart:\n  world: world\n  x: 0\n  y: 80\n  z: 0\n"
+                    f"last:\n  world: world\n  x: 10\n  y: 80\n  z: 0\n"
+                    f"pieces:\n- world: world\n  points: 0.0 80.0 0.0 10.0 80.0 0.0\n", encoding="utf-8")
+        set_option(env, "enabled", "true", "cam-trail")
+        befehl(bot, "/cam menu", warten=1.0)
+        klick(23)
+        klick(16)
+        liste = {s: t for s, t in plaetze(fenster()).items() if s < 45}
+        FIND.test("Zwei, die nacheinander denselben Namen hatten, stehen beide in der Liste der Flugspuren",
+                  len(liste) == 2 and all(BOT_NAME in t for t in liste.values()), str(liste))
+        fluege = []
+        for platz in sorted(liste):
+            klick(platz)
+            fluege.append(sum(1 for s in plaetze(fenster()) if s < 45))
+            befehl(bot, "/cam menu", warten=1.0)
+            klick(23)
+            klick(16)
+        FIND.test("Ein Klick zeigt die Fluege des Angeklickten: einen beim einen, zwei beim anderen",
+                  sorted(fluege) == [1, 2], str(fluege))
+    finally:
+        bot.call("close_window", wait=10)
+        konfig.write_text(vorher_text, encoding="utf-8")
+        console(env, "cam reload", pause=1.0)
+        spots_loeschen(bot, "Seiten")
+        shutil.rmtree(spuren, ignore_errors=True)
 
 
 class Abschnitt:
@@ -24829,6 +25208,8 @@ def erze_checks(env, bot):
     In jeder ein Diamanterz und ein Tiefenschiefer-Eisenerz an der Wand zur
     Luft darin, ein Diamanterz oben auf dem Dach unter freiem Himmel und eins
     ringsum im Stein. Ohne Cam-Modus sieht der Bot alle als Erz. Im Cam-Modus
+    bleibt ein Redstone-Erz verborgen, das unter einem Ruestungsstaender
+    aufleuchtet und wieder ausgeht, und
     sind die in der nahen Hoehle Stein und Tiefenschiefer, das auf dem Dach
     und das eingeschlossene bleiben Diamanterz; der zweite Spieler daneben
     sieht alles, wie es ist. Fliegt die Kamera zur fernen Hoehle, deren
@@ -24952,6 +25333,29 @@ def erze_checks(env, bot):
         time.sleep(1.5)
         muster = (x - 3, y, z - 3)
 
+        # Tritt etwas auf Redstone-Erz, leuchtet es auf: Der Server schickt den Block neu.
+        cam_off(bot)
+        rot = (nah[0][0] + 3, y, z + 10)
+        console(env, f"setblock {rot[0]} {rot[1]} {rot[2]} minecraft:redstone_ore", pause=1.0)
+        cam_on(bot)
+        time.sleep(2.5)
+        verborgen = sieht(bot, rot)
+        console(env, f"summon minecraft:armor_stand {rot[0] + 0.5} {y + 2.5} {rot[2] + 0.5} "
+                     f'{{Tags:["{INTERACT_TAG}"]}}', pause=1.5)
+        leuchtet = server_says(bot, f"/execute if block {rot[0]} {rot[1]} {rot[2]} minecraft:redstone_ore[lit=true] "
+                                    f"run say {{marke}}")
+        FIND.test("Ein verborgenes Redstone-Erz bleibt Stein, wenn etwas darauf tritt und es aufleuchtet",
+                  verborgen == "stone" and leuchtet and sieht(bot, rot) == "stone",
+                  f"vorher {verborgen}, leuchtet {leuchtet}, danach {sieht(bot, rot)}")
+        console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.5)
+        console(env, "gamerule random_tick_speed 1000", pause=1.5)
+        console(env, "gamerule random_tick_speed 3", pause=0.5)
+        dunkel = server_says(bot, f"/execute if block {rot[0]} {rot[1]} {rot[2]} minecraft:redstone_ore[lit=false] "
+                                  f"run say {{marke}}")
+        FIND.test("... und auch, wenn es wieder ausgeht", dunkel and sieht(bot, rot) == "stone",
+                  f"dunkel {dunkel}, {sieht(bot, rot)}")
+        console(env, f"setblock {rot[0]} {rot[1]} {rot[2]} minecraft:stone", pause=0.3)
+
         cam_off(bot)
         time.sleep(1.5)
         nachher = [sieht(bot, o) for o in nah]
@@ -25017,6 +25421,8 @@ def erze_checks(env, bot):
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Test der Erze: {exc}")
+        console(env, "gamerule random_tick_speed 3", pause=0.3)
+        console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
 
 
 ABSCHNITTE = [
@@ -25181,6 +25587,9 @@ ABSCHNITTE = [
     Abschnitt("friedliche_mobs", friedliche_mobs_checks, "mob/MobTargeting"),
     Abschnitt("treffer_genau", treffer_genau_checks, "mirrordamage potion/CamPotionGuard"),
     Abschnitt("menue_fenster", menue_fenster_checks, "menu/CamMenu camfly2/CameraPlugin"),
+    Abschnitt("welt_weg", welt_weg_checks, "session"),
+    Abschnitt("begleiter", begleiter_checks, "mob/MobTargeting start/CamStarter resume"),
+    Abschnitt("menue_seiten", menue_seiten_checks, "menu/NewSpotPages menu/TrailPages trail/CamTrail"),
     Abschnitt("abschalten", abschalten_checks,
               "tour visibility/CamVisibility scout/CamScoutGuard photo/CamPhotoMode session/CameraMode"),
     Abschnitt("absturz", absturz_checks, "crash progress"),
@@ -25549,7 +25958,8 @@ DAUER_VORGABE = {
     "feuerhieb": 23, "modusinventar": 25, "spawnen": 102, "fortschritt": 72, "fundsachen": 46,
     "zerschlagen": 72, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
     "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 59, "fuehrung_kette": 41, "umgebung": 23,
-    "abschalten": 61, "absturz": 129,
+    "ende_ausgang": 60, "folgen_grenzen": 75, "friedliche_mobs": 60, "treffer_genau": 129, "menue_fenster": 20,
+    "welt_weg": 25, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129,
 }
 
 # So lange braucht ein Server, bis sein erster Abschnitt anfaengt: starten,

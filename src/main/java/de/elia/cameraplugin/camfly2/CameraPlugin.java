@@ -623,6 +623,11 @@ public final class CameraPlugin extends JavaPlugin {
         cameraMode.exitCameraModeForTeleport(player);
     }
 
+    /** Ends camera mode for a player whose body loses its world, see {@link CameraMode#exitCameraModeWithoutWorld}. */
+    public void exitCameraModeWithoutWorld(Player player) {
+        cameraMode.exitCameraModeWithoutWorld(player);
+    }
+
     public boolean isInCameraMode(Player player) {
         return cameraPlayers.contains(player.getUniqueId());
     }

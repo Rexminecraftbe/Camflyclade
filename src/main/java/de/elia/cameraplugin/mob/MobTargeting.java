@@ -9,6 +9,7 @@ import de.elia.cameraplugin.session.SessionTask;
 import de.elia.cameraplugin.session.SessionTicker;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.Boat;
 import org.bukkit.entity.Creaking;
 import org.bukkit.entity.Enderman;
 import org.bukkit.entity.Enemy;
@@ -21,6 +22,7 @@ import org.bukkit.entity.Piglin;
 import org.bukkit.entity.PiglinAbstract;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Spider;
+import org.bukkit.entity.Tameable;
 import org.bukkit.entity.Warden;
 import org.bukkit.entity.Zoglin;
 import org.bukkit.event.Cancellable;
@@ -31,6 +33,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
+import org.bukkit.event.entity.EntityTeleportEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.lang.reflect.Method;
@@ -89,6 +92,13 @@ public final class MobTargeting implements Listener {
     /** The light from which on a spider leaves players alone, the game's own bound. */
     private static final int SPIDER_CALM_LIGHT = 12;
 
+    /**
+     * How far from its owner a pet that comes back to him by a teleport ends
+     * at most, in blocks: three to each side and one up or down, and what is
+     * left of the two blocks.
+     */
+    private static final double PET_REACH = 6.0;
+
     private final JavaPlugin plugin;
     /** The tick of each camera mode, which the watching here runs on. */
     private final SessionTicker sessions;
@@ -132,6 +142,7 @@ public final class MobTargeting implements Listener {
     public void turnMobsFromPlayer(Player player, LivingEntity damageTarget) {
         boolean attracts = settings.body().mobTargetMode().attractsMobs();
         for (Entity entity : player.getNearbyEntities(MAX_MOB_TARGET_RANGE, MAX_MOB_TARGET_RANGE, MAX_MOB_TARGET_RANGE)) {
+            handLead(entity, player, damageTarget);
             // Aggro away from the player: onto his body, or nowhere at all -
             // when the body is out of the reach of that mob, and in the mode
             // off, where nobody is handed the body at all.
@@ -159,6 +170,11 @@ public final class MobTargeting implements Listener {
      */
     public void turnMobsBackToPlayer(Player player, LivingEntity body, Mannequin hitbox) {
         for (Entity entity : body.getNearbyEntities(MAX_MOB_TARGET_RANGE, MAX_MOB_TARGET_RANGE, MAX_MOB_TARGET_RANGE)) {
+            // Not to a player in another world, where no lead reaches: the
+            // animal lets go of the body as that is removed.
+            if (player.getWorld().equals(entity.getWorld())) {
+                handLead(entity, hitbox != null ? hitbox : body, player);
+            }
             if (entity instanceof Warden warden) {
                 handAnger(warden, body, player);
                 if (hitbox != null) {
@@ -191,6 +207,22 @@ public final class MobTargeting implements Listener {
         UUID id = mob.getUniqueId();
         handOvers.put(id, to);
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> handOvers.remove(id, to), HAND_OVER_TICKS);
+    }
+
+    /**
+     * Hands the lead of an animal or a boat from one to another, if it is that
+     * one who holds it. The body holds on to it while its player flies: in the
+     * hand of the camera it would pull the animal off the ground and through
+     * the air, and let it fall where the camera is at the end.
+     */
+    private static void handLead(Entity entity, Entity from, Entity to) {
+        if (entity instanceof LivingEntity animal) {
+            if (animal.isLeashed() && from.equals(animal.getLeashHolder())) {
+                animal.setLeashHolder(to);
+            }
+        } else if (entity instanceof Boat boat && boat.isLeashed() && from.equals(boat.getLeashHolder())) {
+            boat.setLeashHolder(to);
+        }
     }
 
     /**
@@ -586,6 +618,24 @@ public final class MobTargeting implements Listener {
             warden.increaseAnger(body, increase);
         }
         return true;
+    }
+
+    /**
+     * A pet that lost its owner out of sight comes back to his side by a
+     * teleport - and took the camera for him, as it does no spectator: it
+     * went along wherever the camera flew low over the ground, and stayed
+     * behind there once the player was back at his body, out of its reach.
+     * It stays with the body. A teleport of a command or another plugin,
+     * which ends anywhere, is left alone.
+     */
+    @EventHandler(ignoreCancelled = true)
+    public void onPetFollows(EntityTeleportEvent event) {
+        if (!cameraPlayers.isEmpty() && event.getTo() != null && event.getEntity() instanceof Tameable pet
+                && pet.getOwner() instanceof Player owner && cameraPlayers.contains(owner.getUniqueId())
+                && owner.getWorld().equals(event.getTo().getWorld())
+                && owner.getLocation().distanceSquared(event.getTo()) <= PET_REACH * PET_REACH) {
+            event.setCancelled(true);
+        }
     }
 
     /** Whether the entity is the body or the hitbox of a player in camera mode right now. */

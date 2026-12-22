@@ -619,7 +619,7 @@ messages:
   menu-spots-empty-private-lore: "&7Save one with the book\n&7on the right."
   menu-spots-empty-private-lore-forms: "&7Save one with '{button}'."
   menu-spots-empty-public: "&7No public spots yet"
-  menu-spots-empty-public-lore: "&7Right-click the book on the right\n&7to save a public one."
+  menu-spots-empty-public-lore: "&7Click the book on the right\n&7and pick public to save one."
   menu-spots-empty-public-lore-bedrock: "&7Tap the book on the right\n&7and pick public to save one."
   menu-spots-empty-public-lore-forms: "&7Tap '{button}' and pick public."
   menu-spots-empty-shared: "&7Nothing shared with you"

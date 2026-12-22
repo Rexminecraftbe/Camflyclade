@@ -16,10 +16,12 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.util.Vector;
 
@@ -891,6 +893,19 @@ public final class CamTour implements Listener, PluginPart {
         mirror.forget(event.getPlayer().getUniqueId());
         freeLook.remove(event.getPlayer().getUniqueId());
         visibility.forget(event.getPlayer().getUniqueId());
+    }
+
+    /**
+     * A guide out of camera mode dies: his tour is over, as it is for one who
+     * waits on his death screen, see {@link #canLead}. Where he respawns at
+     * once, he may be alive again before the next tick looks.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDeath(PlayerDeathEvent event) {
+        Player player = event.getEntity();
+        if (tours.containsKey(player.getUniqueId()) && !(event instanceof Cancellable death && death.isCancelled())) {
+            endTour(player.getUniqueId(), player.getName());
+        }
     }
 
     /** After a reload or when the plugin is switched off: nobody is on a tour any more. */

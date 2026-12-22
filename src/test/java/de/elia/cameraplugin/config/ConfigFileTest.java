@@ -3,6 +3,7 @@ package de.elia.cameraplugin.config;
 import de.elia.cameraplugin.log.ConsoleLog;
 import org.bukkit.Server;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.PluginDescriptionFile;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.plugin.java.JavaPluginLoader;
@@ -122,6 +123,57 @@ class ConfigFileTest {
         assertTrue(configFile.readConfigInto(null));
         assertEquals(config2, read(C + "config.yml"));
         assertEquals(List.of(), console);
+    }
+
+    /** YAML reads {@code no} as false, and Norwegian has no other name. */
+    @Test
+    void languageNoIsNorwegianAndNoTruthValue() throws IOException {
+        configFile.saveDefaultFiles();
+        write(C + "config.yml", read(C + "config.yml").replace("\nlanguage: en\n", "\nlanguage: no\n"));
+        write(C + "lang/no.yml", read(C + "lang/en.yml").replace("camera-off: \"", "camera-off: \"Av: "));
+        assertTrue(configFile.readConfigInto(null));
+
+        assertTrue(messages.getMessage("camera-off").startsWith("Av: "), messages.getMessage("camera-off"));
+        ConfigReader reader = new ConfigReader(configFile.getConfig());
+        configFile.checkLanguage(reader);
+        assertEquals(List.of(), reader.getWarnings());
+    }
+
+    @Test
+    void linkInPlaceOfAFileStaysALink() throws IOException {
+        configFile.saveDefaultFiles();
+        String whole = read(C + "config.yml");
+        Path real = folder.resolve("elsewhere/shared.yml");
+        Files.createDirectories(real.getParent());
+        Files.writeString(real, whole.replaceFirst("(?m)^config-version: .*\\R", ""), StandardCharsets.UTF_8);
+        Path link = folder.resolve(C + "config.yml");
+        Files.delete(link);
+        Files.createSymbolicLink(link, real);
+
+        assertTrue(configFile.readConfigInto(null));
+
+        assertTrue(Files.isSymbolicLink(link));
+        assertTrue(Files.readString(real).contains("config-version: "), "completed where the link leads to");
+    }
+
+    @Test
+    void messageLeftEmptyIsNotSent() throws IOException {
+        configFile.saveDefaultFiles();
+        write(C + "lang/en.yml", read(C + "lang/en.yml").replaceFirst("(?m)^  no-permission: .*$", "  no-permission: \"\""));
+        assertTrue(configFile.readConfigInto(null));
+        List<Object> chat = new ArrayList<>();
+        Player player = (Player) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{Player.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("sendMessage")) {
+                        chat.add(args[0]);
+                    }
+                    return null;
+                });
+
+        messages.sendConfiguredMessage(player, "no-permission");
+        assertEquals(List.of(), chat);
+        messages.sendConfiguredMessage(player, "trail-gone");
+        assertEquals(List.of(messages.getMessage("trail-gone")), chat);
     }
 
     @Test

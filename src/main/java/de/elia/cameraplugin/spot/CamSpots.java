@@ -720,34 +720,56 @@ public final class CamSpots implements PluginPart {
      */
     public void jump(Player player, String name) {
         Spot spot = ownSpot(player, name);
-        String label;
-        UUID owner;
+        Runnable again = () -> jump(player, name);
         if (spot == null && name.indexOf(':') >= 0) {
-            Share share = settings.spots().sharing() ? shared.find(player.getUniqueId(), name) : null;
-            if (share == null) {
-                messages.sendConfiguredMessage(player, "spot-shared-unknown", "{spot}", name);
-                return;
-            }
-            if (!plugin.getSpotModeration().checkLook(player, share)) {
-                return;
-            }
-            spot = share.getSpot();
-            label = sharing.shown(share);
-            owner = share.getOwner();
-        } else {
-            if (spot == null) {
-                messages.sendConfiguredMessage(player, "spot-unknown", "{spot}", name);
-                return;
-            }
-            if (!plugin.getSpotModeration().checkLook(player)) {
-                return;
-            }
-            label = spot.name();
-            owner = player.getUniqueId();
+            jumpShared(player, settings.spots().sharing() ? shared.find(player.getUniqueId(), name) : null, name,
+                    again);
+            return;
         }
+        if (spot == null) {
+            messages.sendConfiguredMessage(player, "spot-unknown", "{spot}", name);
+            return;
+        }
+        if (plugin.getSpotModeration().checkLook(player)) {
+            jump(player, player.getUniqueId(), spot, spot.name(), again);
+        }
+    }
+
+    /**
+     * The same from the menu, for a spot of somebody it shows him: this very
+     * one, and not another by the same name - of a player who had the name of
+     * the owner before, say.
+     */
+    public void jump(Player player, Share share) {
+        if (share.getOwner().equals(player.getUniqueId())) {
+            jump(player, share.getSpot().name());
+            return;
+        }
+        Share now = settings.spots().sharing() ? shared.current(share) : null;
+        jumpShared(player, now != null && now.isFor(player.getUniqueId()) ? now : null, share.label(),
+                () -> jump(player, share));
+    }
+
+    /** A jump to a spot shared with him, {@code null} for one that no longer is. */
+    private void jumpShared(Player player, Share share, String name, Runnable again) {
+        if (share == null) {
+            messages.sendConfiguredMessage(player, "spot-shared-unknown", "{spot}", name);
+            return;
+        }
+        if (plugin.getSpotModeration().checkLook(player, share)) {
+            jump(player, share.getOwner(), share.getSpot(), sharing.shown(share), again);
+        }
+    }
+
+    /**
+     * Jumps to this spot, if his camera may be there.
+     *
+     * @param again the whole jump once more, once camera mode has started for it
+     */
+    private void jump(Player player, UUID owner, Spot spot, String label, Runnable again) {
         CameraData data = plugin.getCameraPlayers().get(player.getUniqueId());
         if (data == null) {
-            startThenJump(player, name, spot, label);
+            startThenJump(player, again, spot, label);
             return;
         }
         Location target = spot.toLocation();
@@ -779,7 +801,7 @@ public final class CamSpots implements PluginPart {
      * from there would turn down is asked before anything starts - his body
      * will stand where he stands -, and once more by the jump itself.
      */
-    private void startThenJump(Player player, String name, Spot spot, String label) {
+    private void startThenJump(Player player, Runnable again, Spot spot, String label) {
         double reach = settings.spots().startDistance();
         if (reach <= 0.0) {
             messages.sendConfiguredMessage(player, "not-in-cam");
@@ -802,7 +824,7 @@ public final class CamSpots implements PluginPart {
         }
         plugin.getStarter().startThen(player, () -> {
             if (plugin.isInCameraMode(player)) {
-                jump(player, name);
+                again.run();
             }
         });
     }

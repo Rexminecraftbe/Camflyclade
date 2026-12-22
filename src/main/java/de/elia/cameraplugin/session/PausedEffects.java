@@ -6,7 +6,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 
 /**
  * Gives a player back the effects camera mode paused, together with the
@@ -43,7 +45,9 @@ public final class PausedEffects {
         // Read before the effects come back: absorption fills up as it does.
         double absorptionBefore = player.getAbsorptionAmount();
         for (PotionEffect effect : effects) {
-            player.addPotionEffect(effect);
+            for (PotionEffect layer : layers(effect)) {
+                player.addPotionEffect(layer);
+            }
         }
         if (player.isDead()) {
             // Dying: there is nothing to give back to.
@@ -59,6 +63,24 @@ public final class PausedEffects {
                 player.setHealth(wanted);
             }
         }
+    }
+
+    /**
+     * An effect with those hidden under it, the lowest first: a weaker one
+     * that lasts longer waits under a stronger one and goes on once that is
+     * over. Put on alone, the stronger one comes back without them; put on
+     * from the bottom up, the server hides them again by itself. Only Paper
+     * knows them, and only under a name of its own - but writes them out with
+     * the effect, for the crash file as well.
+     */
+    static List<PotionEffect> layers(PotionEffect effect) {
+        List<PotionEffect> layers = new ArrayList<>();
+        PotionEffect next = effect;
+        while (next != null) {
+            layers.add(0, next);
+            next = next.serialize().get("hidden_effect") instanceof PotionEffect hidden ? hidden : null;
+        }
+        return layers;
     }
 
     private static boolean contains(Collection<PotionEffect> effects, PotionEffectType type) {

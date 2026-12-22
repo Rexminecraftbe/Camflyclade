@@ -139,6 +139,17 @@ class ConfigUpdaterTest {
     }
 
     @Test
+    void versionLeftEmptyGetsTheVersion() {
+        ConfigUpdater.Result result = update(BUILT_IN.replace("config-version: 2", "config-version:"));
+        assertEquals(BUILT_IN, result.text());
+        assertEquals(List.of(), result.added());
+
+        // A comment on its line stays.
+        assertEquals(BUILT_IN.replace("config-version: 2", "config-version: 2 # do not touch"),
+                update(BUILT_IN.replace("config-version: 2", "config-version:   # do not touch")).text());
+    }
+
+    @Test
     void lineEndingsAndByteOrderMarkStay() {
         String file = "﻿" + WITHOUT_DISTANCE.replace("\n", "\r\n");
 

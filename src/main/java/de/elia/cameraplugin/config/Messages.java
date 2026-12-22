@@ -180,7 +180,8 @@ public final class Messages {
     }
 
     /**
-     * Sends a message unless its switch in {@code message-settings} is off.
+     * Sends a message unless its switch in {@code message-settings} is off
+     * or its text is empty, as {@link #sendMessage} does.
      * Only a player is held to that switch: the console and command blocks
      * always get the answer to their command, which is also why
      * {@code no-player}, sent to them alone, has no switch at all.
@@ -190,6 +191,9 @@ public final class Messages {
     public void sendConfiguredMessage(CommandSender sender, String path, String... fills) {
         if (!(sender instanceof Player) || isMessageEnabled(path)) {
             String text = getMessage(path);
+            if (text.isEmpty()) {
+                return;
+            }
             for (int i = 0; i + 1 < fills.length; i += 2) {
                 text = text.replace(fills[i], fills[i + 1]);
             }

@@ -215,11 +215,13 @@ public final class CamTrail implements Listener, PluginPart {
      * Notes a step the camera of a guest was taken along on a tour of
      * {@code /cam follow}. His own steps do not count meanwhile: through the
      * eyes of his guide his client sends none.
+     *
+     * @param reach how long a step may be, in blocks, see {@link FlightTrail#led}
      */
-    public void followed(Player guest, Location from, Location to) {
+    public void followed(Player guest, Location to, double reach) {
         FlightTrail trail = flying(guest.getUniqueId());
         if (trail != null) {
-            trail.moved(from, to);
+            trail.led(to, reach);
         }
     }
 
@@ -269,11 +271,7 @@ public final class CamTrail implements Listener, PluginPart {
         UUID owner = kept.getFirst().playerId();
         String name = kept.getFirst().playerName();
         if (args.length == 2 && args[1].equalsIgnoreCase(ALL)) {
-            List<FlightTrail> all = newest(kept);
-            describeAll(sender, name, all);
-            if (sender instanceof Player viewer) {
-                show(viewer, () -> keptOf(owner), all, true);
-            }
+            showAll(sender, kept);
             return;
         }
         int number = 1;
@@ -300,6 +298,34 @@ public final class CamTrail implements Listener, PluginPart {
                     ? () -> newestOf(owner) : () -> List.of(trail);
             show(viewer, shown, List.of(trail), false);
         }
+    }
+
+    /** Tells of all kept flights of a player, and shows them to a viewer who is no console. */
+    private void showAll(CommandSender sender, Deque<FlightTrail> kept) {
+        UUID owner = kept.getFirst().playerId();
+        List<FlightTrail> all = newest(kept);
+        describeAll(sender, kept.getFirst().playerName(), all);
+        if (sender instanceof Player viewer) {
+            show(viewer, () -> keptOf(owner), all, true);
+        }
+    }
+
+    /** All kept flights of a player at once, from the menu: as {@code /cam trail <player> all} does. */
+    public void showAll(Player viewer, UUID owner, String name) {
+        if (!settings.trail().enabled()) {
+            messages.sendConfiguredMessage(viewer, "trail-off");
+            return;
+        }
+        if (!mayUse(viewer)) {
+            messages.sendConfiguredMessage(viewer, "no-permission");
+            return;
+        }
+        Deque<FlightTrail> kept = flights.get(owner);
+        if (kept == null || kept.isEmpty()) {
+            messages.sendConfiguredMessage(viewer, "trail-none", "{player}", name);
+            return;
+        }
+        showAll(viewer, kept);
     }
 
     /**
@@ -392,8 +418,8 @@ public final class CamTrail implements Listener, PluginPart {
     }
 
     /** The flights kept of a player, the newest first, for the menu; none while there are none. */
-    public List<Flight> flightsOf(String name) {
-        Deque<FlightTrail> kept = find(name);
+    public List<Flight> flightsOf(UUID owner) {
+        Deque<FlightTrail> kept = flights.get(owner);
         List<Flight> found = new ArrayList<>();
         if (kept == null) {
             return found;
@@ -412,11 +438,12 @@ public final class CamTrail implements Listener, PluginPart {
      * {@code /cam trail <player> <number>} does, only found by when it
      * began, which stays the same while newer flights move it back.
      *
+     * @param name    his name, to say that the flight is gone
      * @param toStart whether he is taken to where the body stood first, to
      *                see the line from its beginning - out of camera mode,
      *                if he is in it
      */
-    public void showFlight(Player viewer, String name, long startedAt, boolean toStart) {
+    public void showFlight(Player viewer, UUID owner, String name, long startedAt, boolean toStart) {
         if (!settings.trail().enabled()) {
             messages.sendConfiguredMessage(viewer, "trail-off");
             return;
@@ -425,7 +452,7 @@ public final class CamTrail implements Listener, PluginPart {
             messages.sendConfiguredMessage(viewer, "no-permission");
             return;
         }
-        Deque<FlightTrail> kept = find(name);
+        Deque<FlightTrail> kept = flights.get(owner);
         FlightTrail trail = null;
         int number = 0;
         if (kept != null) {
@@ -475,11 +502,11 @@ public final class CamTrail implements Listener, PluginPart {
      * Deletes one kept flight, found by when it began, from memory and from
      * its file. A flight the camera is still flying stays.
      */
-    public void deleteFlight(Player viewer, String name, long startedAt) {
+    public void deleteFlight(Player viewer, UUID owner, String name, long startedAt) {
         if (!mayDeleteNow(viewer)) {
             return;
         }
-        Deque<FlightTrail> kept = find(name);
+        Deque<FlightTrail> kept = flights.get(owner);
         FlightTrail trail = null;
         int number = 0;
         if (kept != null) {
@@ -514,17 +541,16 @@ public final class CamTrail implements Listener, PluginPart {
      * Deletes every kept flight of a player, from memory and from their
      * files - but one the camera is still flying.
      */
-    public void deleteAll(Player viewer, String name) {
+    public void deleteAll(Player viewer, UUID owner, String name) {
         if (!mayDeleteNow(viewer)) {
             return;
         }
-        Deque<FlightTrail> kept = find(name);
-        if (kept == null) {
+        Deque<FlightTrail> kept = flights.get(owner);
+        if (kept == null || kept.isEmpty()) {
             messages.sendConfiguredMessage(viewer, "trail-none", "{player}", name);
             return;
         }
         String player = kept.getFirst().playerName();
-        UUID owner = kept.getFirst().playerId();
         int deleted = 0;
         boolean flying = false;
         for (Iterator<FlightTrail> each = kept.iterator(); each.hasNext(); ) {
@@ -597,12 +623,13 @@ public final class CamTrail implements Listener, PluginPart {
      * A player flights are kept of, as the page of the flights in the menu
      * lists him.
      *
+     * @param id     who he is: two may have had the same name one after the other
      * @param name   his name, as it was when he flew the newest
      * @param count  how many are kept
      * @param newest when the newest began
      * @param flying whether the camera is still flying the newest
      */
-    public record Recorded(String name, int count, long newest, boolean flying) {
+    public record Recorded(UUID id, String name, int count, long newest, boolean flying) {
     }
 
     /** The players flights are kept of, for the menu. */
@@ -611,7 +638,8 @@ public final class CamTrail implements Listener, PluginPart {
         for (Deque<FlightTrail> kept : flights.values()) {
             FlightTrail newest = kept.peekFirst();
             if (newest != null) {
-                found.add(new Recorded(newest.playerName(), kept.size(), newest.startedAt(), newest.isFlying()));
+                found.add(new Recorded(newest.playerId(), newest.playerName(), kept.size(), newest.startedAt(),
+                        newest.isFlying()));
             }
         }
         return found;
@@ -647,14 +675,19 @@ public final class CamTrail implements Listener, PluginPart {
         return choices;
     }
 
-    /** The flights of a player by his name, as it was when he flew the newest. */
+    /**
+     * The flights of a player by his name, as it was when he flew the newest;
+     * of two who had it one after the other, those of the one who flew last.
+     */
     private Deque<FlightTrail> find(String name) {
+        Deque<FlightTrail> found = null;
         for (Deque<FlightTrail> kept : flights.values()) {
-            if (!kept.isEmpty() && kept.getFirst().playerName().equalsIgnoreCase(name)) {
-                return kept;
+            if (!kept.isEmpty() && kept.getFirst().playerName().equalsIgnoreCase(name)
+                    && (found == null || kept.getFirst().startedAt() > found.getFirst().startedAt())) {
+                found = kept;
             }
         }
-        return null;
+        return found;
     }
 
     /** The newest of his kept flights, as many as {@code all} shows at once. */

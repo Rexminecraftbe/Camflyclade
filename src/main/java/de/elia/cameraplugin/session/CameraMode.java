@@ -402,8 +402,22 @@ public final class CameraMode {
     }
 
     /**
+     * Ends camera mode for a player whose body stands in a world that is
+     * being unloaded, while his camera is in another one: to the server that
+     * world is empty. He cannot be put back at his body any more - there he
+     * would stand in a world the server no longer runs - and comes out at the
+     * spawn of the main world, as whoever joins after his world has gone.
+     */
+    public void exitCameraModeWithoutWorld(Player player) {
+        exitCameraMode(player, false, EndReason.BODY);
+        plugin.getTeleportGuard().teleport(player, Bukkit.getWorlds().get(0).getSpawnLocation());
+        plugin.getMessages().sendMessage(player, "body-gone");
+    }
+
+    /**
      * @param toBody whether he is put back where his body stands; only not
-     *               when a teleport carries him off anyway
+     *               when a teleport carries him off anyway, or his world is
+     *               gone
      * @param reason why it ends, which picks the sound and goes into the log
      */
     private void exitCameraMode(Player player, boolean toBody, EndReason reason) {

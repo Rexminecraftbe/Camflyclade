@@ -74,9 +74,10 @@ rechnen damit.
 | `SharedSpotsTest`    | Ein geteilter Spot, den sein Besitzer zurücknimmt, während im Menü eines anderen noch sein Knopf steht: Er gilt nicht mehr, und ein Klick darauf scheitert nicht und lässt die anderen Spots des Besitzers stehen. |
 | `MapAddressTest`     | `web-map.link`: der Name der Welt so geschrieben, wie er in einer Adresse stehen darf, und keine Adresse, wo keine herauskommt. |
 | `LastSeenTest`       | Zwei Spieler, die denselben Namen hatten: Gemeint ist der, der zuletzt da war, Groß- und Kleinschreibung egal. |
-| `BeforeDifficultyTest` | Ein fester Schaden kommt an, wie er dasteht: Der Server rechnet den Treffer eines Mobs auf `easy` und `hard` um, und das Plugin gibt ihm den Wert, der danach stimmt. |
+| `BeforeDifficultyTest` | Ein fester Schaden kommt an, wie er dasteht: Der Server rechnet den Treffer eines Mobs auf `easy` und `hard` um, und das Plugin gibt ihm den Wert, der danach stimmt. Die Rüstung leidet für den Schaden, den der Server daraus macht. |
 | `CamPotionGuardTest` | Was ein getränkter Pfeil und ein Splash-Trank auf den Körper beim Spieler bewirken: die Zeit eines Effekts mit dem Anteil des Treffers, mindestens ein Tick, und wie viel ein Heiltrank nah und weiter weg heilt. |
 | `CamBorderWallTest`  | Die Glasblöcke am Rand der Reichweite: Jeder wird jedes zehnte Mal, wenn er an der Reihe ist, noch einmal geschickt, gleich wie viele Runden dazwischenliegen. |
+| `FlightTrailTest`    | Die Flugspur eines Followers: Schritte, die das Netz ungleich liefert, ergeben eine Linie, und nur ein Sprung fängt ein neues Stück an. |
 | `PlayerFileTest`     | Die Datei eines Spielers unter `playerdata/stats` (`PlayerFile`): alles kommt so zurück, wie es hineinging, Dateien älterer Versionen, Zahlen unter 0, unsinnige Einstellungen und Text, der kein YAML ist. Was der Foto-Modus ausblendet, auch „nichts“, und ein Wort, das keine Art nennt, fällt weg. |
 | `CameraHeadTest`     | `camera-head.texture` (`CameraHead`): die Adresse von textures.minecraft.net (http oder https, Groß- und Kleinschreibung egal), nur die Zahl am Ende oder der Base64-„Value“ werden zur selben Adresse; andere Seiten, Pfade und Texte werden abgewiesen. Jede Textur hat ein eigenes Profil, die voreingestellte das von immer. |
 | `FollowSettingsTest` | Die Schalter von `follow`, die für mehrere stehen (`leader-look`, `mirror-hands`, `mirror-effects`), und die, deren Platz sie nahmen - in einer Datei, die der Updater nicht ändern konnte. Ebenso `max-guests`, `guide-view`, `guide-name` und `guide-look`, solange ihre neuen Namen fehlen; stehen beide da, gilt der neue. |
@@ -930,6 +931,8 @@ einzutragen.
   `bee`, `wither_skeleton`, `husk` -, oder ein `wither_skull` und ein
   `shulker_bullet` fliegen darauf zu; `wither_skull_daneben` schlägt neben
   ihm in den Boden, sodass ihn nur die Explosion trifft.
+  `testwelt an|aus` lädt eine zweite, leere Welt und entlädt sie wieder, und
+  `testpapagei <spieler>` setzt ihm einen zahmen Papagei auf die Schulter.
   Ändert sich das Hilfsplugin, laufen alle Abschnitte.
 * **Gift, Wither und Hunger eines Mob-Treffers gibt es erst ab `normal`.**
   Höhlenspinne, Biene und Witherschädel vergiften auf `easy` gar nicht, der
@@ -2213,7 +2216,22 @@ Erz deckt es nicht auf · `/cam weather rain` gilt nach einem Weltwechsel
 weiter · ein Item am Mauszeiger übersteht `start-delay` und den Cam-Modus ·
 `/cam ban <Spieler> 0m` zeigt, wie es geht, und eine Sperre ohne Namen in der
 `bans.yml` steht mit Namen in der Liste · mit `cam-trail` im Arbeitsspeicher
-löschen neue Flüge keine Datei von vorher ·
+löschen neue Flüge keine Datei von vorher · wird die Welt des Körpers entladen,
+während die Kamera in einer anderen ist, endet der Cam-Modus am Spawn der
+Hauptwelt, mit Meldung · ein zahmer Wolf springt der Kamera nicht nach, ein
+Schaf an der Leine bleibt am Körper stehen und ist danach wieder an der des
+Spielers, und ein
+Papagei auf der Schulter steigt am Körper ab, auch wenn `/cam resume` gleich
+weit weg anfängt · 50 Symbole in `viewpoints.icons` stehen auf zwei Seiten, und
+zwei Spieler, die nacheinander denselben Namen hatten, beide in der Liste der
+Flugspuren · nimmt jemand den Zähler `cam_mode` weg, endet der Cam-Modus
+trotzdem ganz · ein schwächerer Effekt, der unter einem stärkeren wartet, wartet
+dort nach dem Cam-Modus noch · ein verborgenes Redstone-Erz bleibt Stein, wenn
+es aufleuchtet und wieder ausgeht · die Flugspur eines Followers ist eine Linie
+und nicht in Stücke zerrissen · `battery.recharge-offline: false` gilt auch in
+`/cam stats player` · ein Treffer gleich nach der Rückkehr der Kamera aus dem
+Ende kommt an, die Wolke eines Tranks der Heilung am Körper heilt den Spieler,
+und die Rüstung leidet auf `easy` und `hard` so viel wie ohne Cam-Modus ·
 Server-Log ohne Fehler des Plugins.
 
 Am Ende steht eine Zusammenfassung im Terminal, dazu `ergebnis.json` im

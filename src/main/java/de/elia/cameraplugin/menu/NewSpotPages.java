@@ -248,11 +248,16 @@ final class NewSpotPages {
      * @param back   what the way back does
      */
     void openIcons(Player player, String spot, String now, Consumer<String> choose, Runnable back) {
+        openIcons(player, spot, now, choose, back, 0);
+    }
+
+    private void openIcons(Player player, String spot, String now, Consumer<String> choose, Runnable back,
+                           int number) {
         CamSpots spots = plugin.getSpots();
         Page page = menu.page(player, LIST, messages.getMessage("menu-icons-title").replace("{spot}", spot));
         List<String> icons = spots.icons();
-        for (int slot = 0; slot < icons.size() && slot < ENTRIES; slot++) {
-            String key = icons.get(slot);
+        for (int slot = 0; number * ENTRIES + slot < icons.size() && slot < ENTRIES; slot++) {
+            String key = icons.get(number * ENTRIES + slot);
             boolean current = key.equals(now);
             menu.put(page, slot, shine(item(CamSpots.iconItem(key), messages.getMessage("menu-icon")
                             .replace("{icon}", spots.iconName(key)),
@@ -260,6 +265,8 @@ final class NewSpotPages {
                     click -> menu.later(() -> choose.accept(key)));
         }
         menu.put(page, SLOT_BACK, Material.ARROW, "menu-to-spot", click -> menu.later(back));
+        menu.paging(page, number, (icons.size() + ENTRIES - 1) / ENTRIES,
+                n -> openIcons(player, spot, now, choose, back, n));
         menu.show(player, page);
     }
 

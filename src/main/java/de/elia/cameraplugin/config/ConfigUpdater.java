@@ -159,8 +159,15 @@ public final class ConfigUpdater {
             }
         }
         updater.addMissing(builtIn.root());
-        if (fileVersion < builtInVersion && before.contains(VERSION_KEY)) {
-            updater.setValue(VERSION_KEY, String.valueOf(builtInVersion));
+        if (fileVersion < builtInVersion) {
+            // Also into a key without a value, which Bukkit reads as none at
+            // all: left empty, the file would be brought up to date from the
+            // very first version again at every start.
+            if (before.contains(VERSION_KEY)) {
+                updater.setValue(VERSION_KEY, String.valueOf(builtInVersion));
+            } else {
+                updater.fillIn(VERSION_KEY, String.valueOf(builtInVersion));
+            }
         }
         if (!updater.changed) {
             return Result.unchanged(null);
@@ -892,6 +899,20 @@ public final class ConfigUpdater {
             changed = true;
             outline = YamlOutline.of(lines);
         }
+    }
+
+    /** Writes a value onto the line of a key that has none, nor anything below it. */
+    private void fillIn(String path, String value) {
+        YamlOutline.Node node = outline.node(path);
+        if (node == null || node.hasInlineValue() || node.holdsList || !node.children.isEmpty()) {
+            return;
+        }
+        String line = lines.get(node.line);
+        int colon = line.indexOf(':', node.keyEnd);
+        String comment = line.substring(colon + 1).strip();
+        lines.set(node.line, line.substring(0, colon + 1) + " " + value + (comment.isEmpty() ? "" : " " + comment));
+        changed = true;
+        outline = YamlOutline.of(lines);
     }
 
     // -------------------------------------------------------------- checking

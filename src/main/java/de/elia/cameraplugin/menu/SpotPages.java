@@ -335,7 +335,7 @@ final class SpotPages {
                     openSpots(player, SpotTab.PUBLIC, 0);
                 });
             } else if (click.isLeftClick()) {
-                menu.act(player, () -> spots.jump(player, share.label()));
+                menu.act(player, () -> spots.jump(player, share));
             }
         };
         menu.put(page, slot, shine(item(CamSpots.iconOf(spot, Material.MAP), name, lore), liked), action);
@@ -391,7 +391,7 @@ final class SpotPages {
                     openSpots(player, SpotTab.SHARED, 0);
                 });
             } else if (click.isLeftClick()) {
-                menu.act(player, () -> spots.jump(player, share.label()));
+                menu.act(player, () -> spots.jump(player, share));
             }
         };
         menu.put(page, slot, CamSpots.iconOf(share.getSpot(), Material.MAP), name, lore, action);

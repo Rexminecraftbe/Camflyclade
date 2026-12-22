@@ -251,6 +251,11 @@ final class GuideMirror {
             // view: they go out anew at the end of the tick, see guideHands.
             state.guideMainHand = null;
         }
+        if (hotbarOnly != state.handless && (state.mainHand != null || state.offHand != null)) {
+            // The pictures of the other view lie in other slots: they go before the new ones come.
+            guest.updateInventory();
+            refresh = true;
+        }
         state.handless = hotbarOnly;
         if (hidesFor(guest)) {
             state.guideHandsWatched = hands.watch(guest, guide.getEntityId(), hotbarOnly ? NO_ITEM : asShown);

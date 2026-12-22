@@ -127,6 +127,8 @@ public final class CamTimeLimit implements PluginPart {
     }
 
     public void startTimeLimit(Player player) {
+        // The cooldown before this flight is over, even if its watch has not looked yet.
+        stopWatching(player.getUniqueId());
         if (!settings.timeLimit().enabled()) return;
         cancelTimeLimit(player);
         BossBar bar = null;

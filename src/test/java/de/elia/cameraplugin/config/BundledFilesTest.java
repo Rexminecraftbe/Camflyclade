@@ -2310,7 +2310,7 @@ class BundledFilesTest {
         // A language file of a server keeps its comments, the jar has had none between its texts since the
         // twenty-first tidying up: the file of then, as it came, with the comment of before.
         String jar = BuiltIn.text(BuiltIn.LANGUAGE);
-        String text = BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP);
+        String text = withTheClickPutRight(BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP));
         String before = text;
         for (Map.Entry<String, String> comment : ConfigMigrations.IN_ORDER_LANGUAGE_COMMENTS.entrySet()) {
             before = before.replace(comment.getValue(), comment.getKey());
@@ -2327,7 +2327,7 @@ class BundledFilesTest {
     @Test
     void languageFileCountsTheReasonsOfAFailedUpdateRight() {
         String jar = BuiltIn.text(BuiltIn.LANGUAGE);
-        String text = BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP);
+        String text = withTheClickPutRight(BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP));
         String before = text;
         for (Map.Entry<String, String> comment : ConfigMigrations.FOUR_REASONS_COMMENT.entrySet()) {
             before = before.replace(comment.getValue(), comment.getKey());
@@ -2385,7 +2385,7 @@ class BundledFilesTest {
         // The comment stands only in a file of a server: the jar has had none between its texts since the
         // twenty-first tidying up.
         String jar = BuiltIn.text(BuiltIn.LANGUAGE);
-        String text = BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP);
+        String text = withTheClickPutRight(BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP));
         String now = indented(ConfigMigrations.SIGNAL_LEVELS_COMMENT);
         String then = indented(ConfigMigrations.SIGNAL_LEVELS_COMMENT_BEFORE);
         assertEquals(1, text.split(java.util.regex.Pattern.quote(now), -1).length - 1,
@@ -2404,7 +2404,7 @@ class BundledFilesTest {
     @Test
     void commentOfTheLevelsOfTheSignalThatTheOwnerChangedStays() {
         String jar = BuiltIn.text(BuiltIn.LANGUAGE);
-        String text = BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP);
+        String text = withTheClickPutRight(BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP));
         List<String> own = new ArrayList<>(ConfigMigrations.SIGNAL_LEVELS_COMMENT_BEFORE);
         own.set(2, "# (the red cross). Mine.");
         String before = text.replace(indented(ConfigMigrations.SIGNAL_LEVELS_COMMENT), indented(own));
@@ -3276,7 +3276,7 @@ class BundledFilesTest {
 
     @Test
     void languageFileFromBeforeTheNineteenthTidyUpStaysAsItIs() {
-        String before = BuiltIn.text(LANGUAGE_BEFORE_NINETEENTH_TIDY_UP);
+        String before = withTheClickPutRight(BuiltIn.text(LANGUAGE_BEFORE_NINETEENTH_TIDY_UP));
 
         ConfigUpdater.Result result = ConfigUpdater.update(before, BuiltIn.text(BuiltIn.LANGUAGE), Set.of(),
                 ConfigMigrations.LANGUAGE);
@@ -3571,7 +3571,7 @@ class BundledFilesTest {
     void languageFileOfThenLackingTheFirstTextOfAGroupGetsItBackWithoutItsHead() {
         // A file of a server from before the twenty-second tidying up, with the text and the head over it gone:
         // the text comes back at its place, the head does not - the jar has none.
-        String then = BuiltIn.text(LANGUAGE_BEFORE_TWENTY_SECOND_TIDY_UP);
+        String then = withTheClickPutRight(BuiltIn.text(LANGUAGE_BEFORE_TWENTY_SECOND_TIDY_UP));
         List<String> lines = lines(then);
         for (String key : HEADS_OF_THE_GROUPS) {
             int at = lines.indexOf(lines.stream().filter(line -> line.startsWith("  " + key + ":")).findFirst()
@@ -3597,7 +3597,7 @@ class BundledFilesTest {
     void languageFileOfThenLackingATextWithinAGroupGetsItBackUnderTheHead() {
         // The text right under the first of each group, in a file from before the twenty-second tidying up: it
         // comes back below the first, and the head stays over that.
-        String then = BuiltIn.text(LANGUAGE_BEFORE_TWENTY_SECOND_TIDY_UP);
+        String then = withTheClickPutRight(BuiltIn.text(LANGUAGE_BEFORE_TWENTY_SECOND_TIDY_UP));
         List<String> lines = lines(then);
         List<String> texts = new ArrayList<>(textsOfTheMessages(lines).keySet());
         List<String> second = HEADS_OF_THE_GROUPS.stream().map(head -> texts.get(texts.indexOf(head) + 1))
@@ -3615,9 +3615,34 @@ class BundledFilesTest {
         assertEquals(then, result.text());
     }
 
+    /** A language file from before with the one text as it reads since, see {@link ConfigMigrations#EMPTY_PUBLIC_LORE}. */
+    private static String withTheClickPutRight(String language) {
+        String then = ConfigMigrations.EMPTY_PUBLIC_LORE.get(0).replace("\n", "\\n");
+        assertTrue(language.contains(then));
+        return language.replace(then, ConfigMigrations.EMPTY_PUBLIC_LORE.get(1).replace("\n", "\\n"));
+    }
+
+    @Test
+    void textThatNamedARightClickOnTheBookIsPutRight() {
+        String before = BuiltIn.text(LANGUAGE_BEFORE_TWENTY_SECOND_TIDY_UP);
+
+        ConfigUpdater.Result result = ConfigUpdater.update(before, BuiltIn.text(BuiltIn.LANGUAGE), Set.of(),
+                ConfigMigrations.LANGUAGE);
+
+        assertNull(result.failure());
+        assertEquals(withTheClickPutRight(before), result.text());
+        assertEquals(ConfigMigrations.EMPTY_PUBLIC_LORE.get(1), BuiltIn.yaml(BuiltIn.text(BuiltIn.LANGUAGE))
+                .getString("messages.menu-spots-empty-public-lore"));
+
+        // A text of his own stays.
+        String own = before.replace("&7Right-click the book on the right", "&7Rechtsklick auf das Buch");
+        assertFalse(ConfigUpdater.update(own, BuiltIn.text(BuiltIn.LANGUAGE), Set.of(), ConfigMigrations.LANGUAGE)
+                .changed());
+    }
+
     @Test
     void languageFileFromBeforeTheTwentyFirstTidyUpStaysAsItIs() {
-        String before = BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP);
+        String before = withTheClickPutRight(BuiltIn.text(LANGUAGE_BEFORE_TWENTY_FIRST_TIDY_UP));
 
         ConfigUpdater.Result result = ConfigUpdater.update(before, BuiltIn.text(BuiltIn.LANGUAGE), Set.of(),
                 ConfigMigrations.LANGUAGE);
@@ -3640,7 +3665,7 @@ class BundledFilesTest {
 
     @Test
     void languageFileFromBeforeTheTwentySecondTidyUpStaysAsItIs() {
-        String before = BuiltIn.text(LANGUAGE_BEFORE_TWENTY_SECOND_TIDY_UP);
+        String before = withTheClickPutRight(BuiltIn.text(LANGUAGE_BEFORE_TWENTY_SECOND_TIDY_UP));
 
         ConfigUpdater.Result result = ConfigUpdater.update(before, BuiltIn.text(BuiltIn.LANGUAGE), Set.of(),
                 ConfigMigrations.LANGUAGE);

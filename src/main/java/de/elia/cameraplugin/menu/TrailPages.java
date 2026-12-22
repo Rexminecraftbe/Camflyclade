@@ -18,8 +18,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -71,25 +71,25 @@ final class TrailPages {
                     .thenComparing(Comparator.comparingLong(CamTrail.Recorded::newest).reversed()));
         } else if (menu.adminPages.playerSort(player) == PlayerSort.NEAR) {
             // As in the other lists of players: whoever is as far stays by name.
-            Map<String, Double> far = new HashMap<>();
+            Map<UUID, Double> far = new HashMap<>();
             for (CamTrail.Recorded each : recorded) {
-                far.put(each.name(), distance(player, Bukkit.getPlayerExact(each.name())));
+                far.put(each.id(), distance(player, Bukkit.getPlayer(each.id())));
             }
-            recorded.sort(Comparator.comparingDouble(each -> far.get(each.name())));
+            recorded.sort(Comparator.comparingDouble(each -> far.get(each.id())));
         }
         Page page = menu.page(player, LIST, messages.getMessage("menu-admin-trails-title"));
         List<Row> entries = new ArrayList<>();
         for (CamTrail.Recorded each : recorded) {
             String name = each.name();
-            entries.add(new Row(name.toLowerCase(Locale.ROOT), slot -> {
-                Player online = Bukkit.getPlayerExact(name);
+            entries.add(new Row(each.id(), slot -> {
+                Player online = Bukkit.getPlayer(each.id());
                 String label = messages.getMessage("menu-admin-player").replace("{player}", name);
                 List<String> lore = new ArrayList<>(lines(messages.getMessage("menu-admin-trails-count")
                         .replace("{count}", String.valueOf(each.count()))
                         .replace("{date}", date(each.newest()))));
                 lore.addAll(lines(menu.text(player, "menu-admin-trails-actions")));
                 menu.put(page, slot, online != null ? head(online, label, lore) : item(Material.LEAD, label, lore),
-                        click -> menu.later(() -> openFlights(player, name, 0, false)));
+                        click -> menu.later(() -> openFlights(player, each.id(), name, 0, false)));
             }));
         }
         Listed listed = menu.list(page, "trails:" + menu.adminPages.playerSort(player).key, entries, pageNumber);
@@ -129,15 +129,17 @@ final class TrailPages {
      * one in the corner deletes all of them - after asking once more: then it
      * keeps them, and the one next to it deletes them.
      *
+     * @param owner    whose flights they are
+     * @param name     his name, as it was when he flew the newest
      * @param deleting whether it asks whether to delete all of them
      */
-    void openFlights(Player player, String name, int pageNumber, boolean deleting) {
+    void openFlights(Player player, UUID owner, String name, int pageNumber, boolean deleting) {
         CamTrail trail = plugin.getTrail();
         if (!trail.mayUse(player)) {
             menu.adminPages.openAdmin(player);
             return;
         }
-        List<CamTrail.Flight> flights = trail.flightsOf(name);
+        List<CamTrail.Flight> flights = trail.flightsOf(owner);
         if (flights.isEmpty()) {
             openTrails(player, 0);
             return;
@@ -169,14 +171,14 @@ final class TrailPages {
                     if (click.isShiftClick()) {
                         if (deletable) {
                             menu.later(() -> {
-                                trail.deleteFlight(player, name, flight.startedAt());
-                                openFlights(player, name, shown[0], false);
+                                trail.deleteFlight(player, owner, name, flight.startedAt());
+                                openFlights(player, owner, name, shown[0], false);
                             });
                         }
                     } else if (click.isRightClick()) {
-                        menu.act(player, () -> trail.showFlight(player, name, flight.startedAt(), true));
+                        menu.act(player, () -> trail.showFlight(player, owner, name, flight.startedAt(), true));
                     } else if (click.isLeftClick()) {
-                        menu.act(player, () -> trail.showFlight(player, name, flight.startedAt(), false));
+                        menu.act(player, () -> trail.showFlight(player, owner, name, flight.startedAt(), false));
                     }
                 };
                 menu.put(page, slot, flight.flying() ? Material.ENDER_EYE : Material.PAPER, label, lore, action);
@@ -188,18 +190,18 @@ final class TrailPages {
                 menu.picks(player, page, slot, picks);
             }));
         }
-        Listed listed = menu.list(page, "flights:" + name.toLowerCase(Locale.ROOT), entries, pageNumber);
+        Listed listed = menu.list(page, "flights:" + owner, entries, pageNumber);
         int number = listed.number();
         shown[0] = number;
         menu.put(page, SLOT_BACK, Material.ARROW, "menu-to-trails", click -> menu.later(() -> openTrails(player, 0)));
         menu.put(page, SLOT_NEW, Material.SPYGLASS, "menu-admin-flights-all",
-                click -> menu.act(player, () -> trail.command(player, new String[]{name, "all"})));
+                click -> menu.act(player, () -> trail.showAll(player, owner, name)));
         if (deletes) {
-            putDeleteAll(player, page, name, flights, number, deleting);
+            putDeleteAll(player, page, owner, name, flights, number, deleting);
         }
-        menu.paging(page, number, listed.pages(), n -> openFlights(player, name, n, false));
+        menu.paging(page, number, listed.pages(), n -> openFlights(player, owner, name, n, false));
         // A flight still going grows by the second; whether it asks stays as it is until he clicks.
-        menu.show(player, page, EVERY_SECOND, () -> openFlights(player, name, number, deleting));
+        menu.show(player, page, EVERY_SECOND, () -> openFlights(player, owner, name, number, deleting));
     }
 
     /**
@@ -208,8 +210,8 @@ final class TrailPages {
      * next to it, shining, deletes them. One still going stays, which the
      * button says.
      */
-    private void putDeleteAll(Player player, Page page, String name, List<CamTrail.Flight> flights, int number,
-                              boolean deleting) {
+    private void putDeleteAll(Player player, Page page, UUID owner, String name, List<CamTrail.Flight> flights,
+                              int number, boolean deleting) {
         CamTrail trail = plugin.getTrail();
         boolean flying = flights.get(0).flying();
         int count = flying ? flights.size() - 1 : flights.size();
@@ -219,12 +221,12 @@ final class TrailPages {
         if (!deleting) {
             menu.put(page, SLOT_FLIGHTS_DELETE, Material.BARRIER, messages.getMessage("menu-admin-flights-delete"),
                     lines(messages.getMessage("menu-admin-flights-delete-lore")),
-                    click -> menu.later(() -> openFlights(player, name, number, true)));
+                    click -> menu.later(() -> openFlights(player, owner, name, number, true)));
             return;
         }
         menu.put(page, SLOT_FLIGHTS_DELETE, Material.BARRIER, messages.getMessage("menu-admin-flights-delete-keep"),
                 lines(messages.getMessage("menu-admin-flights-delete-keep-lore")),
-                click -> menu.later(() -> openFlights(player, name, number, false)));
+                click -> menu.later(() -> openFlights(player, owner, name, number, false)));
         List<String> lore = new ArrayList<>(lines(messages.getMessage("menu-admin-flights-delete-confirm-lore")
                 .replace("{count}", String.valueOf(count)).replace("{player}", name)));
         if (flying) {
@@ -237,8 +239,8 @@ final class TrailPages {
                         return;
                     }
                     menu.later(() -> {
-                        trail.deleteAll(player, name);
-                        openFlights(player, name, 0, false);
+                        trail.deleteAll(player, owner, name);
+                        openFlights(player, owner, name, 0, false);
                     });
                 });
     }

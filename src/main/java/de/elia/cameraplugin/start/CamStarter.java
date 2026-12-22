@@ -94,7 +94,19 @@ public final class CamStarter {
         plugin.enterCameraMode(player, body);
         messages.sendConfiguredMessage(player, "camera-on");
         if (then != null) {
-            then.run();
+            if (player.getShoulderEntityLeft() == null && player.getShoulderEntityRight() == null) {
+                then.run();
+            } else {
+                // The parrot on his shoulder gets off as soon as he flies, in
+                // the tick to come: at his body, not where a jump takes the
+                // camera right now. Two ticks and not one, as the task of the
+                // next tick comes before the players of that tick.
+                plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                    if (player.isOnline() && plugin.isInCameraMode(player)) {
+                        then.run();
+                    }
+                }, 2L);
+            }
         }
         return true;
     }
@@ -107,6 +119,11 @@ public final class CamStarter {
      * @return whether he may; if not, he has been told why
      */
     private boolean mayStart(Player player) {
+        if (player.isDead()) {
+            // Killed while the start waited, by a plugin that needs no hit
+            // for it: his death screen tells him enough.
+            return false;
+        }
         StartChecks checks = plugin.getStartChecks();
         // First of all: neither waiting nor going somewhere else helps a
         // banned player.

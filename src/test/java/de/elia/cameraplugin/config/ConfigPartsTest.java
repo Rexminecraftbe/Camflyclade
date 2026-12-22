@@ -445,11 +445,13 @@ class ConfigPartsTest {
         YamlConfiguration before = BuiltIn.yaml(old);
         YamlConfiguration after = BuiltIn.yaml(result.text());
         assertFalse(after.contains(Messages.SWITCHES));
-        // Of the texts only stats-usage says anew what it said out of the box: since the eighteenth tidying up it
-        // names stats player ahead of stats reset.
-        assertEquals(Map.of("messages.stats-usage", ConfigMigrations.STATS_USAGE), result.values().entrySet()
+        // Of the texts only two say anew what they said out of the box: since the eighteenth tidying up stats-usage
+        // names stats player ahead of stats reset, and the empty page of the public spots names no right-click.
+        assertEquals(Map.of("messages.stats-usage", ConfigMigrations.STATS_USAGE,
+                "messages.menu-spots-empty-public-lore", ConfigMigrations.EMPTY_PUBLIC_LORE), result.values().entrySet()
                 .stream().collect(java.util.stream.Collectors.toMap(Map.Entry::getKey,
-                        entry -> entry.getValue().stream().map(value -> value.replace("\"", "")).toList())));
+                        entry -> entry.getValue().stream().map(value -> value.replace("\"", "").replace("\\n", "\n"))
+                                .toList())));
         for (String path : before.getKeys(true)) {
             if (!path.startsWith(Messages.SWITCHES) && !before.isConfigurationSection(path)
                     && !result.values().containsKey(path)) {

@@ -240,6 +240,18 @@ final class FlightTrail {
         }
     }
 
+    /**
+     * A step of the camera of a guest on a tour, after the way of his guide.
+     * It goes on from where the last one ended: the network hands the steps
+     * of the guide over unevenly, none in one tick and two in the next. Only
+     * one longer than {@code reach} is a jump, and opens a new piece.
+     */
+    void led(Location to, double reach) {
+        Location last = lastSeen;
+        moved(last.getWorld() != null && last.getWorld().equals(to.getWorld())
+                && last.distanceSquared(to) <= reach * reach ? last : to, to);
+    }
+
     /** The flight is over, with the camera at this spot. */
     void end(Location cameraAt) {
         if (close(lastSeen, cameraAt)) {

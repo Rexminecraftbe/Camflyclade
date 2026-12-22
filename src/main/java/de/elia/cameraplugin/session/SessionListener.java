@@ -1,6 +1,7 @@
 package de.elia.cameraplugin.session;
 
 import de.elia.cameraplugin.camfly2.CameraPlugin;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -14,9 +15,11 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.world.WorldUnloadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,6 +69,22 @@ public final class SessionListener implements Listener {
                 plugin.getCamModeObjective().setScore(event.getPlayer(), 0);
             }
         }.runTaskLater(plugin, 1L);
+    }
+
+    /**
+     * The world of a body is being unloaded while its camera is in another
+     * one. Now is the last moment the body can be cleared away; a tick later
+     * the player would be sent back into a world that is gone.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onWorldUnload(WorldUnloadEvent event) {
+        for (UUID id : new ArrayList<>(cameraPlayers.ids())) {
+            Player player = Bukkit.getPlayer(id);
+            CameraData data = cameraPlayers.get(id);
+            if (player != null && data != null && event.getWorld().equals(data.getBody().getWorld())) {
+                plugin.exitCameraModeWithoutWorld(player);
+            }
+        }
     }
 
     @EventHandler

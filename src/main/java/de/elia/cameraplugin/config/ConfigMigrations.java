@@ -1189,6 +1189,15 @@ final class ConfigMigrations {
             "&eUse /cam stats, /cam stats player <name> or /cam stats reset [name].");
 
     /**
+     * {@code menu-spots-empty-public-lore} as it was, naming a right-click on
+     * the book that does nothing else than a left-click since a new spot has
+     * a page of its own, and as it reads now.
+     */
+    static final List<String> EMPTY_PUBLIC_LORE = List.of(
+            "&7Right-click the book on the right\n&7to save a public one.",
+            "&7Click the book on the right\n&7and pick public to save one.");
+
+    /**
      * The changes of {@code lang/en.yml}: the texts of the ways of the spot
      * menu that went with {@code viewpoints.create-page} and
      * {@code viewpoints.options.enabled} - the note of
@@ -1205,7 +1214,8 @@ final class ConfigMigrations {
      * that counted the reasons of {@code config-update-failed} wrong - and,
      * since the eighteenth, the comment that sent the reader to
      * {@code signal.levels}, and {@code stats-usage}, which named
-     * {@code stats reset} ahead of {@code stats player}.
+     * {@code stats reset} ahead of {@code stats player} - and the text that
+     * told of a right-click for a public spot.
      */
     static final List<ConfigUpdater.Migration> LANGUAGE = List.of(
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, file -> {
@@ -1263,6 +1273,9 @@ final class ConfigMigrations {
                 file.rewordComments(SIGNAL_LEVELS_COMMENT_BEFORE, SIGNAL_LEVELS_COMMENT);
                 file.renameValue("messages.stats-usage",
                         value -> value.equals(STATS_USAGE.get(0)) ? "\"" + STATS_USAGE.get(1) + "\"" : null);
+                file.renameValue("messages.menu-spots-empty-public-lore",
+                        value -> value.equals(EMPTY_PUBLIC_LORE.get(0))
+                                ? "\"" + EMPTY_PUBLIC_LORE.get(1).replace("\n", "\\n") + "\"" : null);
             }));
 
     /**

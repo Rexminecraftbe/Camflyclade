@@ -107,6 +107,13 @@ public final class CamBorderWall implements Listener, PluginPart {
     private static final long SETTLE_TICKS = 10L;
 
     /**
+     * How many ticks after a teleport the whole wall is sent again. The
+     * chunks around the new spot reach the client over the next ticks, a few
+     * at a time, and a block sent before its chunk is thrown away.
+     */
+    private static final Set<Long> ARRIVAL_RESENDS = Set.of(10L, 40L);
+
+    /**
      * How long the sections around the player may be read out of the world
      * at one look, in nanoseconds - two milliseconds of the fifty a tick has.
      * What does not fit follows in the next ticks, the farthest last; the
@@ -190,6 +197,8 @@ public final class CamBorderWall implements Listener, PluginPart {
         private SessionTask task;
         /** How many ticks the task has run so far. */
         private long ticks;
+        /** The tick the player last arrived somewhere by a teleport, see {@link #ARRIVAL_RESENDS}. */
+        private long arrivedAt;
         /** The blocks to be checked until the next look, and how many of them are done. */
         private List<Cell> toCheck = List.of();
         private int checked;
@@ -367,7 +376,9 @@ public final class CamBorderWall implements Listener, PluginPart {
         // stands at the old spot, and blocks sent into chunks it has not
         // been given yet are thrown away.
         Bukkit.getScheduler().runTask(plugin, () -> {
-            if (player.isOnline()) {
+            Wall wall = walls.get(player.getUniqueId());
+            if (player.isOnline() && wall != null) {
+                wall.arrivedAt = wall.ticks;
                 build(player, player.getLocation(), true, false);
             }
         });
@@ -380,13 +391,14 @@ public final class CamBorderWall implements Listener, PluginPart {
      */
     private void tick(Player player, Wall wall) {
         long tick = wall.ticks++;
+        boolean resend = ARRIVAL_RESENDS.contains(tick - wall.arrivedAt);
         if (tick % REFRESH_TICKS == 0) {
             long look = tick / REFRESH_TICKS;
-            build(player, player.getLocation(), false, true);
+            build(player, player.getLocation(), resend, true);
             wall.toCheck = dueForCheck(wall, player.getLocation(), look);
             wall.checked = 0;
-        } else if (wall.sections.hasWork()) {
-            build(player, player.getLocation(), false, false);
+        } else if (resend || wall.sections.hasWork()) {
+            build(player, player.getLocation(), resend, false);
         }
         check(player, wall);
         settle(player, wall);

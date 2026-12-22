@@ -117,6 +117,12 @@ public final class CamBattery implements PluginPart {
         if (flight != null) {
             return Math.min(flight.chargeAt(now), settings.battery().capacity());
         }
+        if (!settings.battery().rechargesOffline() && Bukkit.getPlayer(playerId) == null) {
+            // Away: what it held as he left is what he comes back to.
+            Stored stored = stored(playerId);
+            return stored == null ? settings.battery().capacity()
+                    : Math.min(stored.charge(), settings.battery().capacity());
+        }
         return chargedUntil(playerId, now);
     }
 

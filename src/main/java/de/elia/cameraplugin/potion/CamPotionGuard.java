@@ -8,6 +8,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -25,6 +26,7 @@ import org.bukkit.potion.PotionEffectType;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -36,6 +38,9 @@ public final class CamPotionGuard implements Listener {
 
     /** How much of a potion's time an arrow dipped into it holds. */
     private static final double TIPPED_ARROW_SCALE = 0.125;
+
+    /** The share of the hearts of a drunk potion that a cloud heals each time it reaches somebody. */
+    private static final double CLOUD_HEALING = 0.5;
 
     private final CameraPlugin plugin;
     private final Messages messages;
@@ -215,6 +220,29 @@ public final class CamPotionGuard implements Listener {
         // of it is how the API says he is spared.
         event.getAffectedEntities().removeIf(entity -> entity instanceof Player player
                 && cameraPlayers.contains(player.getUniqueId()));
+        // Healing is over at once and never becomes an effect of the
+        // mannequin, see onBodyPotionEffect: it is handed on by hand.
+        for (LivingEntity entity : event.getAffectedEntities()) {
+            UUID owner = cameraPlayers.getBodyOrHitboxOwner(entity);
+            Player player = owner == null ? null : Bukkit.getPlayer(owner);
+            if (player == null) {
+                continue;
+            }
+            for (PotionEffect effect : effectsOf(event.getEntity())) {
+                if (effect.getType().equals(PotionEffectType.INSTANT_HEALTH)) {
+                    heal(player, splashHealing(effect.getAmplifier(), CLOUD_HEALING));
+                }
+            }
+        }
+    }
+
+    /** What the cloud of a lingering potion does: the effects of its potion, and those put on top. */
+    private static List<PotionEffect> effectsOf(AreaEffectCloud cloud) {
+        List<PotionEffect> effects = new ArrayList<>(cloud.getCustomEffects());
+        if (cloud.getBasePotionType() != null) {
+            effects.addAll(cloud.getBasePotionType().getPotionEffects());
+        }
+        return effects;
     }
 
     /**

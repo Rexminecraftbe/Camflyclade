@@ -217,8 +217,12 @@ public final class DamageMirror implements Listener {
         HitPush push = HitPush.of(event, standIn(ownerUUID, damagedEntity),
                 announcedRadius(event.getDamageSource()), swingStrength);
 
+        // Just back from another world himself, his client may still have that
+        // trip to confirm.
+        boolean acrossWorlds = owner.isInvulnerable();
         World cameraWorld = owner.getWorld();
         plugin.exitCameraMode(owner, EndReason.BODY);
+        acrossWorlds |= !cameraWorld.equals(owner.getWorld());
         // The attacker's own side of the hit: the wear on his weapon, the fall
         // a mace catches, the sting a bee loses. After the end, which hands
         // the mobs after the body back to the player - a bee that has stung
@@ -245,7 +249,7 @@ public final class DamageMirror implements Listener {
         // source decides whether armour counts at all, which protection
         // enchantment counts, and who gets the kill.
         mirrorHitToPlayer(owner, applyDamage, event.getDamage(), event.getDamageSource(), damagerEntity, push,
-                !cameraWorld.equals(owner.getWorld()));
+                acrossWorlds);
     }
 
     /**
@@ -355,7 +359,8 @@ public final class DamageMirror implements Listener {
      * until his client has confirmed the trip. So long the hit waits as well,
      * see {@link #isArriving}.</p>
      *
-     * @param acrossWorlds whether the camera was in another world than the body
+     * @param acrossWorlds whether the camera was in another world than the
+     *                     body, or may just have come back from one
      */
     private void mirrorHitToPlayer(Player owner, double amount, double rawDamage,
                                    org.bukkit.damage.DamageSource source, Entity attacker, HitPush push,
@@ -581,6 +586,16 @@ public final class DamageMirror implements Listener {
         };
     }
 
+    /** What the server makes of the damage of a mob at this difficulty, the other way round than {@link #beforeDifficulty}. */
+    static double afterDifficulty(double damage, Difficulty difficulty) {
+        return switch (difficulty) {
+            case PEACEFUL -> 0.0;
+            case EASY -> Math.min(damage / 2.0 + 1.0, damage);
+            case NORMAL -> damage;
+            case HARD -> damage * 3.0 / 2.0;
+        };
+    }
+
     /** The fire a hit with Fire Aspect, a burning arrow or the fireball of a blaze sets the player on. */
     private static void setOnFire(Player owner, Entity attacker) {
         if (attacker instanceof LivingEntity living) {
@@ -703,7 +718,9 @@ public final class DamageMirror implements Listener {
     private int wearArmor(Player owner, ItemStack[] armor, double rawDamage,
                           org.bukkit.damage.DamageSource source) {
         return switch (settings.mirrorDamage().armorDamageMode()) {
-            case MIRROR -> ArmorWear.wearMirrored(owner, armor, rawDamage, source);
+            // The server fits the hit of a mob to the difficulty before it reaches the armour.
+            case MIRROR -> ArmorWear.wearMirrored(owner, armor, source != null && source.scalesWithDifficulty()
+                    ? afterDifficulty(rawDamage, owner.getWorld().getDifficulty()) : rawDamage, source);
             case CUSTOM -> ArmorWear.wearFixed(owner, armor, settings.mirrorDamage().customArmorDamage(), source);
             case OFF -> 0;
         };

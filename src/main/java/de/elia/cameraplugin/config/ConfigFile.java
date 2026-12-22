@@ -59,6 +59,9 @@ public final class ConfigFile {
      */
     static final String DEFAULT_LANGUAGE = "en";
 
+    /** The one language whose short name YAML takes for a truth value: {@code language: no} is read as false. */
+    private static final String NORWEGIAN = "no";
+
     /** The ending of a language file, after the name of its language. */
     private static final String LANGUAGE_FILE_ENDING = ".yml";
 
@@ -774,6 +777,10 @@ public final class ConfigFile {
      */
     private void write(String path, String text, boolean backup) throws IOException {
         Path file = file(path);
+        if (Files.isSymbolicLink(file) && Files.exists(file)) {
+            // The file the link leads to: the link itself stays.
+            file = file.toRealPath();
+        }
         Path temp = file.resolveSibling(file.getFileName() + ".tmp");
         if (backup) {
             Path copy = dataFolder().resolve(backupOf(path));
@@ -900,6 +907,9 @@ public final class ConfigFile {
         if (wanted == null) {
             return DEFAULT_LANGUAGE;
         }
+        if (Boolean.FALSE.equals(wanted)) {
+            wanted = NORWEGIAN;
+        }
         List<String> languages = availableLanguages();
         if (languages.contains(wanted.toString())) {
             return wanted.toString();
@@ -917,7 +927,12 @@ public final class ConfigFile {
      * texts come from the English file then, see {@link #readConfigInto}.
      */
     public void checkLanguage(ConfigReader config) {
-        config.getChoice("language", DEFAULT_LANGUAGE, availableLanguages().toArray(new String[0]));
+        List<String> languages = availableLanguages();
+        if (config.getString("language", DEFAULT_LANGUAGE).equals("false")
+                && languages.stream().anyMatch(NORWEGIAN::equalsIgnoreCase)) {
+            return;
+        }
+        config.getChoice("language", DEFAULT_LANGUAGE, languages.toArray(new String[0]));
     }
 
     /**

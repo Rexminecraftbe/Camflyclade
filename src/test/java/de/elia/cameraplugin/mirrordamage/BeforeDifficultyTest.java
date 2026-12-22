@@ -33,4 +33,14 @@ class BeforeDifficultyTest {
             }
         }
     }
+
+    @Test
+    void armourWearsForTheHitAsTheServerFitsItToTheDifficulty() {
+        for (Difficulty difficulty : Difficulty.values()) {
+            for (double damage : new double[]{0.0, 1.0, 2.0, 8.0, 20.0}) {
+                assertEquals(scaledByServer(damage, difficulty), DamageMirror.afterDifficulty(damage, difficulty),
+                        DELTA, damage + " on " + difficulty);
+            }
+        }
+    }
 }
