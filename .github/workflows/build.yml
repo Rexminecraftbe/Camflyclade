@@ -31,8 +31,24 @@ jobs:
           java-version: '25'
           cache: maven
 
+      # Ein fehlgeschlagener Test bricht mvn package nicht ab (maven.test.failure.ignore in der pom.xml):
+      # Das Jar gibt es trotzdem. Rot wird der Lauf danach, im Schritt "Schnelle Tests bestanden".
       - name: Bauen mit den schnellen Tests (mvn package)
         run: mvn -B package
+
+      - name: Plugin-Jar aufheben
+        uses: actions/upload-artifact@v7
+        with:
+          name: CamFly-jar
+          path: target/CamFly-*.jar
+          retention-days: 14
+
+      - name: Schnelle Tests bestanden
+        run: |
+          if grep -lE '<(failure|error)[ >]' target/surefire-reports/TEST-*.xml; then
+            echo "::error::Schnelle Tests sind fehlgeschlagen - siehe den Schritt mvn package und die testberichte. Das Jar ist trotzdem gebaut."
+            exit 1
+          fi
 
       - name: Berichte der Tests aufheben
         if: failure()
@@ -40,13 +56,6 @@ jobs:
         with:
           name: testberichte
           path: target/surefire-reports/
-          retention-days: 14
-
-      - name: Plugin-Jar aufheben
-        uses: actions/upload-artifact@v7
-        with:
-          name: CamFly-jar
-          path: target/CamFly-*.jar
           retention-days: 14
 
       # paper-api, die Paper-Server von 26.2 und 26.4 für die Namen und was sonst geladen wird

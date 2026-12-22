@@ -17,9 +17,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class NoEffectNotesTest {
 
-    /** The built-in file with these settings changed, as the plugin has it: the built-in file as its defaults. */
+    /**
+     * A file with these settings changed, as the plugin has it: with the
+     * built-in file as its defaults. The defaults are those of before, see
+     * {@link BuiltIn#oldDefaults}: the rules stay the same when a default of
+     * the jar changes.
+     */
     private static YamlConfiguration config(Object... pathsAndValues) {
-        YamlConfiguration config = BuiltIn.yaml(BuiltIn.config());
+        YamlConfiguration config = BuiltIn.yaml(BuiltIn.oldDefaults());
         for (int i = 0; i < pathsAndValues.length; i += 2) {
             String path = (String) pathsAndValues[i];
             assertTrue(config.contains(path), "not in the config file: " + path);
@@ -30,7 +35,7 @@ class NoEffectNotesTest {
                 config.set(path, pathsAndValues[i + 1]);
             }
         }
-        config.setDefaults(BuiltIn.yaml(BuiltIn.config()));
+        config.setDefaults(BuiltIn.yaml(BuiltIn.oldDefaults()));
         return config;
     }
 
@@ -48,6 +53,10 @@ class NoEffectNotesTest {
 
     @Test
     void fileAsItComesHasNone() {
+        YamlConfiguration config = BuiltIn.yaml(BuiltIn.config());
+        config.setDefaults(BuiltIn.yaml(BuiltIn.config()));
+
+        assertEquals(List.of(), describe(NoEffectNotes.find(config, List.of())));
         assertEquals(List.of(), notes());
     }
 

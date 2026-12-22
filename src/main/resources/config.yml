@@ -50,7 +50,7 @@ camera-mode:
   allow-water-flight: true
 
   # Flug durch Pulverschnee (false = am Pulverschnee ist Schluss, und darin startet der Cam-Modus nicht)
-  allow-powder-snow-flight: ture
+  allow-powder-snow-flight: true
 
   # Was an einer Grenze passiert (max-distance, cam-area, gesperrte Lava, Wasser, Pulverschnee):
   #   barrier   = eine Wand nur für den Spieler im Cam-Modus

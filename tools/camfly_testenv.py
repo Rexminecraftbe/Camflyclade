@@ -52,6 +52,7 @@ import threading
 import time
 import uuid
 import zipfile
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -405,7 +406,27 @@ def step_build(env):
     FIND.test("mvn package", True, f"{main[0].name}, {n} Klassen, {len(warnings)} Warnungen")
     for w in warnings[:10]:
         Log.detail(w.strip())
+    # Ein fehlgeschlagener schneller Test bricht mvn package nicht ab
+    # (maven.test.failure.ignore in der pom.xml). Das Jar ist also da, und die
+    # Tests im Spiel laufen damit - gemeldet wird er hier trotzdem.
+    gelaufen, durchgefallen = schnelle_tests(env)
+    FIND.test("Schnelle Tests (JUnit)", gelaufen > 0 and not durchgefallen,
+              f"{len(durchgefallen)} von {gelaufen} durchgefallen: {', '.join(durchgefallen[:10])}"
+              if durchgefallen else f"{gelaufen} Tests")
     return True
+
+
+def schnelle_tests(env):
+    """Wie viele JUnit-Tests beim letzten Bauen liefen und welche davon
+    durchfielen, aus den Berichten von Surefire (target/surefire-reports)."""
+    gelaufen, durchgefallen = 0, []
+    for bericht in sorted((env.repo / "target" / "surefire-reports").glob("TEST-*.xml")):
+        for probe in ElementTree.parse(bericht).getroot().iter("testcase"):
+            gelaufen += 1
+            if probe.find("failure") is not None or probe.find("error") is not None:
+                klasse = probe.get("classname", "?").rsplit(".", 1)[-1]
+                durchgefallen.append(f"{klasse}.{probe.get('name')}")
+    return gelaufen, durchgefallen
 
 
 # ---------------------------------------------------------------------------
@@ -2731,6 +2752,24 @@ def karten_attrappen_bauen(env, plugins):
         shutil.copy2(jar, plugins / f"Fake{name}.jar")
 
 
+# Die Grundstellung der Tests: Werte der config.yml, von denen die Abschnitte
+# ausgehen und auf die sie am Ende zurueckstellen, wo das Plugin etwas anderes
+# mitbringt. So prueft jeder Abschnitt dasselbe wie vorher, wenn sich eine
+# Voreinstellung aendert - die Kamera fliegt mit fester Grenze, der Koerper ist
+# ein Ruestungsstaender, ein Schlag sperrt nicht. Hat eine neue Voreinstellung
+# einen Abschnitt zum Stolpern gebracht, gehoert der alte Wert hierher. Die
+# config.yml, wie das Plugin sie mitbringt, faehrt auslieferung_checks.
+GRUNDSTELLUNG = [
+    ("max-distance-mode", "fixed", "camera-mode"), ("max-distance", "100.0", "camera-mode"),
+    ("allow-lava-flight", "true", "camera-mode"),
+    ("glowing-outline", "true", "appearance"), ("shadow", "false", "appearance"),
+    ("enabled", "false", "camera-head"),
+    ("type", "armorstand", "body"), ("shadow", "false", "body"), ("mob-target", "false", "body"),
+    ("players", "false", "cam-safety"), ("mobs", "false", "cam-safety"), ("friendly", "false", "cam-safety"),
+    ("level", "always", "cam-area"), ("nether", "false", "cam-area"), ("end", "false", "cam-area"),
+]
+
+
 def prepare_server_files(env):
     env.server.mkdir(parents=True, exist_ok=True)
     (env.server / "eula.txt").write_text("eula=true\n", encoding="utf-8")
@@ -2755,6 +2794,10 @@ def prepare_server_files(env):
     # Das Menue hat seit config-version 4 eine Datei fuer sich, ebenso die
     # Toene und die Schalter der Meldungen.
     menu_text = (env.repo / "src" / "main" / "resources" / TEIL_DATEIEN["menu"]).read_text(encoding="utf-8")
+    for schluessel, wert, abschnitt in GRUNDSTELLUNG:
+        text, n = replace_option(text, schluessel, wert, abschnitt)
+        if n != 1:
+            Log.warn(f"{abschnitt}.{schluessel} steht {n} Mal in der Konfiguration")
     # Partikel aus. Der Bot liest ein Partikelpaket nur bis vor den Partikel -
     # minecraft-data 26.1 kennt die 26.2-IDs nicht, und frueher starb er daran -,
     # aber die eines Cam-Spielers mischten sich sonst unter die, die der Test
@@ -4632,8 +4675,8 @@ KOERPERTYPEN = ("armorstand", "mannequin")
 
 @contextlib.contextmanager
 def mit_koerpertyp(env, typ):
-    """Fuer die Dauer des Blocks mit diesem body.type, danach wieder mit der
-    Voreinstellung armorstand. Jede Probe darin traegt den Typ in ihrem Namen,
+    """Fuer die Dauer des Blocks mit diesem body.type, danach wieder mit
+    armorstand aus der GRUNDSTELLUNG. Jede Probe darin traegt den Typ in ihrem Namen,
     sonst stuende in der Zusammenfassung zweimal dasselbe da."""
     set_option(env, "type", typ)
     FIND.zusatz = f" (Koerpertyp {typ})"
@@ -6948,8 +6991,8 @@ def alarm_checks(env, bot):
 
     Ein Zombie acht Bloecke vom Koerper: Mit body.mob-target: vanilla geht er
     auf den Koerper los, und es kommt "Watch out: a zombie is after your
-    body!" mit dem Ton von sounds.body-alarm, bevor er zuschlaegt. Mit der
-    Voreinstellung false laesst er den Koerper in Ruhe, und es kommt kein
+    body!" mit dem Ton von sounds.body-alarm, bevor er zuschlaegt. Mit
+    false laesst er den Koerper in Ruhe, und es kommt kein
     Alarm. Ein zweiter Spieler drei Bloecke neben dem Koerper loest
     voreingestellt keinen aus (player-radius: 0), mit player-radius: 10 schon. Fuer den
     Zombie steht der Server auf easy, in peaceful verschwaende er sofort; der
@@ -7576,15 +7619,58 @@ def welten_checks(env, bot):
         set_options(env, [("forbidden-worlds", "[]"), ("level", "always", "cam-area")])
 
 
+def auslieferung_checks(env, bot):
+    """Die config.yml Zeichen fuer Zeichen so, wie das Plugin sie mitbringt.
+
+    Alle anderen Abschnitte gehen von der GRUNDSTELLUNG aus und von dem, was
+    prepare_server_files sonst umstellt. Dieser legt die mitgelieferte Datei
+    hin, wie ein neuer Server sie bekommt: Der Reload meldet keinen Wert, den es
+    nicht gibt, keinen ohne Wirkung und nichts, was fehlt. Der Cam-Modus
+    startet damit, zeigt den Koerper, den body.type nennt, laeuft weiter und
+    endet mit /cam. Was die Datei einstellt, liest der Abschnitt aus ihr: Eine
+    andere Voreinstellung braucht hier keine Aenderung.
+    """
+    if not FIND.test("Cam-Modus ist vor dem Test der mitgelieferten config.yml aus", cam_off(bot), ""):
+        return
+    config = konfig_ordner(env) / "config.yml"
+    vorher = config.read_text(encoding="utf-8")
+    try:
+        config.write_text(quelle_config(env), encoding="utf-8")
+        stand = log_stand(env)
+        neu_laden(env)
+        log = strip_colors(log_seit(env, stand))
+        FIND.test("Die mitgelieferte config.yml: der Reload geht ohne einen Hinweis durch",
+                  "CamFly reloaded" in log
+                  and not re.search(r"invalid entr|Unknown|no effect|lacked|WARN|ERROR", log), log.strip()[-400:])
+        FIND.test("... und das Plugin aendert nichts an ihr",
+                  config.read_text(encoding="utf-8") == quelle_config(env), "")
+        art = "armor_stand" if koerpertyp_jetzt(env) == "armorstand" else "mannequin"
+        # Die Koerper frueherer Abschnitte zaehlen nicht mit.
+        frei = anzahl(bot, f"@e[type=minecraft:{art},distance=..3]")
+        if FIND.test("Mit ihr startet der Cam-Modus", cam_on(bot), ""):
+            FIND.test(f"Der Koerper ist, was body.type nennt ({art})",
+                      anzahl(bot, f"@e[type=minecraft:{art},distance=..3]") > frei, "")
+            time.sleep(3.0)
+            modus = server_option(env, "gamemode", "camera-mode")
+            FIND.test("Der Cam-Modus laeuft nach drei Sekunden noch",
+                      modus == "keep" or spielmodus_ist(bot, modus), str(modus))
+            FIND.test("Er endet mit /cam, und der Koerper ist weg",
+                      cam_off(bot) and anzahl(bot, f"@e[type=minecraft:{art},distance=..3]") == frei, "")
+    finally:
+        config.write_text(vorher, encoding="utf-8")
+        neu_laden(env)
+        cam_off(bot)
+
+
 def angriff_checks(env, bot):
     """cam-safety.after-attack: Wer zuschlaegt, wartet wie einer, der
     getroffen wurde - mit einem Schalter fuer Spieler, einem fuer feindliche
     Mobs und einem fuer Friedliches.
 
     Neben dem Bot stehen der zweite Spieler, ein Wuestenzombie und ein
-    Schwein. Voreingestellt sind alle drei Schalter aus - nachgesehen in der
-    ausgelieferten Datei -, und der Cam-Modus startet gleich nach einem
-    Schlag. Mit players sperrt nur der Schlag auf den Spieler, mit mobs nur
+    Schwein. Voreingestellt sind alle drei Schalter an - nachgesehen in der
+    mitgelieferten Datei. Sind alle drei aus, startet der Cam-Modus gleich
+    nach einem Schlag. Mit players sperrt nur der Schlag auf den Spieler, mit mobs nur
     der auf den Zombie, mit friendly nur der auf das Schwein, jeweils bis
     die fuenf Sekunden von cam-safety.delay um sind. Geschlagen wird jedes
     Mal frisch vor dem /cam. Gezielt wird nach dem Platz, nicht nach der
@@ -7644,9 +7730,9 @@ def angriff_checks(env, bot):
                          f'Silent:1b,PersistenceRequired:1b}}', pause=0.3)
         time.sleep(0.5)
 
-        block = re.search(r"(?ms)^cam-safety:.*?(?=^\S)", ausgeliefert(env))
-        FIND.test("Voreingestellt stehen players, mobs und friendly unter cam-safety.after-attack auf false",
-                  block is not None and all(re.search(rf"(?m)^\s*{k}:\s*false\s*$", block.group(0))
+        block = re.search(r"(?ms)^cam-safety:.*?(?=^\S)", quelle_config(env))
+        FIND.test("Voreingestellt stehen players, mobs und friendly unter cam-safety.after-attack auf true",
+                  block is not None and all(re.search(rf"(?m)^\s*{k}:\s*true\s*$", block.group(0))
                                             for k in ("players", "mobs", "friendly")), "")
         sperrt_nicht("alle drei aus - nach einem Schlag auf einen Spieler startet der Cam-Modus gleich", spieler)
 
@@ -14403,8 +14489,8 @@ def funk_checks(env, bot):
     """camera-mode.max-distance-mode: signal - die Kamera fliegt auf einem
     Funksignal ihres Koerpers, und Bloecke dazwischen schwaechen es.
 
-    Voreingestellt ist fixed, wie bisher - nachgesehen in der ausgelieferten
-    Datei. Fuer den Test reicht das Signal 30 Bloecke (max-distance), jeder
+    Voreingestellt ist signal mit 256 Bloecken - nachgesehen in der
+    mitgelieferten Datei. Fuer den Test reicht das Signal 30 Bloecke (max-distance), jeder
     Block dazwischen kostet 5, und nach dem Abreissen bleiben 2 Sekunden.
     Gestellt wird die Kamera mit /tp auf den Boden, dort steht sie, und der
     Abstand ist genau der, den der Test will.
@@ -14474,8 +14560,9 @@ def funk_checks(env, bot):
         return pos is not None and math.dist(pos, (x, y, z)) < 1.5, pos
 
     try:
-        FIND.test("Voreingestellt steht camera-mode.max-distance-mode: fixed da",
-                  re.search(r"(?m)^\s*max-distance-mode:\s*fixed\s*$", ausgeliefert(env)) is not None, "")
+        FIND.test("Voreingestellt steht camera-mode.max-distance-mode: signal mit max-distance: 256.0 da",
+                  re.search(r"(?m)^\s*max-distance-mode:\s*signal\s*$", quelle_config(env)) is not None
+                  and re.search(r"(?m)^\s*max-distance:\s*256\.0\s*$", quelle_config(env)) is not None, "")
         sprache = (konfig_ordner(env) / SPRACHDATEI).read_text(encoding="utf-8")
         FIND.test("Voreingestellt steht actionbar-signal mit Symbol und Wort da, ohne Prozent",
                   re.search(r'(?m)^  actionbar-signal: " &7\| \{icon\} &7Signal: \{quality\}"$', sprache) is not None,
@@ -16983,10 +17070,9 @@ def name_checks(env, bot):
         return cam_on(bot)
 
     try:
-        # --- Voreingestellt: armorstand, sichtbar ---
-        text = (konfig_ordner(env) / "config.yml").read_text(encoding="utf-8")
-        FIND.test("Voreingestellt steht body.type: armorstand da",
-                  re.search(r"(?m)^\s*type:\s*armorstand\s*$", text) is not None, "")
+        # --- Grundstellung: armorstand, sichtbar ---
+        FIND.test("Voreingestellt steht body.type: mannequin da",
+                  re.search(r"(?m)^\s*type:\s*mannequin\s*$", quelle_config(env)) is not None, "")
         if not FIND.test("/cam startet fuer den Namenstest", start(), ""):
             return
         FIND.test("Der Name steht als TextDisplay ueber dem Ruestungsstaender, "
@@ -17010,7 +17096,7 @@ def name_checks(env, bot):
                            "{see_through:0b}"),
                           ("Voreingestellt hat er den Hintergrund eines Namensschilds",
                            "{default_background:1b}"),
-                          ("Voreingestellt hat er keinen Schatten", "{shadow:0b}"),
+                          ("Mit shadow: false hat er keinen Schatten", "{shadow:0b}"),
                           ("Voreingestellt hat er die Groesse 1",
                            "{transformation:{scale:[1.0f,1.0f,1.0f]}}"),
                           ("Voreingestellt ist er 64 Bloecke weit zu sehen", "{view_range:1.0f}"),
@@ -17442,7 +17528,7 @@ def spielername_checks(env, bot):
                            "{see_through:0b}"),
                           ("Voreingestellt hat er den Hintergrund eines Namensschilds",
                            "{default_background:1b}"),
-                          ("Voreingestellt hat er keinen Schatten", "{shadow:0b}"),
+                          ("Mit shadow: false hat er keinen Schatten", "{shadow:0b}"),
                           ("Voreingestellt hat er die Groesse 1",
                            "{transformation:{scale:[1.0f,1.0f,1.0f]}}"),
                           ("Voreingestellt ist er 64 Bloecke weit zu sehen", "{view_range:1.0f}"),
@@ -17997,8 +18083,9 @@ def medium_checks(env, bot):
     ehe die Fuesse sie erreichen. Eine Sperre, die nur auf die Fuesse sieht,
     liesse die Kamera also hindurchschauen.
 
-    Jede Probe steht zweimal da: mit der Voreinstellung true, die
-    nachgesehen und nicht gesetzt wird, und mit false. Die erste ist die
+    Jede Probe steht zweimal da: mit true, der GRUNDSTELLUNG, und mit
+    false. Voreingestellt ist nur die Lava gesperrt, nachgesehen in der
+    mitgelieferten Datei. Die erste ist die
     Gegenprobe - ohne sie sagte die zweite nur, dass die Kamera nicht
     ankam, und das sagt sie auch, wenn der Flug des Bots gar nicht erst
     losgeht.
@@ -18126,18 +18213,21 @@ def medium_checks(env, bot):
                          gebaut, ""):
             return
 
-        # --- Voreinstellung: alles offen, nachgesehen und nicht gesetzt ---
+        FIND.test("Voreingestellt ist der Flug durch Lava aus, durch Wasser und Pulverschnee an",
+                  all(re.search(rf"(?m)^  {name}: {wert}\s*$", quelle_config(env))
+                      for name, wert in zip(schalter, ("false", "true", "true"))), "")
+        # --- Grundstellung: alles offen ---
         ergebnis = medium_flug(bot, heim, in_die_lava)
-        FIND.test("Gegenprobe: voreingestellt fliegt die Kamera in die Lava",
+        FIND.test("Gegenprobe: mit true fliegt die Kamera in die Lava",
                   drin_bis(ergebnis, oben - 1), zeige(ergebnis))
         ergebnis = medium_flug(bot, heim, ins_becken)
-        FIND.test("Gegenprobe: voreingestellt fliegt die Kamera ins Wasser",
+        FIND.test("Gegenprobe: mit true fliegt die Kamera ins Wasser",
                   drin_bis(ergebnis, oben - 1), zeige(ergebnis))
         ergebnis = medium_flug(bot, heim, in_den_wuerfel)
-        FIND.test("Gegenprobe: voreingestellt fliegt die Kamera in den Pulverschnee",
+        FIND.test("Gegenprobe: mit true fliegt die Kamera in den Pulverschnee",
                   drin_bis(ergebnis, oben - 1), zeige(ergebnis))
         ergebnis = medium_flug(bot, unter_der_decke, durch_die_decke)
-        FIND.test("Gegenprobe: voreingestellt schauen die Augen der Kamera ueber "
+        FIND.test("Gegenprobe: mit true schauen die Augen der Kamera ueber "
                   "die Pulverschnee-Decke",
                   ergebnis is not None and ergebnis[0] is not None
                   and ergebnis[0][1] + 1.62 > by + 6, zeige(ergebnis))
@@ -18145,14 +18235,14 @@ def medium_checks(env, bot):
         # der Lava, nimmt dort sofort Schaden und beendet den Cam-Modus
         # gleich wieder. Die Zeile der Action-Bar kommt vorher.
         lief, gesagt = start_in_lava()
-        FIND.test("Gegenprobe: voreingestellt startet /cam in der Lava",
+        FIND.test("Gegenprobe: mit true startet /cam in der Lava",
                   gesagt_hat(gesagt, "cam mode activated"),
                   "; ".join(gesagt) or "nichts im Chat")
         lief, gesagt = medium_start(bot, im_becken, heim)
-        FIND.test("Gegenprobe: voreingestellt startet /cam im Wasser", lief,
+        FIND.test("Gegenprobe: mit true startet /cam im Wasser", lief,
                   "; ".join(gesagt) or "nichts im Chat")
         lief, gesagt = medium_start(bot, im_wuerfel, heim)
-        FIND.test("Gegenprobe: voreingestellt startet /cam im Pulverschnee", lief,
+        FIND.test("Gegenprobe: mit true startet /cam im Pulverschnee", lief,
                   "; ".join(gesagt) or "nichts im Chat")
         # Und keine Wand: Die Lava ist frei, also sieht der Client auch dicht
         # davor Lava und kein Magma.
@@ -18161,7 +18251,7 @@ def medium_checks(env, bot):
                      cam_on(bot), ""):
             gesehen = wand_sicht(ueber_der_lava, lava_oben)
             cam_off(bot)
-            FIND.test("Gegenprobe: voreingestellt bleibt die Lava auch dicht vor der "
+            FIND.test("Gegenprobe: mit true bleibt die Lava auch dicht vor der "
                       "Kamera Lava", gesehen == "lava", f"sieht: {gesehen}")
 
         # --- Alles zu ---
@@ -18348,7 +18438,7 @@ def medium_checks(env, bot):
 FALL_HOEHE = 24
 
 # Das unsichtbare Mannequin im Koerper, das die Treffer nimmt - bei
-# Koerpertyp armorstand, der Voreinstellung, steht es im Ruestungsstaender.
+# Koerpertyp armorstand, der Grundstellung, steht es im Ruestungsstaender.
 MANNEQUIN = "@e[type=minecraft:mannequin,distance=..12,sort=nearest,limit=1]"
 
 
@@ -19085,7 +19175,7 @@ def treffer_unterwegs_checks(env, bot):
 GRENZ_LAUF_MS = 3500
 
 # Was der Test fuer max-distance einstellt, in Bloecken. Klein, damit der Bot
-# in einer Probe hinkommt; die Voreinstellung 100 steht danach wieder da.
+# in einer Probe hinkommt; die 100 der GRUNDSTELLUNG steht danach wieder da.
 GRENZ_ABSTAND = 6
 
 # Der groesste border-radius, den der Testserver annimmt: so weit, wie er bei
@@ -24200,6 +24290,8 @@ ABSCHNITTE = [
               "config/Messages config/ConfigFile config/ConfigReader config/ConfigIssue display/CamActionBar"),
     Abschnitt("konfig_ergaenzen", konfig_ergaenzen_checks,
               "config/ConfigUpdater config/YamlOutline config/ConfigMigrations config/ConfigFile"),
+    Abschnitt("auslieferung", auslieferung_checks,
+              "config/CamSettings config/ConfigReader config/NoEffectNotes session/CameraMode"),
     Abschnitt("liste", liste_checks, "list"),
     Abschnitt("aktionsleiste", aktionsleiste_checks, "display/CamActionBar display/ActionBarDisplay"),
     Abschnitt("tempo", tempo_checks, "speed"),
@@ -24691,7 +24783,7 @@ def step_tests(env):
 # wie der mittlere.
 DAUER_VORGABE = {
     "hunger": 17, "heilung": 33, "effekte_beim_start": 15, "meldungen": 23, "sprache": 23,
-    "liste": 21, "aktionsleiste": 34, "tempo": 32, "nachtsicht": 32, "toene": 28, "taste": 32,
+    "auslieferung": 15, "liste": 21, "aktionsleiste": 34, "tempo": 32, "nachtsicht": 32, "toene": 28, "taste": 32,
     "protokoll": 26, "akku": 46, "kosten": 28, "statistik": 34, "alte_absturzdatei": 10,
     "zurueck": 23, "endwarnung": 48, "alarm": 49, "knoepfe": 38, "stopp": 41, "bann": 93,
     "welten": 18, "angriff": 62, "afk": 56, "herzen_am_namen": 34, "herzen": 18, "wartezeit": 46, "akku_speicher": 35,
