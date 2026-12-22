@@ -48,4 +48,24 @@ class ChatColorRgbTest {
         // A hex colour cut short is read code by code, as the game does: §F is white.
         assertEquals(0xFFFFFF, ChatColorRgb.ofCodes("§x§F§F"));
     }
+
+    @Test
+    void nearestOfTheSixteenColours() {
+        for (ChatColor color : ChatColor.values()) {
+            if (color.isColor()) {
+                assertEquals(color, ChatColorRgb.nearest(ChatColorRgb.of(color)));
+            }
+        }
+        assertEquals(ChatColor.GOLD, ChatColorRgb.nearest(0xFF8800));
+        assertEquals(ChatColor.WHITE, ChatColorRgb.nearest(0xF0F0F0));
+        assertEquals(ChatColor.BLACK, ChatColorRgb.nearest(0x101010));
+    }
+
+    @Test
+    void textWithoutHexKeepsEverythingElse() {
+        assertEquals("§6Spots §land §7more", ChatColorRgb.withoutHex("§x§f§f§8§8§0§0Spots §land §7more"));
+        assertEquals("§6a§fb", ChatColorRgb.withoutHex("§x§F§F§8§8§0§0a§x§f§f§f§f§f§fb"));
+        assertEquals("§aSpots", ChatColorRgb.withoutHex("§aSpots"));
+        assertEquals("", ChatColorRgb.withoutHex(""));
+    }
 }

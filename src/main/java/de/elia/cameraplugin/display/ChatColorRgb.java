@@ -2,12 +2,17 @@ package de.elia.cameraplugin.display;
 
 import org.bukkit.ChatColor;
 
+import java.util.regex.Pattern;
+
 /**
  * The sixteen colours of the chat as the game draws them, as
  * {@code 0xRRGGBB}: in a text, as the colour of a team on the glowing
  * outline and on the names of its members.
  */
 public final class ChatColorRgb {
+
+    /** A hex colour in a text, {@code §x§r§r§g§g§b§b}. */
+    private static final Pattern HEX = Pattern.compile("§[xX](?:§[0-9a-fA-F]){6}");
 
     private ChatColorRgb() {
     }
@@ -92,5 +97,37 @@ public final class ChatColorRgb {
             digits.append(digit);
         }
         return Integer.parseInt(digits.toString(), 16);
+    }
+
+    /** The one of the sixteen colours closest to this one, {@code 0xRRGGBB}. */
+    static ChatColor nearest(int rgb) {
+        ChatColor nearest = ChatColor.WHITE;
+        int least = Integer.MAX_VALUE;
+        for (ChatColor color : ChatColor.values()) {
+            Integer other = of(color);
+            if (other == null) {
+                continue;
+            }
+            int red = (rgb >> 16 & 0xFF) - (other >> 16 & 0xFF);
+            int green = (rgb >> 8 & 0xFF) - (other >> 8 & 0xFF);
+            int blue = (rgb & 0xFF) - (other & 0xFF);
+            int distance = red * red + green * green + blue * blue;
+            if (distance < least) {
+                least = distance;
+                nearest = color;
+            }
+        }
+        return nearest;
+    }
+
+    /**
+     * A text with the nearest of the sixteen colours in place of every hex
+     * colour, for a client that knows none: Bedrock reads
+     * {@code §x§f§f§8§8§0§0} code by code and ends up in black. In the chat
+     * Geyser does the same on the way; what goes to the client past it, such
+     * as the windows of Bedrock itself, needs it done here.
+     */
+    public static String withoutHex(String text) {
+        return HEX.matcher(text).replaceAll(color -> nearest(ofCodes(color.group())).toString());
     }
 }

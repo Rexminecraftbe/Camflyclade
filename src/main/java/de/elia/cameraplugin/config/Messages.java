@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.regex.Pattern;
 
 /**
  * The texts of the {@code messages} section and the switches of
@@ -38,6 +39,14 @@ public final class Messages {
 
     /** The file of the switches, in the data folder of the plugin and in the jar. */
     public static final String SWITCHES_FILE = "message-settings.yml";
+
+    /**
+     * Any colour in its short form, {@code &#ff8800}. Six digits before a
+     * semicolon are none: that is how HTML writes a sign by its number, most
+     * emoji for instance ({@code &#128512;}), and the texts of the web map are
+     * HTML.
+     */
+    private static final Pattern HEX_COLOR = Pattern.compile("&#(?![0-9]{6};)([0-9a-fA-F]{6})");
 
     /** The English language file built into the jar. */
     private final FileConfiguration builtIn;
@@ -107,7 +116,19 @@ public final class Messages {
 
     public String getMessage(String path) {
         String text = language.getString("messages." + path);
-        return text == null ? "" : ChatColor.translateAlternateColorCodes('&', text);
+        return text == null ? "" : colored(text);
+    }
+
+    /**
+     * Turns the colour codes of a text into colours: the ones of the game
+     * ({@code &a}, {@code &l}), and any colour as {@code &#ff8800}, which the
+     * game itself writes digit by digit ({@code §x§f§f§8§8§0§0}). Every text
+     * and every name of the language file goes through here.
+     */
+    static String colored(String text) {
+        String codes = HEX_COLOR.matcher(text)
+                .replaceAll(color -> "&x" + color.group(1).replaceAll(".", "&$0"));
+        return ChatColor.translateAlternateColorCodes('&', codes);
     }
 
     public boolean isMessageEnabled(String path) {
@@ -231,7 +252,7 @@ public final class Messages {
         if (name == null || name.isEmpty()) {
             return fallback;
         }
-        return ChatColor.translateAlternateColorCodes('&', name);
+        return colored(name);
     }
 
     /**
@@ -271,6 +292,6 @@ public final class Messages {
         if (raw == null || raw.isEmpty()) {
             raw = builtIn.getString("messages." + key, "");
         }
-        return ChatColor.translateAlternateColorCodes('&', raw);
+        return colored(raw);
     }
 }
