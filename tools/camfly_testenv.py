@@ -7814,6 +7814,8 @@ def strukturen_checks(env, bot):
 
     try:
         cam_off(bot)
+        # Die Schwierigkeit gilt je Welt: Im Nether erschluege sonst manchmal ein Witherskelett den Bot.
+        console(env, f"{nether} run difficulty peaceful", pause=0.5)
         stand = log_stand(env)
         console(env, f"{nether} positioned 0 64 0 run locate structure minecraft:fortress", pause=0.5)
         ende = time.time() + 60
@@ -24089,14 +24091,11 @@ def treffer_genau_checks(env, bot):
 
 def menue_fenster_checks(env, bot):
     """Das Fenster des Menues: Ein Doppelklick drueckt keinen Knopf ein drittes
-    Mal, und geht das Plugin aus, ist es zu.
+    Mal.
 
     Ein Doppelklick kommt beim Server als zwei Klicks an und dann als einer
     zum Einsammeln (mode 6). Der allein sortiert am Trichter der Admin-Seite
     der Spieler nicht weiter.
-    Schaltet jemand das Plugin im laufenden Betrieb aus, weist niemand mehr
-    die Klicks ab: Das Fenster geht deshalb zu, sonst liessen sich die Knoepfe
-    herausnehmen. Danach wieder an, laeuft /cam wie vorher.
     """
     def fenster():
         return bot.call("window_slots", wait=10)
@@ -24119,18 +24118,33 @@ def menue_fenster_checks(env, bot):
         FIND.test("Der dritte Klick eines Doppelklicks drueckt den Knopf nicht noch einmal",
                   klick.get("clicked") is True and "» " in vorher and nachher == vorher,
                   f"{klick} / {vorher} / {nachher}")
-        vorher = len(log_problems(env))
-        console(env, "testplugin aus CamFly", pause=1.5)
-        offen = fenster().get("open")
-        FIND.test("Geht das Plugin aus, ist das Fenster des Menues zu", not offen, str(offen))
-        console(env, "testplugin an CamFly", pause=2.0)
-        neu = log_problems(env)[vorher:]
-        FIND.test("Aus und wieder an: kein Fehler im Log, und /cam laeuft wieder", not neu and cam_on(bot),
-                  "; ".join(neu[:3]))
     finally:
-        console(env, "testplugin an CamFly", pause=1.0)
         bot.call("close_window", wait=10)
         cam_off(bot)
+
+
+def plugin_aus_checks(env, bot):
+    """Jemand schaltet das Plugin im laufenden Betrieb aus, wie ein
+    Plugin-Manager es tut.
+
+    Danach weist niemand mehr die Klicks im Menue ab: Das Fenster geht deshalb
+    zu, sonst liessen sich die Knoepfe herausnehmen. Kein Fehler im Log.
+
+    Steht ganz zuletzt: Der Server schliesst dabei das Jar des Plugins, und
+    auch wieder eingeschaltet findet es keine Klasse mehr, die es bis dahin
+    nicht gebraucht hat. Jeder Abschnitt danach fiele durch.
+    """
+    if not FIND.test("Cam-Modus ist vor dem Ausschalten des Plugins aus", cam_off(bot), ""):
+        return
+    befehl(bot, "/cam menu", warten=1.5)
+    davor = bot.call("window_slots", wait=10).get("open")
+    vorher = len(log_problems(env))
+    console(env, "testplugin aus CamFly", pause=1.5)
+    offen = bot.call("window_slots", wait=10).get("open")
+    neu = log_problems(env)[vorher:]
+    FIND.test("Geht das Plugin aus, ist das Fenster des Menues zu, und kein Fehler im Log",
+              davor and not offen and not neu, f"davor offen: {davor}, danach: {offen}, {'; '.join(neu[:3])}")
+    bot.call("close_window", wait=10)
 
 
 def welt_weg_checks(env, bot):
@@ -24397,7 +24411,8 @@ class Abschnitt:
 
 # Alle Abschnitte, in der Reihenfolge, in der sie laufen. Ein neuer Abschnitt
 # braucht hier einen Eintrag, sonst laeuft er nie. Das Abschalten und der
-# Absturztest stehen zuletzt: Sie starten den Server neu.
+# Absturztest stehen fast zuletzt: Sie starten den Server neu. Ganz zuletzt
+# steht plugin_aus: Danach laeuft das Plugin nicht mehr.
 
 def spot_datei_des_bots(env):
     """Der Text der Datei des Bots unter playerdata/stats, oder ''."""
@@ -25586,13 +25601,14 @@ ABSCHNITTE = [
               "tour/CamTour tour/TourFollowing tour/TourInvitations afk area start/StartDelay"),
     Abschnitt("friedliche_mobs", friedliche_mobs_checks, "mob/MobTargeting"),
     Abschnitt("treffer_genau", treffer_genau_checks, "mirrordamage potion/CamPotionGuard"),
-    Abschnitt("menue_fenster", menue_fenster_checks, "menu/CamMenu camfly2/CameraPlugin"),
+    Abschnitt("menue_fenster", menue_fenster_checks, "menu/CamMenu"),
     Abschnitt("welt_weg", welt_weg_checks, "session"),
     Abschnitt("begleiter", begleiter_checks, "mob/MobTargeting start/CamStarter resume"),
     Abschnitt("menue_seiten", menue_seiten_checks, "menu/NewSpotPages menu/TrailPages trail/CamTrail"),
     Abschnitt("abschalten", abschalten_checks,
               "tour visibility/CamVisibility scout/CamScoutGuard photo/CamPhotoMode session/CameraMode"),
     Abschnitt("absturz", absturz_checks, "crash progress"),
+    Abschnitt("plugin_aus", plugin_aus_checks, "menu/CamMenu camfly2/CameraPlugin"),
 ]
 
 # Welche Abschnitte dieser Lauf faehrt, siehe auswahl_laden. None faehrt alle.
@@ -25959,7 +25975,7 @@ DAUER_VORGABE = {
     "zerschlagen": 72, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
     "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 59, "fuehrung_kette": 41, "umgebung": 23,
     "ende_ausgang": 60, "folgen_grenzen": 75, "friedliche_mobs": 60, "treffer_genau": 129, "menue_fenster": 20,
-    "welt_weg": 25, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129,
+    "welt_weg": 25, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129, "plugin_aus": 5,
 }
 
 # So lange braucht ein Server, bis sein erster Abschnitt anfaengt: starten,
@@ -26077,7 +26093,7 @@ def verteilen(namen, anzahl, dauer):
     meisten Arbeit so wenig wie moeglich hat. Am Stueck, weil jeder Abschnitt
     damit dieselben Vorgaenger hat wie auf einem Server allein - nur der
     erste eines Stuecks folgt gleich auf die Grundprobe, wie bei
-    --abschnitte. Das Abschalten und der Absturztest bleiben die letzten.
+    --abschnitte. Das Abschalten, der Absturztest und plugin_aus bleiben die letzten.
     """
     n = len(namen)
     _, schnitt = aufteilung([dauer[x] for x in namen], anzahl)

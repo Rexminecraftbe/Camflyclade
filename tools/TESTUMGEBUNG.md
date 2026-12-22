@@ -240,7 +240,10 @@ ihn nur öfter laufen, einer zu wenig lässt ihn aus, wenn sich dort etwas
 ändert. Eine neue Methode in `BotClient` oder eine neue Aktion in `BOT_JS`
 braucht nichts weiter, eine Änderung an einer bestehenden erreicht die
 Abschnitte, die sie benutzen. Das Abschalten (`abschalten`) und der
-Absturztest stehen zuletzt, sie starten den Server neu.
+Absturztest stehen fast zuletzt, sie starten den Server neu. Ganz zuletzt steht
+`plugin_aus`: Es schaltet das Plugin aus, der Server schließt dabei dessen Jar,
+und auch wieder eingeschaltet fände es keine Klasse mehr, die es bis dahin
+nicht gebraucht hat.
 
 ## Mehrere Server nebeneinander
 
@@ -569,7 +572,9 @@ einzutragen.
   `spiel-26.4/versions/26.4/paper-26.4.jar` - im Ordner des Servers läge es
   ihm nur im Weg.
 * **`difficulty peaceful`** wird gesetzt, sonst erschlägt ein Zombie den Bot und
-  das Plugin verweigert danach `/cam` wegen der `cam-safety`-Sperre.
+  das Plugin verweigert danach `/cam` wegen der `cam-safety`-Sperre. Die
+  Schwierigkeit gilt je Welt: `strukturen` setzt sie im Nether selbst, sonst
+  erschlägt dort manchmal ein Witherskelett den Bot.
 * **`camera-particles.particles-per-tick: 0`** wird in die Testkonfiguration
   geschrieben. Die Partikel eines Cam-Spielers mischten sich sonst unter die,
   die der Test von `/cam trail` beim Bot zählt.
