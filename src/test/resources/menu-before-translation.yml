@@ -1,0 +1,98 @@
+# CamFly - Menü (/cam menu). Neu laden mit /cam reload.
+# Die übrigen Einstellungen stehen in der config.yml.
+
+# /cam menu: ein Menü zum Anklicken statt Befehlen zum Tippen, mit einer eigenen Seite für Admins.
+# Jeder Knopf tut dasselbe wie sein Befehl; was in der config.yml aus ist, fehlt im Menü.
+menu:
+  # Wie die Spieler an back, resume, spot, follow, photo, time, weather, nightvision und stats kommen (/cam selbst geht immer):
+  #   menu    = nur über das Menü
+  #   both    = über Menü und Befehle
+  #   command = nur über Befehle, /cam menu ist aus
+  access: menu
+  # Wie Admins an list, tp, stop, ban, unban, banlist, stats player, stats reset und trail kommen - Werte wie bei access.
+  # Bei access: command gibt es keine Admin-Seite, menu gilt dann als command.
+  admin-access: menu
+  # Die Knöpfe der ersten Seite (drei Reihen zu je neun Plätzen):
+  #   item = was der Knopf zeigt: ein Item wie bei /give, dazu camera_head und night_vision_potion
+  #   slot = wo er steht: 0 bis 26, 0 = oben links, 9 = erster Platz der zweiten Reihe
+  # Jeder Knopf braucht einen eigenen Platz, nur start und end teilen sich einen.
+  buttons:
+    # Cam-Modus starten (ohne Cam-Modus) und beenden (im Cam-Modus)
+    start:
+      item: camera_head
+      slot: 22
+    end:
+      item: barrier
+      slot: 22
+    # /cam back
+    back:
+      item: ender_pearl
+      slot: 9
+    # /cam resume
+    resume:
+      item: recovery_compass
+      slot: 10
+    # Die Aussichtspunkte (/cam spot)
+    spots:
+      item: filled_map
+      slot: 11
+    # Folgen (/cam follow)
+    follow:
+      item: saddle
+      slot: 12
+    # /cam photo
+    photo:
+      item: painting
+      slot: 14
+    # /cam time
+    time:
+      item: clock
+      slot: 15
+    # /cam weather
+    weather:
+      item: sunflower
+      slot: 16
+    # /cam nightvision (nur bei night-vision.player-choice: true)
+    nightvision:
+      item: night_vision_potion
+      slot: 17
+    # Die eigene Statistik (/cam stats)
+    stats:
+      item: book
+      slot: 21
+    # Die Seite für Admins (nur für Spieler mit einem ihrer Rechte, und nur bei admin-access: menu oder both)
+    admin:
+      item: command_block
+      slot: 23
+  # Die Knöpfe der Admin-Seite, wie bei buttons. Fehlt das Recht oder ist die Funktion aus, fehlt der Knopf.
+  admin-buttons:
+    # Wer gerade im Cam-Modus ist, wie /cam list (camplugin.list, zum Hinteleportieren camplugin.teleport)
+    list:
+      item: spyglass
+      slot: 10
+    # Spieler stoppen und sperren, wie /cam stop und /cam ban (camplugin.stop, camplugin.ban)
+    players:
+      item: iron_bars
+      slot: 12
+    # Die Statistik der Spieler online (statistics.view-others, zurücksetzen mit camplugin.stats.reset)
+    stats:
+      item: bookshelf
+      slot: 14
+    # Die Flugspuren (cam-trail, camplugin.trail)
+    trails:
+      item: feather
+      slot: 16
+    # Die Punkte aller Spieler verwalten und Spieler bei den Punkten einschränken (camplugin.spotadmin, nur mit viewpoints.enabled)
+    # Wer camplugin.spotadmin.bypass hat, ist von einer Einschränkung für alle ausgenommen.
+    spots:
+      item: filled_map
+      slot: 20
+    # Spielern das Führen oder Folgen verbieten (camplugin.followadmin, nur mit follow.enabled)
+    # Wer camplugin.followadmin.bypass hat, ist vom Verbot für alle ausgenommen. Die alten Rechte camplugin.touradmin(.bypass) gelten weiter.
+    follow:
+      item: saddle
+      slot: 24
+    # Zurück zur ersten Seite
+    back:
+      item: arrow
+      slot: 22

@@ -15320,7 +15320,7 @@ def konfig_ergaenzen_checks(env, bot):
     config_vorher = config.read_text(encoding="utf-8")
     sprache_vorher = sprache.read_text(encoding="utf-8")
     mitgeliefert = quelle_config(env)
-    afk_abschnitt = r"(?m)^# AFK im Cam-Modus: [^\n]*\n(?:#[^\n]*\n)*afk:\n(?:  [^\n]*\n)+"
+    afk_abschnitt = r"(?m)^# AFK in cam mode: [^\n]*\n(?:#[^\n]*\n)*afk:\n(?:  [^\n]*\n)+"
 
     def wie_mitgeliefert(text):
         """Die Teile, die fehlen werden, so, wie die mitgelieferte sie hat:
@@ -15339,14 +15339,17 @@ def konfig_ergaenzen_checks(env, bot):
     try:
         config_bak.unlink(missing_ok=True)
         sprache_bak.unlink(missing_ok=True)
-        eigen = config_vorher.replace("language: en\n", "# mein eigener Kommentar\nlanguage: en\n", 1)
+        # Mit Umlaut: Die Kommentare der mitgelieferten sind englisch, und ohne
+        # einen waere die Datei unten auch als latin-1 gueltiges UTF-8.
+        eigener_kommentar = "# mein eigener Kommentar f\u00fcr sp\u00e4ter"
+        eigen = config_vorher.replace("language: en\n", f"{eigener_kommentar}\nlanguage: en\n", 1)
         eigen, n1 = replace_option(eigen, "border-radius", "7", "camera-mode")
         gekuerzt, n2 = re.subn(r"(?m)^  max-distance: .*\n", "", eigen)
-        gekuerzt, n3 = re.subn(r"(?m)^  # Leuchtender Umriss, damit andere.*\n(?:  #.*\n)*"
+        gekuerzt, n3 = re.subn(r"(?m)^  # Glowing outline so others see.*\n(?:  #.*\n)*"
                                r"  glowing-outline: .*\n\n", "", gekuerzt)
         gekuerzt, n4 = re.subn(afk_abschnitt, "", gekuerzt)
         FIND.test("Testdatei: drei Stellen entfernt, zwei eigene Aenderungen",
-                  "# mein eigener Kommentar" in eigen and (n1, n2, n3, n4) == (1, 1, 1, 1), f"{n1} {n2} {n3} {n4}")
+                  eigener_kommentar in eigen and (n1, n2, n3, n4) == (1, 1, 1, 1), f"{n1} {n2} {n3} {n4}")
         config.write_text(gekuerzt, encoding="utf-8")
         # Ein Text unter messages, der seit dem zweiundzwanzigsten Aufraeumen ohne
         # Kommentar dasteht, und eine Namensliste mit ihrer Zeile darueber -

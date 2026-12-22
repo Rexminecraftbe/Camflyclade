@@ -1535,10 +1535,10 @@ class BundledFilesTest {
     @Test
     void afkEndOfNowWithItsSecondsStaysAsItIs() {
         String text = BuiltIn.config();
-        String line = "sonst mindestens 10)\n  seconds: 0\n";
+        String line = "otherwise at least 10)\n  seconds: 0\n";
         assertEquals(1, text.split(java.util.regex.Pattern.quote(line), -1).length - 1,
                 "the test no longer finds its line");
-        String own = text.replace(line, "sonst mindestens 10)\n  seconds: 120\n");
+        String own = text.replace(line, "otherwise at least 10)\n  seconds: 120\n");
 
         assertFalse(ConfigUpdater.update(own, text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG).changed());
     }
@@ -1912,7 +1912,7 @@ class BundledFilesTest {
     @Test
     void fileWithTheNewSectionLosesTheOldKeysOnly() {
         String text = BuiltIn.config();
-        String own = text.replace("sonst mindestens 10)\n  seconds: 0\n", "sonst mindestens 10)\n  seconds: 120\n")
+        String own = text.replace("otherwise at least 10)\n  seconds: 0\n", "otherwise at least 10)\n  seconds: 120\n")
                 .replace("afk:\n", "afk-end:\n  seconds: 300\nafk:\n");
 
         ConfigUpdater.Result result = ConfigUpdater.update(own, text, CamSettings.UNLISTED_KEYS,
@@ -2216,7 +2216,7 @@ class BundledFilesTest {
         assertEquals("action-bar", EleventhTidyUp.keyBefore(result.text(), CameraModeSettings.APPEARANCE));
         assertEquals("cam-safety.nearby-radius",
                 EleventhTidyUp.keyBefore(result.text(), CamSafetySettings.START_WITH_EFFECTS));
-        assertEquals(tableOfContents(text), tableOfContents(result.text()));
+        assertEquals(tableOfContents(BuiltIn.configBeforeTranslation()), tableOfContents(result.text()));
         assertFalse(result.text().contains("\n\n\n"), "two blank lines in a row");
     }
 
@@ -2275,7 +2275,7 @@ class BundledFilesTest {
     @Test
     void commentsOfTheOldPlacesReadAsTheJarHadThemAndHasThemNow() {
         List<String> old = lines(BuiltIn.text(BEFORE_ELEVENTH_TIDY_UP));
-        List<String> now = lines(BuiltIn.text(BuiltIn.CONFIG));
+        List<String> now = lines(BuiltIn.text(BuiltIn.CONFIG_BEFORE_TRANSLATION));
         for (Map.Entry<String, String> comment : ConfigMigrations.IN_ORDER_COMMENTS.entrySet()) {
             assertTrue(old.stream().anyMatch(line -> line.strip().equals(comment.getKey())), comment.getKey());
             assertTrue(now.stream().anyMatch(line -> line.strip().equals(comment.getValue())), comment.getValue());
@@ -2429,7 +2429,7 @@ class BundledFilesTest {
         String usage = BuiltIn.text("plugin.yml");
         assertTrue(usage.indexOf("stats [player <name>|reset [name]]") > 0, "the usage of /cam");
         assertTrue(BuiltIn.text(BuiltIn.MENU).contains("stats player, stats reset"), "menu.admin-access");
-        assertTrue(BuiltIn.config().contains("/cam stats player <Name> und /cam stats reset [Name]"), "statistics");
+        assertTrue(BuiltIn.config().contains("/cam stats player <name> and /cam stats reset [name]"), "statistics");
 
         ConfigUpdater.Result result = ConfigUpdater.update(text.replace(now, then), text, Set.of(),
                 ConfigMigrations.LANGUAGE);
@@ -2514,7 +2514,7 @@ class BundledFilesTest {
         FifteenthTidyUp.assertMoved(SixteenthTidyUp.reworded(EleventhTidyUp.reworded(playersFirst(
                 EleventhTidyUp.reworded(before, ConfigMigrations.TOGETHER_COMMENTS)),
                 ConfigMigrations.EACH_IN_ITS_GROUP_COMMENTS)), result.text());
-        assertEquals(tableOfContents(text), tableOfContents(result.text()));
+        assertEquals(tableOfContents(BuiltIn.configBeforeTranslation()), tableOfContents(result.text()));
         assertFalse(ConfigUpdater.update(result.text(), text, CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG)
                 .changed());
     }
@@ -2522,7 +2522,7 @@ class BundledFilesTest {
     @Test
     void linesOfTheTableOfContentsOfTheTwelfthTidyUpReadAsTheJarHadThemAndHasThemNow() {
         List<String> old = lines(BuiltIn.text(BEFORE_TWELFTH_TIDY_UP));
-        List<String> now = lines(BuiltIn.text(BuiltIn.CONFIG));
+        List<String> now = lines(BuiltIn.text(BuiltIn.CONFIG_BEFORE_TRANSLATION));
         for (Map.Entry<String, String> comment : ConfigMigrations.TOGETHER_COMMENTS.entrySet()) {
             assertTrue(old.contains(comment.getKey()), comment.getKey());
             assertTrue(now.contains(comment.getValue()), comment.getValue());
@@ -2608,7 +2608,7 @@ class BundledFilesTest {
                 EleventhTidyUp.reworded(playersFirst(before), ConfigMigrations.VIEW_TOGETHER_COMMENTS),
                 ConfigMigrations.JUMPS_AND_TELEPORTS_COMMENTS), ConfigMigrations.EACH_IN_ITS_GROUP_COMMENTS)),
                 result.text());
-        assertEquals(tableOfContents(text), tableOfContents(result.text()));
+        assertEquals(tableOfContents(BuiltIn.configBeforeTranslation()), tableOfContents(result.text()));
         List<String> sections = new ArrayList<>(actual.getKeys(false));
         assertTrue(sections.indexOf("cam-list") < sections.indexOf("viewpoints"), "the file was sorted anew");
     }
@@ -2616,7 +2616,7 @@ class BundledFilesTest {
     @Test
     void linesOfTheTableOfContentsOfTheThirteenthTidyUpReadAsTheJarHadThemAndHasThemNow() {
         List<String> old = lines(BuiltIn.text(BEFORE_THIRTEENTH_TIDY_UP));
-        List<String> now = lines(BuiltIn.text(BuiltIn.CONFIG));
+        List<String> now = lines(BuiltIn.text(BuiltIn.CONFIG_BEFORE_TRANSLATION));
         for (Map.Entry<String, String> comment : ConfigMigrations.VIEW_TOGETHER_COMMENTS.entrySet()) {
             assertTrue(old.contains(comment.getKey()), comment.getKey());
             assertTrue(now.contains(comment.getValue()), comment.getValue());
@@ -2721,7 +2721,7 @@ class BundledFilesTest {
         FifteenthTidyUp.assertMoved(SixteenthTidyUp.reworded(EleventhTidyUp.reworded(EleventhTidyUp.reworded(before,
                 ConfigMigrations.JUMPS_AND_TELEPORTS_COMMENTS), ConfigMigrations.EACH_IN_ITS_GROUP_COMMENTS)),
                 result.text());
-        assertEquals(tableOfContents(text), tableOfContents(result.text()));
+        assertEquals(tableOfContents(BuiltIn.configBeforeTranslation()), tableOfContents(result.text()));
         List<String> sections = new ArrayList<>(actual.getKeys(false));
         assertTrue(sections.indexOf("teleports") < sections.indexOf("flight-speed"), "the file was sorted anew");
         assertTrue(sections.indexOf("follow") < sections.indexOf("back-command"), "the file was sorted anew");
@@ -2732,7 +2732,7 @@ class BundledFilesTest {
     @Test
     void linesOfTheTableOfContentsOfTheFourteenthTidyUpReadAsTheJarHadThemAndHasThemNow() {
         List<String> old = lines(BuiltIn.text(BEFORE_FOURTEENTH_TIDY_UP));
-        List<String> now = lines(BuiltIn.text(BuiltIn.CONFIG));
+        List<String> now = lines(BuiltIn.text(BuiltIn.CONFIG_BEFORE_TRANSLATION));
         for (Map.Entry<String, String> comment : ConfigMigrations.JUMPS_AND_TELEPORTS_COMMENTS.entrySet()) {
             assertTrue(old.contains(comment.getKey()), comment.getKey());
             assertTrue(now.contains(comment.getValue()), comment.getValue());
@@ -2834,7 +2834,7 @@ class BundledFilesTest {
         // the sixteenth tidying up, which also names /cam list first of the commands of the admins.
         FifteenthTidyUp.assertMoved(SixteenthTidyUp.reworded(EleventhTidyUp.reworded(before,
                 ConfigMigrations.EACH_IN_ITS_GROUP_COMMENTS)), result.text());
-        assertEquals(tableOfContents(text), tableOfContents(result.text()));
+        assertEquals(tableOfContents(BuiltIn.configBeforeTranslation()), tableOfContents(result.text()));
         List<String> sections = new ArrayList<>(actual.getKeys(false));
         assertTrue(sections.indexOf("fireguard") > sections.indexOf("camera-head"), "the file was sorted anew");
         assertTrue(sections.indexOf("afk") < sections.indexOf("cam-area"), "the file was sorted anew");
@@ -2847,7 +2847,7 @@ class BundledFilesTest {
     @Test
     void linesOfTheTableOfContentsOfTheFifteenthTidyUpReadAsTheJarHadThemAndHasThemNow() {
         List<String> old = lines(BuiltIn.text(BEFORE_FIFTEENTH_TIDY_UP));
-        List<String> now = lines(BuiltIn.text(BuiltIn.CONFIG));
+        List<String> now = lines(BuiltIn.text(BuiltIn.CONFIG_BEFORE_TRANSLATION));
         for (Map.Entry<String, String> comment : ConfigMigrations.EACH_IN_ITS_GROUP_COMMENTS.entrySet()) {
             assertTrue(old.contains(comment.getKey()), comment.getKey());
             assertTrue(now.contains(comment.getValue()), comment.getValue());
@@ -2966,7 +2966,7 @@ class BundledFilesTest {
             main = main.replace(replacements[i], replacements[i + 1]);
         }
         Map<String, String> files = BuiltIn.configFiles();
-        String menu = files.get(BuiltIn.MENU);
+        String menu = BuiltIn.text(BuiltIn.MENU_BEFORE_TRANSLATION);
         String now = ConfigMigrations.AS_IN_THE_MENU_COMMENTS.get(OLD_ADMIN_ACCESS);
         assertEquals(1, menu.split(java.util.regex.Pattern.quote("  " + now + "\n"), -1).length - 1,
                 "the test does not find the line of menu.admin-access once");
@@ -3010,7 +3010,7 @@ class BundledFilesTest {
         // the table of contents, the commands of the admins over cam-list and the line of menu.admin-access: they
         // name everything in the order the jar has now.
         assertEquals(SixteenthTidyUp.reworded(before), result.text());
-        assertEquals(tableOfContents(text), tableOfContents(result.text()));
+        assertEquals(tableOfContents(BuiltIn.configBeforeTranslation()), tableOfContents(result.text()));
         List<String> sections = new ArrayList<>(actual.getKeys(false));
         assertTrue(sections.indexOf("night-vision") < sections.indexOf("cam-time"), "the file was sorted anew");
         assertTrue(sections.indexOf("viewpoints") < sections.indexOf("back-command"), "the file was sorted anew");
@@ -3019,7 +3019,7 @@ class BundledFilesTest {
     @Test
     void linesOfTheSixteenthTidyUpReadAsTheJarHadThemAndHasThemNow() {
         List<String> old = lines(beforeSixteenthTidyUp()).stream().map(String::strip).toList();
-        List<String> now = lines(BuiltIn.config()).stream().map(String::strip).toList();
+        List<String> now = lines(BuiltIn.configBeforeTranslation()).stream().map(String::strip).toList();
         for (Map.Entry<String, String> comment : ConfigMigrations.AS_IN_THE_MENU_COMMENTS.entrySet()) {
             assertTrue(old.contains(comment.getKey()), comment.getKey());
             assertTrue(now.contains(comment.getValue()), comment.getValue());
@@ -3087,11 +3087,12 @@ class BundledFilesTest {
                 sections.subList(sections.indexOf("back-command"), sections.indexOf("back-command") + 5));
         // /cam list first of the commands of the admins, as on their page of the menu.
         assertEquals("list", menu.getConfigurationSection("menu.admin-buttons").getKeys(false).iterator().next());
-        List<String> lines = lines(BuiltIn.text(BuiltIn.CONFIG));
-        int at = lines.indexOf(ConfigMigrations.ADMIN_COMMANDS.getFirst());
-        assertEquals(ConfigMigrations.ADMIN_COMMANDS, lines.subList(at, at + 4));
-        assertTrue(BuiltIn.text(BuiltIn.MENU).contains("  " + ConfigMigrations.AS_IN_THE_MENU_COMMENTS
-                .get(OLD_ADMIN_ACCESS) + "\n"));
+        List<String> commands = lines(BuiltIn.text(BuiltIn.CONFIG)).stream()
+                .filter(line -> line.matches("#   /cam (list|stop|ban|unban) .*")).map(line -> line.split(" +")[2])
+                .toList();
+        assertEquals(List.of("list", "stop", "ban", "unban"), commands);
+        assertTrue(BuiltIn.text(BuiltIn.MENU).contains("  # How admins reach list, tp, stop, ban, unban, banlist, "
+                + "stats player, stats reset and trail - "));
     }
 
     @Test
@@ -3404,7 +3405,7 @@ class BundledFilesTest {
         // Since the twentieth tidying up /cam spot list last of the commands over viewpoints, as in the usage of
         // /cam and in spot-usage: it shows them all, the spots of others too.
         List<String> spot = lines.stream().filter(line -> line.startsWith("#   /cam spot ")).toList();
-        assertTrue(spot.getFirst().startsWith("#   /cam spot set | delete <Name> "), spot.getFirst());
+        assertTrue(spot.getFirst().startsWith("#   /cam spot set | delete <name> "), spot.getFirst());
         assertTrue(spot.getLast().startsWith("#   /cam spot list "), spot.getLast());
         assertTrue(BuiltIn.yaml(BuiltIn.text(BuiltIn.LANGUAGE)).getString("messages.spot-usage")
                 .endsWith(" or /cam spot list."));
@@ -3413,8 +3414,8 @@ class BundledFilesTest {
         // The head of bedrock names what Bedrock cannot do in the order of the keys that make up for it: the
         // right-click in a window (menu), the buttons in the chat (invitation-forms), the outline (glow-particle).
         String head = lines.get(lines.indexOf("bedrock:") - 2);
-        assertTrue(head.indexOf("Rechtsklick") < head.indexOf("Chat-Knöpfe")
-                && head.indexOf("Chat-Knöpfe") < head.indexOf("Leuchtumriss"), head);
+        assertTrue(head.contains("right click") && head.indexOf("right click") < head.indexOf("chat buttons")
+                && head.indexOf("chat buttons") < head.indexOf("glowing outline"), head);
         List<String> bedrock = new ArrayList<>(BuiltIn.yaml(config).getConfigurationSection("bedrock").getKeys(false));
         assertTrue(bedrock.indexOf("menu") < bedrock.indexOf("invitation-forms")
                 && bedrock.indexOf("invitation-forms") < bedrock.indexOf("glow-particle"), bedrock.toString());
@@ -3676,6 +3677,16 @@ class BundledFilesTest {
     }
 
     @Test
+    void fileWithTheGermanCommentsStaysAsItIs() {
+        ConfigUpdater.Result result = ConfigUpdater.update(BuiltIn.configBeforeTranslation(), BuiltIn.config(),
+                CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
+
+        // The jar speaks English since the translation, the file of a server keeps its comments.
+        assertNull(result.failure());
+        assertFalse(result.changed());
+    }
+
+    @Test
     void switchesFromBeforeTheTwentyFirstTidyUpStayAsTheyAre() {
         String before = BuiltIn.text(BuiltIn.SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP);
 
@@ -3741,18 +3752,37 @@ class BundledFilesTest {
                 BuiltIn.MENU, BuiltIn.MENU_BEFORE_TWENTY_FIRST_TIDY_UP,
                 BuiltIn.SOUNDS, BuiltIn.SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP,
                 BuiltIn.SWITCHES, BuiltIn.SWITCHES_BEFORE_TWENTY_FIRST_TIDY_UP);
+        // By the names of the values over each key: the words after them are English since the translation, and so
+        // are the few names that are none to write into the file.
+        Map<String, String> translated = Map.of("an", "on", "nur beim Login", "only at login", "aus", "off",
+                "<Partikel>", "<particle>");
         for (Map.Entry<String, String> file : before.entrySet()) {
-            List<String> now = lines(BuiltIn.text(file.getKey()));
-            List<String> values = lines(BuiltIn.text(file.getValue())).stream()
+            Map<String, List<String>> now = valuesOverTheKeys(BuiltIn.text(file.getKey()));
+            Map<String, List<String>> then = valuesOverTheKeys(BuiltIn.text(file.getValue()));
+            assertFalse(then.isEmpty(), file.getValue());
+            then.forEach((key, values) -> values.stream().map(value -> translated.getOrDefault(value, value))
+                    .forEach(value -> assertTrue(now.getOrDefault(key, List.of()).contains(value), file.getKey()
+                            + ": the value is no longer in a line of its own over " + key + ": " + value)));
+        }
+    }
+
+    /** The names in the lines of a table like "#   signal = ..." in the comments over each key that has one. */
+    private static Map<String, List<String>> valuesOverTheKeys(String text) {
+        List<String> lines = lines(text);
+        Map<String, List<String>> values = new LinkedHashMap<>();
+        for (YamlOutline.Node node : keys(YamlOutline.of(lines))) {
+            int from = node.line;
+            while (from > 0 && (lines.get(from - 1).isBlank() || lines.get(from - 1).strip().startsWith("#"))) {
+                from--;
+            }
+            List<String> names = lines.subList(from, node.line).stream()
                     .filter(line -> line.matches("\\s*#   [^/\\s].* = .*"))
-                    // The mansion is no example of a wide structure any more, it stands in the list of compact ones.
-                    .map(line -> line.replace("[mansion, fortress, ", "[fortress, ")).toList();
-            assertFalse(values.isEmpty(), file.getValue());
-            for (String value : values) {
-                assertTrue(now.stream().anyMatch(line -> line.startsWith(value.stripTrailing())),
-                        file.getKey() + ": the value is no longer in a line of its own: " + value);
+                    .map(line -> line.strip().substring(4).split("\\s+= ", 2)[0]).toList();
+            if (!names.isEmpty()) {
+                values.put(node.path, names);
             }
         }
+        return values;
     }
 
     /** The lines of a file that are no comment, blank lines included. */
@@ -3854,10 +3884,10 @@ class BundledFilesTest {
         return text;
     }
 
-    /** The lines of the table of contents of a config file, without the blank line below them. */
+    /** The lines of the German table of contents of a config file of before, without the blank line below them. */
     private static List<String> tableOfContents(String text) {
         List<String> lines = lines(text);
-        int start = lines.indexOf(ConfigParts.TABLE_OF_CONTENTS);
+        int start = lines.indexOf("# Inhalt - mit Strg+F nach dem Namen suchen:");
         assertTrue(start >= 0, "no table of contents");
         int end = start;
         while (lines.get(end + 1).startsWith("#")) {

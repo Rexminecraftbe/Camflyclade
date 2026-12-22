@@ -39,6 +39,14 @@ final class BuiltIn {
     static final String MENU_BEFORE_TWENTY_FIRST_TIDY_UP = "menu-before-twenty-first-tidy-up.yml";
     static final String SOUNDS_BEFORE_TWENTY_FIRST_TIDY_UP = "sounds-before-twenty-first-tidy-up.yml";
 
+    /**
+     * config.yml and menu.yml as the jar had them last with German comments,
+     * which the files of all servers from before keep: the words that the
+     * migrations of comments lead to, see ConfigMigrations.
+     */
+    static final String CONFIG_BEFORE_TRANSLATION = "config-before-translation.yml";
+    static final String MENU_BEFORE_TRANSLATION = "menu-before-translation.yml";
+
     private BuiltIn() {
     }
 
@@ -131,6 +139,14 @@ final class BuiltIn {
      */
     static String config() {
         return ConfigParts.builtInWhole(configFiles());
+    }
+
+    /** The same with the last German comments of config.yml and menu.yml, as one. */
+    static String configBeforeTranslation() {
+        java.util.Map<String, String> files = configFiles();
+        files.put(CONFIG, text(CONFIG_BEFORE_TRANSLATION));
+        files.put(MENU, text(MENU_BEFORE_TRANSLATION));
+        return ConfigParts.builtInWhole(files);
     }
 
     /** The same three files from before the twenty-first tidying up, as one. */

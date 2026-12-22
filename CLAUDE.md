@@ -1,7 +1,7 @@
 # CamFly
 
-Paper-Plugin für einen Cam-Modus. Kommentare in den Config-Dateien, Commit-Nachrichten und PR-Texte sind deutsch,
-die Sprachdatei `lang/en.yml` ist englisch. Javadoc und Kommentare im Java-Code sind englisch, die Python-Tools unter
+Paper-Plugin für einen Cam-Modus. Commit-Nachrichten und PR-Texte sind deutsch, die Kommentare in den Config-Dateien
+und die Sprachdatei `lang/en.yml` sind englisch. Javadoc und Kommentare im Java-Code sind englisch, die Python-Tools unter
 `tools/` deutsch ohne Umlaute (`pruefen`), `tools/TESTUMGEBUNG.md` deutsch mit Umlauten.
 
 ## Reihenfolge in den Config-Dateien und der Sprachdatei
@@ -60,10 +60,10 @@ nur wenn eine Regel unten verletzt ist oder ein Kommentar durch eine Änderung f
   2. nach Bedarf die möglichen Werte - **je Wert, den man in die Datei schreiben kann, eine eigene Zeile**, als
      Tabelle darunter, nie mehrere Werte zusammen in einer Zeile:
      ```
-     # Wer den Spieler im Cam-Modus sehen darf:
-     #   cam   = nur Spieler, die selbst im Cam-Modus sind
-     #   true  = alle
-     #   false = niemand
+     # Who may see the player in cam mode:
+     #   cam   = only players who are themselves in cam mode
+     #   true  = everyone
+     #   false = nobody
      ```
   3. nach Bedarf eine Zeile: wichtige Sonderfälle („Warum geht das nicht?“).
 
@@ -85,6 +85,9 @@ nur wenn eine Regel unten verletzt ist oder ein Kommentar durch eine Änderung f
 - Kürzere Kommentare im Jar ändern bestehende Dateien nicht: Ein Kommentar, der nur ausführlicher ist, ist nicht
   falsch und bleibt. Die Migrationen von Kommentaren in `ConfigMigrations` gelten weiter für bestehende Dateien,
   auch wenn das Jar ihren Text nicht mehr hat.
+- Dateien von vor der Übersetzung behalten ihre deutschen Kommentare, nur was neu dazukommt, ist englisch. Die
+  Migrationen führen deshalb weiter zu den deutschen Worten; die Tests vergleichen sie mit der letzten deutschen
+  Fassung (`config-before-translation.yml`, `menu-before-translation.yml`).
 
 ## Neues an allen Stellen
 
