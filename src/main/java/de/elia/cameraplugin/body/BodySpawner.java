@@ -21,6 +21,7 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Pose;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -36,6 +37,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.BoundingBox;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -188,6 +190,7 @@ public final class BodySpawner implements Listener {
         hitbox.setCustomNameVisible(false);
         hideMannequinDescription(hitbox);
         hitbox.setCanPickupItems(false);
+        layDownWhereLow(hitbox, player);
         return hitbox;
     }
 
@@ -238,7 +241,42 @@ public final class BodySpawner implements Listener {
         }
         applyMovementSensitivity(mannequin);
         hideMannequinDescription(mannequin);
+        layDownWhereLow(mannequin, player);
         return mannequin;
+    }
+
+    /**
+     * Lets the mannequin lie or crouch the way the player does where there is
+     * no room to stand: in a tunnel one block high he crawls. Standing there,
+     * its head was in the block above, and it suffocated in the same moment -
+     * camera mode ended as soon as it had started.
+     */
+    private static void layDownWhereLow(Mannequin mannequin, Player player) {
+        Pose pose = player.getPose();
+        if ((pose == Pose.SWIMMING || pose == Pose.SNEAKING) && !hasRoom(mannequin)) {
+            mannequin.setPose(pose);
+        }
+    }
+
+    /** Whether no block is where the mannequin stands. */
+    private static boolean hasRoom(Mannequin mannequin) {
+        // A hair smaller: whoever stands against a wall is not in it.
+        BoundingBox standing = mannequin.getBoundingBox().expand(-1.0E-4);
+        for (int x = floor(standing.getMinX()); x <= floor(standing.getMaxX()); x++) {
+            for (int y = floor(standing.getMinY()); y <= floor(standing.getMaxY()); y++) {
+                for (int z = floor(standing.getMinZ()); z <= floor(standing.getMaxZ()); z++) {
+                    if (mannequin.getWorld().getBlockAt(x, y, z).getCollisionShape()
+                            .overlaps(standing.clone().shift(-x, -y, -z))) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    private static int floor(double coordinate) {
+        return (int) Math.floor(coordinate);
     }
 
     /**

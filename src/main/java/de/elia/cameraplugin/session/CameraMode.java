@@ -16,6 +16,7 @@ import org.bukkit.Location;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Pose;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.ItemStack;
@@ -253,6 +254,7 @@ public final class CameraMode {
         cameraData.setHeartsAtStart(health, absorption);
         cameraData.setFireTicksAtStart(fireTicks);
         cameraData.setPortalCooldownAtStart(player.getPortalCooldown());
+        cameraData.setBackSpotAtStart(plugin.getEssentialsBack().spotOf(player));
         // Before the flight speed of camera mode is set, further down.
         cameraData.setFlySpeedAtStart(player.getFlySpeed());
         // Before he joins the team of camera mode, further down: the crash file
@@ -491,6 +493,9 @@ public final class CameraMode {
             // Back in the portal he came out of, which is not to take him
             // back: the game keeps this going for as long as he stands in it.
             player.setPortalCooldown(cameraData.getPortalCooldownAtStart());
+        }
+        if (toBody && cameraData.getDamageTarget().getPose() != Pose.STANDING) {
+            plugin.getDamageMirror().spareUntilLyingDown(player);
         }
         plugin.getParticles().stopCameraParticles(player);
         plugin.getSightGlow().stopSightGlow(player);

@@ -164,7 +164,7 @@ public final class CamBan implements PluginPart {
         boolean change = old != null;
         BanList.Ban ban = new BanList.Ban(null, until, reason, by);
         bans.banEverybody(ban);
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        for (Player player : plugin.getTour().followersFirst(Bukkit.getOnlinePlayers())) {
             if (player.equals(sender) || player.hasPermission(BYPASS)) {
                 continue;
             }

@@ -26,7 +26,9 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -440,6 +442,19 @@ public final class CamTour implements Listener, PluginPart {
     /** Whether he follows a tour, as a guest. */
     public boolean isFollowing(Player player) {
         return guideOf.containsKey(player.getUniqueId());
+    }
+
+    /**
+     * These players, whoever follows somebody first: the order for ending
+     * camera mode for all of them in the same tick. After his guide, a guest
+     * would not be on a tour any more, and what is kept of his flight -
+     * {@code /cam resume}, his trail, the log - would go by his own camera,
+     * which he never looked through.
+     */
+    public List<Player> followersFirst(Collection<? extends Player> players) {
+        List<Player> sorted = new ArrayList<>(players);
+        sorted.sort(Comparator.comparing(player -> !isFollowing(player)));
+        return sorted;
     }
 
     /** Whether his tour takes no more guests: {@code follow.max-followers}, 0 for no limit. */

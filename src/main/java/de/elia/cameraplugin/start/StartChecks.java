@@ -75,27 +75,39 @@ public final class StartChecks implements Listener {
      * it, so that nobody slips into camera mode in the middle of a fight: by
      * his own hand or by a projectile of his, on another player, a hostile
      * mob or something friendly - each with a switch of its own, see
-     * {@link #counts(Entity, UUID)}.
+     * {@link #counts(Entity)}.
      *
-     * <p>The body of a camera player counts as that player. A hit on it is
-     * always cancelled - the plugin hands it on to him, or with
-     * {@code mirror-damage.damage-mode: false} not even that - so for a body a
-     * cancelled hit counts as well. For anything else it does not: the hit
-     * did not happen, something such as a protected area held it back.</p>
+     * <p>A cancelled hit does not count: it did not happen, something such as
+     * a protected area held it back. The body of a camera player counts as
+     * that player, but a hit on it is always cancelled, see
+     * {@link #recordHitOnBody(Entity, UUID)}.</p>
      */
-    @EventHandler(priority = EventPriority.MONITOR)
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void recordLastAttack(EntityDamageByEntityEvent event) {
         Player attacker = attacker(event.getDamager());
         Entity victim = event.getEntity();
-        if (attacker == null || !(victim instanceof LivingEntity)) {
+        if (attacker == null || !(victim instanceof LivingEntity) || attacker.equals(victim)) {
             return;
         }
-        UUID owner = cameraPlayers.getBodyOrHitboxOwner(victim);
-        if (attacker.equals(victim) || attacker.getUniqueId().equals(owner)
-                || (event.isCancelled() && owner == null)) {
-            return;
+        if (counts(victim)) {
+            lastDamageTimes.put(attacker.getUniqueId(), System.currentTimeMillis());
         }
-        if (counts(victim, owner)) {
+    }
+
+    /**
+     * Notes a hit on the body of a camera player, which counts as one on him.
+     * {@link de.elia.cameraplugin.mirrordamage.DamageMirror} says so itself:
+     * it cancels every hit on a body, one it hands on to the player and one
+     * the game would not have let through to him alike, and the body is gone
+     * by the time {@link #recordLastAttack} looks.
+     *
+     * @param damager what struck the body
+     * @param owner   the camera player whose body it is
+     */
+    public void recordHitOnBody(Entity damager, UUID owner) {
+        Player attacker = attacker(damager);
+        if (attacker != null && !attacker.getUniqueId().equals(owner)
+                && settings.camSafety().waitsAfterHittingPlayers()) {
             lastDamageTimes.put(attacker.getUniqueId(), System.currentTimeMillis());
         }
     }
@@ -115,13 +127,8 @@ public final class StartChecks implements Listener {
      *
      * <p>Armour stands and mannequins standing around for show are nobody to
      * fight with.</p>
-     *
-     * @param owner the camera player whose body it is, or {@code null}
      */
-    private boolean counts(Entity victim, UUID owner) {
-        if (owner != null) {
-            return settings.camSafety().waitsAfterHittingPlayers();
-        }
+    private boolean counts(Entity victim) {
         if (victim instanceof Player) {
             return victim.hasMetadata("NPC") ? settings.camSafety().waitsAfterHittingFriendly()
                     : settings.camSafety().waitsAfterHittingPlayers();

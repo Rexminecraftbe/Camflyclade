@@ -38,6 +38,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -3987,6 +3988,19 @@ class BundledFilesTest {
 
         assertFalse(result.values().containsKey(BedrockSettings.GLOW_PARTICLE));
         assertEquals("flame", BuiltIn.yaml(result.text()).getString(BedrockSettings.GLOW_PARTICLE));
+    }
+
+    @Test
+    void glowParticleOfTheOwnerStaysWhereItIsTheOneTheJarOnceHad() {
+        String text = BuiltIn.config();
+        String owned = text.replace("  glow-particle: outline", "  glow-particle: end_rod");
+        assertNotEquals(text, owned);
+
+        ConfigUpdater.Result result = ConfigUpdater.update(owned, text, CamSettings.UNLISTED_KEYS,
+                ConfigMigrations.CONFIG);
+
+        assertNull(result.failure());
+        assertFalse(result.changed(), result.values().toString());
     }
 
     @Test

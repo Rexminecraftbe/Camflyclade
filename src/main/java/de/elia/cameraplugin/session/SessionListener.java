@@ -2,6 +2,7 @@ package de.elia.cameraplugin.session;
 
 import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.stats.CamStats;
+import de.elia.cameraplugin.teleport.EssentialsBack;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -152,6 +153,10 @@ public final class SessionListener implements Listener {
         if (event instanceof Cancellable death && death.isCancelled()) {
             returnToBody(event.getEntity(), bodyAt);
             return;
+        }
+        EssentialsBack back = plugin.getEssentialsBack();
+        if (event.getEntity().getLocation().equals(back.spotOf(event.getEntity()))) {
+            back.set(event.getEntity(), bodyAt); // noted down where his camera was
         }
         dropAtBody(event, bodyAt);
     }

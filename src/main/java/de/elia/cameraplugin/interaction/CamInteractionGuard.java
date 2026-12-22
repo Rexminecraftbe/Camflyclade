@@ -5,6 +5,8 @@ import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.EndReason;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.Tag;
 import org.bukkit.entity.EnderCrystal;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.FallingBlock;
@@ -184,8 +186,14 @@ public final class CamInteractionGuard implements Listener {
         if (event.isBuildable() || cameraPlayers.isEmpty() || !event.getBlockData().isSupported(event.getBlock())) {
             return;
         }
+        BoundingBox space = BoundingBox.of(event.getBlock());
+        Material type = event.getMaterial();
+        if (Tag.FENCES.isTagged(type) || Tag.WALLS.isTagged(type) || Tag.FENCE_GATES.isTagged(type)) {
+            // Half a block higher than they look, to whoever wants past them.
+            space.expand(0.0, 0.0, 0.0, 0.0, 0.5, 0.0);
+        }
         boolean camera = false;
-        for (Entity entity : event.getBlock().getWorld().getNearbyEntities(BoundingBox.of(event.getBlock()))) {
+        for (Entity entity : event.getBlock().getWorld().getNearbyEntities(space)) {
             if (entity instanceof Player player && cameraPlayers.contains(player.getUniqueId())) {
                 camera = true;
             } else if (keepsBlocksOut(entity)) {

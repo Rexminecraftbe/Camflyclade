@@ -104,6 +104,7 @@ public class CameraData {
     /** How long he would still have burnt when camera mode started, in ticks. */
     private int fireTicksAtStart;
     private int portalCooldownAtStart;
+    private Location backSpotAtStart;
     private ItemStack[] heldForMode;
     private float flySpeedAtStart = 0.1f;
     /**
@@ -235,6 +236,14 @@ public class CameraData {
      */
     public int getPortalCooldownAtStart() { return portalCooldownAtStart; }
     public void setPortalCooldownAtStart(int ticks) { this.portalCooldownAtStart = Math.max(0, ticks); }
+
+    /**
+     * Where {@code /back} of EssentialsX would have taken him when camera
+     * mode started, or {@code null}, see
+     * {@link de.elia.cameraplugin.teleport.EssentialsBack}.
+     */
+    public Location getBackSpotAtStart() { return backSpotAtStart; }
+    public void setBackSpotAtStart(Location spot) { this.backSpotAtStart = spot; }
 
     /**
      * What a plugin keeping an inventory for each game mode put into his

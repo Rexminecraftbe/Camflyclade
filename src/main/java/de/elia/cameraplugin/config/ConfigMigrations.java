@@ -117,6 +117,7 @@ final class ConfigMigrations {
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::oneAfkTime),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::ownPicture),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::colours),
+            new ConfigUpdater.Migration(ConfigParts.IN_PARTS, ConfigMigrations::glowInItsColour),
             new ConfigUpdater.Migration(ConfigParts.IN_PARTS, ConfigMigrations::inParts),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::inOrder),
             new ConfigUpdater.Migration(ConfigUpdater.Migration.ALWAYS, ConfigMigrations::together),
@@ -862,7 +863,7 @@ final class ConfigMigrations {
     private static final List<String> BOSSBAR_COLORS = List.of("time-limit.bossbar-color", "battery.bossbar-color",
             "cooldown.bossbar-color");
 
-    /** The particle of the outline for Bedrock as the jar had it until {@link #colours}: white. */
+    /** The particle of the outline for Bedrock as the jar had it until {@link #glowInItsColour}: white. */
     private static final String OLD_GLOW_PARTICLE = "end_rod";
 
     /**
@@ -870,14 +871,22 @@ final class ConfigMigrations {
      * stand in small letters, as the file writes every other value:
      * {@code BLUE} is {@code blue} now. Read they are either way; a value
      * that is no colour of a bossbar stays as it is, for the reader to
-     * report. And the outline for Bedrock is dust in the colour of the
-     * outline, where it was the white of the jar.
+     * report.
      */
     private static void colours(ConfigUpdater file) {
         for (String path : BOSSBAR_COLORS) {
             file.renameValue(path, value -> Arrays.stream(BarColor.values())
                     .anyMatch(color -> color.name().equalsIgnoreCase(value)) ? lower(value) : null);
         }
+    }
+
+    /**
+     * What came with the colour of the outline as well: the outline for
+     * Bedrock is dust in that colour, where it was the white of the jar. Only
+     * in a file from before {@link ConfigParts#IN_PARTS}, the first version
+     * after it: in one of now the white is what its owner wants.
+     */
+    private static void glowInItsColour(ConfigUpdater file) {
         file.renameValue(BedrockSettings.GLOW_PARTICLE,
                 value -> OLD_GLOW_PARTICLE.equalsIgnoreCase(value.trim()) ? BedrockSettings.OUTLINE : null);
     }

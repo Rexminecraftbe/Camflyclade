@@ -290,7 +290,8 @@ final class TourFollowing {
             return null;
         }
         // Through the guide's camera his client does not say where his own is.
-        Vector speed = speed(pace, gap, state.viewing && !state.turning && !tours.geyserCamera(guest));
+        boolean silent = state.viewing && !state.turning && !tours.geyserCamera(guest);
+        Vector speed = speed(pace, gap, silent);
         boolean still = speed.lengthSquared() < 1.0E-4;
         if (!still || !state.resting) {
             guest.setVelocity(still ? new Vector() : speed);
@@ -300,7 +301,7 @@ final class TourFollowing {
         if (state.sent.size() > MAX_LAG) {
             state.sent.removeFirst();
         }
-        countWay(data, at, behind, pace);
+        countWay(data, at, behind, pace, silent);
         // He watches what the guide shows him, even while his own keys do
         // nothing - and through the guide's eyes his client sends no steps:
         // no time without doing anything, for afk.seconds.
@@ -332,7 +333,7 @@ final class TourFollowing {
 
     /**
      * Counts the way the camera of a guest is taken along this tick for his
-     * statistics: the step of
+     * statistics, and for the log where his client sends no steps: the step of
      * the guide it flies after him, from where it should be, see
      * {@link TourTrail}. A jump after the guide is no flight and is not counted,
      * see {@link #CATCH_UP} - nor is a jump of the guide himself, which
@@ -346,13 +347,21 @@ final class TourFollowing {
      * @param at     where the guide is now, in the world of the guest
      * @param behind where the camera of the guest should be
      * @param pace   how far it goes on from there this tick
+     * @param silent whether his client says nothing of it, see {@link #speed}
      */
-    private void countWay(CameraData data, Location at, Vector behind, Vector pace) {
+    private void countWay(CameraData data, Location at, Vector behind, Vector pace, boolean silent) {
         data.addDistanceCounted(pace.length());
+        if (silent) {
+            data.addDistanceFlown(pace.length());
+        }
         Location body = data.getBody().getLocation();
         if (body.getWorld() != null && body.getWorld().equals(at.getWorld())) {
             Vector home = body.toVector();
-            data.noteStep(home.distance(behind), home.distance(behind.clone().add(pace)));
+            double after = home.distance(behind.clone().add(pace));
+            data.noteStep(home.distance(behind), after);
+            if (silent) {
+                data.noteDistanceFromBody(after);
+            }
         }
     }
 

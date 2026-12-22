@@ -100,7 +100,7 @@ public final class CamStop {
             messages.sendConfiguredMessage(sender, "stop-none");
             return;
         }
-        for (Player player : players) {
+        for (Player player : plugin.getTour().followersFirst(players)) {
             if (player.equals(sender)) {
                 plugin.getStarter().toggle(player);
             } else {

@@ -1070,6 +1070,12 @@ def stop_server(env, quiet=False):
 # gar nicht pruefen. Nur von der Konsole aus gebraucht:
 #   plugintp <spieler> <zu-spieler>
 #   plugintp <spieler> <x> <y> <z>
+#   plugintp <spieler> zurueck
+# Vor jedem Teleport merkt es sich wie EssentialsX, wo der Spieler gerade
+# ist, und "zurueck" bringt ihn dorthin, wie /back. Es gilt dem Server auch
+# als "Essentials" und bietet dessen getUser(Player) mit get- und
+# setLastLocation: Genau diese drei ruft CamFly per Name auf, siehe
+# teleport/EssentialsBack.
 # Dazu setzt es den Frost eines Spielers am Server, was kein Befehl kann
 # (/data aendert keine Spieler):
 #   testfrost <spieler> <ticks>
@@ -1164,6 +1170,25 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
     private boolean behalten;
     private boolean koerperschutz;
     private boolean melder;
+
+    /** Der letzte Ort eines Spielers, wie EssentialsX ihn fuer /back fuehrt. */
+    public static final class Nutzer {
+        private Location letzter;
+
+        public Location getLastLocation() {
+            return letzter == null ? null : letzter.clone();
+        }
+
+        public void setLastLocation(Location ort) {
+            letzter = ort;
+        }
+    }
+
+    private final Map<UUID, Nutzer> nutzer = new HashMap<>();
+
+    public Nutzer getUser(Player spieler) {
+        return nutzer.computeIfAbsent(spieler.getUniqueId(), id -> new Nutzer());
+    }
 
     // Wie ein Plugin fuer keepInventory: zuletzt von allen, die noch etwas
     // aendern, und mit leeren Drops - sonst fiele alles doppelt.
@@ -1561,7 +1586,13 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
             return true;
         }
         Location ziel;
-        if (args.length == 2) {
+        if (args.length == 2 && args[1].equals("zurueck")) {
+            ziel = getUser(wer).getLastLocation();
+            if (ziel == null) {
+                sender.sendMessage("plugintp: kein letzter Ort");
+                return true;
+            }
+        } else if (args.length == 2) {
             Player zu = Bukkit.getPlayerExact(args[1]);
             if (zu == null) {
                 sender.sendMessage("plugintp: kein Spieler " + args[1]);
@@ -1572,6 +1603,7 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
             ziel = new Location(wer.getWorld(), Double.parseDouble(args[1]),
                     Double.parseDouble(args[2]), Double.parseDouble(args[3]));
         }
+        getUser(wer).setLastLocation(wer.getLocation());
         sender.sendMessage("plugintp: " + (wer.teleport(ziel) ? "ok" : "abgelehnt"));
         return true;
     }
@@ -1583,6 +1615,7 @@ name: {TPA_HELFER_NAME}
 version: 1.0
 main: camflytest.TpaHelfer
 api-version: '{MC_VERSION}'
+provides: [Essentials]
 commands:
   plugintp:
     permission: camflytest.plugintp
@@ -7966,6 +7999,11 @@ def angriff_checks(env, bot):
     anderen Art, "fishing_bobber". Fuer den Zombie steht der Server auf easy,
     in peaceful verschwaende er sofort; ohne KI tut er niemandem etwas, und
     ein Wuestenzombie brennt in der Sonne nicht.
+
+    Der Koerper eines Kamera-Spielers zaehlt wie er selbst, auch wo der
+    Treffer mit mirror-damage.damage-mode: false nicht bei ihm ankommt - aber
+    nicht, wo das Spiel ihn gar nicht verletzen laesst, mit gamerule pvp
+    false.
     """
     if not FIND.test("Cam-Modus ist vor dem Angriffstest aus", cam_off(bot), ""):
         return
@@ -8031,6 +8069,25 @@ def angriff_checks(env, bot):
         cam_off(bot)
         FIND.test("after-attack: nach cam-safety.delay geht es wieder", an, "")
 
+        def koerper_da():
+            """Der zweite Spieler im Cam-Modus, sein Koerper am Platz und die Kamera abseits."""
+            console(env, f"tp {ZUSCHAUER_NAME} {spieler[0]} {y} {z}", pause=0.5)
+            time.sleep(5.5)
+            an = cam_on(zuschauer)
+            console(env, f"tp {ZUSCHAUER_NAME} {x - 8} {y + 5} {z}", pause=0.5)
+            return an
+
+        set_option(env, "damage-mode", "false")
+        if FIND.test("Der zweite Spieler ist im Cam-Modus, damage-mode: false", koerper_da(), ""):
+            sperrt("players - nach einem Schlag auf einen Koerper mit damage-mode: false wird /cam abgelehnt", spieler)
+        set_option(env, "damage-mode", "mirror")
+        cam_off(zuschauer)
+        console(env, "gamerule pvp false", pause=0.3)
+        if FIND.test("Der zweite Spieler ist im Cam-Modus, gamerule pvp false", koerper_da(), ""):
+            sperrt_nicht("players - ein Schlag auf einen Koerper mit gamerule pvp false sperrt nicht", spieler)
+        cam_off(zuschauer)
+        console(env, "gamerule pvp true", pause=0.3)
+
         schalter("false", "true", "false")
         sperrt_nicht("mobs - ein Schlag auf ein Schwein sperrt nicht", schwein)
         sperrt("mobs - nach einem Schlag auf einen feindlichen Mob wird /cam abgelehnt", zombie)
@@ -8044,6 +8101,8 @@ def angriff_checks(env, bot):
                 zuschauer.stop()
             console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
             console(env, "difficulty peaceful", pause=0.3)
+            console(env, "gamerule pvp true", pause=0.3)
+            set_option(env, "damage-mode", "mirror")
             cam_off(bot)
             schalter("false", "false", "false")
             hinstellen(bot, heim[0], heim[1], heim[2])
@@ -19047,6 +19106,63 @@ def helm_ist(bot, item):
                             f"run say {{marke}}")
 
 
+def kriechen_checks(env, bot):
+    """/cam in einem Gang, der einen Block hoch ist.
+
+    Dort kriecht der Spieler. Der Koerper stand trotzdem aufrecht, den Kopf
+    im Block darueber, und erstickte sofort: Der Cam-Modus war vorbei, kaum
+    dass er anfing, und kostete ein halbes Herz. Jetzt liegt er wie der
+    Spieler, und auf dem Rueckweg erstickt auch der nicht - der Server laesst
+    ihn dort einen Tick lang stehen. Ebenso in einem Gang von anderthalb
+    Bloecken, in dem er sich duckt. Im Freien steht der Koerper aufrecht.
+    """
+    if not FIND.test("Cam-Modus ist vor dem Test im niedrigen Gang aus", cam_off(bot), ""):
+        return
+    heim = bot.server_pos()
+    if heim is None:
+        return
+    x, y, z = _floor(heim[0]) + 0.5, BODEN_Y + 1, _floor(heim[2]) + 0.5
+    bx, bz = _floor(x), _floor(z)
+    gang = f"{bx - 2} {y} {bz - 1} {bx + 2} {y + 2} {bz + 1}"
+
+    def liegt(pose):
+        return server_says(bot, f'/execute positioned {x} {y} {z} if entity @e[type=minecraft:mannequin,distance=..1.5,'
+                                f'nbt={{{{pose:"{pose}"}}}}] run say {{marke}}')
+
+    try:
+        # Beim Hineinsetzen erstickt er einen Tick lang selbst.
+        set_option(env, "delay", "0", "cam-safety")
+        console(env, "gamerule natural_health_regeneration false", pause=0.3)
+        for wie, unten, pose in (("einen Block hohen", None, "swimming"),
+                                 ("anderthalb Bloecke hohen", "minecraft:smooth_stone_slab", "crouching")):
+            console(env, f"fill {gang} minecraft:stone", pause=0.2)
+            console(env, f"fill {bx - 1} {y} {bz} {bx + 1} {y + (1 if unten else 0)} {bz} minecraft:air", pause=0.2)
+            stand = y
+            if unten:
+                console(env, f"fill {bx - 1} {y} {bz} {bx + 1} {y} {bz} {unten}", pause=0.2)
+                stand = y + 0.5
+            hinstellen(bot, x, stand, z)
+            console(env, f"effect give {BOT_NAME} minecraft:instant_health 1 5", pause=1.0)
+            gestartet = cam_on(bot)
+            hinstellen(bot, x, y + 6, z)
+            time.sleep(1.5)
+            FIND.test(f"Im {wie} Gang laeuft der Cam-Modus weiter, und der Koerper passt hinein",
+                      gestartet and spielmodus_ist(bot, "adventure") and liegt(pose), "")
+            cam_off(bot)
+            time.sleep(1.0)
+            FIND.test(f"Zurueck im {wie} Gang hat er kein halbes Herz verloren",
+                      nbt_frage(bot, BOT_NAME, "{Health:20.0f}"), "")
+            console(env, f"fill {gang} minecraft:air", pause=0.2)
+        hinstellen(bot, x, y, z)
+        FIND.test("Im Freien steht der Koerper aufrecht", cam_on(bot) and liegt("standing"), "")
+    finally:
+        cam_off(bot)
+        console(env, f"fill {gang} minecraft:air", pause=0.2)
+        console(env, "gamerule natural_health_regeneration true", pause=0.3)
+        set_option(env, "delay", "5", "cam-safety")
+        hinstellen(bot, heim[0], heim[1], heim[2])
+
+
 def kamerakopf_checks(env, bot):
     """camera-head: Der Kopf der Kamera kommt zwei Ticks nach dem Start auf.
 
@@ -19472,6 +19588,7 @@ def tod_checks(env, bot):
 
     try:
         console(env, "gamerule keep_inventory false", pause=0.3)
+        anderswo_wiederbeleben(env, heim)
         console(env, weg, pause=0.3)
         hinstellen(bot, x, y, z)
         console(env, f"clear {BOT_NAME}", pause=0.3)
@@ -19513,6 +19630,7 @@ def tod_checks(env, bot):
     finally:
         console(env, "testtodabbruch aus", pause=0.3)
         console(env, "testtoddrop aus", pause=0.3)
+        wieder_am_start_beleben(env, heim)
         time.sleep(1.0)
         cam_off(bot)
         console(env, weg, pause=0.3)
@@ -20578,6 +20696,8 @@ def fuehrung_nether_checks(env, bot):
             bot.chat(f"{nether} fill {fx - 1} {fy - 1} {fz - 1} {fx + 1} {fy - 1} {fz + 1} minecraft:glass")
             time.sleep(0.3)
         console(env, f"effect give {ZUSCHAUER_NAME} minecraft:fire_resistance 300 0 true", pause=0.3)
+        # Er steht dort ohne Cam-Modus: Ein Piglin der Gegend erschlug ihn.
+        console(env, f"effect give {ZUSCHAUER_NAME} minecraft:resistance 300 4 true", pause=0.3)
         console(env, f"execute in minecraft:the_nether run tp {ZUSCHAUER_NAME} "
                      f"{erster[0] + 0.5} {erster[1]} {erster[2] + 0.5}", pause=1.5)
         zeilen = befehl(zuschauer, f"/cam follow invite {BOT_NAME}")
@@ -20844,6 +20964,12 @@ def teleport_checks(env, bot):
     Mit dem Schalter auf false bleibt der Kamera-Spieler im Cam-Modus, und wer
     zu ihm kommt, kommt bei der Kamera an - wie frueher.
 
+    Ein Plugin wie EssentialsX merkt sich vor dem Teleport, wo der Spieler
+    ist, und /back bringt ihn dorthin zurueck. Im Cam-Modus war das seine
+    Kamera: Mit /spawn und /back stand er wirklich dort, wohin nur sie
+    geflogen war. Jetzt fuehrt /back an den Koerper - und blieb er im
+    Cam-Modus, dorthin, wohin es vor ihm gefuehrt haette.
+
     teleports.ender-pearl ebenso fuer eine Ender-Perle, die vor dem Cam-Modus
     geworfen war: Mit true kommt der Spieler selbst bei ihr an, mit false nur
     die Kamera. Die Perle trifft ihn mit fuenf Punkten Schaden, danach sperrt
@@ -20890,6 +21016,12 @@ def teleport_checks(env, bot):
             if ursache == "plugin":
                 FIND.test("Die Meldung teleport-ended kommt",
                           bool(bot.expect("you were teleported", since, 3000)), "")
+                # Langsam fallend: Von der Kamera fiele er sonst zum Koerper.
+                console(env, f"effect give {BOT_NAME} minecraft:slow_falling 5 0 true", pause=0.3)
+                console(env, f"plugintp {BOT_NAME} zurueck", pause=0.5)
+                FIND.test("Nach einem Teleport aus dem Cam-Modus fuehrt /back an den Koerper, nicht zur Kamera",
+                          tp_steht_bei(bot, BOT_NAME, *heim), str(bot.server_pos()))
+                console(env, f"effect clear {BOT_NAME}", pause=0.3)
 
         # --- Eine Ender-Perle von vor dem Cam-Modus landet ---
         perle = (hx + 8, hy, hz)
@@ -20963,6 +21095,11 @@ def teleport_checks(env, bot):
                                 ("command", f"tp {BOT_NAME} {ziel[0]} {ziel[1]} {ziel[2]}")):
             if ursache == "plugin" and not helfer:
                 continue
+            vorher = (hx - 6, hy, hz)
+            if ursache == "plugin":
+                # Der letzte Ort von vor dem Cam-Modus.
+                console(env, f"tp {BOT_NAME} {vorher[0]} {vorher[1]} {vorher[2]}", pause=0.5)
+                console(env, f"plugintp {BOT_NAME} {hx} {hy} {hz}", pause=0.5)
             if not tp_kamera_hoch(bot, heim):
                 FIND.test(f"teleports.{ursache}: false - Cam-Modus startet", False, "")
                 continue
@@ -20973,6 +21110,12 @@ def teleport_checks(env, bot):
                       and tp_koerper_da(bot, *heim), "")
             cam_off(bot)
             time.sleep(1)
+            if ursache == "plugin":
+                console(env, f"effect give {BOT_NAME} minecraft:slow_falling 5 0 true", pause=0.3)
+                console(env, f"plugintp {BOT_NAME} zurueck", pause=0.5)
+                FIND.test("Bewegte der Teleport nur die Kamera, fuehrt /back danach dorthin, wohin es vor dem "
+                          "Cam-Modus gefuehrt haette", tp_steht_bei(bot, BOT_NAME, *vorher), str(bot.server_pos()))
+                console(env, f"effect clear {BOT_NAME}", pause=0.3)
         if tp_kamera_hoch(bot, heim):
             luft = bot.server_pos()
             # Langsam fallend, sonst ist er unten, bevor die Frage ankommt.
@@ -23050,9 +23193,12 @@ def schlaeger_checks(env, bot):
     abgefangener Fall und einer, der weiterging, sicher auseinanderliegen.
 
     Wo das Spiel keinen Spieler einen anderen verletzen laesst - PvP aus oder
-    ein Team ohne friendlyFire -, laeuft der Cam-Modus nach dem Schlag weiter.
+    ein Team ohne friendlyFire -, laeuft der Cam-Modus nach dem Schlag weiter,
+    und nach einem Pfeil auch: Der Wolf des Schuetzen faellt nicht ueber den
+    Koerper her.
     Ein Streitkolben, der neben der Kamera ein Schwein trifft, stoesst sie
-    nicht weg, und wo sie schwebt, laesst sich ein Block setzen.
+    nicht weg, und wo sie schwebt, laesst sich ein Block setzen - auch ein
+    Zaun, der anderthalb Bloecke hoch im Weg ist.
     """
     heim = bot.server_pos()
     if heim is None:
@@ -23150,6 +23296,24 @@ def schlaeger_checks(env, bot):
                 console(env, zeile, pause=0.3)
             cam_off(bot)
 
+        waffe("minecraft:bow")
+        console(env, "gamerule pvp false", pause=0.3)
+        # Ein Wolf greift keinen Ruestungsstaender an, und auf mob-target: false
+        # der Grundstellung ginge er auf keinen Koerper los.
+        set_options(env, [("type", "mannequin", "body"), ("mob-target", "vanilla", "body")])
+        if FIND.test("Ziel steht fuer den Pfeil mit gamerule pvp false", ziel(True), ""):
+            besitzer = uuid_als_nbt(offline_uuid(ZUSCHAUER_NAME))
+            console(env, f"tp {ZUSCHAUER_NAME} {x + 5} {y} {z} 90 0", pause=0.3)
+            console(env, f'summon minecraft:wolf {x + 3} {y} {z + 1} {{Tags:["{INTERACT_TAG}"],Owner:{besitzer},'
+                         f'Silent:1b,PersistenceRequired:1b}}', pause=1.0)
+            console(env, f'summon minecraft:arrow {x + 1.5} {y + 1} {z} {{Tags:["{INTERACT_TAG}"],Owner:{besitzer},'
+                         f'Motion:[-1.0,0.0,0.0],damage:2.0d}}', pause=5.0)
+            FIND.test("Der Pfeil eines anderen mit gamerule pvp false: sein zahmer Wolf laesst den Koerper in Ruhe, "
+                      "der Cam-Modus laeuft weiter", spielmodus_ist(bot, "adventure"), "")
+        console(env, "gamerule pvp true", pause=0.3)
+        cam_off(bot)
+        set_options(env, [("type", "armorstand", "body"), ("mob-target", "false", "body")])
+
         waffe("minecraft:mace")
         hinstellen(bot, x, y, z - 6)
         if FIND.test("/cam startet neben dem Schwein", cam_on(bot), ""):
@@ -23175,6 +23339,13 @@ def schlaeger_checks(env, bot):
             FIND.test("Wo die Kamera schwebt, laesst sich ein Block setzen",
                       block_is(bot, "minecraft:overworld", f"{bx} {y} {bz}", "minecraft:stone"), "")
             console(env, f"setblock {bx} {y} {bz} minecraft:air", pause=0.3)
+            waffe("minecraft:oak_fence")
+            hinstellen(bot, x, y + 1.1, z)
+            schlaeger.call("place", wait=15, x=bx, y=y - 1, z=bz)
+            time.sleep(0.5)
+            FIND.test("Schwebt die Kamera im halben Block darueber, laesst sich auch ein Zaun setzen",
+                      block_is(bot, "minecraft:overworld", f"{bx} {y} {bz}", "minecraft:oak_fence"), "")
+            console(env, f"setblock {bx} {y} {bz} minecraft:air", pause=0.3)
     finally:
         console(env, "gamerule pvp true", pause=0.3)
         cam_off(bot)
@@ -23183,7 +23354,8 @@ def schlaeger_checks(env, bot):
         console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
         bot.chat("/effect clear @s")
         time.sleep(0.5)
-        set_option(env, "delay", "5", "cam-safety")
+        set_options(env, [("delay", "5", "cam-safety"), ("type", "armorstand", "body"),
+                          ("mob-target", "false", "body")])
         hinstellen(bot, heim[0], heim[1], heim[2])
 
 
@@ -24740,7 +24912,13 @@ def leader_blick_checks(env, bot):
     ihn dorthin, wo der Leader war, als er den Cam-Modus beendete. Steht der
     Leader still, zieht der Server den Gast nicht weiter, obwohl dessen Client
     nicht meldet, wo er ist: Sonst floege seine eigene Kamera endlos davon.
+    Enden beide auf einmal, durch /cam stop all, gilt fuer /cam resume
+    dasselbe, und das cam-log zaehlt den Weg mit, den der Leader ihn mitnahm.
     """
+    def protokoll():
+        datei = env.server / "plugins" / "CamFly" / "logs" / f"{time.strftime('%Y-%m-%d')}.log"
+        return datei.read_text(encoding="utf-8").splitlines() if datei.exists() else []
+
     def drehung(name):
         """Yaw und Pitch eines Spielers, wie der Server sie fuehrt."""
         vorher = len(server_log(env))
@@ -24830,7 +25008,47 @@ def leader_blick_checks(env, bot):
             FIND.test("/cam resume nach einem Ende im Blick des Leaders: Stelle und Blick des Leaders",
                       aus and gleich(dreht, blick) and dort is not None and wo is not None
                       and math.dist(dort, wo) < 0.5, f"Leader {wo} {blick}, danach {dort} {dreht}")
+
+        # Wer zuerst drankommt, haengt an den UUIDs: deshalb einmal so herum
+        # und einmal anders herum.
+        cam_off(gast)
+        cam_off(bot)
+        set_option(env, "enabled", "true", "cam-log")
+        for leader, folger in ((bot, gast), (gast, bot)):
+            hinstellen(bot, x, y, z)
+            console(env, f"tp {ZUSCHAUER_NAME} {x - 6} {y} {z} -90 0", pause=1.0)
+            cam_on(leader)
+            leader.call("look", wait=15, yaw=0, pitch=0)
+            leader.call("velocity", on=False)
+            folger.call("velocity", on=True)
+            befehl(leader, f"/cam follow invite {folger.name}")
+            if not FIND.test(f"{folger.name} folgt fuer das Ende von beiden",
+                             gesagt(befehl(folger, f"/cam follow accept {leader.name}", warten=3.0),
+                                    rf"You follow {leader.name} now"), ""):
+                continue
+            leader.call("fly", wait=30, dx=5, dy=3, timeout=15000)
+            leader.call("fly", wait=30, dx=5, timeout=15000)
+            leader.call("look", wait=15, yaw=-120, pitch=10)
+            time.sleep(1.5)
+            blick, wo = drehung(leader.name), stelle(leader.name)
+            vorher = len(protokoll())
+            console(env, "cam stop all", pause=2.0)
+            neu = [m for m in (re.search(rf"{folger.name} ended cam mode \(stop\) after .+, flew (\d+) blocks, "
+                                         r"at most (\d+) blocks from the body, camera last at world "
+                                         r"(-?\d+) (-?\d+) (-?\d+)$", zeile) for zeile in protokoll()[vorher:]) if m]
+            FIND.test(f"cam-log: {folger.name} im Blick des Leaders - der Weg zaehlt mit, und das Ende liegt beim Leader",
+                      bool(neu) and wo is not None and int(neu[0].group(1)) >= 8 and int(neu[0].group(2)) >= 6
+                      and [int(neu[0].group(i)) for i in (3, 4, 5)] == [_floor(v) for v in wo],
+                      f"Leader {wo}, {'; '.join(protokoll()[vorher:])}")
+            befehl(folger, "/cam resume", warten=2.5)
+            dort, dreht = stelle(folger.name), drehung(folger.name)
+            FIND.test(f"/cam resume, nachdem /cam stop all beide beendet hat, {folger.name}: Stelle und Blick des Leaders",
+                      gleich(dreht, blick) and dort is not None and wo is not None
+                      and math.dist(dort, wo) < 0.5, f"Leader {wo} {blick}, danach {dort} {dreht}")
+            cam_off(folger)
     finally:
+        bot.call("velocity", on=False)
+        set_option(env, "enabled", "false", "cam-log")
         if gast.proc is not None:
             cam_off(gast)
             for name in ("Ziel", "Blick"):
@@ -26111,6 +26329,8 @@ ABSCHNITTE = [
               "movement/FlightMedium movement/CamMovementGuard movement/CamBorderWall start/StartChecks"),
     Abschnitt("fall", fall_checks, "start/StartChecks"),
     Abschnitt("zustand", zustand_checks, "session/CameraMode body/BodySpawner"),
+    Abschnitt("kriechen", kriechen_checks, "body/BodySpawner session/CameraMode mirrordamage/DamageMirror",
+              koerpertypen=True),
     Abschnitt("kamerakopf", kamerakopf_checks, "session/CameraMode session/CameraHead"),
     Abschnitt("herzen", herzen_checks, "session/PausedEffects session/CameraMode session/CameraData"),
     Abschnitt("reiten", reiten_checks, "start/StartChecks start/CamStarter"),
@@ -26526,7 +26746,7 @@ DAUER_VORGABE = {
     "funk": 77, "traenke": 58, "treffergrund": 77, "anfassen": 79, "sulfur_cube": 59,
     "ruestung": 10, "rueckstoss": 560, "rueckstoss_mob": 183, "schieben": 45, "waerter_ziel": 80,
     "uebergabe": 89, "blick": 56, "name": 87, "spielername": 152, "spielmodus": 116, "medium": 204,
-    "fall": 19, "zustand": 19, "kamerakopf": 12, "reiten": 13, "bett": 13, "flug_genommen": 12,
+    "fall": 19, "zustand": 19, "kriechen": 60, "kamerakopf": 12, "reiten": 13, "bett": 13, "flug_genommen": 12,
     "tippfehler": 11, "brand": 18, "tod": 18, "koerpersperre": 24, "treffer_unterwegs": 11,
     "grenze": 140, "portale": 318, "fuehrung_nether": 82, "unbewacht": 177, "liegengeblieben": 40,
     "teleport": 108, "rueckweg": 21, "befehle_im_cam": 30, "koerper_weg": 37, "effekt_weg": 13,

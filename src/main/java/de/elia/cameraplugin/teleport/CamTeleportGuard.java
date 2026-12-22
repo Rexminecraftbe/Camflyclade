@@ -171,10 +171,16 @@ public final class CamTeleportGuard implements Listener {
     public void onTeleportDecided(PlayerTeleportEvent event) {
         Player player = event.getPlayer();
         UUID cameraId = arrivals.remove(player.getUniqueId());
-        if (event.isCancelled() || !endsCamMode(event)) {
+        CameraData data = cameraPlayers.get(player.getUniqueId());
+        boolean ends = !event.isCancelled() && endsCamMode(event);
+        boolean leaves = ends && data != null && !staysPut(event);
+        if (data != null) {
+            keepBackSpot(player, data, leaves);
+        }
+        if (!ends) {
             return;
         }
-        if (cameraPlayers.contains(player.getUniqueId()) && !staysPut(event)) {
+        if (leaves) {
             messages.sendMessage(player, "teleport-ended");
             plugin.exitCameraModeForTeleport(player);
         }
@@ -185,6 +191,22 @@ public final class CamTeleportGuard implements Listener {
         if (camera != null) {
             messages.sendMessage(camera, "teleport-arrival-ended", "{player}", player.getName());
             plugin.exitCameraMode(camera, EndReason.TELEPORT);
+        }
+    }
+
+    /**
+     * Puts right where {@code /back} of EssentialsX takes a camera player,
+     * should this teleport have made it the spot of his camera: to his body,
+     * where he really was, when he leaves by it, and to where it took him
+     * before camera mode when only his camera moves. See
+     * {@link EssentialsBack}.
+     */
+    private void keepBackSpot(Player player, CameraData data, boolean leaves) {
+        EssentialsBack back = plugin.getEssentialsBack();
+        Location noted = back.spotOf(player);
+        Location before = data.getBackSpotAtStart();
+        if (noted != null && !noted.equals(before)) {
+            back.set(player, leaves || before == null ? data.getBody().getLocation() : before);
         }
     }
 

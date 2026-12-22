@@ -3,10 +3,12 @@ package de.elia.cameraplugin.mob;
 import de.elia.cameraplugin.body.MobHeads;
 import de.elia.cameraplugin.body.MobTargetMode;
 import de.elia.cameraplugin.config.CamSettings;
+import de.elia.cameraplugin.scoreboard.NoCollisionTeam;
 import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.SessionTask;
 import de.elia.cameraplugin.session.SessionTicker;
+import org.bukkit.Bukkit;
 import org.bukkit.GameRule;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -124,6 +126,7 @@ public final class MobTargeting implements Listener {
     private final SessionTicker sessions;
     private final CamSettings settings;
     private final CameraPlayers cameraPlayers;
+    private final NoCollisionTeam noCollisionTeam;
     private final Map<UUID, SessionTask> mobTargetTasks = new HashMap<>();
     /**
      * The mobs steered by their brain that are about to let go of their
@@ -131,11 +134,13 @@ public final class MobTargeting implements Listener {
      */
     private final Map<UUID, LivingEntity> handOvers = new HashMap<>();
 
-    public MobTargeting(JavaPlugin plugin, SessionTicker sessions, CamSettings settings, CameraPlayers cameraPlayers) {
+    public MobTargeting(JavaPlugin plugin, SessionTicker sessions, CamSettings settings, CameraPlayers cameraPlayers,
+                        NoCollisionTeam noCollisionTeam) {
         this.sessions = sessions;
         this.plugin = plugin;
         this.settings = settings;
         this.cameraPlayers = cameraPlayers;
+        this.noCollisionTeam = noCollisionTeam;
     }
 
     /**
@@ -514,7 +519,8 @@ public final class MobTargeting implements Listener {
         if (!(event.getTarget() instanceof Player player)) {
             // In the mode false the body is nobody's target either, not even of
             // a mob that would go for a mannequin by itself.
-            if (!settings.body().mobTargetMode().attractsMobs() && isActiveBody(event.getTarget())) {
+            if (isActiveBody(event.getTarget()) && (!settings.body().mobTargetMode().attractsMobs()
+                    || isPetOfHarmless(event.getEntity(), event.getTarget()))) {
                 refuse(event);
             }
             return;
@@ -709,6 +715,18 @@ public final class MobTargeting implements Listener {
     private boolean isActiveBody(Entity entity) {
         UUID owner = cameraPlayers.getBodyOrHitboxOwner(entity);
         return owner != null && cameraPlayers.contains(owner);
+    }
+
+    /**
+     * Whether this is the wolf of a player the game does not let hurt the one
+     * whose body this is, because PvP is off or by their team. It goes for
+     * nobody its owner may not hurt - but the body is no player to the game,
+     * and the arrow of its owner that did nothing to it set the wolf on it.
+     */
+    private boolean isPetOfHarmless(Entity mob, Entity body) {
+        Player owner = Bukkit.getPlayer(cameraPlayers.getBodyOrHitboxOwner(body));
+        return owner != null && mob instanceof Tameable pet && pet.getOwner() instanceof Player master
+                && !master.equals(owner) && !noCollisionTeam.mayHurt(master, owner, body.getWorld());
     }
 
     /** Leaves the mob without the target it was about to take. */

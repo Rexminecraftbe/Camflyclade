@@ -7,6 +7,7 @@ import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.visibility.VisibilityMode;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
@@ -135,11 +136,15 @@ public final class NoCollisionTeam implements PluginPart {
     }
 
     /**
-     * Whether their teams let one player hurt another: not while they stand
-     * in the same one and it has friendly fire switched off. The team counts
-     * a camera player stood in before he joined {@code cam_no_push}.
+     * Whether the game lets one player hurt another in this world: not where
+     * PvP is off, and not while they stand in the same team and it has
+     * friendly fire switched off. The team counts a camera player stood in
+     * before he joined {@code cam_no_push}.
      */
-    public boolean mayHurt(Player attacker, Player victim) {
+    public boolean mayHurt(Player attacker, Player victim, World world) {
+        if (!world.getPVP()) {
+            return false;
+        }
         Scoreboard main = Bukkit.getScoreboardManager().getMainScoreboard();
         String former = formerTeams.get(attacker.getName());
         Team team = former != null ? main.getTeam(former) : attacker.getScoreboard().getEntryTeam(attacker.getName());

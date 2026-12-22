@@ -25,7 +25,8 @@ import org.bukkit.event.player.PlayerMoveEvent;
  * <p>The steps of a guest on a tour of {@code /cam follow} go into the log
  * only. For the statistics the tour counts the way the guide takes him
  * along, see {@link CamTour}: through the guide's eyes his client sends no
- * steps, and looking round freely they would be that way twice.</p>
+ * steps, and looking round freely they would be that way twice. Where he
+ * sends none, the tour counts that way for the log as well.</p>
  */
 public final class SessionTracker implements Listener {
 

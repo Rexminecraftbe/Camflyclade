@@ -86,6 +86,7 @@ import de.elia.cameraplugin.storage.BackgroundWriter;
 import de.elia.cameraplugin.storage.PlayerStore;
 import de.elia.cameraplugin.sulfurcube.CamSulfurCubeGuard;
 import de.elia.cameraplugin.teleport.CamTeleportGuard;
+import de.elia.cameraplugin.teleport.EssentialsBack;
 import de.elia.cameraplugin.timelimit.CamTimeLimit;
 import de.elia.cameraplugin.timelimit.EndWarning;
 import de.elia.cameraplugin.tour.CamTour;
@@ -105,7 +106,6 @@ import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -158,7 +158,8 @@ public final class CameraPlugin extends JavaPlugin {
             cameraPlayers);
     private final CamLog camLog = new CamLog(this, settings, log, writer);
     private final StartCost startCost = new StartCost(settings, messages, log);
-    private final MobTargeting mobTargeting = new MobTargeting(this, sessionTicker, settings, cameraPlayers);
+    private final MobTargeting mobTargeting = new MobTargeting(this, sessionTicker, settings, cameraPlayers,
+            noCollisionTeam);
     private final MobGaze mobGaze = new MobGaze(this, settings, cameraPlayers);
     private final CamOrbGuard orbGuard = new CamOrbGuard(this, cameraPlayers);
     private final BodyWatch bodyWatch = new BodyWatch(this);
@@ -188,6 +189,7 @@ public final class CameraPlugin extends JavaPlugin {
     private final CamTrail trail = new CamTrail(this, log, writer);
     private final CamMovementGuard movementGuard = new CamMovementGuard(this);
     private final CamBorderWall borderWall = new CamBorderWall(this);
+    private final EssentialsBack essentialsBack = new EssentialsBack();
     private final CamTeleportGuard teleportGuard = new CamTeleportGuard(this);
     private final CameraMode cameraMode = new CameraMode(this);
     private final CamWebMap webMap = new CamWebMap(this, log);
@@ -455,12 +457,8 @@ public final class CameraPlugin extends JavaPlugin {
         }
         // Before the maps themselves are switched off, which comes after.
         webMap.stop();
-        // Iterates over a copy of the keys to avoid a ConcurrentModificationException
-        for (UUID playerId : new HashSet<>(cameraPlayers.ids())) {
-            Player player = Bukkit.getPlayer(playerId);
-            if (player != null) {
-                exitCameraMode(player, EndReason.SHUTDOWN);
-            }
+        for (Player player : inCameraMode()) {
+            exitCameraMode(player, EndReason.SHUTDOWN);
         }
         // Every part, in the order of parts(): the files of the players
         // among them, once camera mode has ended for everybody.
@@ -533,12 +531,9 @@ public final class CameraPlugin extends JavaPlugin {
         if (!configFile.readConfigInto(initiator)) {
             return false;
         }
-        for (UUID uuid : new HashSet<>(cameraPlayers.ids())) {
-            Player camPlayer = Bukkit.getPlayer(uuid);
-            if (camPlayer != null) {
-                messages.sendConfiguredMessage(camPlayer, "reload-exit");
-                exitCameraMode(camPlayer, EndReason.RELOAD);
-            }
+        for (Player camPlayer : inCameraMode()) {
+            messages.sendConfiguredMessage(camPlayer, "reload-exit");
+            exitCameraMode(camPlayer, EndReason.RELOAD);
         }
         // What the start asks for may change with the file.
         startDelay.callOffAll("start-delay-cancelled");
@@ -611,6 +606,18 @@ public final class CameraPlugin extends JavaPlugin {
     /** Starts camera mode on the body {@link #putDownBody} has put down in this tick. */
     public void enterCameraMode(Player player, CameraMode.PutDown putDown) {
         cameraMode.enterCameraMode(player, putDown);
+    }
+
+    /** Everybody in camera mode, in the order to end it for all of them, see {@link CamTour#followersFirst}. */
+    private List<Player> inCameraMode() {
+        List<Player> players = new ArrayList<>();
+        for (UUID playerId : cameraPlayers.ids()) {
+            Player player = Bukkit.getPlayer(playerId);
+            if (player != null) {
+                players.add(player);
+            }
+        }
+        return tour.followersFirst(players);
     }
 
     /** Ends camera mode, with the sound that goes with the reason. */
@@ -902,6 +909,10 @@ public final class CameraPlugin extends JavaPlugin {
 
     public CamProgressGuard getProgressGuard() {
         return progressGuard;
+    }
+
+    public EssentialsBack getEssentialsBack() {
+        return essentialsBack;
     }
 
     public CamTeleportGuard getTeleportGuard() {

@@ -17,6 +17,7 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.damage.DamageType;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Guardian;
 import org.bukkit.entity.LivingEntity;
@@ -95,6 +96,8 @@ public final class DamageMirror implements Listener {
     private final Map<UUID, Float> explosionRadius = new HashMap<>();
     /** Attackers who stabbed a body and whose side of it is still open, see {@link #settleStab}. */
     private final Set<UUID> openStabs = new HashSet<>();
+    /** Who is back at a body that lay where nobody can stand, see {@link #spareUntilLyingDown}. */
+    private final Set<UUID> notLyingYet = new HashSet<>();
     /** The player who takes his hit in copies of his armour right now, see {@link #onCopyWearsDown}. */
     private UUID wearsCopies;
 
@@ -150,6 +153,15 @@ public final class DamageMirror implements Listener {
         // The body itself takes no damage, every hit ends camera mode.
         event.setCancelled(true);
 
+        // Under a low ceiling the armour stand has its head in the block while
+        // the mannequin in it lies the way the player did. The game reports it
+        // as suffocating all the same; whether the body does, the mannequin
+        // says.
+        if (damagedEntity instanceof ArmorStand
+                && event.getCause() == EntityDamageEvent.DamageCause.SUFFOCATION) {
+            return;
+        }
+
         // /kill is no hit but the end of the body, with a damage no armour
         // and nothing else stops: passed on, /kill @e[type=!player] of an
         // admin clearing up killed every player in camera mode. The body is
@@ -166,7 +178,7 @@ public final class DamageMirror implements Listener {
         // the hit would cost him nothing but his flight, as often as somebody
         // likes. The body is no player to the game, which does not ask.
         if (event.getDamageSource().getCausingEntity() instanceof Player other && !other.equals(owner)
-                && !(damagedEntity.getWorld().getPVP() && plugin.getNoCollisionTeam().mayHurt(other, owner))) {
+                && !plugin.getNoCollisionTeam().mayHurt(other, owner, damagedEntity.getWorld())) {
             return;
         }
 
@@ -183,6 +195,7 @@ public final class DamageMirror implements Listener {
         Entity damagerEntity = null;
         if (event instanceof EntityDamageByEntityEvent entityEvent) {
             damagerEntity = entityEvent.getDamager();
+            plugin.getStartChecks().recordHitOnBody(damagerEntity, ownerUUID);
         }
 
         double applyDamage;
@@ -985,6 +998,9 @@ public final class DamageMirror implements Listener {
      * is still on its way would take it on top instead: the fire his body stood
      * in, or the next swing of the attacker, would cost him hearts that the
      * same situation never costs outside camera mode.</p>
+     *
+     * <p>And back at a body lying under a low ceiling, he does not suffocate
+     * for the moment he takes to lie down himself.</p>
      */
     @EventHandler
     public void onPlayerDamage(EntityDamageEvent event) {
@@ -1002,9 +1018,24 @@ public final class DamageMirror implements Listener {
         if (event.getDamageSource().getDamageType() == DamageType.GENERIC_KILL) {
             return;
         }
-        if (cameraPlayers.contains(playerId) || pendingMirrorHit.containsKey(playerId)) {
+        if (cameraPlayers.contains(playerId) || pendingMirrorHit.containsKey(playerId)
+                || (event.getCause() == EntityDamageEvent.DamageCause.SUFFOCATION && notLyingYet.contains(playerId))) {
             event.setCancelled(true);
         }
+    }
+
+    /**
+     * Keeps a player from suffocating who is back at a body that lay or
+     * crouched under a low ceiling. The server has him stand there until the
+     * end of his next tick, his head in the block, and asks for that first.
+     */
+    public void spareUntilLyingDown(Player player) {
+        if (!plugin.isEnabled()) {
+            return;
+        }
+        UUID playerId = player.getUniqueId();
+        notLyingYet.add(playerId);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> notLyingYet.remove(playerId), TICKS_BEFORE_HIT);
     }
 
     /**
