@@ -1,6 +1,7 @@
 package de.elia.cameraplugin.session;
 
 import de.elia.cameraplugin.camfly2.CameraPlugin;
+import de.elia.cameraplugin.stats.CamStats;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -61,6 +62,7 @@ public final class SessionListener implements Listener {
     public void onPlayerJoin(PlayerJoinEvent event) {
         plugin.getBattery().onJoin(event.getPlayer());
         plugin.getTimeLimit().onJoin(event.getPlayer());
+        CamStats.onJoin(event.getPlayer());
         new BukkitRunnable() {
             @Override
             public void run() {

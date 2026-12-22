@@ -544,8 +544,10 @@ public final class DamageMirror implements Listener {
         }
         // A dead player keeps nothing of this: what he dropped are the copies,
         // so wearing the originals down would only be heard and seen for a set
-        // of pieces that is about to be thrown away.
-        int wornPoints = saved == null || owner.isDead() ? 0 : wearArmor(owner, saved, rawDamage, source);
+        // of pieces that is about to be thrown away. Nor does a hit that was
+        // turned away wear anything down.
+        int wornPoints = saved == null || !gotThrough || owner.isDead() ? 0
+                : wearArmor(owner, saved, rawDamage, source);
         reportMirroredHit(owner, amount, source, armor, toughness, knockbackResistance,
                 healthBefore, speed, waitedTicks, framesBefore, lastBefore, fireBefore,
                 pushed, armorNote(serverWearsArmor, wornPoints));

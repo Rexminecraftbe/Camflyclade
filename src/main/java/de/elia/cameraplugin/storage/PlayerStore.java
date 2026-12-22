@@ -56,6 +56,8 @@ public final class PlayerStore implements PluginPart {
     private final ConsoleLog log;
     private final BackgroundWriter writer;
     private final Map<UUID, PlayerRecord> loaded = new HashMap<>();
+    /** What the files of players not online say about their last flight, see {@link #lastFlightEnded(UUID)}. */
+    private final Map<UUID, Long> lastFlights = new HashMap<>();
 
     public PlayerStore(JavaPlugin plugin, ConsoleLog log, BackgroundWriter writer) {
         this.plugin = plugin;
@@ -94,6 +96,20 @@ public final class PlayerStore implements PluginPart {
      */
     public PlayerRecord look(UUID playerId) {
         return Bukkit.getPlayer(playerId) != null ? get(playerId) : peek(playerId);
+    }
+
+    /**
+     * When the last flight of a player ended, see
+     * {@link PlayerRecord#getLastFlightEnded()}, whether he is online or not.
+     * The file of one who is not is read for it once and not again until it
+     * is written: the lists of the menu that are sorted by it draw themselves
+     * anew all the time, with everybody who has left in them.
+     */
+    public long lastFlightEnded(UUID playerId) {
+        if (loaded.containsKey(playerId) || Bukkit.getPlayer(playerId) != null) {
+            return get(playerId).getLastFlightEnded();
+        }
+        return lastFlights.computeIfAbsent(playerId, id -> read(id).getLastFlightEnded());
     }
 
     /**
@@ -214,6 +230,7 @@ public final class PlayerStore implements PluginPart {
     }
 
     private void write(UUID playerId, PlayerRecord record) {
+        lastFlights.remove(playerId);
         String text = PlayerFile.text(record);
         // Counted as saved as soon as it is handed over: only a change from
         // now on has it written again. Should the disk turn it away, it counts

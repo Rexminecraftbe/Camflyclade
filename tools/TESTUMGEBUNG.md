@@ -73,7 +73,7 @@ rechnen damit.
 | `ShareTest`          | Für wen ein geteilter Spot gilt: öffentlich, angeboten, angenommen, nie für den Besitzer; Likes bleiben, solange er privat ist. |
 | `SharedSpotsTest`    | Ein geteilter Spot, den sein Besitzer zurücknimmt, während im Menü eines anderen noch sein Knopf steht: Er gilt nicht mehr, und ein Klick darauf scheitert nicht und lässt die anderen Spots des Besitzers stehen. |
 | `MapAddressTest`     | `web-map.link`: der Name der Welt so geschrieben, wie er in einer Adresse stehen darf, und keine Adresse, wo keine herauskommt. |
-| `LastSeenTest`       | Zwei Spieler, die denselben Namen hatten: Gemeint ist der, der zuletzt da war, Groß- und Kleinschreibung egal. |
+| `LastSeenTest`       | Zwei Spieler, die denselben Namen hatten: Gemeint ist der, der zuletzt da war, Groß- und Kleinschreibung egal. Wer hereinkommt, ist danach nur unter seinem neuen Namen bekannt. |
 | `BeforeDifficultyTest` | Ein fester Schaden kommt an, wie er dasteht: Der Server rechnet den Treffer eines Mobs auf `easy` und `hard` um, und das Plugin gibt ihm den Wert, der danach stimmt. Die Rüstung leidet für den Schaden, den der Server daraus macht. |
 | `CamPotionGuardTest` | Was ein getränkter Pfeil und ein Splash-Trank auf den Körper beim Spieler bewirken: die Zeit eines Effekts mit dem Anteil des Treffers, mindestens ein Tick, und wie viel ein Heiltrank nah und weiter weg heilt. |
 | `CamBorderWallTest`  | Die Glasblöcke am Rand der Reichweite: Jeder wird jedes zehnte Mal, wenn er an der Reihe ist, noch einmal geschickt, gleich wie viele Runden dazwischenliegen. |
@@ -558,6 +558,10 @@ einzutragen.
   liest die Blöcke mit den Daten von 26.1; `block_at` gibt für Tiefenschiefer
   einen leeren Namen. Der Test der Erze vergleicht ihn deshalb mit dem Zustand
   eines echten Tiefenschiefers daneben.
+* **Anti-Xray gibt es je Welt.** `erze_antixray` schaltet es in einer eigenen
+  `paper-world.yml` der Welt `camflytest` ein, bevor `testwelt an` sie lädt, und
+  nimmt die Datei danach wieder weg: In der Hauptwelt sähen die anderen Proben
+  eingeschlossene Erze sonst nie.
 * **`/fill` und `/setblock` melden keine Änderung.** Der Test der Erze baut
   seine Höhlen damit vor dem Start des Cam-Modus - das Plugin sieht sich die
   Chunks bei jedem Start neu an, in einem laufenden Flug fiele ein solcher
@@ -936,7 +940,8 @@ einzutragen.
   `bee`, `wither_skeleton`, `husk` -, oder ein `wither_skull` und ein
   `shulker_bullet` fliegen darauf zu; `wither_skull_daneben` schlägt neben
   ihm in den Boden, sodass ihn nur die Explosion trifft.
-  `testwelt an|aus` lädt eine zweite, leere Welt und entlädt sie wieder, und
+  `testwelt an|aus|speichern` lädt eine zweite, leere Welt und entlädt sie
+  wieder - mit `speichern` steht danach auf der Platte, was in ihr war -, und
   `testpapagei <spieler>` setzt ihm einen zahmen Papagei auf die Schulter.
   Ändert sich das Hilfsplugin, laufen alle Abschnitte.
 * **Gift, Wither und Hunger eines Mob-Treffers gibt es erst ab `normal`.**
@@ -2236,7 +2241,15 @@ es aufleuchtet und wieder ausgeht · die Flugspur eines Followers ist eine Linie
 und nicht in Stücke zerrissen · `battery.recharge-offline: false` gilt auch in
 `/cam stats player` · ein Treffer gleich nach der Rückkehr der Kamera aus dem
 Ende kommt an, die Wolke eines Tranks der Heilung am Körper heilt den Spieler,
-und die Rüstung leidet auf `easy` und `hard` so viel wie ohne Cam-Modus ·
+und die Rüstung leidet auf `easy` und `hard` so viel wie ohne Cam-Modus - und
+gar nicht, wenn ein God-Mode den Treffer abhält · die Leine, die ein Körper
+hielt, liegt am Boden, wenn seine Welt entladen und wieder geladen wird · endet
+die Führung, während der Gast das Menü offen hat, ist der Kürbis des Leaders auf
+seinem Kopf trotzdem weg · die Erze einer Höhle sind auch verborgen, während sich
+im selben Chunk durch Kolben an schnellen Takten in jedem Tick etwas ändert, und mit dem Anti-Xray von
+Paper auch, wenn jemand daneben zu graben anfängt · wer zum ersten Mal da war,
+nachdem das Plugin sich die Namen aller gemerkt hat, ist `/cam stats player`
+bekannt · ein leerer Text `spot-guestbook-entry` schickt keine leere Zeile ·
 Server-Log ohne Fehler des Plugins.
 
 Am Ende steht eine Zusammenfassung im Terminal, dazu `ergebnis.json` im

@@ -112,7 +112,7 @@ final class SpotAdminPages {
         menu.put(page, SLOT_BACK, Material.ARROW, "menu-to-admin", click -> menu.later(() -> menu.adminPages.openAdmin(player)));
         menu.adminPages.playerSortButton(player, page, () -> openSpotOwners(player, 0));
         menu.paging(page, number, listed.pages(), n -> openSpotOwners(player, n));
-        // It reads the files of the players offline, to sort them by their last flight: not every second.
+        // Sorted by their last flight, it reads the file of everybody who is offline the first time: not every second.
         menu.show(player, page, EVERY_FIVE_SECONDS, () -> openSpotOwners(player, number));
     }
 

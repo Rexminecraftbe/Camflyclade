@@ -1104,8 +1104,9 @@ def stop_server(env, quiet=False):
 #                                  eigener Angriff es taete (attack()): cave_spider, bee,
 #                                  wither_skeleton, husk; wither_skull und shulker_bullet
 #                                  fliegen darauf zu, wither_skull_daneben in den Boden daneben
-#   testwelt an|aus              - laedt die leere Welt camflytest und entlaedt sie wieder, wie ein
-#                                  Plugin fuer mehrere Welten es mit einer tut, in der keiner ist
+#   testwelt an|aus|speichern    - laedt die leere Welt camflytest und entlaedt sie wieder, wie ein
+#                                  Plugin fuer mehrere Welten es mit einer tut, in der keiner ist;
+#                                  mit speichern steht danach auf der Platte, was in ihr war
 #   testpapagei <spieler>        - setzt ihm einen zahmen Papagei auf die Schulter
 #   testwiederzeigen <spieler> <fuer> - verbirgt ihn vor dem anderen (hidePlayer) und zeigt ihn
 #                                  fuenf Ticks spaeter wieder, wie ein Vanish-Plugin: Dessen
@@ -1309,7 +1310,8 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
                 }
                 sender.sendMessage("testwelt: an als " + welt.getKey());
             } else {
-                sender.sendMessage("testwelt: aus " + Bukkit.unloadWorld("camflytest", false));
+                sender.sendMessage("testwelt: aus " + Bukkit.unloadWorld("camflytest",
+                        args.length == 1 && args[0].equals("speichern")));
             }
             return true;
         }
@@ -6443,7 +6445,8 @@ def statistik_checks(env, bot):
     gross wie der Flug. Die Zahlen stehen in der Datei des Bots unter
     playerdata/stats.
     Ein unbekannter Name wird gemeldet, ein unbekanntes Wort nach stats sagt,
-    wie es geht, die Konsole darf jeden ansehen. view-others: admin laesst
+    wie es geht, die Konsole darf jeden ansehen. Wer danach zum ersten Mal
+    da war und wieder weg ist, ist bekannt. view-others: admin laesst
     den Bot ohne op nur sich selbst ansehen - auch unter seinem eigenen
     Namen -, all auch andere, false auch mit op niemanden. /cam stats reset
     setzt seine eigene auf null. Danach zaehlt ein Flug unter
@@ -6524,6 +6527,16 @@ def statistik_checks(env, bot):
         log = strip_colors(server_log(env)[vorher:])
         FIND.test("/cam stats player <Name> geht auch von der Konsole",
                   f"Statistics of {BOT_NAME}" in log, log.strip()[-200:] or "nichts im Log")
+        # Die Namen aller, die je da waren, merkt sich das Plugin beim ersten,
+        # der gesucht wird: Dieser hier kommt erst danach zum ersten Mal.
+        neuling = BotClient(env, name=f"Neu{int(time.time()) % 10000000}")
+        neuling.start()
+        da = neuling.call("wait_spawn", wait=90, timeout=75000).get("spawned")
+        neuling.stop()
+        time.sleep(1.5)
+        z = befehl(bot, f"/cam stats player {neuling.name.lower()}")
+        FIND.test("/cam stats player kennt auch, wer eben zum ersten Mal da war und wieder weg ist - klein geschrieben",
+                  da and gesagt(z, rf"{neuling.name}") and not gesagt(z, r"Unknown player"), f"{da} / {zeige(z)}")
 
         console(env, f"deop {BOT_NAME}", pause=1.5)
         z = befehl(bot, f"/cam stats player {BOT_NAME}")
@@ -10073,7 +10086,9 @@ def gaestebuch_checks(env, bot):
     "Gast" -, liest auch nach der naechsten Minute keiner etwas;
     playerdata/spot-guestbook.yml hat beider Einstellung und was "Gast"
     bekam. Kommt der zweite Spieler neu herein, liest er
-    "- Gast: 1 views, 1 likes", und die Datei hat es nicht mehr.
+    "- Gast: 1 views, 1 likes", und die Datei hat es nicht mehr. Ist
+    spot-guestbook-entry leer, kommt beim naechsten Mal nur die Zeile
+    darueber, keine leere.
 
     Darf der Bot keine oeffentlichen Punkte ansehen (playerdata/spot-bans.yml,
     public: no-look), sagt die Glocke das, ein Klick tut nichts, und fuer ihn
@@ -10212,6 +10227,19 @@ def gaestebuch_checks(env, bot):
                   and gesagt(dort, r"- Gast: 1 views, 1 likes"), zeige(dort))
         FIND.test("Danach steht es nicht mehr in der Datei", "gast:" not in gaestebuch_datei(env),
                   gaestebuch_datei(env)[-300:])
+
+        befehl(bot, f"/cam spot {ZUSCHAUER_NAME}:Gast", warten=3.0)
+        cam_off(bot)
+        zuschauer.stop()
+        text = '"&7- &f{spot}&7: &e{views} &7views, &d{likes} &7likes"'
+        set_option(env, "spot-guestbook-entry", '""', "messages")
+        zuschauer.start()
+        da = zuschauer.call("wait_spawn", wait=90, timeout=75000).get("spawned")
+        time.sleep(4.0)
+        dort = chat_seit(zuschauer, 0)
+        FIND.test("Ist der Text fuer einen Punkt leer, kommt nur die Zeile darueber, keine leere",
+                  bool(da) and gesagt(dort, r"Guestbook: since your last visit") and "" not in dort, repr(dort[-6:]))
+        set_option(env, "spot-guestbook-entry", text, "messages")
         befehl(zuschauer, "/cam spot delete Gast")
 
         # Beide Glocken wieder auf an: Das Neuladen liest die Datei neu.
@@ -11387,11 +11415,26 @@ def fuehrung_ohne_cam_checks(env, bot):
         console(env, f"gamemode {spielmodus} {BOT_NAME}", pause=1.0)
         hinstellen(bot, x, y, z)
         einladen_und_annehmen()
+        # Mit offenem Menue schickt der Server ihm am Ende nur dessen Inventar
+        # neu, und darin liegt der Helm nicht.
+        ausruestung = zuschauer.call("own_equipment").get("count", 0)
+        console(env, f"item replace entity {BOT_NAME} armor.head with minecraft:carved_pumpkin", pause=1.0)
+        befehl(zuschauer, "/cam menu", warten=1.0)
+        offen = zuschauer.call("window_slots", wait=10).get("open")
+        mit = [p for p in zuschauer.call("own_equipment", since=ausruestung).get("packets", []) if p.get("slot") == 5]
+        ausruestung = zuschauer.call("own_equipment").get("count", 0)
         seit = zuschauer.mark()
         console(env, f"gamemode spectator {BOT_NAME}", pause=1.5)
         dort = zeilen_seit(zuschauer, seit)
         FIND.test("Wechselt der Fuehrer in den Zuschauermodus, endet die Fuehrung",
                   gesagt(dort, rf"{BOT_NAME} ended following"), zeige(dort))
+        ohne = [p for p in zuschauer.call("own_equipment", since=ausruestung).get("packets", []) if p.get("slot") == 5]
+        FIND.test("Endet sie, waehrend der Gast das Menue offen hat, ist der Kuerbis des Bots trotzdem weg",
+                  offen and bool(mit) and mit[-1].get("count", 0) > 0 and bool(ohne)
+                  and (ohne[-1].get("count"), ohne[-1].get("id")) != (mit[-1].get("count"), mit[-1].get("id")),
+                  f"Menue offen: {offen}, {mit[-1:]} / {ohne[-3:]}")
+        zuschauer.call("close_window", wait=10)
+        console(env, f"item replace entity {BOT_NAME} armor.head with minecraft:air", pause=0.3)
         console(env, f"gamemode {spielmodus} {BOT_NAME}", pause=1.0)
 
         # Jeder Reload beendet den Cam-Modus des Gastes: danach von vorn.
@@ -23934,7 +23977,8 @@ def treffer_genau_checks(env, bot):
     false kostet ein Treffer von sechs Punkten auch in Diamantruestung sechs;
     mit damage-mode: custom kosten vier Herzen auf easy und hard vier Herzen,
     obwohl der Server den Schaden eines Mobs dort umrechnet. Die Ruestung
-    leidet mit damage-armor-mode: mirror dabei so viel wie ohne Cam-Modus.
+    leidet mit damage-armor-mode: mirror dabei so viel wie ohne Cam-Modus,
+    und gar nicht, wenn ein God-Mode den Treffer vom Spieler abhaelt.
     Auch ein Treffer gleich nach der Rueckkehr aus dem Ende kommt an, und
     die Wolke eines verweilenden Tranks der Heilung am Koerper heilt ihn.
     """
@@ -24073,7 +24117,20 @@ def treffer_genau_checks(env, bot):
                           leid == soll, f"Schaden am Brustpanzer: {leid}")
                 console(env, "kill @e[tag=camflymobhieb]", pause=0.3)
             console(env, f"clear {BOT_NAME}", pause=0.3)
+
+        console(env, f"item replace entity {BOT_NAME} armor.chest with minecraft:diamond_chestplate", pause=0.3)
+        if FIND.test("/cam startet fuer den Treffer im God-Mode", bereit(), ""):
+            console(env, "testgottmodus an", pause=0.3)
+            console(env, f"{koerper} damage @s 10 minecraft:mob_attack", pause=1.5)
+            console(env, "testgottmodus aus", pause=0.3)
+            cam_off(bot)
+            leid = bot.server_data(brust)
+            leben = bot.server_data("Health")
+            FIND.test("Haelt ein God-Mode den Treffer vom Spieler ab, leidet auch seine Ruestung nicht",
+                      fast(leben, 20.0) and not leid, f"Leben: {leben}, Schaden am Brustpanzer: {leid}")
+        console(env, f"clear {BOT_NAME}", pause=0.3)
     finally:
+        console(env, "testgottmodus aus", pause=0.2)
         cam_off(bot)
         bot.chat(f"/execute in minecraft:overworld run tp @s {heim[0]} {heim[1]} {heim[2]}")
         time.sleep(1.0)
@@ -24153,7 +24210,9 @@ def welt_weg_checks(env, bot):
     Fuer den Server ist sie leer: In ihr steht nur das Mannequin. Ein Plugin
     fuer mehrere Welten entlaedt sie also. Der Cam-Modus endet, der Spieler
     steht am Spawn der Hauptwelt, hoert, dass sein Koerper weg ist, und ist
-    in keinem Zustand dazwischen: Danach laeuft /cam wie vorher.
+    in keinem Zustand dazwischen: Danach laeuft /cam wie vorher. Die Leine
+    eines Schafs, die sein Koerper hielt, liegt am Boden, wenn die Welt
+    wieder geladen wird.
     """
     if not FIND.test("Cam-Modus ist vor dem Test der entladenen Welt aus", cam_off(bot), ""):
         return
@@ -24172,6 +24231,11 @@ def welt_weg_checks(env, bot):
         bot.chat(f"/execute in {welt} run tp @s 0.5 65 0.5")
         time.sleep(2.0)
         dort = server_says(bot, f"/execute if dimension {welt} run say {{marke}}")
+        nummer = uuid.UUID(offline_uuid(BOT_NAME)).int
+        teile = [((nummer >> s) & 0xFFFFFFFF) for s in (96, 64, 32, 0)]
+        halter = "[I;" + ",".join(str(t - (1 << 32) if t >= 1 << 31 else t) for t in teile) + "]"
+        console(env, f"execute in {welt} run summon minecraft:sheep 2.5 65 0.5 {{NoAI:1b,Silent:1b,"
+                     f"PersistenceRequired:1b,leash:{{UUID:{halter}}}}}", pause=1.0)
         since = bot.mark()
         an = cam_on(bot)
         if not FIND.test("Der Bot steht in ihr und startet den Cam-Modus", dort and an,
@@ -24186,7 +24250,7 @@ def welt_weg_checks(env, bot):
         since = bot.mark()
         fehler = len(log_problems(env))
         vorher = len(server_log(env))
-        console(env, "testwelt aus", pause=2.5)
+        console(env, "testwelt speichern", pause=2.5)
         log = strip_colors(server_log(env)[vorher:])
         neu = log_problems(env)[fehler:]
         FIND.test("Die Welt des Koerpers wird entladen: der Cam-Modus endet, er hoert es, und kein Fehler im Log",
@@ -24195,6 +24259,17 @@ def welt_weg_checks(env, bot):
                   f"{zeige(zeilen_seit(bot, since))} / {'; '.join(neu[:2])} / {log[-200:]}")
         FIND.test("Er steht in der Hauptwelt, und /cam laeuft wieder",
                   server_says(bot, "/execute if dimension minecraft:overworld run say {marke}") and cam_on(bot), "")
+        console(env, "testwelt an", pause=2.0)
+        console(env, f"execute in {welt} run forceload add -3 -3 3 3", pause=3.0)
+        rundum = "x=0,y=65,z=0,distance=..20"
+        schaf = server_says(bot, f"/execute in {welt} if entity @e[type=minecraft:sheep,{rundum}] run say {{marke}}")
+        leine = server_says(bot, f"/execute in {welt} if entity @e[type=minecraft:item,{rundum},"
+                                 'nbt={{Item:{{id:"minecraft:lead"}}}}] run say {marke}')
+        FIND.test("Die Leine, die der Koerper hielt, liegt am Boden, als die Welt wieder geladen wird",
+                  schaf and leine, f"Schaf da: {schaf}, Leine da: {leine}")
+        console(env, f"execute in {welt} run kill @e[type=!minecraft:player,{rundum}]", pause=0.5)
+        console(env, f"execute in {welt} run forceload remove all", pause=0.3)
+        console(env, "testwelt speichern", pause=1.0)
     finally:
         cam_off(bot)
         bot.chat(f"/execute in minecraft:overworld run tp @s {heim[0]} {heim[1]} {heim[2]}")
@@ -25230,7 +25305,9 @@ def erze_checks(env, bot):
     sieht alles, wie es ist. Fliegt die Kamera zur fernen Hoehle, deren
     Chunks der Client erst dort bekommt, sind auch deren Erze Stein. Nach dem
     Cam-Modus sieht der Bot wieder die echten Erze. Klickt er im Cam-Modus auf
-    eins der verborgenen, bleibt es Stein. Mit hide-ores.enabled:
+    eins der verborgenen, bleibt es Stein. Verborgen sind sie auch, waehrend
+    im selben Chunk acht Kolben an Takten aus je zwei Beobachtern laufen und
+    sich dort in jedem Tick etwas aendert. Mit hide-ores.enabled:
     false bleibt im Cam-Modus alles, wie es ist.
 
     Himmelslicht und Hoehe - voreingestellt max-sky-light: 0 und max-y: 15:
@@ -25377,6 +25454,31 @@ def erze_checks(env, bot):
         FIND.test("Nach dem Cam-Modus sieht der Bot wieder die echten Erze",
                   nachher == ["diamond_ore", "deepslate_iron_ore", "diamond_ore", "diamond_ore"], str(nachher))
 
+        # Auf dem Dach, im Chunk des Erzes an der Wand: Die beiden sehen
+        # einander an und treiben sich gegenseitig, der Kolben steht am
+        # Ausgang des einen. Jeder bewegt sich alle zwei Ticks; acht
+        # uebereinander, zu beliebiger Zeit gestartet, fuellen auch die
+        # Ticks dazwischen.
+        kx = min(wand[0], (wand[0] >> 4) * 16 + 13)
+        for ky in range(y + 6, y + 30, 3):
+            console(env, f"setblock {kx} {ky} {wand[2]} minecraft:piston[facing=up]", pause=0.05)
+            console(env, f"setblock {kx + 1} {ky} {wand[2]} minecraft:observer[facing=east]", pause=0.05)
+            console(env, f"setblock {kx + 2} {ky} {wand[2]} minecraft:observer[facing=west]", pause=0.05 + ky % 7 / 40)
+        stellungen = set()
+        for i in range(12):
+            # Nicht im Takt von vier Ticks fragen: Der Kolben stuende jedes Mal gleich.
+            time.sleep(0.05 * (i % 4))
+            stellungen.add(server_says(bot, f"/execute if block {kx} {y + 6} {wand[2]} "
+                                            f"minecraft:piston[extended=true] run say {{marke}}"))
+        cam_on(bot)
+        time.sleep(3.0)
+        am_takt = [sieht(bot, o) for o in nah]
+        FIND.test("Aendert sich im selben Chunk in jedem Tick etwas, sind die Erze trotzdem verborgen",
+                  stellungen == {True, False} and am_takt[0] == "stone" and am_takt[2] == "diamond_ore",
+                  f"Kolben ausgefahren: {stellungen}, {am_takt}")
+        cam_off(bot)
+        console(env, f"fill {kx} {y + 6} {wand[2]} {kx + 2} {y + 29} {wand[2]} minecraft:air", pause=0.3)
+
         set_option(env, "enabled", "false", "hide-ores")
         cam_on(bot)
         time.sleep(2.5)
@@ -25429,7 +25531,7 @@ def erze_checks(env, bot):
                               ("max-y", "15", "hide-ores")])
             console(env, f"fill {ex - 1} {y} {ez - 1} {ex + 2} {y + 2} {ez + 1} minecraft:air", pause=0.4)
             for ax in (nah_x, fern_x):
-                console(env, f"fill {ax} {y} {z + 6} {ax + 8} {y + 5} {z + 15} minecraft:air", pause=0.4)
+                console(env, f"fill {ax} {y} {z + 6} {ax + 8} {y + 29} {z + 15} minecraft:air", pause=0.4)
             console(env, f"setblock {x - 3} {y} {z - 3} minecraft:air", pause=0.3)
             console(env, f"setblock {fern_x - 3} {y} {z + 6} minecraft:air", pause=0.3)
             console(env, f"forceload remove {fern_x} {z + 6} {fern_x + 8} {z + 15}", pause=0.3)
@@ -25438,6 +25540,79 @@ def erze_checks(env, bot):
             FIND.problem(f"Aufraeumen nach dem Test der Erze: {exc}")
         console(env, "gamerule random_tick_speed 3", pause=0.3)
         console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+
+
+def erze_antixray_checks(env, bot):
+    """hide-ores zusammen mit dem Anti-Xray von Paper.
+
+    Faengt jemand an, einen Block abzubauen, oder laesst es wieder, schickt
+    Paper dann allen, die den Chunk haben, die echten Bloecke bis zwei
+    Bloecke weit darum. Ein verborgenes Erz daneben bleibt fuer die Kamera
+    trotzdem Stein, waehrend der andere es sieht.
+
+    Angeschaltet ist es nur in der Welt camflytest, mit ihrer eigenen
+    paper-world.yml: In ihr steht eine geschlossene Kammer aus Stein, fuenf
+    breit, in der beide sind.
+    """
+    if not FIND.test("Cam-Modus ist vor dem Test mit Anti-Xray aus", cam_off(bot), ""):
+        return
+    heim = bot.server_pos()
+    if heim is None:
+        return
+    datei = env.server / "world" / "dimensions" / "minecraft" / "camflytest" / "paper-world.yml"
+    zuschauer = BotClient(env, name=ZUSCHAUER_NAME)
+    erz, block = (3, 66, 0), (3, 68, 0)
+
+    def sieht(client):
+        return client.call("block_at", x=erz[0], y=erz[1], z=erz[2]).get("name")
+
+    try:
+        datei.parent.mkdir(parents=True, exist_ok=True)
+        datei.write_text("_version: 31\nanticheat:\n  anti-xray:\n    enabled: true\n    engine-mode: 1\n"
+                         "    max-block-height: 128\n", encoding="utf-8")
+        set_option(env, "max-y", "off", "hide-ores")
+        vorher = len(server_log(env))
+        console(env, "testwelt an", pause=4.0)
+        treffer = re.search(r"testwelt: an als (\S+)", strip_colors(server_log(env)[vorher:]))
+        if not FIND.test("Die Welt mit Anti-Xray ist geladen", treffer is not None,
+                         strip_colors(server_log(env)[vorher:])[-300:]):
+            return
+        welt = treffer.group(1)
+        console(env, f"execute in {welt} run forceload add -8 -8 8 8", pause=1.0)
+        console(env, f"execute in {welt} run fill -4 64 -4 4 70 4 minecraft:stone", pause=0.5)
+        console(env, f"execute in {welt} run fill -2 65 -2 2 68 2 minecraft:air", pause=0.5)
+        console(env, f"execute in {welt} run setblock {erz[0]} {erz[1]} {erz[2]} minecraft:diamond_ore", pause=1.0)
+        zuschauer.start()
+        if not FIND.test("Zweiter Spieler fuer den Test mit Anti-Xray kommt herein",
+                         zuschauer.call("wait_spawn", wait=90, timeout=75000).get("spawned"), ""):
+            return
+        time.sleep(1.5)
+        cam_off(zuschauer)
+        console(env, f"execute in {welt} run tp {ZUSCHAUER_NAME} 1.5 65 0.5", pause=0.3)
+        console(env, f"execute in {welt} run tp {BOT_NAME} -0.5 65 -0.5", pause=2.0)
+        if not FIND.test("Cam-Modus in der Kammer gestartet", cam_on(bot), ""):
+            return
+        time.sleep(3.0)
+        davor = (sieht(bot), sieht(zuschauer))
+        FIND.test("In der Kammer sieht die Kamera das Erz als Stein, der andere, wie es ist",
+                  davor == ("stone", "diamond_ore"), str(davor))
+        # Mit der Hand dauert Stein Sekunden: angefangen, und dann gelassen.
+        baut = zuschauer.call("dig_block", wait=20, x=block[0], y=block[1], z=block[2], timeout=1500)
+        time.sleep(1.0)
+        danach = (sieht(bot), sieht(zuschauer))
+        FIND.test("Faengt der andere daneben an abzubauen und laesst es, bleibt das Erz fuer die Kamera Stein",
+                  baut.get("block") == "stone" and not baut.get("done") and danach == ("stone", "diamond_ore"),
+                  f"{baut} / {danach}")
+    finally:
+        cam_off(bot)
+        if zuschauer.proc is not None:
+            zuschauer.stop()
+        bot.chat(f"/execute in minecraft:overworld run tp @s {heim[0]} {heim[1]} {heim[2]}")
+        time.sleep(2.0)
+        console(env, "execute in minecraft:camflytest run forceload remove all", pause=0.3)
+        console(env, "testwelt aus", pause=1.0)
+        datei.unlink(missing_ok=True)
+        set_option(env, "max-y", "15", "hide-ores")
 
 
 ABSCHNITTE = [
@@ -25524,6 +25699,7 @@ ABSCHNITTE = [
     Abschnitt("webkarte_spieler", webkarte_spieler_checks,
               "webmap session/CameraMode visibility body/BodySettings"),
     Abschnitt("erze", erze_checks, "ore session/CameraMode"),
+    Abschnitt("erze_antixray", erze_antixray_checks, "ore"),
     Abschnitt("anstupsen", anstups_checks, "nudge", koerpertypen=True),
     Abschnitt("funk", funk_checks, "signal"),
     Abschnitt("traenke", potion_checks, "potion", koerpertypen=True),
@@ -25963,7 +26139,7 @@ DAUER_VORGABE = {
     "weiter_himmel": 45, "alle_einladen": 70, "fuehrung_himmel": 80, "ausspaehen": 50,
     "menue": 163, "menue_live": 95, "bedrock": 90, "spotreiter": 125, "spotmoderation": 130, "spotoptionen": 150,
     "tourmoderation": 99,
-    "spot_nur_im_cam": 28, "spot_ansicht": 91, "webkarte": 75, "webkarte_spieler": 90, "erze": 69, "anstupsen": 81,
+    "spot_nur_im_cam": 28, "spot_ansicht": 91, "webkarte": 75, "webkarte_spieler": 90, "erze": 75, "erze_antixray": 35, "anstupsen": 81,
     "funk": 77, "traenke": 58, "treffergrund": 77, "anfassen": 79, "sulfur_cube": 59,
     "ruestung": 10, "rueckstoss": 560, "rueckstoss_mob": 183, "schieben": 45, "waerter_ziel": 80,
     "uebergabe": 89, "blick": 56, "name": 87, "spielername": 152, "spielmodus": 116, "medium": 204,

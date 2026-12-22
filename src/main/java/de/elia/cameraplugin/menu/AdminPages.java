@@ -223,7 +223,7 @@ final class AdminPages {
         for (T entry : list) {
             UUID player = id.apply(entry);
             if (!plugin.getCameraPlayers().contains(player)) {
-                ended.put(player, plugin.getPlayerStore().look(player).getLastFlightEnded());
+                ended.put(player, plugin.getPlayerStore().lastFlightEnded(player));
             }
         }
         list.sort(Comparator.comparing((T entry) -> plugin.getCameraPlayers().contains(id.apply(entry))).reversed()

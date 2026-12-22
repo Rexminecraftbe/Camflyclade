@@ -19,6 +19,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockBurnEvent;
+import org.bukkit.event.block.BlockDamageAbortEvent;
+import org.bukkit.event.block.BlockDamageEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockFadeEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
@@ -111,6 +113,9 @@ public final class CamOreHider implements Listener, PluginPart {
 
     /** How long after a change its chunk is looked at again, in ticks: the light of it comes a little later. */
     private static final long LIGHT_SETTLES = 5L;
+
+    /** How far around a block that changes Paper sends the real blocks anew, with its Anti-Xray switched on. */
+    private static final int ANTI_XRAY_RADIUS = 2;
 
     /** The six sides of a block. */
     private static final int[][] SIDES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
@@ -367,11 +372,42 @@ public final class CamOreHider implements Listener, PluginPart {
             return;
         }
         // Answered by the server after this event, so sent a tick later.
-        Bukkit.getScheduler().runTask(plugin, () -> coverAround(player, clicked));
+        Bukkit.getScheduler().runTask(plugin, () -> coverAround(player, clicked, 1));
     }
 
-    /** Sends him the covers of the hidden ores right at and next to this block once more. */
-    private void coverAround(Player player, Block clicked) {
+    /**
+     * Covers the ores again where anybody else begins to break a block: with
+     * its Anti-Xray switched on, Paper sends whoever has the chunk the real
+     * blocks around that one, {@value #ANTI_XRAY_RADIUS} blocks far.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDigging(BlockDamageEvent event) {
+        coverForEverybody(event.getBlock());
+    }
+
+    /** The same where he gives up on it. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDiggingGivenUp(BlockDamageAbortEvent event) {
+        coverForEverybody(event.getBlock());
+    }
+
+    private void coverForEverybody(Block block) {
+        if (shown.isEmpty()) {
+            return;
+        }
+        // The real blocks go out as the world ticks next, which is after the tasks of that tick.
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            for (UUID id : shown.keySet()) {
+                Player player = Bukkit.getPlayer(id);
+                if (player != null) {
+                    coverAround(player, block, ANTI_XRAY_RADIUS);
+                }
+            }
+        }, 2L);
+    }
+
+    /** Sends him the covers of the hidden ores at this block and up to so many blocks around it once more. */
+    private void coverAround(Player player, Block clicked, int radius) {
         Shown his = shown.get(player.getUniqueId());
         World world = clicked.getWorld();
         if (his == null || !player.isOnline() || !world.equals(player.getWorld()) || !his.world.equals(world.getUID())) {
@@ -379,13 +415,13 @@ public final class CamOreHider implements Listener, PluginPart {
         }
         Set<ChunkId> ids = new LinkedHashSet<>();
         for (int[] side : SIDES) {
-            ids.add(ChunkId.ofBlock(world, clicked.getX() + side[0], clicked.getZ() + side[2]));
+            ids.add(ChunkId.ofBlock(world, clicked.getX() + side[0] * radius, clicked.getZ() + side[2] * radius));
         }
         List<BlockState> blocks = new ArrayList<>();
         for (ChunkId id : ids) {
             for (Ore ore : his.chunks.getOrDefault(id, List.of())) {
-                if (Math.abs(ore.x() - clicked.getX()) > 1 || Math.abs(ore.y() - clicked.getY()) > 1
-                        || Math.abs(ore.z() - clicked.getZ()) > 1) {
+                if (Math.abs(ore.x() - clicked.getX()) > radius || Math.abs(ore.y() - clicked.getY()) > radius
+                        || Math.abs(ore.z() - clicked.getZ()) > radius) {
                     continue;
                 }
                 Block block = world.getBlockAt(ore.x(), ore.y(), ore.z());
@@ -564,8 +600,10 @@ public final class CamOreHider implements Listener, PluginPart {
     /**
      * A chunk has been looked at: the sides of its ores in the chunks next
      * door are looked at now, it is kept, and whoever waits for it gets it.
-     * A look from before the last change of the chunk is thrown away, and
-     * the chunk looked at again.
+     * A look from before the last change of the chunk is not kept, and the
+     * chunk looked at again. Whoever waits gets it all the same: where
+     * something changes all the time, a piston on a clock, no look is ever
+     * the last one, and every ore there would stay in sight.
      */
     private void arrived(ChunkId id, int change, long taken, List<Found> scanned) {
         Set<UUID> waiters = waiting.remove(id);
@@ -573,18 +611,19 @@ public final class CamOreHider implements Listener, PluginPart {
         if (world == null) {
             return;
         }
-        if (changes.getOrDefault(id, 0) != change) {
-            if (waiters != null) {
-                waiting.put(id, waiters);
-                queue.add(id);
-                // The copies may have stopped meanwhile, the queue having run
-                // empty: nothing else would start them for this chunk, whose
-                // ores would stay in sight until the camera wants another.
-                startTasks();
-            }
+        boolean last = changes.getOrDefault(id, 0) == change;
+        if (last) {
+            changes.remove(id);
+        } else if (waiters == null) {
             return;
+        } else {
+            waiting.put(id, waiters);
+            queue.add(id);
+            // The copies may have stopped meanwhile, the queue having run
+            // empty: nothing else would start them for this chunk, whose
+            // ores would stay in sight until the camera wants another.
+            startTasks();
         }
-        changes.remove(id);
         List<Ore> ores = new ArrayList<>();
         for (Found ore : scanned) {
             if (hidden(world, ore)) {
@@ -592,7 +631,9 @@ public final class CamOreHider implements Listener, PluginPart {
             }
         }
         List<Ore> kept = List.copyOf(ores);
-        found.put(id, new Looked(kept, taken));
+        if (last) {
+            found.put(id, new Looked(kept, taken));
+        }
         if (waiters == null) {
             return;
         }
@@ -740,8 +781,9 @@ public final class CamOreHider implements Listener, PluginPart {
 
     /**
      * A block was broken, built, burnt, blown up or pushed: an ore next to
-     * it may lie open now, or no longer. Its chunk - and the one next door,
-     * for a block on the edge - is looked at again a tick later, once the
+     * it may lie open now, or no longer, and one a little further was sent as
+     * it is, see {@link #ANTI_XRAY_RADIUS}. Its chunk - and the one next door,
+     * for a block near the edge - is looked at again a tick later, once the
      * change is done, for whoever is shown it.
      */
     private void changed(Block block) {
@@ -751,7 +793,8 @@ public final class CamOreHider implements Listener, PluginPart {
         World world = block.getWorld();
         Set<ChunkId> ids = new LinkedHashSet<>();
         for (int[] side : SIDES) {
-            ids.add(ChunkId.ofBlock(world, block.getX() + side[0], block.getZ() + side[2]));
+            ids.add(ChunkId.ofBlock(world, block.getX() + side[0] * ANTI_XRAY_RADIUS,
+                    block.getZ() + side[2] * ANTI_XRAY_RADIUS));
         }
         for (ChunkId id : ids) {
             found.remove(id);

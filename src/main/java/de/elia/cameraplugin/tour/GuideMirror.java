@@ -739,6 +739,9 @@ final class GuideMirror {
             guest.sendExperienceChange(guest.getExp(), guest.getLevel());
         }
         if (state.mainHand != null || state.offHand != null || state.head != null) {
+            // The inventory he has open is sent anew, and with the menu open that is one without his head.
+            mirror(guest, EquipmentSlot.HEAD, false, false, null, guest.getInventory().getHelmet(), state.head,
+                    false, false);
             guest.updateInventory();
         }
         for (PotionEffectType type : state.effects.keySet()) {

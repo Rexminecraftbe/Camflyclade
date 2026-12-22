@@ -7,6 +7,11 @@ import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.SessionTask;
 import de.elia.cameraplugin.session.SessionTicker;
+import org.bukkit.GameRule;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
+import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Boat;
@@ -34,6 +39,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.EntityTeleportEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.lang.reflect.Method;
@@ -169,11 +175,17 @@ public final class MobTargeting implements Listener {
      * is handed the player then, see {@link #onMobLettingGo(EntityTargetEvent)}.</p>
      */
     public void turnMobsBackToPlayer(Player player, LivingEntity body, Mannequin hitbox) {
+        Entity holder = hitbox != null ? hitbox : body;
+        // Nobody holds a lead from another world, nor dead. It falls to the
+        // ground here and not by itself as the body is removed: that takes an
+        // animal that ticks once more, and in a chunk or a world unloaded
+        // right after this the lead would be gone.
+        boolean takesLeads = !player.isDead() && player.getWorld().equals(body.getWorld());
         for (Entity entity : body.getNearbyEntities(MAX_MOB_TARGET_RANGE, MAX_MOB_TARGET_RANGE, MAX_MOB_TARGET_RANGE)) {
-            // Not to a player in another world, where no lead reaches: the
-            // animal lets go of the body as that is removed.
-            if (player.getWorld().equals(entity.getWorld())) {
-                handLead(entity, hitbox != null ? hitbox : body, player);
+            if (takesLeads) {
+                handLead(entity, holder, player);
+            } else if (handLead(entity, holder, null) && entitiesDrop(entity.getWorld())) {
+                entity.getWorld().dropItem(entity.getLocation(), new ItemStack(Material.LEAD));
             }
             if (entity instanceof Warden warden) {
                 handAnger(warden, body, player);
@@ -214,15 +226,25 @@ public final class MobTargeting implements Listener {
      * one who holds it. The body holds on to it while its player flies: in the
      * hand of the camera it would pull the animal off the ground and through
      * the air, and let it fall where the camera is at the end.
+     *
+     * @param to who gets it, or {@code null} to take it off
+     * @return whether it was in that hand and is not any more
      */
-    private static void handLead(Entity entity, Entity from, Entity to) {
+    private static boolean handLead(Entity entity, Entity from, Entity to) {
         if (entity instanceof LivingEntity animal) {
-            if (animal.isLeashed() && from.equals(animal.getLeashHolder())) {
-                animal.setLeashHolder(to);
-            }
-        } else if (entity instanceof Boat boat && boat.isLeashed() && from.equals(boat.getLeashHolder())) {
-            boat.setLeashHolder(to);
+            return animal.isLeashed() && from.equals(animal.getLeashHolder()) && animal.setLeashHolder(to);
         }
+        return entity instanceof Boat boat && boat.isLeashed() && from.equals(boat.getLeashHolder())
+                && boat.setLeashHolder(to);
+    }
+
+    /**
+     * The game rule {@code entity_drops} of this world. By its key: Spigot and
+     * Paper keep the constant for it in different places.
+     */
+    private static boolean entitiesDrop(World world) {
+        GameRule<?> rule = Registry.GAME_RULE.get(NamespacedKey.minecraft("entity_drops"));
+        return rule == null || !Boolean.FALSE.equals(world.getGameRuleValue(rule));
     }
 
     /**

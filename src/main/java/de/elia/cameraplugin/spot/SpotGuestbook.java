@@ -331,7 +331,10 @@ public final class SpotGuestbook implements Listener, PluginPart {
                 "{minutes}", String.valueOf(settings.spots().guestbookIntervalMinutes()));
         if (messages.isMessageEnabled("spot-guestbook-entry")) {
             for (String line : lines) {
-                owner.sendMessage(line);
+                // Left empty in the language file it is not sent, like every other text.
+                if (!line.isEmpty()) {
+                    owner.sendMessage(line);
+                }
             }
         }
     }

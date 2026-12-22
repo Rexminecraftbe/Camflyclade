@@ -18,8 +18,10 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -65,6 +67,12 @@ public final class CamStats {
      * {@code /cam stats reset <name>}. Operators have it by default.
      */
     public static final String PERMISSION_RESET = "camplugin.stats.reset";
+
+    /**
+     * Whose name everybody who was on this server once has, in lower case, or
+     * {@code null} until somebody is looked for, see {@link #find(String)}.
+     */
+    private static Map<String, UUID> names;
 
     private final CamSettings settings;
     private final Messages messages;
@@ -320,7 +328,7 @@ public final class CamStats {
             lines.add(new Line("stats-off"));
             return lines;
         }
-        PlayerRecord record = store.peek(id);
+        PlayerRecord record = store.look(id);
         CameraData flight = cameraPlayers.get(id);
         long now = flight == null ? 0L : seconds(flight);
         // The flight going on as far as it would count if it ended now: not
@@ -456,28 +464,52 @@ public final class CamStats {
      * A player by his name: online, or once on this server. Only players the
      * server knows are looked through - a name nobody here has had is not
      * looked up anywhere else. For {@code /cam ban} as well.
+     *
+     * <p>The server reads the file of a player to say what he is called. So
+     * that is asked of everybody once, the first time somebody is looked for
+     * who is not online, and kept: asked every time, one name typed wrong
+     * would read the files of all of them.</p>
      */
     public static OfflinePlayer find(String name) {
         Player online = Bukkit.getPlayerExact(name);
         if (online != null) {
             return online;
         }
-        return lastSeen(Bukkit.getOfflinePlayers(), name);
+        if (names == null) {
+            names = namesOf(Bukkit.getOfflinePlayers());
+        }
+        UUID id = names.get(name.toLowerCase(Locale.ROOT));
+        return id == null ? null : Bukkit.getOfflinePlayer(id);
+    }
+
+    /** A player came in: he has this name now, whoever had it before, and none of those he had. */
+    public static void onJoin(Player player) {
+        if (names != null) {
+            rename(names, player.getUniqueId(), player.getName());
+        }
+    }
+
+    static void rename(Map<String, UUID> names, UUID id, String name) {
+        names.values().removeIf(id::equals);
+        names.put(name.toLowerCase(Locale.ROOT), id);
     }
 
     /**
-     * The one of these players who has this name, or {@code null}. Several
-     * may: one who has changed his name since is still known under his old
-     * one, which somebody else took. The one here last has it now.
+     * Who of these players has which name, in lower case. Several may have
+     * the same: one who has changed his name since is still known under his
+     * old one, which somebody else took. The one here last has it now.
      */
-    static OfflinePlayer lastSeen(OfflinePlayer[] known, String name) {
-        OfflinePlayer found = null;
+    static Map<String, UUID> namesOf(OfflinePlayer[] known) {
+        Map<String, OfflinePlayer> found = new HashMap<>();
         for (OfflinePlayer player : known) {
-            if (name.equalsIgnoreCase(player.getName())
-                    && (found == null || player.getLastPlayed() > found.getLastPlayed())) {
-                found = player;
+            String name = player.getName();
+            if (name != null) {
+                found.merge(name.toLowerCase(Locale.ROOT), player,
+                        (one, other) -> other.getLastPlayed() > one.getLastPlayed() ? other : one);
             }
         }
-        return found;
+        Map<String, UUID> ids = new HashMap<>();
+        found.forEach((name, player) -> ids.put(name, player.getUniqueId()));
+        return ids;
     }
 }
