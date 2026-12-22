@@ -3,6 +3,7 @@ package de.elia.cameraplugin.spot;
 import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
+import de.elia.cameraplugin.stats.CamStats;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.TextComponent;
@@ -190,9 +191,10 @@ final class SpotSharing {
     }
 
     /** Takes a spot offered to him, from {@code /cam spot accept} or the menu; its owner hears about it. */
-    void accept(Player player, Share share) {
-        if (!share.isOfferedTo(player.getUniqueId())) {
-            messages.sendConfiguredMessage(player, "spot-offer-unknown", "{spot}", shown(share));
+    void accept(Player player, Share offered) {
+        Share share = shared.current(offered);
+        if (share == null || !share.isOfferedTo(player.getUniqueId())) {
+            messages.sendConfiguredMessage(player, "spot-offer-unknown", "{spot}", shown(offered));
             return;
         }
         shared.accept(share, player.getUniqueId(), player.getName());
@@ -230,10 +232,11 @@ final class SpotSharing {
     }
 
     /** Turns down an offer or drops a spot he accepted, from {@code /cam spot decline} or the menu. */
-    void decline(Player player, Share share) {
-        boolean offer = share.isOfferedTo(player.getUniqueId());
-        if (!shared.decline(share, player.getUniqueId())) {
-            messages.sendConfiguredMessage(player, "spot-offer-unknown", "{spot}", shown(share));
+    void decline(Player player, Share his) {
+        Share share = shared.current(his);
+        boolean offer = share != null && share.isOfferedTo(player.getUniqueId());
+        if (share == null || !shared.decline(share, player.getUniqueId())) {
+            messages.sendConfiguredMessage(player, "spot-offer-unknown", "{spot}", shown(his));
             return;
         }
         messages.sendConfiguredMessage(player, offer ? "spot-declined" : "spot-removed", "{spot}", shown(share));
@@ -259,13 +262,14 @@ final class SpotSharing {
     }
 
     /** Likes a public spot, or no longer does, from {@code /cam spot like} or the menu. */
-    void like(Player player, Share share) {
-        if (share.getOwner().equals(player.getUniqueId())) {
+    void like(Player player, Share spot) {
+        if (spot.getOwner().equals(player.getUniqueId())) {
             messages.sendConfiguredMessage(player, "spot-like-own");
             return;
         }
-        if (!share.isEveryone()) {
-            messages.sendConfiguredMessage(player, "spot-public-unknown", "{spot}", shown(share));
+        Share share = shared.current(spot);
+        if (share == null || !share.isEveryone()) {
+            messages.sendConfiguredMessage(player, "spot-public-unknown", "{spot}", shown(spot));
             return;
         }
         boolean likes = shared.toggleLike(share, player.getUniqueId());
@@ -290,16 +294,7 @@ final class SpotSharing {
      * of Mojang - that would hold up the server.
      */
     private static OfflinePlayer findPlayer(String name) {
-        Player online = Bukkit.getPlayerExact(name);
-        if (online != null) {
-            return online;
-        }
-        for (OfflinePlayer known : Bukkit.getOfflinePlayers()) {
-            if (known.getName() != null && known.getName().equalsIgnoreCase(name)) {
-                return known;
-            }
-        }
-        return null;
+        return CamStats.find(name);
     }
 
     /**

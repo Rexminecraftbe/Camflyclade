@@ -6,6 +6,7 @@ import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.log.ConsoleLog;
 import de.elia.cameraplugin.movement.CamMovementGuard;
+import de.elia.cameraplugin.movement.FlightMedium;
 import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.ClientFrost;
@@ -550,7 +551,7 @@ public final class CamTour implements Listener, PluginPart {
             return false;
         }
         double max = settings.cameraMode().maxDistance();
-        if (settings.cameraMode().limitsDistance() && where.distanceSquared(body) > max * max) {
+        if (settings.cameraMode().limitsDistance() && where.distanceSquared(body) > max * max || isShut(other, where)) {
             return false;
         }
         return !settings.cameraMode().usesSignal() || plugin.getSignal().reaches(other, other.getEyeLocation(), where);
@@ -607,7 +608,8 @@ public final class CamTour implements Listener, PluginPart {
             return false;
         }
         double max = settings.cameraMode().maxDistance();
-        if (settings.cameraMode().limitsDistance() && where.distanceSquared(anchor) > max * max) {
+        if (settings.cameraMode().limitsDistance() && where.distanceSquared(anchor) > max * max
+                || isShut(guest, where)) {
             return false;
         }
         if (settings.cameraMode().usesSignal()) {
@@ -616,6 +618,16 @@ public final class CamTour implements Listener, PluginPart {
             return plugin.getSignal().reaches(guest, from, where);
         }
         return true;
+    }
+
+    /**
+     * Whether a camera is kept out of this spot: an area of {@code cam-area}
+     * or shut lava, water or powder snow. A guide out of camera mode walks
+     * through all of it, his guests wait outside.
+     */
+    private boolean isShut(Player guest, Location where) {
+        return settings.keepsOutOfAreas() && settings.getCamAreaRules().forbiddenArea(where) != null
+                || FlightMedium.reachedInto(guest, settings, null, where) != null;
     }
 
     // ------------------------------------------------------------ commands
@@ -781,8 +793,8 @@ public final class CamTour implements Listener, PluginPart {
      */
     void drop(UUID guideId, UUID guestId) {
         Tour tour = tours.get(guideId);
+        Guest was = tour == null ? null : tour.guests.remove(guestId);
         if (tour != null) {
-            tour.guests.remove(guestId);
             if (tour.guests.isEmpty()) {
                 tours.remove(guideId);
                 Player guide = Bukkit.getPlayer(guideId);
@@ -807,6 +819,10 @@ public final class CamTour implements Listener, PluginPart {
             }
             plugin.getFlightSpeed().release(guest);
             guest.setVelocity(new Vector());
+            if (was != null && was.shownSeconds >= 0L) {
+                // The countdown while his guide was out of reach.
+                plugin.getActionBar().clear(guest);
+            }
             // Whatever frost his client counted up by itself since the last send.
             ClientFrost.resend(guest);
             // His own time, weather and night vision again.

@@ -4,6 +4,7 @@ import org.bukkit.entity.Mannequin;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.Locale;
 
 /**
  * Takes the grey "NPC" line off a mannequin.
@@ -51,7 +52,7 @@ public final class MannequinLabel {
         }
         StringBuilder available = new StringBuilder();
         for (Method method : Mannequin.class.getMethods()) {
-            if (!isSingleArgumentSetter(method) || !method.getName().toLowerCase().contains("description")) {
+            if (!isSingleArgumentSetter(method) || !method.getName().toLowerCase(Locale.ROOT).contains("description")) {
                 continue;
             }
             if (available.length() > 0) {

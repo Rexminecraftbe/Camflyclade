@@ -16,6 +16,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -113,10 +114,26 @@ public final class CamBan implements PluginPart {
         long until = 0L;
         int reasonFrom = 1;
         if (args.length > 1 && BanTime.isTime(args[1])) {
-            until = now + BanTime.millis(args[1]);
+            long lasting = BanTime.millis(args[1]);
+            if (lasting == 0L) {
+                // 0m, say: over before it began, and no ban for good either.
+                messages.sendConfiguredMessage(sender, "ban-usage");
+                return;
+            }
+            until = now + lasting;
             reasonFrom = 2;
         }
-        give(sender, args[0], now, until, String.join(" ", Arrays.copyOfRange(args, reasonFrom, args.length)).trim());
+        String reason = String.join(" ", Arrays.copyOfRange(args, reasonFrom, args.length)).trim();
+        if (args[0].equalsIgnoreCase(ALL)) {
+            giveEverybody(sender, now, until, reason);
+            return;
+        }
+        OfflinePlayer target = CamStats.find(args[0]);
+        if (target == null) {
+            messages.sendConfiguredMessage(sender, "ban-unknown-player", "{player}", args[0]);
+            return;
+        }
+        give(sender, target, args[0], now, until, reason);
     }
 
     /**
@@ -124,47 +141,52 @@ public final class CamBan implements PluginPart {
      * 0 for good, and the reason as it was written - one that begins with a
      * word such as 2h included, which the command would take for the time.
      *
-     * @param who a player by his name, or {@code all}
+     * @param playerId the player, or {@code null} for everybody
+     * @param shown    his name as the menu shows it
      */
-    public void ban(CommandSender sender, String who, long minutes, String reason) {
+    public void ban(CommandSender sender, UUID playerId, String shown, long minutes, String reason) {
         if (!checkUse(sender)) {
             return;
         }
         long now = System.currentTimeMillis();
-        give(sender, who, now, minutes > 0L ? now + BanTime.minutes(minutes) : 0L, reason.trim());
+        long until = minutes > 0L ? now + BanTime.minutes(minutes) : 0L;
+        if (playerId == null) {
+            giveEverybody(sender, now, until, reason.trim());
+        } else {
+            give(sender, Bukkit.getOfflinePlayer(playerId), shown, now, until, reason.trim());
+        }
+    }
+
+    /** Bans everybody until then - 0 for good -, or changes the ban of everybody that holds already. */
+    private void giveEverybody(CommandSender sender, long now, long until, String reason) {
+        String by = name(sender);
+        BanList.Ban old = bans.everybody();
+        boolean change = old != null;
+        BanList.Ban ban = new BanList.Ban(null, until, reason, by);
+        bans.banEverybody(ban);
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (player.equals(sender) || player.hasPermission(BYPASS)) {
+                continue;
+            }
+            if (plugin.isInCameraMode(player)) {
+                plugin.exitCameraMode(player, EndReason.BAN);
+            }
+            messages.sendMessage(player, change ? BanTime.changed("banned-everybody-changed-", old, ban)
+                            : "banned-everybody-now", "{player}", by, "{time}", messageTime(ban, now),
+                    "{reason}", messageReason(ban), "{date}", date(ban), "{diff}", BanTime.difference(old, ban));
+        }
+        messages.sendConfiguredMessage(sender, change ? "ban-everybody-changed" : "ban-everybody-done",
+                "{time}", messageTime(ban, now), "{reason}", messageReason(ban));
     }
 
     /**
-     * Bans a player, or everybody, until then - 0 for good -, or changes the
-     * ban that holds already.
+     * Bans a player until then - 0 for good -, or changes the ban that holds
+     * already.
+     *
+     * @param who the name he was given by, for one the server knows none of
      */
-    private void give(CommandSender sender, String who, long now, long until, String reason) {
+    private void give(CommandSender sender, OfflinePlayer target, String who, long now, long until, String reason) {
         String by = name(sender);
-        if (who.equalsIgnoreCase(ALL)) {
-            BanList.Ban old = bans.everybody();
-            boolean change = old != null;
-            BanList.Ban ban = new BanList.Ban(null, until, reason, by);
-            bans.banEverybody(ban);
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                if (player.equals(sender) || player.hasPermission(BYPASS)) {
-                    continue;
-                }
-                if (plugin.isInCameraMode(player)) {
-                    plugin.exitCameraMode(player, EndReason.BAN);
-                }
-                messages.sendMessage(player, change ? BanTime.changed("banned-everybody-changed-", old, ban)
-                                : "banned-everybody-now", "{player}", by, "{time}", messageTime(ban, now),
-                        "{reason}", messageReason(ban), "{date}", date(ban), "{diff}", BanTime.difference(old, ban));
-            }
-            messages.sendConfiguredMessage(sender, change ? "ban-everybody-changed" : "ban-everybody-done",
-                    "{time}", messageTime(ban, now), "{reason}", messageReason(ban));
-            return;
-        }
-        OfflinePlayer target = CamStats.find(who);
-        if (target == null) {
-            messages.sendConfiguredMessage(sender, "ban-unknown-player", "{player}", who);
-            return;
-        }
         String name = target.getName() != null ? target.getName() : who;
         BanList.Ban old = bans.get(target.getUniqueId());
         boolean change = old != null;
@@ -205,9 +227,19 @@ public final class CamBan implements PluginPart {
             messages.sendConfiguredMessage(sender, "unban-everybody-done");
             return;
         }
-        UUID id = bannedId(args[0]);
+        lift(sender, bannedId(args[0]), args[0]);
+    }
+
+    /** Lifts the ban of a player from the menu, the same as {@code /cam unban}. */
+    public void unban(CommandSender sender, UUID playerId, String shown) {
+        if (checkUse(sender)) {
+            lift(sender, playerId, shown);
+        }
+    }
+
+    private void lift(CommandSender sender, UUID id, String who) {
         if (id == null || !bans.unban(id)) {
-            messages.sendConfiguredMessage(sender, "unban-not-banned", "{player}", args[0]);
+            messages.sendConfiguredMessage(sender, "unban-not-banned", "{player}", who);
             return;
         }
         Player online = Bukkit.getPlayer(id);
@@ -216,7 +248,7 @@ public final class CamBan implements PluginPart {
         }
         OfflinePlayer target = Bukkit.getOfflinePlayer(id);
         messages.sendConfiguredMessage(sender, "unban-done",
-                "{player}", target.getName() != null ? target.getName() : args[0]);
+                "{player}", target.getName() != null ? target.getName() : who);
     }
 
     /** {@code /cam banlist}: the ban of everybody first, then the single players in the order they were banned. */
@@ -237,15 +269,33 @@ public final class CamBan implements PluginPart {
             messages.sendConfiguredMessage(sender, "banlist-everybody", "{time}", time(everybody, now),
                     "{by}", everybody.by(), "{reason}", listReason(everybody));
         }
-        for (BanList.Ban ban : players.values()) {
-            messages.sendConfiguredMessage(sender, "banlist-entry", "{player}", ban.name(),
-                    "{time}", time(ban, now), "{by}", ban.by(), "{reason}", listReason(ban));
+        players.forEach((id, ban) -> messages.sendConfiguredMessage(sender, "banlist-entry",
+                "{player}", nameOf(id, ban),
+                "{time}", time(ban, now), "{by}", ban.by(), "{reason}", listReason(ban)));
+    }
+
+    /**
+     * The name a player was banned under. One written into the file by hand
+     * may have none there: the name the server knows him by then, or his id.
+     */
+    private static String nameOf(UUID id, BanList.Ban ban) {
+        if (ban.name() != null) {
+            return ban.name();
         }
+        String known = Bukkit.getOfflinePlayer(id).getName();
+        return known != null ? known : id.toString();
+    }
+
+    /** The banned players by their id, each with his name, in the order they were banned. For the menu. */
+    public Map<UUID, String> bannedPlayers() {
+        Map<UUID, String> names = new LinkedHashMap<>();
+        bans.players().forEach((id, ban) -> names.put(id, nameOf(id, ban)));
+        return names;
     }
 
     /** The names of the banned players, for the tab completion of {@code /cam unban}. */
     public Iterable<String> bannedNames() {
-        return bans.players().values().stream().map(BanList.Ban::name).toList();
+        return bannedPlayers().values();
     }
 
     /** Whether this player is banned himself, for the menu. */
@@ -364,7 +414,7 @@ public final class CamBan implements PluginPart {
      */
     private UUID bannedId(String name) {
         for (Map.Entry<UUID, BanList.Ban> entry : bans.players().entrySet()) {
-            if (name.equalsIgnoreCase(entry.getValue().name())) {
+            if (name.equalsIgnoreCase(nameOf(entry.getKey(), entry.getValue()))) {
                 return entry.getKey();
             }
         }

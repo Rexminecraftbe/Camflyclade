@@ -69,8 +69,14 @@ rechnen damit.
 | `BatteryChargeTest`  | Die Rechnung des Akkus (`BatteryCharge`): Entladen im Flug, Laden bis zur Kapazität, eine Uhr, die zurückspringt, die Wartezeit bis `min-start`, der Füllstand der Bossbar, kein Start mit leerem Akku. |
 | `CamTimeLimitTest`   | Wie die Texte eine Dauer schreiben (`formatDuration`, `formatSeconds`), wie lange ein Cooldown noch läuft - auch nach einem neuen `cooldown.seconds` -, und seine Bossbar. |
 | `BanTimeTest`        | Die Zeiten von `/cam ban` (`BanTime`): was als Zeit gilt und was schon zum Grund gehört, die Einheiten, die Obergrenze von hundert Jahren, und welcher Text sagt, wie sich ein Bann geändert hat. Dazu wann ein `BanList.Ban` noch gilt. |
-| `SpotTest`           | Erlaubte Namen eines Spots (auch Emoji), wonach er gefunden wird, Punkt und Prozent im Pfad der YAML-Datei, und dass ein Spot samt Zeit, Wetter, Nachtsicht und Icon aus der Datei so zurückkommt, wie er hineinging - auch mit Namen wie `1e3`, `true` oder `null`. |
+| `SpotTest`           | Erlaubte Namen eines Spots (auch Emoji), wonach er gefunden wird, Punkt und Prozent im Pfad der YAML-Datei, und dass ein Spot samt Zeit, Wetter, Nachtsicht und Icon aus der Datei so zurückkommt, wie er hineinging - auch mit Namen wie `1e3`, `true` oder `null`. Ein Name, den der Client in einem Befehl abwiese, verliert diese Zeichen, und passt ein Befehl nicht in den Chat, bekommt er keinen Knopf. |
 | `ShareTest`          | Für wen ein geteilter Spot gilt: öffentlich, angeboten, angenommen, nie für den Besitzer; Likes bleiben, solange er privat ist. |
+| `SharedSpotsTest`    | Ein geteilter Spot, den sein Besitzer zurücknimmt, während im Menü eines anderen noch sein Knopf steht: Er gilt nicht mehr, und ein Klick darauf scheitert nicht und lässt die anderen Spots des Besitzers stehen. |
+| `MapAddressTest`     | `web-map.link`: der Name der Welt so geschrieben, wie er in einer Adresse stehen darf, und keine Adresse, wo keine herauskommt. |
+| `LastSeenTest`       | Zwei Spieler, die denselben Namen hatten: Gemeint ist der, der zuletzt da war, Groß- und Kleinschreibung egal. |
+| `BeforeDifficultyTest` | Ein fester Schaden kommt an, wie er dasteht: Der Server rechnet den Treffer eines Mobs auf `easy` und `hard` um, und das Plugin gibt ihm den Wert, der danach stimmt. |
+| `CamPotionGuardTest` | Was ein getränkter Pfeil und ein Splash-Trank auf den Körper beim Spieler bewirken: die Zeit eines Effekts mit dem Anteil des Treffers, mindestens ein Tick, und wie viel ein Heiltrank nah und weiter weg heilt. |
+| `CamBorderWallTest`  | Die Glasblöcke am Rand der Reichweite: Jeder wird jedes zehnte Mal, wenn er an der Reihe ist, noch einmal geschickt, gleich wie viele Runden dazwischenliegen. |
 | `PlayerFileTest`     | Die Datei eines Spielers unter `playerdata/stats` (`PlayerFile`): alles kommt so zurück, wie es hineinging, Dateien älterer Versionen, Zahlen unter 0, unsinnige Einstellungen und Text, der kein YAML ist. Was der Foto-Modus ausblendet, auch „nichts“, und ein Wort, das keine Art nennt, fällt weg. |
 | `CameraHeadTest`     | `camera-head.texture` (`CameraHead`): die Adresse von textures.minecraft.net (http oder https, Groß- und Kleinschreibung egal), nur die Zahl am Ende oder der Base64-„Value“ werden zur selben Adresse; andere Seiten, Pfade und Texte werden abgewiesen. Jede Textur hat ein eigenes Profil, die voreingestellte das von immer. |
 | `FollowSettingsTest` | Die Schalter von `follow`, die für mehrere stehen (`leader-look`, `mirror-hands`, `mirror-effects`), und die, deren Platz sie nahmen - in einer Datei, die der Updater nicht ändern konnte. Ebenso `max-guests`, `guide-view`, `guide-name` und `guide-look`, solange ihre neuen Namen fehlen; stehen beide da, gilt der neue. |
@@ -898,7 +904,8 @@ einzutragen.
   `plugintp <spieler> <x> <y> <z>`. Dazu kann es, was sonst nur andere
   Plugins tun: `testfrost <spieler> <ticks>` setzt den Frost,
   `testtod <spieler>` bringt mit `setHealth(0)` um - Schaden erreicht einen
-  Kamera-Spieler nicht -, `testtoddrop an|aus` legt jedem Toten eine
+  Kamera-Spieler nicht -, `testtodabbruch an|aus` wendet jeden Tod ab,
+  `testtoddrop an|aus` legt jedem Toten eine
   Nautilusschale in die Drops, `testspawnsperre an|aus` verbietet Plugins
   Mannequins und Rüstungsständer wie WorldGuard mit `mob-spawning: deny`, und
   `testtreffercam <spieler>` trifft das Mannequin am Körper und lässt ihn im
@@ -2185,6 +2192,28 @@ leuchtende Kamera hat unter `all` Partikel an ihren vier Kanten - mit
 `glow-particle: outline` Staub in aqua, der Farbe des Umrisses -, unter
 `bedrock` nicht · ein Name mit Punkt vorn gilt als Bedrock-Spieler, mit
 `name-prefix: ""` nicht mehr ·
+im Portal aus dem Ende bleibt die Kamera mit `portals.end: false` stehen, mit
+Meldung, kommt mit verbotener Overworld zurück an den Körper und sonst in der
+Overworld heraus, und der Cam-Modus läuft weiter · wer einem Leader folgt, gilt
+nicht als untätig (`afk.end`) · geht der Leader in ein verbotenes Biom, zählt
+die Action-Bar des Followers wie außer Reichweite, und endet die Führung
+dabei, ist die Zeile gleich weg · kann der Leader nach `start-delay` niemanden
+mehr führen, hört es der Gast · die Flugspur eines Followers ist so lang wie
+der Weg des Leaders · mit `mob-target: vanilla` lassen ein ruhiger
+zombifizierter Piglin, ein Enderman und eine Spinne am hellen Tag den Körper in
+Ruhe, ein Zombie nicht · ein getränkter Pfeil auf den Körper bringt ein Achtel
+der Zeit des Tranks, der Feuerball einer Lohe zündet den Spieler an, ein
+Treffer kommt auch an, während die Kamera im Ende ist, `damage-counts-armor:
+false` kostet auch in Diamantrüstung den vollen Schaden, und vier Herzen unter
+`damage-mode: custom` sind auf `easy` und `hard` vier Herzen · ein Doppelklick
+im Menü drückt den Knopf kein drittes Mal, und geht das Plugin im laufenden
+Betrieb aus, ist das Menü zu · wendet ein Plugin den Tod im Cam-Modus ab, steht
+der Spieler lebend dort, wo sein Körper stand · ein Klick auf ein verborgenes
+Erz deckt es nicht auf · `/cam weather rain` gilt nach einem Weltwechsel
+weiter · ein Item am Mauszeiger übersteht `start-delay` und den Cam-Modus ·
+`/cam ban <Spieler> 0m` zeigt, wie es geht, und eine Sperre ohne Namen in der
+`bans.yml` steht mit Namen in der Liste · mit `cam-trail` im Arbeitsspeicher
+löschen neue Flüge keine Datei von vorher ·
 Server-Log ohne Fehler des Plugins.
 
 Am Ende steht eine Zusammenfassung im Terminal, dazu `ergebnis.json` im

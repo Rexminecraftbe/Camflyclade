@@ -226,7 +226,7 @@ public final class CameraModeSettings {
                 config.renamed("camera-mode.invisible", OLD_INVISIBLE),
                 "camera-mode.allow_invisibility_potion")), true);
         String glow = config.getChoice(inAppearance(config, "appearance.glowing-outline"),
-                "true", "true", "false", "sight").toLowerCase();
+                "true", "true", "false", "sight").toLowerCase(Locale.ROOT);
         glowMode = switch (glow) {
             case "false" -> GlowMode.OFF;
             case "sight" -> GlowMode.SIGHT;
@@ -244,7 +244,7 @@ public final class CameraModeSettings {
         allowPowderSnowFlight = config.getBoolean(
                 config.renamed("camera-mode.allow-powder-snow-flight", "camera-mode.allow_powder_snow_flight"), true);
         String camMode = config.getChoice("camera-mode.gamemode",
-                "adventure", "adventure", "survival", "creative", "keep").toLowerCase();
+                "adventure", "adventure", "survival", "creative", "keep").toLowerCase(Locale.ROOT);
         camGameMode = switch (camMode) {
             case "survival" -> CamGameMode.SURVIVAL;
             case "creative" -> CamGameMode.CREATIVE;

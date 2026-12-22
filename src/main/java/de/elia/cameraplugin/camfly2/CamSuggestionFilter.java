@@ -5,6 +5,8 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandSendEvent;
 
+import java.util.Locale;
+
 /** Keeps the namespaced form of {@code /cam} out of the command suggestions. */
 public final class CamSuggestionFilter implements Listener {
 
@@ -19,7 +21,7 @@ public final class CamSuggestionFilter implements Listener {
         // Remove the namespaced variant of our command from the suggestion list
         // so only "/cam" is shown when tab completing. Using the plugin name
         // ensures this works even if the plugin is renamed.
-        String namespaced = plugin.getName().toLowerCase() + ":cam";
+        String namespaced = plugin.getName().toLowerCase(Locale.ROOT) + ":cam";
         event.getCommands().removeIf(cmd -> cmd.equalsIgnoreCase(namespaced));
     }
 }

@@ -5,17 +5,23 @@ import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.EndReason;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.SpectralArrow;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.AreaEffectCloudApplyEvent;
 import org.bukkit.event.entity.EntityPotionEffectEvent;
+import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.PotionSplashEvent;
 import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -27,6 +33,9 @@ import java.util.UUID;
  * his body is passed on to him.
  */
 public final class CamPotionGuard implements Listener {
+
+    /** How much of a potion's time an arrow dipped into it holds. */
+    private static final double TIPPED_ARROW_SCALE = 0.125;
 
     private final CameraPlugin plugin;
     private final Messages messages;
@@ -82,22 +91,65 @@ public final class CamPotionGuard implements Listener {
 
     /**
      * Passes the effects of a tipped arrow that hit the body on to its
-     * player. The body takes no damage, so the arrow hands them to nobody by
-     * itself.
+     * player, or the glowing of a spectral one. The body takes no damage, so
+     * the arrow hands them to nobody by itself. An arrow made out of a potion
+     * holds its effects for an eighth of the time, as in the game.
      *
      * <p>Called by {@link de.elia.cameraplugin.mirrordamage.DamageMirror} once
      * the hit counts, and not as soon as the arrow touches the body: a hit a
      * protected region turned away left the camera running and the player
      * poisoned all the same.</p>
      */
-    public static void passOnArrowEffects(Arrow arrow, Player player) {
+    public static void passOnArrowEffects(Entity damager, Player player) {
+        if (damager instanceof SpectralArrow spectral) {
+            player.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, spectral.getGlowingTicks(), 0));
+            return;
+        }
+        if (!(damager instanceof Arrow arrow)) {
+            return;
+        }
+        double scale = arrow.getItem().getType() == Material.TIPPED_ARROW ? TIPPED_ARROW_SCALE : 1.0;
         var base = arrow.getBasePotionType();
         if (base != null) {
-            base.getPotionEffects().forEach(effect -> player.addPotionEffect(effect, true));
+            base.getPotionEffects().forEach(effect -> player.addPotionEffect(lasting(effect, scale), true));
         }
         var custom = arrow.getCustomEffects();
         if (custom != null) {
-            custom.forEach(effect -> player.addPotionEffect(effect, true));
+            custom.forEach(effect -> player.addPotionEffect(lasting(effect, scale), true));
+        }
+    }
+
+    /** The same effect for this share of its time; one without an end stays without. */
+    private static PotionEffect lasting(PotionEffect effect, double scale) {
+        return effect.isInfinite() ? effect : new PotionEffect(effect.getType(),
+                scaledTicks(effect.getDuration(), scale), effect.getAmplifier(),
+                effect.isAmbient(), effect.hasParticles(), effect.hasIcon());
+    }
+
+    /** A time in ticks for this share of it, rounded the way the game does: down, and a tick at least. */
+    static int scaledTicks(int ticks, double scale) {
+        return Math.max(1, (int) Math.floor(ticks * scale));
+    }
+
+    /**
+     * What a splash of instant health heals from this far away: the game cuts
+     * down the hearts, not the time, which is a single tick.
+     */
+    static int splashHealing(int amplifier, double intensity) {
+        return (int) (intensity * (4 << amplifier) + 0.5);
+    }
+
+    /** Heals the player by so much, as a potion does. */
+    private static void heal(Player player, int amount) {
+        if (amount <= 0 || player.isDead()) {
+            return;
+        }
+        EntityRegainHealthEvent event = new EntityRegainHealthEvent(player, amount,
+                EntityRegainHealthEvent.RegainReason.MAGIC);
+        Bukkit.getPluginManager().callEvent(event);
+        AttributeInstance most = player.getAttribute(Attribute.MAX_HEALTH);
+        if (!event.isCancelled() && most != null) {
+            player.setHealth(Math.min(most.getValue(), player.getHealth() + event.getAmount()));
         }
     }
 
@@ -133,6 +185,10 @@ public final class CamPotionGuard implements Listener {
             if (player == null) continue;
             double intensity = event.getIntensity(entity);
             for (PotionEffect effect : event.getPotion().getEffects()) {
+                if (effect.getType().equals(PotionEffectType.INSTANT_HEALTH)) {
+                    heal(player, splashHealing(effect.getAmplifier(), intensity));
+                    continue;
+                }
                 int duration = (int) Math.round(effect.getDuration() * intensity);
                 PotionEffect applied = new PotionEffect(
                         effect.getType(), duration, effect.getAmplifier(),

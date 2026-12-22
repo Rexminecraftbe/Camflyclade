@@ -307,6 +307,7 @@ public final class CameraPlugin extends JavaPlugin {
                 new ExitKey(this),
                 afk,
                 photoMode,
+                sky,
                 scoutGuard,
                 menu,
                 tour,

@@ -105,9 +105,10 @@ public final class CamListTeleport {
         if (!plugin.getTeleportGuard().teleport(viewer, to)) {
             return;
         }
-        if (toCamera) {
+        if (toCamera && viewer.getAllowFlight()) {
             // The camera hangs in the air, and a teleport sets him down
-            // without his flight.
+            // without his flight - into another world maybe without the right
+            // to it as well, then he falls.
             viewer.setFlying(true);
         }
         messages.sendConfiguredMessage(viewer, toCamera ? "cam-tp-camera" : "cam-tp-body",

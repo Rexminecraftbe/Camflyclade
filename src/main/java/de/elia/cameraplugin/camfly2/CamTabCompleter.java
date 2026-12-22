@@ -101,7 +101,7 @@ public class CamTabCompleter implements TabCompleter {
                 names.add("all");
             }
             for (String name : ban.bannedNames()) {
-                if (name != null && name.toLowerCase(Locale.ROOT).startsWith(partial)) {
+                if (name.toLowerCase(Locale.ROOT).startsWith(partial)) {
                     names.add(name);
                 }
             }
@@ -252,7 +252,7 @@ public class CamTabCompleter implements TabCompleter {
         if (args.length != 1) {
             return Collections.emptyList();
         }
-        String partial = args[0].toLowerCase();
+        String partial = args[0].toLowerCase(Locale.ROOT);
         List<String> completions = new ArrayList<>();
         // Only offered where they do something: back to a player in camera
         // mode, nightvision, photo, time, weather and spot while they are on -

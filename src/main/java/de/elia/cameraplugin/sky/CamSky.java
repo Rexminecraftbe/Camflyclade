@@ -7,6 +7,10 @@ import de.elia.cameraplugin.preferences.CamPreferences;
 import de.elia.cameraplugin.spot.SpotLook;
 import org.bukkit.WeatherType;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -54,7 +58,7 @@ import java.util.UUID;
  * until he is off the tour; then his own comes back, with what he picked on
  * the way, see {@link #leaveGuide}.</p>
  */
-public final class CamSky {
+public final class CamSky implements Listener {
 
     /** The times {@code /cam time} knows by name, in ticks of the day, as {@code /time set} has most of them. */
     private static final Map<String, Long> TIMES = new LinkedHashMap<>();
@@ -313,6 +317,18 @@ public final class CamSky {
         }
         player.setPlayerWeather(type);
         shownWeather.put(player.getUniqueId(), type);
+    }
+
+    /**
+     * Lets it rain for him again in the world he came into, through a portal,
+     * say: his client begins every world with a clear sky, and the server
+     * tells it about the rain of the world alone.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onChangedWorld(PlayerChangedWorldEvent event) {
+        if (shownWeather.get(event.getPlayer().getUniqueId()) == WeatherType.DOWNFALL) {
+            event.getPlayer().setPlayerWeather(WeatherType.DOWNFALL);
+        }
     }
 
     /**

@@ -10,6 +10,7 @@ import de.elia.cameraplugin.session.SessionTicker;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Creaking;
+import org.bukkit.entity.Enderman;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -19,6 +20,7 @@ import org.bukkit.entity.PigZombie;
 import org.bukkit.entity.Piglin;
 import org.bukkit.entity.PiglinAbstract;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Spider;
 import org.bukkit.entity.Warden;
 import org.bukkit.entity.Zoglin;
 import org.bukkit.event.Cancellable;
@@ -83,6 +85,9 @@ public final class MobTargeting implements Listener {
      * runs from it, in blocks - the game's own distance.
      */
     private static final double PIGLIN_FLEE_DISTANCE = 6.0;
+
+    /** The light from which on a spider leaves players alone, the game's own bound. */
+    private static final int SPIDER_CALM_LIGHT = 12;
 
     private final JavaPlugin plugin;
     /** The tick of each camera mode, which the watching here runs on. */
@@ -175,9 +180,14 @@ public final class MobTargeting implements Listener {
      * target the moment it lets go of the one it has, see
      * {@link #onMobLettingGo(EntityTargetEvent)}. Only until the world has
      * ticked: a mob that has not let go by then keeps what it has, and when it
-     * lets go of it later, that is none of this hand-over's business.
+     * lets go of it later, that is none of this hand-over's business. Not
+     * while the plugin is being switched off either: nothing of it is there
+     * any more to hear the mob let go, and a task is refused by then.
      */
     private void handOverOnLettingGo(Mob mob, LivingEntity to) {
+        if (!plugin.isEnabled()) {
+            return;
+        }
         UUID id = mob.getUniqueId();
         handOvers.put(id, to);
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> handOvers.remove(id, to), HAND_OVER_TICKS);
@@ -280,7 +290,8 @@ public final class MobTargeting implements Listener {
             if (damageTarget.equals(current)) {
                 continue;
             }
-            if (player.equals(current)) {
+            boolean afterPlayer = player.equals(current);
+            if (afterPlayer) {
                 // Beating on the camera player gains nothing, he takes no
                 // damage. Either the body takes his place right below, or the
                 // mob is left without a target.
@@ -290,11 +301,30 @@ public final class MobTargeting implements Listener {
             if (current != null && !current.isDead()) {
                 continue;
             }
+            if (!afterPlayer && isPeaceful(mob)) {
+                continue;
+            }
             if (!noticesBody(mob, damageTarget) || !mob.hasLineOfSight(damageTarget)) {
                 continue;
             }
             mob.setTarget(damageTarget);
         }
+    }
+
+    /**
+     * Whether this hostile mob would leave a player standing there alone: a
+     * zombified piglin nobody has angered, an enderman nobody has looked at and
+     * a spider in bright light. Sent after the body, a whole horde of zombified
+     * piglins would turn on somebody who had done nothing to them.
+     */
+    private static boolean isPeaceful(Mob mob) {
+        if (mob instanceof PigZombie piglin) {
+            return !piglin.isAngry();
+        }
+        if (mob instanceof Spider) {
+            return mob.getEyeLocation().getBlock().getLightLevel() >= SPIDER_CALM_LIGHT;
+        }
+        return mob instanceof Enderman;
     }
 
     /**

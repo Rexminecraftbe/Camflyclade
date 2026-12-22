@@ -186,6 +186,8 @@ final class GuideMirror {
         boolean guideHandsChanged;
         /** Whether the server's packets with them are changed on their way to the guest, see {@link GuideHands}. */
         boolean guideHandsWatched;
+        /** Whether he was shown the guide's items in his hotbar alone at the last update. */
+        boolean handless;
         /** Ticks since everything was last sent. */
         int sinceRefresh;
         /** Whether everything is sent at the next update, whatever the time. */
@@ -242,9 +244,16 @@ final class GuideMirror {
         }
         state.refreshed |= refresh;
         state.guide = guide;
+        // With Geyser's camera, which draws no hands, the guide's items go into his hotbar alone.
+        boolean hotbarOnly = handless.test(guest);
+        if (hotbarOnly != state.handless && hidesFor(guest)) {
+            // What his client has of the guide's hands was sent for the other
+            // view: they go out anew at the end of the tick, see guideHands.
+            state.guideMainHand = null;
+        }
+        state.handless = hotbarOnly;
         if (hidesFor(guest)) {
-            state.guideHandsWatched = hands.watch(guest, guide.getEntityId(),
-                    handless.test(guest) ? NO_ITEM : asShown);
+            state.guideHandsWatched = hands.watch(guest, guide.getEntityId(), hotbarOnly ? NO_ITEM : asShown);
         } else if (state.guideHandsWatched) {
             hands.unwatch(guest);
             state.guideHandsWatched = false;
@@ -267,8 +276,6 @@ final class GuideMirror {
         state.offHandMarked = offHandMarked;
         state.mainHandUsed = false;
         state.offHandUsed = false;
-        // With Geyser's camera, which draws no hands, the guide's items go into his hotbar alone.
-        boolean hotbarOnly = handless.test(guest);
         state.mainHand = mirror(guest, EquipmentSlot.HAND, settings.follow().mirrorHands(), hotbarOnly, mainHand,
                 guest.getInventory().getItemInMainHand(), state.mainHand, mainHandMarked, refresh || mainHandAgain);
         state.offHand = mirror(guest, EquipmentSlot.OFF_HAND, settings.follow().mirrorHands(), hotbarOnly, offHand,

@@ -1152,6 +1152,7 @@ import java.util.UUID;
 
 public final class TpaHelfer extends JavaPlugin implements Listener {
     private boolean todDrop;
+    private boolean todAbbruch;
     private boolean spawnSperre;
     private boolean tpSperre;
     private boolean gottModus;
@@ -1265,6 +1266,9 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
         if (todDrop) {
             event.getDrops().add(new ItemStack(Material.NAUTILUS_SHELL));
         }
+        if (todAbbruch) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
@@ -1372,7 +1376,7 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
             sender.sendMessage("testmobhieb: ok " + art);
             return true;
         }
-        if (name.equals("testtoddrop") || name.equals("testspawnsperre") || name.equals("testtpsperre")
+        if (name.equals("testtoddrop") || name.equals("testtodabbruch") || name.equals("testspawnsperre") || name.equals("testtpsperre")
                 || name.equals("testgottmodus") || name.equals("testmodusinventar")
                 || name.equals("testbehalten") || name.equals("testkoerperschutz") || name.equals("testmelder")) {
             if (args.length != 1) {
@@ -1381,6 +1385,7 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
             boolean an = args[0].equalsIgnoreCase("an");
             switch (name) {
                 case "testtoddrop" -> todDrop = an;
+                case "testtodabbruch" -> todAbbruch = an;
                 case "testspawnsperre" -> spawnSperre = an;
                 case "testtpsperre" -> tpSperre = an;
                 case "testgottmodus" -> gottModus = an;
@@ -1556,6 +1561,8 @@ commands:
   testtod:
     permission: camflytest.plugintp
   testtoddrop:
+    permission: camflytest.plugintp
+  testtodabbruch:
     permission: camflytest.plugintp
   testspawnsperre:
     permission: camflytest.plugintp
@@ -3282,8 +3289,23 @@ bot._client.on('remove_entity_effect', (packet) => effectSeen(packet, true));
 // was die Staerke sagt.
 const RAIN_EVENTS = ['no_respawn_block_available', 'start_raining', 'stop_raining', 'change_game_mode',
   'win_game', 'demo_event', 'play_arrow_hit_sound', 'rain_level_change'];
+let confirmDelay = 0;
+const writeNow = bot._client.write.bind(bot._client);
+bot._client.write = (name, params) => {
+  if (name === 'teleport_confirm' && confirmDelay > 0) setTimeout(() => writeNow(name, params), confirmDelay);
+  else writeNow(name, params);
+};
+
 let rainLevel = 0;
 const rainEvents = [];
+// Eine andere Welt faengt beim Client ohne Regen an.
+let rainWorld = null;
+const worldOf = (packet) => (packet.worldState && packet.worldState.name) || packet.worldName || null;
+bot._client.on('login', (packet) => { rainWorld = worldOf(packet); });
+bot._client.on('respawn', (packet) => {
+  if (worldOf(packet) !== rainWorld) rainLevel = 0;
+  rainWorld = worldOf(packet);
+});
 bot._client.on('game_state_change', (packet) => {
   const reason = typeof packet.reason === 'number' ? packet.reason : RAIN_EVENTS.indexOf(packet.reason);
   if (reason === 1) rainLevel = 0;
@@ -3939,6 +3961,16 @@ async function handle(cmd) {
     case 'window':
       return { open: !!bot.currentWindow,
                title: bot.currentWindow ? String(bot.currentWindow.title || '') : null };
+    case 'confirm_delay':
+      // So viele ms spaeter bestaetigt der Client ab jetzt jeden Teleport, wie
+      // mit einem hohen Ping. mineflayer bestaetigt ihn sonst sofort.
+      confirmDelay = cmd.ms || 0;
+      return {};
+    case 'respawn_done':
+      // Was ein Client meldet, wenn der Abspann des Endes vorbei ist. Ohne
+      // Abspann und lebend macht der Server daraus nichts.
+      bot._client.write('client_command', { actionId: 'perform_respawn' });
+      return {};
     case 'close_window':
       try { if (bot.currentWindow) bot.closeWindow(bot.currentWindow); } catch (e) { /* egal */ }
       return { open: !!bot.currentWindow };
@@ -3948,7 +3980,16 @@ async function handle(cmd) {
       // Menue ab und schickt das Fenster neu - eine Antwort, auf die
       // mineflayer warten koennte, gibt es nicht, deshalb nach drei Sekunden
       // weiter.
-      if (!bot.currentWindow) return { clicked: false, reason: 'kein Fenster' };
+      // Mit own ein Klick in das eigene Inventar, das der Server nie als
+      // offenes Fenster fuehrt.
+      if (!bot.currentWindow && !cmd.own) return { clicked: false, reason: 'kein Fenster' };
+      if (cmd.mode === 6) {
+        // Der dritte Klick eines Doppelklicks, den mineflayer nicht rechnen
+        // kann: ohne etwas am Mauszeiger aendert er im Fenster nichts.
+        bot._client.write('window_click', { windowId: (bot.currentWindow || bot.inventory).id, stateId: 0,
+          slot: cmd.slot, mouseButton: 0, mode: 6, changedSlots: [], cursorItem: require('prismarine-item')(bot.registry).toNotch(null) });
+        return { clicked: true };
+      }
       try {
         await Promise.race([
           bot.clickWindow(cmd.slot, cmd.button || 0, cmd.mode || 0),
@@ -6630,7 +6671,8 @@ def statistik_folgen_checks(env, bot):
     weg. Mit dem Blick des Leaders (follow.leader-view) stehen beim Follower
     danach um die zwanzig Bloecke Strecke und weitester Abstand zum Koerper -
     beim freien Umsehen ebenso, einmal und nicht doppelt: seine eigenen
-    Schritte zaehlen auf der Fuehrung nicht, die Tour zaehlt den Weg. Das
+    Schritte zaehlen auf der Fuehrung nicht, die Tour zaehlt den Weg. Seine
+    Flugspur (/cam trail) sagt beide Male dieselbe Strecke. Das
     Nachholen beim Annehmen, ein Sprung, zaehlt nicht. Fuer den weitesten
     Abstand steht max-distance-mode auf false.
     """
@@ -6666,21 +6708,33 @@ def statistik_folgen_checks(env, bot):
             dort = befehl(zuschauer, "/cam follow view", warten=1.0)
             if not gesagt(dort, r"View while following: free"):
                 return dort
+        else:
+            # Durch die Augen des Leaders schickt ein echter Client keine
+            # eigenen Schritte: Der Bot steht, und das Plugin holt ihn nach.
+            zuschauer.call("velocity", on=False)
         time.sleep(1.0)
         bot.call("fly", wait=30, dx=20, timeout=15000)
         time.sleep(2.0)
+        zuschauer.call("velocity", on=True)
         if frei:
             befehl(zuschauer, "/cam follow view", warten=1.0)
         befehl(zuschauer, "/cam follow leave")
         cam_off(zuschauer)
         cam_off(bot)
+        spur.append(zahl(befehl(bot, f"/cam trail {ZUSCHAUER_NAME}"),
+                         rf"Flight #1 of {ZUSCHAUER_NAME}: (\d+) blocks"))
+        befehl(bot, "/cam trail", warten=0.5)
         return befehl(zuschauer, "/cam stats")
 
+    spuren = env.server / "plugins" / "CamFly" / "playerdata" / "trails"
+    spur = []
     try:
         FIND.test("statistics.count-follow-distance steht nicht mehr in der config.yml, der Weg zaehlt fest",
                   re.search(r"(?m)^\s*count-follow-distance:", quelle_config(env)) is None, "")
         # Vor der ersten Frage, siehe mobtreffer_checks.
-        set_options(env, [("delay", "0", "cam-safety"), ("max-distance-mode", "false")])
+        shutil.rmtree(spuren, ignore_errors=True)
+        set_options(env, [("delay", "0", "cam-safety"), ("max-distance-mode", "false"),
+                          ("enabled", "true", "cam-trail")])
         if not FIND.test("Cam-Modus ist vor dem Test der Statistik beim Folgen aus", cam_off(bot), ""):
             return
         console(env, f"fill {_floor(x) - 4} {y} {_floor(z) - 3} {_floor(x) + 26} {y + 4} {_floor(z) + 3} "
@@ -6703,13 +6757,18 @@ def statistik_folgen_checks(env, bot):
         weg, weitest = zahl(z2, r"Distance flown: (\d+) blocks"), zahl(z2, r"Farthest from the body: (\d+) blocks")
         FIND.test("Statistik beim Folgen - beim freien Umsehen ebenso, einmal und nicht doppelt",
                   zahl(z2, r"Flights: (\d+)") == 1 and 16 <= weg <= 25 and 16 <= weitest <= 23, zeige(z2))
+        FIND.test("/cam trail eines Followers: seine Flugspur geht denselben Weg mit, beide Male, und nicht doppelt",
+                  len(spur) == 2 and all(16 <= s <= 25 for s in spur), str(spur))
     finally:
         befehl(bot, "/cam follow end")
         cam_off(bot)
         cam_off(zuschauer)
         zuschauer.call("velocity", on=False)
         zuschauer.stop()
-        set_options(env, [("delay", "5", "cam-safety"), ("max-distance-mode", "fixed")])
+        set_options(env, [("delay", "5", "cam-safety"), ("max-distance-mode", "fixed"),
+                          ("enabled", "false", "cam-trail")])
+        time.sleep(1.0)
+        shutil.rmtree(spuren, ignore_errors=True)
         hinstellen(bot, heim[0], heim[1], heim[2])
 
 
@@ -7559,6 +7618,20 @@ def bann_checks(env, bot):
                   gesagt(zeilen, r"permission") and gesagt(liste, r"Nobody is banned"),
                   f"{zeige(zeilen)} - {zeige(liste)}")
 
+        zeilen = befehl(bot, f"/cam ban {ZUSCHAUER_NAME} 0m")
+        liste = befehl(bot, "/cam banlist")
+        FIND.test("/cam ban mit 0m: eine Sperre, die nie gilt, gibt es nicht - er hoert, wie es geht",
+                  gesagt(zeilen, r"Use /cam ban") and gesagt(liste, r"Nobody is banned"),
+                  f"{zeige(zeilen)} - {zeige(liste)}")
+        sperren.write_text(f"players:\n  {offline_uuid(ZUSCHAUER_NAME)}:\n    until: 0\n    reason: Handarbeit\n",
+                           encoding="utf-8")
+        konsole("cam reload")
+        zeilen = befehl(bot, "/cam banlist")
+        weg = befehl(bot, f"/cam unban {ZUSCHAUER_NAME}")
+        FIND.test("Eine Sperre ohne Namen in der bans.yml steht mit dem Namen in /cam banlist und geht mit ihm weg",
+                  gesagt(zeilen, rf"{ZUSCHAUER_NAME}: permanently") and gesagt(weg, rf"{ZUSCHAUER_NAME} is unbanned"),
+                  f"{zeige(zeilen)} - {zeige(weg)}")
+
         if sperren.exists():
             sperren.unlink()
         alte_sperren.write_text("everybody:\n  until: 0\n  reason: Altdatei\n  by: Testlauf\n", encoding="utf-8")
@@ -7709,13 +7782,13 @@ def strukturen_checks(env, bot):
             return
         y = hoehen[0] + 5
         teile = in_festung([(mx + dx, y, mz + dz) for dx in range(-12, 13) for dz in range(-12, 13)])
-        # Die letzte Reihe nach Osten oder Sueden, wo daneben kein Bauteil
-        # anschliesst. In jeder Richtung liegt noch eines weiter draussen: So
-        # gehoert auch der Block daneben zum ganzen Bereich.
-        rand = [((mx + 9, y, mz + d), (mx + 10, y, mz + d)) for d in range(-9, 10)]
-        rand += [((mx + d, y, mz + 9), (mx + d, y, mz + 10)) for d in range(-9, 10)]
+        # Die letzte Reihe eines Bauteils nach Osten oder Sueden, wo daneben
+        # keines anschliesst - nicht nur die des ersten: Das ist in mancher Welt
+        # rundum zugebaut. In jeder Richtung liegt noch eines weiter draussen:
+        # So gehoert auch der Block daneben zum ganzen Bereich.
+        rand = [((x, y, z), (x + dx, y, z + dz)) for x, _, z in sorted(teile) for dx, dz in ((1, 0), (0, 1))]
         rand = [(drin, daneben) for drin, daneben in rand
-                if drin in teile and daneben not in teile
+                if daneben not in teile
                 and min(x for x, _, _ in teile) < daneben[0] < max(x for x, _, _ in teile)
                 and min(z for _, _, z in teile) < daneben[2] < max(z for _, _, z in teile)]
         if not FIND.test("Am Rand des Bauteils liegt ein freier Block zwischen den Bauteilen", bool(rand),
@@ -7986,7 +8059,8 @@ def startverzoegerung_checks(env, bot):
     Action-Bar, dann 2 und 1, jede Sekunde mit dem Ton von sounds.start-delay,
     und erst nach den drei Sekunden der Cam-Modus. Ein Schritt bricht den Start
     ab ("you moved"), ebenso ein Treffer ("you took damage") und ein zweites
-    /cam ("cancelled"); danach laeuft kein Cam-Modus. Fehlt, was start-cost
+    /cam ("cancelled"); danach laeuft kein Cam-Modus. Hat er beim Warten ein
+    Item am Mauszeiger, ist es nach dem Cam-Modus noch da. Fehlt, was start-cost
     verlangt, hoert er das gleich und wartet nicht erst; kann er zahlen, wird
     erst beim Start bezahlt. Mehr als 60 Sekunden werden gemeldet und auf 60
     gesenkt.
@@ -8027,6 +8101,26 @@ def startverzoegerung_checks(env, bot):
         ticks = sum("block.note_block.hat" in t["text"] for t in bot.call("sounds", since=seit).get("sounds", []))
         FIND.test("sounds.start-delay - jede Sekunde der Ton", ticks >= 3, f"{ticks} Mal")
         cam_off(bot)
+        hinstellen_auf_boden()
+
+        # Ein Item am Mauszeiger, waehrend der Countdown laeuft: Es gehoert zu
+        # seinen Sachen und kommt mit ihnen zurueck.
+        bot.chat("/clear @s")
+        bot.chat("/give @s minecraft:diamond 1")
+        time.sleep(1.0)
+        since = bot.mark()
+        bot.chat("/cam")
+        time.sleep(1.0)
+        klick = bot.call("click_window", wait=15, own=True, slot=36, button=0, mode=0)
+        an = bot.expect(r"[Cc]am mode activated", since, 6000)
+        time.sleep(1.0)
+        cam_off(bot)
+        time.sleep(0.5)
+        FIND.test("start-delay: was er beim Warten am Mauszeiger hatte, ist nach dem Cam-Modus noch da",
+                  bool(an) and klick.get("clicked") is True
+                  and server_says(bot, "/execute if items entity @s container.* minecraft:diamond run say {marke}"),
+                  str(klick))
+        bot.chat("/clear @s")
         hinstellen_auf_boden()
 
         since = bot.mark()
@@ -8149,7 +8243,8 @@ def flugspur_checks(env, bot):
     Dateien wieder da, mit der Linie aus der Datei. Ein Flug, der vor 40
     Tagen endete, ist danach mit seiner Datei weg; mit flights: 0 und
     keep-days: 0 bleibt einer von vor 400 Tagen, und flights: 1 loescht die
-    Datei des aelteren.
+    Datei des aelteren. Zurueck auf storage: memory loeschen neue Fluege keine
+    Datei von vorher.
     """
     def konsole(text):
         """Was die Konsole darauf sagt, ohne Farben - auch ohne die, die der
@@ -8538,6 +8633,12 @@ def flugspur_checks(env, bot):
         time.sleep(1.0)
         FIND.test("flights: 1 - der aeltere Flug geht, mit seiner Datei",
                   uralt is not None and not uralt.exists() and len(dateien()) == 1, f"{[d.name for d in dateien()]}")
+        vorher = [d.name for d in dateien()]
+        set_option(env, "storage", "memory")
+        flug(dy=3)
+        flug(dy=2)
+        FIND.test("storage: memory - neue Fluege loeschen keine Datei von vorher",
+                  len(vorher) == 1 and [d.name for d in dateien()] == vorher, f"{vorher} / {[d.name for d in dateien()]}")
     finally:
         console(env, f"op {BOT_NAME}", pause=1.0)
         cam_off(bot)
@@ -9219,7 +9320,8 @@ def zeit_wetter_checks(env, bot):
 
     sunset ist 12000, eine Zahl gilt in Ticks, 24000 ist keine Tageszeit mehr,
     reset gibt die Zeit der Welt zurueck. Regen ist nach den fuenf Sekunden,
-    in denen er einsetzt, voll da; ein Gewitter gibt es nicht. Das Ende des
+    in denen er einsetzt, voll da, und er bleibt es, wenn die Kamera in eine
+    andere Welt kommt; ein Gewitter gibt es nicht. Das Ende des
     Cam-Modus gibt beides zurueck. Ohne Cam-Modus gewaehlt, sieht der Bot
     weiter die Zeit der Welt, und der naechste Flug beginnt mit der Wahl; die
     Tab-Vervollstaendigung bietet time und weather auch ohne Cam-Modus an.
@@ -9245,6 +9347,8 @@ def zeit_wetter_checks(env, bot):
         FIND.test("Voreingestellt stehen cam-time.enabled und cam-weather.enabled auf true da",
                   re.search(r"(?m)^cam-time:\s*\n\s*enabled:\s*true\s*$", ausgeliefert(env)) is not None
                   and re.search(r"(?m)^cam-weather:\s*\n\s*enabled:\s*true\s*$", ausgeliefert(env)) is not None, "")
+        # Fuer die Reise in eine andere Welt: Dort ist nichts, wovon der Abstand zaehlt.
+        set_option(env, "max-distance-mode", "false")
         console(env, "weather clear", pause=0.5)
         console(env, "time set day", pause=1.5)
         zuschauer.start()
@@ -9297,6 +9401,14 @@ def zeit_wetter_checks(env, bot):
                   and regen(bot) > 0.99, f"{zeige(zeilen)} / {regen(bot)}")
         FIND.test("/cam weather: beim zweiten Spieler regnet es nicht", regen(zuschauer) == 0,
                   str(regen(zuschauer)))
+        bot.chat(f"/execute in minecraft:the_end run tp @s 600.5 90 600.5")
+        time.sleep(3.0)
+        drueben = server_says(bot, "/execute if dimension minecraft:the_end run say {marke}")
+        FIND.test("/cam weather rain: auch in einer anderen Welt regnet es beim Bot weiter",
+                  drueben and regen(bot) > 0.99, f"drueben: {drueben} / {regen(bot)}")
+        bot.chat(f"/execute in minecraft:overworld run tp @s {x} {y} {z}")
+        time.sleep(3.0)
+        FIND.test("... und zurueck in der ersten ebenso", regen(bot) > 0.99, str(regen(bot)))
         zeilen = befehl(bot, "/cam weather thunder")
         FIND.test("/cam weather thunder - ein Gewitter gibt es nicht", gesagt(zeilen, r"Use /cam weather"),
                   zeige(zeilen))
@@ -9324,7 +9436,8 @@ def zeit_wetter_checks(env, bot):
             if zuschauer.proc is not None:
                 zuschauer.stop()
             cam_off(bot)
-            set_options(env, [("enabled", "true", "cam-time"), ("enabled", "true", "cam-weather")])
+            set_options(env, [("enabled", "true", "cam-time"), ("enabled", "true", "cam-weather"),
+                              ("max-distance-mode", "fixed")])
             befehl(bot, "/cam time reset")
             befehl(bot, "/cam weather reset")
             hinstellen(bot, heim[0], heim[1], heim[2])
@@ -19206,6 +19319,10 @@ def tod_checks(env, bot):
     taete - Schaden erreicht einen Kamera-Spieler nicht -, und legt jedem
     Toten eine Nautilusschale in die Drops. Am Koerper liegen danach sein
     Diamant und die Nautilusschale, das verfluchte Eisenschwert nicht.
+
+    Wendet das Hilfsplugin den Tod ab (testtodabbruch), lebt er weiter - und
+    steht wieder, wo sein Koerper stand, nicht in der Luft, wo seine Kamera
+    war.
     """
     if not FIND.test("Cam-Modus ist vor dem Test des Todes aus", cam_off(bot), ""):
         return
@@ -19248,7 +19365,22 @@ def tod_checks(env, bot):
                   liegt("nautilus_shell"), "")
         FIND.test("Tod im Cam-Modus: das Schwert mit dem Fluch des Verschwindens ist weg, wie ohne Cam-Modus",
                   not liegt("iron_sword"), "")
+
+        # Ein Plugin, das den Tod abwendet: Der Cam-Modus ist da schon zu
+        # Ende, und zum Koerper zurueck konnte er mit null Leben nicht.
+        console(env, "testtoddrop aus", pause=0.3)
+        console(env, "testtodabbruch an", pause=0.3)
+        hinstellen(bot, x, y, z)
+        if FIND.test("/cam startet fuer den abgewendeten Tod", cam_on(bot), ""):
+            hinstellen(bot, x + 6, y + 8, z)
+            console(env, f"testtod {BOT_NAME}", pause=1.0)
+            pos = bot.server_pos()
+            leben = bot.server_data("Health")
+            FIND.test("Wendet ein Plugin den Tod im Cam-Modus ab, steht er lebend wieder, wo sein Koerper stand",
+                      leben is not None and leben > 0 and pos is not None and math.dist(pos, (x, y, z)) < 1.5,
+                      f"Leben {leben}, {pos}")
     finally:
+        console(env, "testtodabbruch aus", pause=0.3)
         console(env, "testtoddrop aus", pause=0.3)
         time.sleep(1.0)
         cam_off(bot)
@@ -23442,6 +23574,429 @@ def bedrock_checks(env, bot):
         punkt.stop()
 
 
+def ende_ausgang_checks(env, bot):
+    """Das Portal aus dem Ende: portals.end und cam-area gelten auch dort.
+
+    Es fuehrt heim wie ein Respawn und fragt - anders als jedes andere Portal -
+    nie mit einem PlayerPortalEvent. Der Bot steht auf einer Platte im Ende,
+    weit weg vom Drachen, vier Bloecke neben ihr ein Feld aus end_portal. Mit
+    portals.end: false bleibt seine Kamera im Portal stehen, mit Meldung. Mit
+    portals.end: true und verbotener Overworld (cam-area.dimensions) kommt sie
+    zurueck an den Koerper, mit Meldung. Ist beides erlaubt, kommt sie in der
+    Overworld heraus, und der Cam-Modus laeuft weiter - beim ersten Mal ueber
+    den Abspann, beim zweiten ohne ihn.
+    """
+    ex, ey, ez = 600, 70, 600
+
+    def im_ende():
+        return server_says(bot, "/execute if dimension minecraft:the_end run say {marke}")
+
+    def ins_ende():
+        bot.chat(f"/execute in minecraft:the_end run tp @s {ex + 0.5} {ey + 1} {ez + 0.5}")
+        time.sleep(2.0)
+        return im_ende()
+
+    def ins_portal():
+        """Aus dem Ende in den Cam-Modus und mit der Kamera ins Portal. Gibt
+        zurueck: (ist er danach noch im Ende, laeuft der Cam-Modus noch,
+        Abstand zum Koerper, was im Chat stand) - oder None."""
+        cam_off(bot)
+        if not ins_ende() or not cam_on(bot):
+            return None
+        since = bot.mark()
+        bot.chat(f"/execute in minecraft:the_end run tp @s {ex + 4.5} {ey + 1} {ez + 0.5}")
+        time.sleep(4.0)
+        # Fuer den Abspann: Der Client meldet, dass er ihn gesehen hat.
+        bot.call("respawn_done")
+        time.sleep(2.0)
+        pos = bot.server_pos()
+        weg = None if pos is None else math.dist(pos, (ex + 0.5, ey + 1, ez + 0.5))
+        return im_ende(), spielmodus_ist(bot, "adventure"), weg, zeilen_seit(bot, since)
+
+    if not FIND.test("Cam-Modus ist vor dem Test des Portals aus dem Ende aus", cam_off(bot), ""):
+        return
+    heim = bot.server_pos()
+    if heim is None:
+        return
+    try:
+        console(env, f"execute in minecraft:the_end run forceload add {ex} {ez}", pause=2.0)
+        console(env, f"execute in minecraft:the_end run fill {ex - 2} {ey} {ez - 2} {ex + 6} {ey} {ez + 2} "
+                     f"minecraft:end_stone", pause=0.5)
+        console(env, f"execute in minecraft:the_end run setblock {ex + 4} {ey + 1} {ez} minecraft:end_portal",
+                pause=0.5)
+        set_options(env, [("end", "true", "cam-area"), ("end", "false", "portals")])
+        zu = ins_portal()
+        FIND.test("portals.end: false - im Portal aus dem Ende bleibt die Kamera stehen, und er hoert es",
+                  zu is not None and zu[0] and zu[1] and gesagt(zu[3], r"You can't use .+ portals in cam mode"),
+                  str(zu))
+        set_options(env, [("end", "true", "portals"), ("overworld", "false", "cam-area")])
+        verboten = ins_portal()
+        FIND.test("portals.end: true, Overworld verboten - die Kamera kommt zurueck an den Koerper im Ende, und er "
+                  "hoert, warum",
+                  verboten is not None and verboten[0] and verboten[1] and verboten[2] is not None
+                  and verboten[2] < 2.0 and gesagt(verboten[3], r"Cam mode is not allowed in"), str(verboten))
+        set_option(env, "overworld", "true", "cam-area")
+        for lauf in ("beim ersten Mal", "beim zweiten Mal"):
+            offen = ins_portal()
+            FIND.test(f"portals.end: true - {lauf} kommt die Kamera in der Overworld heraus, der Cam-Modus laeuft weiter",
+                      offen is not None and not offen[0] and offen[1], str(offen))
+    finally:
+        cam_off(bot)
+        bot.chat(f"/execute in minecraft:overworld run tp @s {heim[0]} {heim[1]} {heim[2]}")
+        time.sleep(2.0)
+        set_options(env, [("end", "false", "portals"), ("overworld", "true", "cam-area"),
+                          ("end", "false", "cam-area")])
+        console(env, f"execute in minecraft:the_end run fill {ex - 2} {ey} {ez - 2} {ex + 6} {ey + 1} {ez + 2} "
+                     f"minecraft:air", pause=0.5)
+        console(env, "execute in minecraft:the_end run forceload remove all", pause=0.5)
+
+
+def folgen_grenzen_checks(env, bot):
+    """Was ein Follower beim Folgen nicht darf und was ihm nicht passieren darf.
+
+    Der Bot fuehrt zu Fuss, der zweite Spieler folgt ihm mit seiner Kamera.
+    afk: Mit seconds: 12 und end: true ist er nach achtzehn Sekunden noch
+    dabei - er sieht zu, auch wenn seine eigenen Tasten nichts tun. cam-area:
+    Geht der Bot in ein verbotenes Biom, ist er fuer die Kamera ausser
+    Reichweite: Die Action-Bar zaehlt, und kommt er heraus, geht es weiter.
+    Beendet er die Fuehrung, waehrend sie zaehlt, ist die Zeile gleich weg.
+    start-delay: Nimmt der zweite an, muss aber drei Sekunden warten, und
+    wechselt der Bot derweil in den Zuschauermodus, hoert er, dass der Bot
+    niemanden fuehren kann.
+    """
+    if not FIND.test("Cam-Modus ist vor dem Test der Grenzen beim Folgen aus", cam_off(bot), ""):
+        return
+    heim = bot.server_pos()
+    if heim is None:
+        return
+    x, y, z = _floor(heim[0]) + 0.5, BODEN_Y + 1, _floor(heim[2]) + 0.5
+    # Biome gibt es in Wuerfeln zu vier Bloecken.
+    bx = (_floor(x) + 12) // 4 * 4
+    biom = f"{bx} {y - 1} {_floor(z) - 8} {bx + 7} {y + 11} {_floor(z) + 8}"
+    zuschauer = BotClient(env, name=ZUSCHAUER_NAME)
+
+    def bot_zu(ax):
+        console(env, f"tp {BOT_NAME} {ax} {y} {z}", pause=0.1)
+
+    def folgen(warten=3.0):
+        befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
+        dort = befehl(zuschauer, f"/cam follow accept {BOT_NAME}", warten=warten)
+        return dort
+
+    def aufstellen():
+        cam_off(zuschauer)
+        hinstellen(bot, x, y, z)
+        console(env, f"tp {ZUSCHAUER_NAME} {x - 3} {y} {z}", pause=1.0)
+
+    try:
+        console(env, f"fill {_floor(x) - 6} {y} {_floor(z) - 3} {_floor(x) + 24} {y + 4} {_floor(z) + 3} "
+                     f"minecraft:air", pause=0.5)
+        set_options(env, [("seconds", "12", "afk"), ("end", "true", "afk"), ("warning-seconds", "0", "afk"),
+                          ("delay", "0", "cam-safety"), ("out-of-reach-seconds", "8", "follow"),
+                          ("invite-cooldown-seconds", "0", "follow")])
+        zuschauer.start()
+        if not FIND.test("Zweiter Spieler fuer die Grenzen beim Folgen kommt herein",
+                         zuschauer.call("wait_spawn", wait=90, timeout=75000).get("spawned"), ""):
+            return
+        time.sleep(1.5)
+        zuschauer.call("velocity", on=True)
+
+        aufstellen()
+        dort = folgen()
+        if not FIND.test("Der zweite Spieler folgt dem Bot", gesagt(dort, rf"You follow {BOT_NAME} now"), zeige(dort)):
+            return
+        # Durch die Augen des Leaders schickt ein echter Client keine eigenen
+        # Schritte: Der Bot steht, und das Plugin holt ihn nach.
+        zuschauer.call("velocity", on=False)
+        since = zuschauer.mark()
+        for schritt in range(9):
+            bot_zu(x + (schritt % 2) * 2)
+            time.sleep(1.9)
+        zuschauer.call("velocity", on=True)
+        dort = zeilen_seit(zuschauer, since)
+        FIND.test("afk.end: wer einem Leader folgt, ist nicht untaetig - nach 18 Sekunden ist er noch dabei",
+                  im_cam_modus(bot, ZUSCHAUER_NAME) and not gesagt(dort, r"inactive for"), zeige(dort[-3:]))
+
+        set_option(env, "seconds", "0", "afk")
+        aufstellen()
+        console(env, f"fillbiome {biom} minecraft:lush_caves", pause=1.0)
+        dort = folgen()
+        if FIND.test("Der zweite Spieler folgt dem Bot wieder", gesagt(dort, rf"You follow {BOT_NAME} now"),
+                     zeige(dort)):
+            since = zuschauer.mark()
+            bot_zu(bx + 3.5)
+            time.sleep(2.5)
+            dort = leiste_seit(zuschauer, since)
+            FIND.test("cam-area: der Leader geht in ein verbotenes Biom - er ist ausser Reichweite, die Action-Bar zaehlt",
+                      gesagt(dort, r"out of range: following ends in \d+"), zeige(dort))
+            since = zuschauer.mark()
+            bot_zu(x + 2)
+            time.sleep(2.5)
+            dort = zeilen_seit(zuschauer, since)
+            FIND.test("cam-area: der Leader kommt wieder heraus - das Folgen geht weiter",
+                      im_cam_modus(bot, ZUSCHAUER_NAME) and not gesagt(dort, r"following ends in [1-5] "),
+                      zeige(dort))
+            bot_zu(bx + 3.5)
+            time.sleep(2.5)
+            since = zuschauer.mark()
+            befehl(bot, "/cam follow end", warten=1.0)
+            pakete = [m["text"] for m in zuschauer.call("messages", since=since).get("messages", []) if m.get("bar")]
+            FIND.test("Endet die Fuehrung, waehrend die Action-Bar zaehlt, steht die Zeile nicht weiter da",
+                      bool(pakete) and not gesagt([strip_colors(pakete[-1])], r"following ends in"), str(pakete))
+        console(env, f"fillbiome {biom} minecraft:plains", pause=0.5)
+
+        # Erst aufstellen: Mit dem Warten saehe cam_off seinem /cam nicht an,
+        # was es tut, und liesse den Gast gleich starten.
+        aufstellen()
+        set_option(env, "seconds", "3", "start-delay")
+        since = zuschauer.mark()
+        folgen(warten=1.0)
+        bot.chat("/gamemode spectator")
+        time.sleep(4.5)
+        dort = zeilen_seit(zuschauer, since)
+        FIND.test("start-delay: kann der Leader nach der Wartezeit niemanden mehr fuehren, hoert es der Gast",
+                  gesagt(dort, rf"{BOT_NAME} can't lead anybody right now"), zeige(dort))
+    finally:
+        try:
+            bot.chat("/gamemode survival")
+            time.sleep(0.5)
+            befehl(bot, "/cam follow end")
+            if zuschauer.proc is not None:
+                cam_off(zuschauer)
+                zuschauer.call("velocity", on=False)
+                zuschauer.stop()
+            console(env, f"fillbiome {biom} minecraft:plains", pause=0.5)
+            set_options(env, [("seconds", "0", "start-delay"), ("seconds", "0", "afk"), ("end", "false", "afk"),
+                              ("warning-seconds", "60", "afk"), ("delay", "5", "cam-safety"),
+                              ("out-of-reach-seconds", "5", "follow"), ("invite-cooldown-seconds", "60", "follow")])
+            hinstellen(bot, heim[0], heim[1], heim[2])
+        except Exception as exc:
+            FIND.problem(f"Aufraeumen nach dem Test der Grenzen beim Folgen: {exc}")
+
+
+def friedliche_mobs_checks(env, bot):
+    """body.mob-target: vanilla - wer einem Spieler nichts taete, tut auch dem
+    Koerper nichts.
+
+    Ein zombifizierter Piglin, den niemand gereizt hat, ein Enderman, den
+    niemand ansieht, und eine Spinne am hellen Tag laufen auf keinen Spieler
+    zu. Neben dem Koerper haben sie nach acht Sekunden kein Ziel, und der
+    Cam-Modus laeuft noch. Gegenprobe ist ein Zombie: Der greift den Koerper an.
+    """
+    if not FIND.test("Cam-Modus ist vor dem Test der friedlichen Mobs aus", cam_off(bot), ""):
+        return
+    heim = bot.server_pos()
+    if heim is None:
+        return
+    x, y, z = _floor(heim[0]) + 0.5, BODEN_Y + 1, _floor(heim[2]) + 0.5
+    mob = f"@e[tag={INTERACT_TAG},limit=1]"
+    try:
+        set_options(env, [("delay", "0", "cam-safety"), ("mob-target", "vanilla", "body")])
+        console(env, "difficulty easy", pause=0.5)
+        console(env, "time set day", pause=0.5)
+        bot.chat(f"/effect give {BOT_NAME} minecraft:resistance infinite 255 true")
+        time.sleep(0.5)
+        for name, art, dazu in (("Ein ruhiger zombifizierter Piglin", "zombified_piglin", ",IsBaby:0b"),
+                                ("Ein Enderman, den niemand ansieht,", "enderman", ""),
+                                ("Eine Spinne am hellen Tag", "spider", ""),
+                                ("Ein Zombie", "zombie", ",IsBaby:0b")):
+            hinstellen(bot, x, y, z)
+            if not FIND.test(f"/cam startet fuer die friedlichen Mobs: {art}", cam_on(bot), ""):
+                continue
+            # Von oben sieht die Kamera dem Enderman nicht in die Augen.
+            hinstellen(bot, x, y + 12, z)
+            console(env, f'summon minecraft:{art} {x + 4} {y} {z} {{Tags:["{INTERACT_TAG}"],PersistenceRequired:1b,'
+                         f'Silent:1b{dazu}}}', pause=0.5)
+            ziel = False
+            ende = time.time() + 8.0
+            while time.time() < ende and spielmodus_ist(bot, "adventure"):
+                ziel = ziel or server_says(bot, f"/execute as {mob} on target run say {{marke}}")
+                time.sleep(0.5)
+            laeuft = spielmodus_ist(bot, "adventure")
+            if art == "zombie":
+                FIND.test("Ein Zombie geht auf den Koerper los (Gegenprobe)", ziel or not laeuft, "")
+            else:
+                FIND.test(f"{name} laesst mit mob-target: vanilla den Koerper in Ruhe", laeuft and not ziel,
+                          "er hat ein Ziel" if ziel else "" if laeuft else "der Cam-Modus endete")
+            console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+            cam_off(bot)
+    finally:
+        console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+        console(env, "difficulty peaceful", pause=0.3)
+        cam_off(bot)
+        bot.chat("/effect clear @s")
+        time.sleep(0.5)
+        set_options(env, [("delay", "5", "cam-safety"), ("mob-target", "false", "body")])
+        hinstellen(bot, heim[0], heim[1], heim[2])
+
+
+def treffer_genau_checks(env, bot):
+    """Was ein Treffer auf den Koerper beim Spieler anrichtet, auf den Punkt genau.
+
+    Ein getraenkter Pfeil bringt ein Achtel der Zeit seines Tranks, wie ohne
+    Cam-Modus: Langsamkeit 225 Ticks statt 1800. Der Feuerball einer Lohe
+    zuendet ihn an. Ein Treffer, waehrend die Kamera im Ende ist, kommt an -
+    sein Leben ist danach um den Schaden kleiner. Mit damage-counts-armor:
+    false kostet ein Treffer von sechs Punkten auch in Diamantruestung sechs;
+    mit damage-mode: custom kosten vier Herzen auf easy und hard vier Herzen,
+    obwohl der Server den Schaden eines Mobs dort umrechnet.
+    """
+    if not FIND.test("Cam-Modus ist vor dem Test der genauen Treffer aus", cam_off(bot), ""):
+        return
+    heim = bot.server_pos()
+    if heim is None:
+        return
+    x, y, z = _floor(heim[0]) + 0.5, BODEN_Y + 1, _floor(heim[2]) + 0.5
+    koerper = (f"execute in minecraft:overworld positioned {x} {y} {z} as "
+               f"@e[type=minecraft:mannequin,distance=..2,limit=1] run")
+    ruestung = (("armor.head", "helmet"), ("armor.chest", "chestplate"), ("armor.legs", "leggings"),
+                ("armor.feet", "boots"))
+
+    def bereit():
+        """Gesund an den Platz, in den Cam-Modus und mit der Kamera zur Seite."""
+        cam_off(bot)
+        bot.chat("/effect clear @s")
+        console(env, "kill @e[type=#minecraft:arrows]", pause=0.2)
+        console(env, f"effect give {BOT_NAME} minecraft:instant_health 1 5", pause=0.5)
+        hinstellen(bot, x, y, z)
+        if not cam_on(bot):
+            return False
+        hinstellen(bot, x - 8, y + 4, z)
+        return True
+
+    def verloren():
+        """Wie viele Punkte Leben ihn der Treffer gekostet hat; None, wenn der Cam-Modus noch laeuft."""
+        time.sleep(1.5)
+        if spielmodus_ist(bot, "adventure"):
+            return None
+        leben = bot.server_data("Health")
+        return None if leben is None else 20.0 - leben
+
+    def fast(wert, soll):
+        return wert is not None and abs(wert - soll) < 0.05
+
+    try:
+        set_option(env, "delay", "0", "cam-safety")
+        console(env, "gamerule natural_health_regeneration false", pause=0.3)
+        console(env, "difficulty normal", pause=0.3)
+
+        if FIND.test("/cam startet fuer den getraenkten Pfeil", bereit(), ""):
+            console(env, f'summon minecraft:arrow {x} {y + 4} {z} {{item:{{id:"minecraft:tipped_arrow",count:1,'
+                         f'components:{{"minecraft:potion_contents":{{potion:"minecraft:slowness"}}}}}},'
+                         f"Motion:[0.0,-1.0,0.0]}}", pause=1.0)
+            dauer = bot.server_data(SLOWNESS)
+            FIND.test("Ein getraenkter Pfeil auf den Koerper bringt ein Achtel der Zeit des Tranks",
+                      not spielmodus_ist(bot, "adventure") and dauer is not None and 120 <= dauer <= 225,
+                      f"noch {dauer} Ticks")
+        if FIND.test("/cam startet fuer den Feuerball", bereit(), ""):
+            console(env, f"summon minecraft:small_fireball {x} {y + 4} {z} {{Motion:[0.0,-0.5,0.0]}}", pause=1.5)
+            feuer = bot.server_data("Fire")
+            FIND.test("Der Feuerball einer Lohe auf den Koerper zuendet ihn an",
+                      not spielmodus_ist(bot, "adventure") and feuer is not None and feuer > 0, f"Fire {feuer}")
+            bot.chat(f"/setblock {_floor(x)} {y} {_floor(z)} minecraft:water")
+            time.sleep(1.0)
+            bot.chat(f"/setblock {_floor(x)} {y} {_floor(z)} minecraft:air")
+            time.sleep(0.5)
+
+        set_option(env, "max-distance-mode", "false")
+        if FIND.test("/cam startet fuer den Treffer waehrend der Reise", bereit(), ""):
+            bot.chat("/execute in minecraft:the_end run tp @s 600.5 90 600.5")
+            time.sleep(3.0)
+            drueben = server_says(bot, "/execute if dimension minecraft:the_end run say {marke}")
+            # Bis der Client die Reise zurueck bestaetigt, laesst der Server
+            # nichts an ihn heran - so lange, wie sein Ping ist.
+            bot.call("confirm_delay", ms=600)
+            console(env, f"{koerper} damage @s 6 minecraft:generic", pause=2.0)
+            bot.call("confirm_delay", ms=0)
+            weg = verloren()
+            FIND.test("Ein Treffer auf den Koerper, waehrend die Kamera im Ende ist, kommt beim Spieler an",
+                      drueben and fast(weg, 6.0) and not server_says(
+                          bot, "/execute if dimension minecraft:the_end run say {marke}"),
+                      f"drueben: {drueben}, verloren: {weg}")
+        set_options(env, [("max-distance-mode", "fixed"), ("damage-counts-armor", "false", "mirror-damage")])
+
+        for platz, teil in ruestung:
+            console(env, f"item replace entity {BOT_NAME} {platz} with minecraft:diamond_{teil}", pause=0.2)
+        if FIND.test("/cam startet fuer den Treffer in Ruestung", bereit(), ""):
+            console(env, f"{koerper} damage @s 6 minecraft:mob_attack", pause=0.2)
+            weg = verloren()
+            FIND.test("damage-counts-armor: false - sechs Punkte kosten auch in Diamantruestung sechs", fast(weg, 6.0),
+                      f"verloren: {weg}")
+        console(env, f"clear {BOT_NAME}", pause=0.5)
+
+        set_options(env, [("damage-counts-armor", "true", "mirror-damage"),
+                          ("damage-mode", "custom", "mirror-damage"),
+                          ("custom-damage-hearts", "4.0", "mirror-damage")])
+        for stufe in ("easy", "hard"):
+            console(env, f"difficulty {stufe}", pause=0.3)
+            if FIND.test(f"/cam startet fuer den festen Schaden auf {stufe}", bereit(), ""):
+                console(env, f"testmobhieb {x} {y} {z} zombie", pause=0.5)
+                weg = verloren()
+                FIND.test(f"damage-mode: custom mit vier Herzen - ein Zombie kostet auf {stufe} vier Herzen",
+                          fast(weg, 8.0), f"verloren: {weg}")
+                console(env, "kill @e[tag=camflymobhieb]", pause=0.3)
+    finally:
+        cam_off(bot)
+        bot.chat(f"/execute in minecraft:overworld run tp @s {heim[0]} {heim[1]} {heim[2]}")
+        time.sleep(1.0)
+        console(env, "kill @e[tag=camflymobhieb]", pause=0.2)
+        console(env, "kill @e[type=#minecraft:arrows]", pause=0.2)
+        console(env, "difficulty peaceful", pause=0.3)
+        console(env, "gamerule natural_health_regeneration true", pause=0.3)
+        console(env, f"clear {BOT_NAME}", pause=0.3)
+        console(env, f"effect give {BOT_NAME} minecraft:instant_health 1 5", pause=0.3)
+        set_options(env, [("delay", "5", "cam-safety"), ("max-distance-mode", "fixed"),
+                          ("damage-counts-armor", "true", "mirror-damage"),
+                          ("damage-mode", "mirror", "mirror-damage"),
+                          ("custom-damage-hearts", "0.5", "mirror-damage")])
+
+
+def menue_fenster_checks(env, bot):
+    """Das Fenster des Menues: Ein Doppelklick drueckt keinen Knopf ein drittes
+    Mal, und geht das Plugin aus, ist es zu.
+
+    Ein Doppelklick kommt beim Server als zwei Klicks an und dann als einer
+    zum Einsammeln (mode 6). Der allein sortiert am Trichter der Admin-Seite
+    der Spieler nicht weiter.
+    Schaltet jemand das Plugin im laufenden Betrieb aus, weist niemand mehr
+    die Klicks ab: Das Fenster geht deshalb zu, sonst liessen sich die Knoepfe
+    herausnehmen. Danach wieder an, laeuft /cam wie vorher.
+    """
+    def fenster():
+        return bot.call("window_slots", wait=10)
+
+    def trichter():
+        return item_text(fenster().get("slots", {}).get("53"))
+
+    if not FIND.test("Cam-Modus ist vor dem Test des Menuefensters aus", cam_off(bot), ""):
+        return
+    try:
+        befehl(bot, "/cam menu", warten=1.5)
+        # Zur Admin-Seite und dort zur Statistik der Spieler.
+        for platz in (23, 14):
+            bot.call("click_window", wait=15, slot=platz, button=0, mode=0)
+            time.sleep(1.0)
+        vorher = trichter()
+        klick = bot.call("click_window", wait=15, slot=53, button=0, mode=6)
+        time.sleep(1.5)
+        nachher = trichter()
+        FIND.test("Der dritte Klick eines Doppelklicks drueckt den Knopf nicht noch einmal",
+                  klick.get("clicked") is True and "» " in vorher and nachher == vorher,
+                  f"{klick} / {vorher} / {nachher}")
+        vorher = len(log_problems(env))
+        console(env, "testplugin aus CamFly", pause=1.5)
+        offen = fenster().get("open")
+        FIND.test("Geht das Plugin aus, ist das Fenster des Menues zu", not offen, str(offen))
+        console(env, "testplugin an CamFly", pause=2.0)
+        neu = log_problems(env)[vorher:]
+        FIND.test("Aus und wieder an: kein Fehler im Log, und /cam laeuft wieder", not neu and cam_on(bot),
+                  "; ".join(neu[:3]))
+    finally:
+        console(env, "testplugin an CamFly", pause=1.0)
+        bot.call("close_window", wait=10)
+        cam_off(bot)
+
+
 class Abschnitt:
     """Ein Abschnitt der Tests: sein Name, die Funktion, die ihn faehrt, und
     die Bereiche des Plugins, die er prueft.
@@ -24278,7 +24833,8 @@ def erze_checks(env, bot):
     und das eingeschlossene bleiben Diamanterz; der zweite Spieler daneben
     sieht alles, wie es ist. Fliegt die Kamera zur fernen Hoehle, deren
     Chunks der Client erst dort bekommt, sind auch deren Erze Stein. Nach dem
-    Cam-Modus sieht der Bot wieder die echten Erze. Mit hide-ores.enabled:
+    Cam-Modus sieht der Bot wieder die echten Erze. Klickt er im Cam-Modus auf
+    eins der verborgenen, bleibt es Stein. Mit hide-ores.enabled:
     false bleibt im Cam-Modus alles, wie es ist.
 
     Himmelslicht und Hoehe - voreingestellt max-sky-light: 0 und max-y: 15:
@@ -24373,6 +24929,16 @@ def erze_checks(env, bot):
                   dort == ["diamond_ore", "deepslate_iron_ore", "diamond_ore", "diamond_ore"], str(dort))
         FIND.test("Unter dem Ueberhang, wo von draussen Himmelslicht hinkommt, bleibt das Erz Diamanterz",
                   sieht(bot, eingang) == "diamond_ore", str(sieht(bot, eingang)))
+        # In der Hoehle, neben dem Erz an der Wand: Der Klick ist abgewiesen,
+        # und der Server schickt dem Client dazu den echten Block.
+        bot.chat(f"/tp {BOT_NAME} {wand[0] + 2.5} {y + 1} {wand[2] + 0.5}")
+        time.sleep(1.5)
+        bot.call("activate_block", x=wand[0], y=wand[1], z=wand[2])
+        time.sleep(1.0)
+        FIND.test("Ein Rechtsklick auf ein verborgenes Erz deckt es nicht auf", sieht(bot, wand) == "stone",
+                  str(sieht(bot, wand)))
+        bot.chat(f"/tp {BOT_NAME} {x + 0.5} {y} {z + 0.5}")
+        time.sleep(1.0)
 
         console(env, f"setblock {fern_x - 3} {y} {z + 6} minecraft:deepslate[axis=y]", pause=0.3)
         muster = (fern_x - 3, y, z + 6)
@@ -24609,6 +25175,12 @@ ABSCHNITTE = [
     Abschnitt("schlaeger", schlaeger_checks, "mirrordamage"),
     Abschnitt("fuehrung_kette", fuehrung_kette_checks, "tour/CamTour"),
     Abschnitt("umgebung", umgebung_checks, "potion"),
+    Abschnitt("ende_ausgang", ende_ausgang_checks, "portal movement/CamMovementGuard area"),
+    Abschnitt("folgen_grenzen", folgen_grenzen_checks,
+              "tour/CamTour tour/TourFollowing tour/TourInvitations afk area start/StartDelay"),
+    Abschnitt("friedliche_mobs", friedliche_mobs_checks, "mob/MobTargeting"),
+    Abschnitt("treffer_genau", treffer_genau_checks, "mirrordamage potion/CamPotionGuard"),
+    Abschnitt("menue_fenster", menue_fenster_checks, "menu/CamMenu camfly2/CameraPlugin"),
     Abschnitt("abschalten", abschalten_checks,
               "tour visibility/CamVisibility scout/CamScoutGuard photo/CamPhotoMode session/CameraMode"),
     Abschnitt("absturz", absturz_checks, "crash progress"),

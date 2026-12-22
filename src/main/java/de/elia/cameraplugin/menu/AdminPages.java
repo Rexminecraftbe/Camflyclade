@@ -6,13 +6,11 @@ import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.session.CameraData;
-import de.elia.cameraplugin.stats.CamStats;
 import de.elia.cameraplugin.timelimit.CamTimeLimit;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 
@@ -312,12 +310,7 @@ final class AdminPages {
             people.put(other.getUniqueId(), other.getName());
         }
         if (ban.mayUse(player)) {
-            for (String name : ban.bannedNames()) {
-                OfflinePlayer banned = name == null ? null : CamStats.find(name);
-                if (banned != null) {
-                    people.putIfAbsent(banned.getUniqueId(), name);
-                }
-            }
+            ban.bannedPlayers().forEach(people::putIfAbsent);
         }
         List<Map.Entry<UUID, String>> list = new ArrayList<>(people.entrySet());
         sortPlayers(player, list, Map.Entry::getValue, Map.Entry::getKey);
@@ -334,7 +327,6 @@ final class AdminPages {
         menu.put(page, SLOT_BACK, Material.ARROW, "menu-to-admin", click -> menu.later(() -> openAdmin(player)));
         playerSortButton(player, page, () -> openPlayers(player, 0));
         menu.paging(page, number, listed.pages(), n -> openPlayers(player, n));
-        // It looks the players banned up among all who ever played: not every second.
         menu.show(player, page, EVERY_FIVE_SECONDS, () -> openPlayers(player, number));
     }
 
@@ -444,7 +436,11 @@ final class AdminPages {
                     lines(messages.getMessage("menu-admin-unban-lore").replace("{player}", target.name())),
                     click -> menu.later(() -> {
                         menu.drafts.remove(player.getUniqueId());
-                        ban.unban(player, new String[]{target.everybody() ? "all" : target.name()});
+                        if (target.everybody()) {
+                            ban.unban(player, new String[]{"all"});
+                        } else {
+                            ban.unban(player, target.id(), target.name());
+                        }
                         openTarget(player, target);
                     }));
         } else {
@@ -479,7 +475,7 @@ final class AdminPages {
                         .replace("{ban}", summary)),
                 click -> menu.later(() -> {
                     menu.drafts.remove(player.getUniqueId());
-                    ban.ban(player, target.everybody() ? "all" : target.name(), draft.minutes, draft.reason);
+                    ban.ban(player, target.id(), target.name(), draft.minutes, draft.reason);
                     openTarget(player, target);
                 }));
         menu.put(page, 18, Material.ARROW, "menu-to-target", click -> menu.later(() -> openTarget(player, target)));
@@ -565,7 +561,8 @@ final class AdminPages {
             }
             long now = current.getAsLong();
             long change = changes[index];
-            set.accept(change > 0 ? Math.min(MAX_BAN_MINUTES, now + change)
+            // A ban given by command may last longer than the most here: it is not cut short.
+            set.accept(change > 0 ? Math.max(now, Math.min(MAX_BAN_MINUTES, now + change))
                     : now == 0L ? 0L : Math.max(1L, now + change));
             if (!banUnitWindow(player, key, unit, current, set, back)) {
                 back.run();

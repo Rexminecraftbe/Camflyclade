@@ -268,6 +268,11 @@ public final class SpotGuestbook implements Listener, PluginPart {
         }
         joining.add(id);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            Player now = Bukkit.getPlayer(id);
+            if (now != null && now != player) {
+                // Left and back again meanwhile: his new visit tells him.
+                return;
+            }
             joining.remove(id);
             tellNews(player, "spot-guestbook-header");
         }, JOIN_DELAY);

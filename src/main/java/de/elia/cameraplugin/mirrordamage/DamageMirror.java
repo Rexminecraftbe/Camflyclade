@@ -9,15 +9,18 @@ import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.EndReason;
 import org.bukkit.Bukkit;
+import org.bukkit.Difficulty;
+import org.bukkit.GameMode;
+import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.damage.DamageType;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.AbstractArrow;
-import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.SmallFireball;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventException;
@@ -27,8 +30,10 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityEvent;
+import org.bukkit.event.entity.EntityExhaustionEvent;
 import org.bukkit.event.entity.EntityKnockbackEvent;
 import org.bukkit.event.entity.ExplosionPrimeEvent;
+import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.scheduler.BukkitRunnable;
@@ -37,6 +42,7 @@ import org.bukkit.util.Vector;
 import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -57,6 +63,13 @@ public final class DamageMirror implements Listener {
     private static final int MAX_ARMOR_WAIT_TICKS = 10;
     /** How many ticks of their own the player lives through before the hit reaches them. */
     private static final int TICKS_BEFORE_HIT = 2;
+    /**
+     * How long a mirrored hit waits at most for the client of a player who
+     * was brought back from another dimension, in ticks. The server lets
+     * nothing at him before that client has confirmed the trip, which takes
+     * as long as his ping.
+     */
+    private static final int MAX_ARRIVAL_TICKS = 80;
     /** Paper's event for every push an entity is given, an explosion's among them. */
     private static final String PAPER_PUSH_EVENT = "io.papermc.paper.event.entity.EntityKnockbackEvent";
     /** The cause Paper's event gives the push of an explosion. */
@@ -79,6 +92,10 @@ public final class DamageMirror implements Listener {
      * off. The damage of an explosion does not say, see onExplosionPrime.
      */
     private final Map<UUID, Float> explosionRadius = new HashMap<>();
+    /** Attackers who stabbed a body and whose side of it is still open, see {@link #settleStab}. */
+    private final Set<UUID> openStabs = new HashSet<>();
+    /** The player who takes his hit in copies of his armour right now, see {@link #onCopyWearsDown}. */
+    private UUID wearsCopies;
 
     public DamageMirror(CameraPlugin plugin, SwingStrength swingStrength) {
         this.plugin = plugin;
@@ -200,19 +217,17 @@ public final class DamageMirror implements Listener {
         HitPush push = HitPush.of(event, standIn(ownerUUID, damagedEntity),
                 announcedRadius(event.getDamageSource()), swingStrength);
 
+        World cameraWorld = owner.getWorld();
         plugin.exitCameraMode(owner, EndReason.BODY);
         // The attacker's own side of the hit: the wear on his weapon, the fall
         // a mace catches, the sting a bee loses. After the end, which hands
         // the mobs after the body back to the player - a bee that has stung
         // is to stay away from him.
-        AttackerAftermath.handOut(event);
-        // The effects of a tipped arrow, which the cancelled hit on the body
-        // hands to nobody. Here and not as soon as the arrow touched the body:
-        // only now is it certain that the hit counts. After the end, which
-        // takes off invisibility and night vision and would take an arrow's
-        // along.
-        if (damagerEntity instanceof Arrow arrow) {
-            CamPotionGuard.passOnArrowEffects(arrow, owner);
+        if (damagerEntity instanceof Player attacker
+                && event.getDamageSource().getDamageType() == DamageType.SPEAR) {
+            settleStab(attacker);
+        } else {
+            AttackerAftermath.handOut(event);
         }
 
         sendDamageMessage(owner, event);
@@ -229,7 +244,38 @@ public final class DamageMirror implements Listener {
         // it as the fall, the drowning or the arrow it really was, and the
         // source decides whether armour counts at all, which protection
         // enchantment counts, and who gets the kill.
-        mirrorHitToPlayer(owner, applyDamage, event.getDamage(), event.getDamageSource(), damagerEntity, push);
+        mirrorHitToPlayer(owner, applyDamage, event.getDamage(), event.getDamageSource(), damagerEntity, push,
+                !cameraWorld.equals(owner.getWorld()));
+    }
+
+    /**
+     * The attacker's own side of a stab with a spear. The game does it by
+     * itself, cancelled hit or not, as long as the stab pushes: it wears the
+     * spear down and makes the attacker hungry. Done here on top, a spear on
+     * its last point broke twice, and the second time took what he held in his
+     * other hand. Only a charged stab too slow to push ends with the cancelled
+     * hit. Which of the two it was shows right after the damage, by the hunger
+     * the game hands out, see {@link #onStabExhausts}: without it, it is done
+     * by hand a tick later.
+     */
+    private void settleStab(Player attacker) {
+        ItemStack held = attacker.getInventory().getItemInMainHand().clone();
+        UUID attackerId = attacker.getUniqueId();
+        openStabs.add(attackerId);
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (openStabs.remove(attackerId) && attacker.isOnline()
+                    && attacker.getInventory().getItemInMainHand().isSimilar(held)) {
+                AttackerAftermath.tire(attacker);
+            }
+        });
+    }
+
+    /** The game goes on with a stab by itself: nothing is left to do for it, see {@link #settleStab}. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onStabExhausts(EntityExhaustionEvent event) {
+        if (event.getExhaustionReason() == EntityExhaustionEvent.ExhaustionReason.ATTACK) {
+            openStabs.remove(event.getEntity().getUniqueId());
+        }
     }
 
     /**
@@ -304,14 +350,22 @@ public final class DamageMirror implements Listener {
      * in the air, where the camera was. A push arriving before that sets out
      * from the air, slides on without the grip of the ground and carries the
      * player further than the same hit does outside camera mode.</p>
+     *
+     * <p>Brought back from another dimension, the player cannot be hit at all
+     * until his client has confirmed the trip. So long the hit waits as well,
+     * see {@link #isArriving}.</p>
+     *
+     * @param acrossWorlds whether the camera was in another world than the body
      */
     private void mirrorHitToPlayer(Player owner, double amount, double rawDamage,
-                                   org.bukkit.damage.DamageSource source, Entity attacker, HitPush push) {
+                                   org.bukkit.damage.DamageSource source, Entity attacker, HitPush push,
+                                   boolean acrossWorlds) {
         int restoredAt = owner.getTicksLived();
         // Nothing else may reach him until this hit has landed, see onPlayerDamage.
         pendingMirrorHit.put(owner.getUniqueId(), push);
         new BukkitRunnable() {
             private int waited = 0;
+            private int arriving = 0;
 
             @Override
             public void run() {
@@ -323,10 +377,23 @@ public final class DamageMirror implements Listener {
                 if (owner.getTicksLived() - restoredAt < TICKS_BEFORE_HIT && ++waited < MAX_ARMOR_WAIT_TICKS) {
                     return; // his ticks are still to come: the armour, then the ground
                 }
+                if (acrossWorlds && isArriving(owner) && ++arriving <= MAX_ARRIVAL_TICKS) {
+                    return; // his client has yet to confirm the trip
+                }
                 cancel();
-                applyMirroredHit(owner, amount, rawDamage, source, attacker, push, waited);
+                applyMirroredHit(owner, amount, rawDamage, source, attacker, push, waited + arriving);
             }
         }.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    /**
+     * Whether nothing gets at the player whose game mode would let it: so the
+     * server has him from the moment he leaves for another dimension until his
+     * client has confirmed the trip.
+     */
+    private static boolean isArriving(Player owner) {
+        return owner.isInvulnerable() && owner.getGameMode() != GameMode.CREATIVE
+                && owner.getGameMode() != GameMode.SPECTATOR;
     }
 
     /**
@@ -358,7 +425,6 @@ public final class DamageMirror implements Listener {
         double toughness = attributeValue(owner, Attribute.ARMOR_TOUGHNESS);
         double knockbackResistance = attributeValue(owner, Attribute.KNOCKBACK_RESISTANCE);
         double healthBefore = owner.getHealth();
-        double absorptionBefore = owner.getAbsorptionAmount();
         int framesBefore = owner.getNoDamageTicks();
         double lastBefore = owner.getLastDamage();
         int fireBefore = owner.getFireTicks();
@@ -386,6 +452,9 @@ public final class DamageMirror implements Listener {
             }
             owner.setNoDamageTicks(20);
             owner.setLastDamage(rawDamage);
+            if (attacker != null) {
+                CamPotionGuard.passOnArrowEffects(attacker, owner);
+            }
             // The armour follows its own mode: that no hearts are passed on
             // does not mean the hit left the armour alone.
             int wornPoints = wearWornArmor(owner, rawDamage, source);
@@ -395,6 +464,12 @@ public final class DamageMirror implements Listener {
             return;
         }
 
+        // The hearts of "custom" are what the hit is to cost, so what the
+        // difficulty makes of them on the way is taken out beforehand. The
+        // real hit goes through it like any other.
+        double dealt = settings.mirrorDamage().damageMode() == DamageMode.CUSTOM
+                && source != null && source.scalesWithDifficulty()
+                ? beforeDifficulty(amount, owner.getWorld().getDifficulty()) : amount;
         // The server wears the armour down out of the very damage it deals, and
         // that number is the only one it can use. It is therefore left to do the
         // wear in the one case where its number is the right one anyway: the
@@ -402,7 +477,7 @@ public final class DamageMirror implements Listener {
         // other case the armour is swapped for copies, the server wears those
         // out, and the real pieces get the wear their own mode asks for.
         boolean serverWearsArmor = settings.mirrorDamage().armorDamageMode() == ArmorDamageMode.MIRROR
-                && amount == rawDamage;
+                && dealt == rawDamage;
         ItemStack[] saved = null;
         if (!serverWearsArmor) {
             // Copies protect exactly like the originals, so the player takes
@@ -424,13 +499,15 @@ public final class DamageMirror implements Listener {
         owner.setVelocity(standstill);
         damageImmunityBypass.add(ownerId);
         mirroredHitTurnedAway.remove(ownerId);
+        wearsCopies = saved == null ? null : ownerId;
         try {
             if (source != null) {
-                owner.damage(amount, source);
+                owner.damage(dealt, source);
             } else {
-                owner.damage(amount, attacker);
+                owner.damage(dealt, attacker);
             }
         } finally {
+            wearsCopies = null;
             damageImmunityBypass.remove(ownerId);
         }
         // Whether the hit carries a push the server answers by itself: it only
@@ -442,9 +519,6 @@ public final class DamageMirror implements Listener {
         // of an earlier hit, too weak to count: it is his last damage now.
         boolean gotThrough = !turnedAway && owner.getLastDamageCause() != causeBefore;
         boolean landed = landedInFull(owner, framesBefore, causeBefore);
-        if (!settings.mirrorDamage().damageCountsArmor()) {
-            takeWhatTheArmorKeptAway(owner, amount, healthBefore + absorptionBefore, framesBefore);
-        }
         Vector pushed = null;
         if (settings.mirrorDamage().knockback()) {
             // Which way and how hard is taken from the moment the body was hit,
@@ -478,6 +552,12 @@ public final class DamageMirror implements Listener {
         if (gotThrough && !owner.isDead()) {
             setOnFire(owner, attacker);
             MobHitEffects.handOut(owner, attacker, source);
+            // The effects of a tipped arrow, which the cancelled hit on the
+            // body handed to nobody. After the damage, as the game does it: an
+            // arrow of harming is to find him already hit.
+            if (attacker != null) {
+                CamPotionGuard.passOnArrowEffects(attacker, owner);
+            }
         }
         if (saved != null && !owner.isDead()) {
             owner.getInventory().setArmorContents(saved);
@@ -488,7 +568,20 @@ public final class DamageMirror implements Listener {
         // has just emptied would only put them into the world twice.
     }
 
-    /** The fire a hit with Fire Aspect or a burning arrow sets the player on. */
+    /**
+     * The damage the server has to be handed for this many hearts to be left
+     * once it has fitted it to the difficulty: at easy it halves what is
+     * above two and leaves the rest, at hard it adds a half.
+     */
+    static double beforeDifficulty(double damage, Difficulty difficulty) {
+        return switch (difficulty) {
+            case EASY -> damage <= 2.0 ? damage : (damage - 1.0) * 2.0;
+            case HARD -> damage * 2.0 / 3.0;
+            default -> damage;
+        };
+    }
+
+    /** The fire a hit with Fire Aspect, a burning arrow or the fireball of a blaze sets the player on. */
     private static void setOnFire(Player owner, Entity attacker) {
         if (attacker instanceof LivingEntity living) {
             ItemStack weapon = living.getEquipment().getItemInMainHand();
@@ -502,6 +595,8 @@ public final class DamageMirror implements Listener {
                 int ticks = Math.max(owner.getFireTicks(), 100);
                 owner.setFireTicks(ticks);
             }
+        } else if (attacker instanceof SmallFireball) {
+            owner.setFireTicks(Math.max(owner.getFireTicks(), 100));
         }
     }
 
@@ -615,45 +710,55 @@ public final class DamageMirror implements Listener {
     }
 
     /**
-     * Takes off afterwards what the armour kept away, so that the hit costs
-     * exactly what it is worth: the hearts "custom" is set to, or the whole of
-     * the real hit under "mirror".
-     *
-     * <p>Only reached with {@code damage-counts-armor} switched off. The hit is
-     * still dealt the normal way first, with its damage source, its push and
-     * the death message it brings; what the armour, the protection enchantments
-     * or an effect took off it is then taken from the player by hand.</p>
+     * Leaves the armour out of the hit passed on, with
+     * {@code damage-counts-armor} switched off: the hit costs exactly what it
+     * is worth, the hearts "custom" is set to, or the whole of the real hit
+     * under "mirror". What the armour, the protection enchantments and an
+     * effect would take off it is struck from the event, so the server deals
+     * the rest itself - a totem saves the player from it as from any hit.
      *
      * <p>What this does not touch is the armour itself: how hard the hit wears
      * it down is {@code damage-armor-mode}'s to say alone, so the pieces still
      * take their durability - and on the body they are worn and shown the whole
      * time either way.</p>
-     *
-     * <p>A hit that does not land at all stays at nothing, though: something
-     * cancelled it outright - fire resistance against fire, a protected region -
-     * and that is not the armour taking its share. Neither is the
-     * invulnerability of a hit the player had just taken, which this one is
-     * meant to run into the same way it would outside camera mode.</p>
      */
-    private void takeWhatTheArmorKeptAway(Player owner, double target, double poolBefore,
-                                          int framesBefore) {
-        if (owner.isDead() || framesBefore > 0) {
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @SuppressWarnings("deprecation") // the only way the API has to tell the parts of a hit apart
+    public void onMirroredHit(EntityDamageEvent event) {
+        if (settings.mirrorDamage().damageCountsArmor() || !(event.getEntity() instanceof Player player)
+                || !damageImmunityBypass.contains(player.getUniqueId())) {
             return;
         }
-        double dealt = poolBefore - (owner.getHealth() + owner.getAbsorptionAmount());
-        if (dealt <= 0 || dealt >= target - 1.0E-4) {
-            return;
+        for (EntityDamageEvent.DamageModifier part : ARMOR_PARTS) {
+            if (event.isApplicable(part)) {
+                event.setDamage(part, 0.0);
+            }
         }
-        double missing = target - dealt;
-        double absorption = owner.getAbsorptionAmount();
-        if (absorption > 0) {
-            // Absorption hearts stand in front of the real ones here as well.
-            double taken = Math.min(absorption, missing);
-            owner.setAbsorptionAmount(absorption - taken);
-            missing -= taken;
+        // The absorption hearts stand in front of the real ones here as well,
+        // now before the whole hit.
+        if (event.isApplicable(EntityDamageEvent.DamageModifier.ABSORPTION)) {
+            event.setDamage(EntityDamageEvent.DamageModifier.ABSORPTION, 0.0);
+            event.setDamage(EntityDamageEvent.DamageModifier.ABSORPTION,
+                    -Math.min(player.getAbsorptionAmount(), Math.max(0.0, event.getFinalDamage())));
         }
-        if (missing > 0) {
-            owner.setHealth(Math.max(0.0, owner.getHealth() - missing));
+    }
+
+    /** The parts of a hit that armour, enchantments and effects take off it, see {@link #onMirroredHit}. */
+    @SuppressWarnings("deprecation")
+    private static final List<EntityDamageEvent.DamageModifier> ARMOR_PARTS = List.of(
+            EntityDamageEvent.DamageModifier.HARD_HAT, EntityDamageEvent.DamageModifier.ARMOR,
+            EntityDamageEvent.DamageModifier.RESISTANCE, EntityDamageEvent.DamageModifier.MAGIC);
+
+    /**
+     * Copies of the armour are there to protect, not to wear out: how hard the
+     * hit wears the real pieces is worked out by hand afterwards. Dying from
+     * the hit, the copies are what the player drops or, where the world lets
+     * him, keeps - and they are to be worth what the pieces were.
+     */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onCopyWearsDown(PlayerItemDamageEvent event) {
+        if (event.getPlayer().getUniqueId().equals(wearsCopies)) {
+            event.setCancelled(true);
         }
     }
 

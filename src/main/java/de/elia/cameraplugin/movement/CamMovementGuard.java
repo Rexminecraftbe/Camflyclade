@@ -12,12 +12,17 @@ import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.ClientFrost;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityPortalEnterEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerPortalEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.world.PortalCreateEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
@@ -285,6 +290,49 @@ public final class CamMovementGuard implements Listener, PluginPart {
         // The trip itself happens after this event, so the far side can only be
         // looked at from the next tick on.
         Location entry = event.getFrom().clone();
+        Bukkit.getScheduler().runTask(plugin, () -> afterPortal(player, entry));
+    }
+
+    /**
+     * The portal out of the End, which takes a player home like a respawn and
+     * never asks with a {@link PlayerPortalEvent}: shut, he keeps standing in
+     * it. Paper lets a plugin turn him away here already; elsewhere
+     * {@link #onLeavingTheEnd} does it.
+     */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onEndExitEntered(EntityPortalEnterEvent event) {
+        if (event.getEntity() instanceof Player player && cameraPlayers.contains(player.getUniqueId())
+                && event instanceof Cancellable trip && !settings.getPortalRules().letsThrough(PortalKind.END)
+                && event.getLocation().getWorld().getEnvironment() == World.Environment.THE_END
+                && event.getLocation().getBlock().getType() == Material.END_PORTAL) {
+            trip.setCancelled(true);
+            warnPortalShut(player, PortalKind.END, null);
+        }
+    }
+
+    /**
+     * Where the portal out of the End takes a camera player, asked before the
+     * trip as {@link #onCameraPortal} asks at the other portals: through a
+     * shut one, or into a world {@code cam-area} forbids, only back to his
+     * body.
+     */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onLeavingTheEnd(PlayerRespawnEvent event) {
+        Player player = event.getPlayer();
+        CameraData data = cameraPlayers.get(player.getUniqueId());
+        if (data == null || event.getRespawnReason() != PlayerRespawnEvent.RespawnReason.END_PORTAL) {
+            return;
+        }
+        boolean open = settings.getPortalRules().letsThrough(PortalKind.END);
+        String area = open ? forbiddenPortalWorld(event.getRespawnLocation()) : null;
+        if (!open || area != null) {
+            event.setRespawnLocation(home(data));
+            data.setPortalAnchor(null);
+            data.setPortalEntry(null);
+            warnPortalShut(player, PortalKind.END, area);
+            return;
+        }
+        Location entry = player.getLocation();
         Bukkit.getScheduler().runTask(plugin, () -> afterPortal(player, entry));
     }
 

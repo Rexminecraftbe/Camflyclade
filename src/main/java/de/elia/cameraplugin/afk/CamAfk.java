@@ -128,7 +128,8 @@ public final class CamAfk implements Listener, PluginPart {
         noteActive(event.getPlayer());
     }
 
-    private void noteActive(Player player) {
+    /** He did something, or a tour took him along: his time without doing anything starts anew. */
+    public void noteActive(Player player) {
         long now = System.currentTimeMillis();
         lastActive.computeIfPresent(player.getUniqueId(), (id, last) -> now);
         CameraData data = plugin.getCameraPlayers().get(player.getUniqueId());

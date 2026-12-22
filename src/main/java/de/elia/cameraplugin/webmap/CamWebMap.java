@@ -29,6 +29,10 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -649,9 +653,25 @@ public final class CamWebMap implements Listener {
         if (!settings.webMap().spots() || link.isEmpty()) {
             return null;
         }
-        return link.replace("{world}", spot.world())
-                .replace("{x}", String.valueOf(Location.locToBlock(spot.x())))
-                .replace("{y}", String.valueOf(Location.locToBlock(spot.y())))
-                .replace("{z}", String.valueOf(Location.locToBlock(spot.z())));
+        return address(link, spot.world(), Location.locToBlock(spot.x()), Location.locToBlock(spot.y()),
+                Location.locToBlock(spot.z()));
+    }
+
+    /**
+     * {@code web-map.link} with its placeholders filled in, or {@code null}
+     * when that is no address a client can open: the server refuses to send a
+     * button with one, and with it the whole line of the list.
+     */
+    static String address(String link, String world, int x, int y, int z) {
+        String address = link.replace("{world}", URLEncoder.encode(world, StandardCharsets.UTF_8).replace("+", "%20"))
+                .replace("{x}", String.valueOf(x))
+                .replace("{y}", String.valueOf(y))
+                .replace("{z}", String.valueOf(z));
+        try {
+            String scheme = new URI(address).getScheme();
+            return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme) ? address : null;
+        } catch (URISyntaxException ex) {
+            return null;
+        }
     }
 }

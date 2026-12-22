@@ -5,6 +5,7 @@ import de.elia.cameraplugin.spot.CamSpots.Owner;
 import de.elia.cameraplugin.storage.PlayerStore;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.IllegalPluginAccessException;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -53,20 +54,26 @@ final class SpotOwners {
         }
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             Map<UUID, PlayerStore.SpotCount> found = store.countSpots();
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                if (reading != ownerReadings) {
-                    return;
-                }
-                owners.clear();
-                for (Map.Entry<UUID, PlayerStore.SpotCount> entry : found.entrySet()) {
-                    owners.put(entry.getKey(), new Owner(entry.getKey(), entry.getValue().name(),
-                            entry.getValue().spots()));
-                }
-                for (Player online : Bukkit.getOnlinePlayers()) {
-                    count(online);
-                }
-            });
+            try {
+                Bukkit.getScheduler().runTask(plugin, () -> counted(reading, found));
+            } catch (IllegalPluginAccessException ex) {
+                // The plugin was switched off in the meantime: nobody asks for it.
+            }
         });
+    }
+
+    /** The spots of the files have been counted; whoever is online counts with what he has right now. */
+    private void counted(int reading, Map<UUID, PlayerStore.SpotCount> found) {
+        if (reading != ownerReadings) {
+            return;
+        }
+        owners.clear();
+        for (Map.Entry<UUID, PlayerStore.SpotCount> entry : found.entrySet()) {
+            owners.put(entry.getKey(), new Owner(entry.getKey(), entry.getValue().name(), entry.getValue().spots()));
+        }
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            count(online);
+        }
     }
 
     /** Counts the spots of a player online anew, after he saved or deleted one. */

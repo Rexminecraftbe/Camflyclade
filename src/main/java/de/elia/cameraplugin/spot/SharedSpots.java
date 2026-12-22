@@ -94,6 +94,15 @@ public final class SharedSpots implements PluginPart {
     }
 
     /**
+     * This share as it is now, or {@code null} once the spot is shared with
+     * nobody any more: a page of the menu still holds the one it was drawn
+     * with, which may have been taken back or read anew meanwhile.
+     */
+    public Share current(Share share) {
+        return get(share.getOwner(), share.getSpot().key());
+    }
+
+    /**
      * What this player may use of what others share: the public spots and
      * those he accepted, by the name of the owner and then of the spot.
      */
@@ -330,8 +339,7 @@ public final class SharedSpots implements PluginPart {
 
     private void drop(UUID owner, String key) {
         Map<String, Share> own = shares.get(owner);
-        own.remove(key);
-        if (own.isEmpty()) {
+        if (own != null && own.remove(key) != null && own.isEmpty()) {
             shares.remove(owner);
         }
     }

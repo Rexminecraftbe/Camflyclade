@@ -417,6 +417,12 @@ public final class CamMenu implements Listener, PluginPart {
             live.cancel();
             live = null;
         }
+        // Without the plugin nobody turns the clicks away: the buttons could be taken out.
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (openPage(player) != null) {
+                player.closeInventory();
+            }
+        }
     }
 
     /**
@@ -702,6 +708,10 @@ public final class CamMenu implements Listener, PluginPart {
             return;
         }
         event.setCancelled(true);
+        if (event.getClick() == ClickType.DOUBLE_CLICK) {
+            // The two clicks it is made of have pressed the button already.
+            return;
+        }
         // The slots of the window come first, his own inventory after them.
         if (event.getRawSlot() < 0 || event.getRawSlot() >= page.getInventory().getSize()) {
             return;
@@ -714,9 +724,7 @@ public final class CamMenu implements Listener, PluginPart {
         if (page.picks.containsKey(slot) && event.getWhoClicked() instanceof Player player
                 && bedrock(player)) {
             // Whatever the click: on Bedrock there is but one, the choices come on a page of their own.
-            if (event.getClick() != ClickType.DOUBLE_CLICK) {
-                later(() -> bedrockPages.openPicks(player, page, slot));
-            }
+            later(() -> bedrockPages.openPicks(player, page, slot));
             return;
         }
         Consumer<ClickType> button = page.buttons.get(slot);

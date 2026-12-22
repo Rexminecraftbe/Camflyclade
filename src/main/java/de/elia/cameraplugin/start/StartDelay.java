@@ -4,6 +4,7 @@ import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.camfly2.PluginPart;
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
+import de.elia.cameraplugin.menu.CamMenu;
 import de.elia.cameraplugin.timelimit.CamTimeLimit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -11,6 +12,9 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.inventory.InventoryView;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.ArrayList;
@@ -85,6 +89,7 @@ public final class StartDelay implements Listener, PluginPart {
                 if (ticks >= total) {
                     callOff(player, null);
                     if (!plugin.isInCameraMode(player)) {
+                        putAwayOpenItems(player);
                         start.run();
                     }
                     return;
@@ -97,6 +102,25 @@ public final class StartDelay implements Listener, PluginPart {
         };
         waiting.put(id, task);
         task.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    /**
+     * Closes what the player opened while he waited, so that the items at his
+     * mouse pointer, in his crafting grid or in an anvil go back into his
+     * inventory before camera mode puts that away: later they would only come
+     * back into the empty one of the camera, and be gone with it. The menu,
+     * which holds none, stays open, and so does what the server knows nothing
+     * of, such as the chat.
+     */
+    private static void putAwayOpenItems(Player player) {
+        InventoryView view = player.getOpenInventory();
+        InventoryType type = view.getTopInventory().getType();
+        boolean ownInventory = type == InventoryType.CRAFTING || type == InventoryType.CREATIVE;
+        ItemStack held = view.getCursor();
+        if (held != null && !held.getType().isAir() || !ownInventory && !CamMenu.isMenu(view.getTopInventory())
+                || ownInventory && !view.getTopInventory().isEmpty()) {
+            player.closeInventory();
+        }
     }
 
     /**

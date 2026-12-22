@@ -242,7 +242,6 @@ final class TourFollowing {
             long left = settings.follow().outOfReachSeconds() * 1000L - (now - state.outSince);
             if (left <= 0L) {
                 tours.drop(guide.getUniqueId(), guest.getUniqueId());
-                plugin.getActionBar().clear(guest);
                 messages.sendConfiguredMessage(guest, "tour-reach-lost", "{player}", guide.getName());
                 messages.sendConfiguredMessage(guide, "tour-reach-lost-guide", "{player}", guest.getName());
                 return null;
@@ -266,6 +265,10 @@ final class TourFollowing {
             state.shownSeconds = -1L;
             settings.sounds().signalBack().play(guest);
         }
+        // The line of his flight goes where the guide went, however his camera
+        // gets there.
+        plugin.getTrail().followed(guest, behind.toLocation(at.getWorld()),
+                behind.clone().add(pace).toLocation(at.getWorld()));
         Location from = guest.getLocation();
         Vector gap = behind.clone().subtract(from.toVector()).subtract(ahead(guest, state));
         if (!from.getWorld().equals(at.getWorld()) || gap.lengthSquared() > CATCH_UP * CATCH_UP) {
@@ -304,7 +307,7 @@ final class TourFollowing {
         // He watches what the guide shows him, even while his own keys do
         // nothing - and through the guide's eyes his client sends no steps:
         // no time without doing anything, for afk.seconds.
-        data.noteActive(now, settings.afk().millis());
+        plugin.getAfk().noteActive(guest);
         updateView(guide, guest, state);
         return null;
     }

@@ -7,6 +7,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * One spot of {@code /cam spot}: where a player stood or his camera hung, and
@@ -95,6 +96,9 @@ public record Spot(String name, String world, double x, double y, double z, floa
         }
     }
 
+    /** The signs the chat of the server refuses, but for the kinds of a space. */
+    private static final Pattern NOT_IN_CHAT = Pattern.compile("[\\x00-\\x08\\x0E-\\x1F\\x7F\u00a7]");
+
     /** The most characters a name of a spot has; the least is one. */
     public static final int MAX_NAME = 16;
 
@@ -102,15 +106,26 @@ public record Spot(String name, String world, double x, double y, double z, floa
      * A name as it is typed, made into the name of a spot: without spaces
      * at its ends and with one space wherever there were more - the chat of
      * Java joins them anyway, so a name with two of them could not be typed
-     * again. Any sign goes; only the length counts: one to
+     * again. Any sign goes that the chat takes - a name with one of the
+     * others, from a window of Bedrock, say, could not be typed nor clicked
+     * in the list, they are left out -; only the length counts: one to
      * {@link #MAX_NAME} characters.
      *
      * @return the name, or {@code null} when it is empty or too long
      */
     public static String validName(String typed) {
-        String name = clean(typed);
+        String name = clean(NOT_IN_CHAT.matcher(typed).replaceAll(""));
         int length = name.codePointCount(0, name.length());
         return length < 1 || length > MAX_NAME ? null : name;
+    }
+
+    /**
+     * Whether a command with this name in it can be clicked or typed at all:
+     * not one with a sign the chat refuses, as names from before those were
+     * left out may have.
+     */
+    static boolean fitsInChat(String text) {
+        return !NOT_IN_CHAT.matcher(text).find();
     }
 
     /** Without spaces at the ends, and one space wherever there were more. */

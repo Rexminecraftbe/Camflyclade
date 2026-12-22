@@ -71,10 +71,15 @@ final class AttackerAftermath {
                 attacker.setVelocity(new Vector(motion.getX(), MACE_BOUNCE, motion.getZ()));
                 attacker.setFallDistance(0.0f);
             }
-            if (attacker.getGameMode() == GameMode.SURVIVAL || attacker.getGameMode() == GameMode.ADVENTURE) {
-                attacker.setExhaustion(attacker.getExhaustion() + SWING_EXHAUSTION);
-                WeaponWear.wear(attacker, weapon);
-            }
+            tire(attacker);
+        }
+    }
+
+    /** Wears down what the attacker struck with and makes him as hungry as the swing does. */
+    static void tire(Player attacker) {
+        if (attacker.getGameMode() == GameMode.SURVIVAL || attacker.getGameMode() == GameMode.ADVENTURE) {
+            attacker.setExhaustion(attacker.getExhaustion() + SWING_EXHAUSTION);
+            WeaponWear.wear(attacker, attacker.getInventory().getItemInMainHand());
         }
     }
 

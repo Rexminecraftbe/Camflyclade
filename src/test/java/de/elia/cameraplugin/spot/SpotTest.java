@@ -7,6 +7,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -54,6 +55,23 @@ class SpotTest {
 
         assertEquals(sixteen, Spot.validName(sixteen));
         assertNull(Spot.validName(sixteen + "🏰"));
+    }
+
+    @Test
+    void nameLosesTheSignsTheChatRefuses() {
+        assertEquals("ctower", Spot.validName("§ctower"));
+        assertEquals("tower", Spot.validName("to\u0000w\u001be\u007fr"));
+        assertEquals("a b", Spot.validName("a§ \u0007 §b"));
+        assertNull(Spot.validName("§§"));
+        // Sixteen without them.
+        assertEquals("abcdefghijklmnop", Spot.validName("§abcdefghijklmnop"));
+    }
+
+    @Test
+    void onlyANameTheChatTakesCanBeClicked() {
+        assertTrue(Spot.fitsInChat("/cam spot Mein Türmchen 🏰 & more"));
+        assertFalse(Spot.fitsInChat("/cam spot §ctower"));
+        assertFalse(Spot.fitsInChat("/cam spot to\u0001wer"));
     }
 
     @Test

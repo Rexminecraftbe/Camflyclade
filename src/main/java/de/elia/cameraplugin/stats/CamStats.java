@@ -462,11 +462,22 @@ public final class CamStats {
         if (online != null) {
             return online;
         }
-        for (OfflinePlayer player : Bukkit.getOfflinePlayers()) {
-            if (name.equalsIgnoreCase(player.getName())) {
-                return player;
+        return lastSeen(Bukkit.getOfflinePlayers(), name);
+    }
+
+    /**
+     * The one of these players who has this name, or {@code null}. Several
+     * may: one who has changed his name since is still known under his old
+     * one, which somebody else took. The one here last has it now.
+     */
+    static OfflinePlayer lastSeen(OfflinePlayer[] known, String name) {
+        OfflinePlayer found = null;
+        for (OfflinePlayer player : known) {
+            if (name.equalsIgnoreCase(player.getName())
+                    && (found == null || player.getLastPlayed() > found.getLastPlayed())) {
+                found = player;
             }
         }
-        return null;
+        return found;
     }
 }

@@ -3,6 +3,8 @@ package de.elia.cameraplugin.start;
 import de.elia.cameraplugin.config.ConfigReader;
 import de.elia.cameraplugin.mob.MobTargeting;
 
+import java.util.Locale;
+
 /**
  * The section {@code cam-safety} of the config file: what keeps camera mode
  * from being a way out - a start in the middle of a fight, with another
@@ -68,7 +70,7 @@ public final class CamSafetySettings {
             camSafetyNearbyRadius = 0.0;
         }
         String effects = config.getChoice(config.renamed(START_WITH_EFFECTS, OLD_START_WITH_EFFECTS),
-                "positive", "true", "false", "positive").toLowerCase();
+                "positive", "true", "false", "positive").toLowerCase(Locale.ROOT);
         startWithEffects = switch (effects) {
             case "true" -> EffectStart.ANY;
             case "false" -> EffectStart.NONE;

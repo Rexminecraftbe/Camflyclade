@@ -245,6 +245,7 @@ final class GuideHands {
         }
         Watch watch = watches.get(guest.getUniqueId());
         if (watch != null) {
+            watch.shown = shown;
             watch.guide = guide;
             return true;
         }
@@ -304,7 +305,8 @@ final class GuideHands {
         Object handler;
         /** The number of the guide's entity, -1 once nothing is to change any more. */
         volatile int guide;
-        final UnaryOperator<ItemStack> shown;
+        /** The item as this guest is shown it; another one once his view of the guide changes. */
+        volatile UnaryOperator<ItemStack> shown;
 
         Watch(Object line, int guide, UnaryOperator<ItemStack> shown) {
             this.line = line;

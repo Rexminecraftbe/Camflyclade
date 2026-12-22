@@ -32,6 +32,7 @@ import java.util.Collection;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -192,8 +193,8 @@ public final class CamBorderWall implements Listener, PluginPart {
         /** The blocks to be checked until the next look, and how many of them are done. */
         private List<Cell> toCheck = List.of();
         private int checked;
-        /** Whether the blocks checked until the next look are sent again in any case. */
-        private boolean resending;
+        /** Those of the blocks checked until the next look that are sent again in any case. */
+        private final Set<Cell> resending = new HashSet<>();
         /**
          * The blocks of the wall whose real block has changed lately, and
          * the tick it was last seen changing. The wall waits there until it
@@ -384,7 +385,6 @@ public final class CamBorderWall implements Listener, PluginPart {
             build(player, player.getLocation(), false, true);
             wall.toCheck = dueForCheck(wall, player.getLocation(), look);
             wall.checked = 0;
-            wall.resending = look > 0 && look % FULL_RESEND_LOOKS == 0;
         } else if (wall.sections.hasWork()) {
             build(player, player.getLocation(), false, false);
         }
@@ -400,6 +400,7 @@ public final class CamBorderWall implements Listener, PluginPart {
      */
     private static List<Cell> dueForCheck(Wall wall, Location at, long look) {
         List<Cell> due = new ArrayList<>();
+        wall.resending.clear();
         for (Cell cell : wall.bricks.keySet()) {
             double dx = cell.x() + 0.5 - at.getX();
             double dy = cell.y() + 0.5 - at.getY();
@@ -407,9 +408,26 @@ public final class CamBorderWall implements Listener, PluginPart {
             long every = 1 + (long) (Math.sqrt(dx * dx + dy * dy + dz * dz) / CHECK_SPREAD);
             if (Math.floorMod(look + cell.hashCode(), every) == 0) {
                 due.add(cell);
+                if (look > 0 && isResent(look, cell.hashCode(), every)) {
+                    wall.resending.add(cell);
+                }
             }
         }
         return due;
+    }
+
+    /**
+     * Whether a block that is checked at this look is sent again in any case:
+     * every {@link #FULL_RESEND_LOOKS} times its turn comes. Counted by its
+     * own turns and not by the looks - the turns of a block further out may
+     * never fall on every tenth look, and its place in the wall would stay
+     * open for good.
+     *
+     * @param offset what shifts the turns of the block, its hash
+     * @param every  how many looks lie between two of its turns
+     */
+    static boolean isResent(long look, int offset, long every) {
+        return Math.floorMod(Math.floorDiv(look + offset, every), FULL_RESEND_LOOKS) == 0;
     }
 
     /**
@@ -418,8 +436,8 @@ public final class CamBorderWall implements Listener, PluginPart {
      * one to the client in its place. The wall goes back there once the
      * block holds still, see {@link #settle}. A block whose real one keeps
      * its place is checked as well, so that the wall takes that place once
-     * it is gone. Every {@link #FULL_RESEND_LOOKS} looks the blocks checked
-     * are sent again in any case.
+     * it is gone. Now and then a block checked is sent again in any case, see
+     * {@link #isResent}.
      */
     private void check(Player player, Wall wall) {
         if (wall.checked >= wall.toCheck.size()) {
@@ -442,7 +460,7 @@ public final class CamBorderWall implements Listener, PluginPart {
             Block block = world.getBlockAt(cell.x(), cell.y(), cell.z());
             BlockData real = block.getBlockData();
             if (real.equals(brick.real())) {
-                if (wall.resending && brick.shown() != null && !wall.unsettled.containsKey(cell)) {
+                if (wall.resending.contains(cell) && brick.shown() != null && !wall.unsettled.containsKey(cell)) {
                     again.add(stateAt(world, cell, brick.shown()));
                 }
                 continue;

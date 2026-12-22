@@ -16,6 +16,7 @@ import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
@@ -23,9 +24,11 @@ import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.ChunkEvent;
 import org.bukkit.event.world.WorldUnloadEvent;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.lang.reflect.Method;
@@ -315,6 +318,7 @@ public final class CamOreHider implements Listener, PluginPart {
         if (was == null) {
             return;
         }
+        stopTasksIfIdle();
         World world = Bukkit.getWorld(was.world);
         if (world == null || !world.equals(player.getWorld())) {
             // His client dropped those chunks with the world.
@@ -332,7 +336,6 @@ public final class CamOreHider implements Listener, PluginPart {
         if (!real.isEmpty()) {
             player.sendBlockChanges(real);
         }
-        stopTasksIfIdle();
     }
 
     @EventHandler
@@ -346,6 +349,54 @@ public final class CamOreHider implements Listener, PluginPart {
         found.keySet().removeIf(id -> id.world().equals(world));
         queue.removeIf(id -> id.world().equals(world));
         waiting.keySet().removeIf(id -> id.world().equals(world));
+        changes.keySet().removeIf(id -> id.world().equals(world));
+    }
+
+    /**
+     * Covers the ores again where he clicked. The server answers every click
+     * on a block with the real block there, and a click it turns away, as
+     * camera mode turns them all away, with the one next to it as well.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onOreClicked(PlayerInteractEvent event) {
+        Player player = event.getPlayer();
+        Block clicked = event.getClickedBlock();
+        if (clicked == null || event.getAction() == Action.PHYSICAL || !shown.containsKey(player.getUniqueId())) {
+            return;
+        }
+        // Answered by the server after this event, so sent a tick later.
+        Bukkit.getScheduler().runTask(plugin, () -> coverAround(player, clicked));
+    }
+
+    /** Sends him the covers of the hidden ores right at and next to this block once more. */
+    private void coverAround(Player player, Block clicked) {
+        Shown his = shown.get(player.getUniqueId());
+        World world = clicked.getWorld();
+        if (his == null || !player.isOnline() || !world.equals(player.getWorld()) || !his.world.equals(world.getUID())) {
+            return;
+        }
+        Set<ChunkId> ids = new LinkedHashSet<>();
+        for (int[] side : SIDES) {
+            ids.add(ChunkId.ofBlock(world, clicked.getX() + side[0], clicked.getZ() + side[2]));
+        }
+        List<BlockState> blocks = new ArrayList<>();
+        for (ChunkId id : ids) {
+            for (Ore ore : his.chunks.getOrDefault(id, List.of())) {
+                if (Math.abs(ore.x() - clicked.getX()) > 1 || Math.abs(ore.y() - clicked.getY()) > 1
+                        || Math.abs(ore.z() - clicked.getZ()) > 1) {
+                    continue;
+                }
+                Block block = world.getBlockAt(ore.x(), ore.y(), ore.z());
+                if (covers.containsKey(block.getType())) {
+                    BlockState state = block.getState();
+                    state.setBlockData(ore.cover());
+                    blocks.add(state);
+                }
+            }
+        }
+        if (!blocks.isEmpty()) {
+            player.sendBlockChanges(blocks);
+        }
     }
 
     /** Paper: a chunk reached the client of a player; in camera mode its ores go out right after it. */
@@ -472,6 +523,7 @@ public final class CamOreHider implements Listener, PluginPart {
             World world = Bukkit.getWorld(id.world());
             if (world == null || !world.isChunkLoaded(id.x(), id.z())) {
                 waiting.remove(id);
+                changes.remove(id);
                 continue;
             }
             ChunkSnapshot copy = world.getChunkAt(id.x(), id.z()).getChunkSnapshot(false, false, false);
@@ -486,7 +538,11 @@ public final class CamOreHider implements Listener, PluginPart {
             Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
                 List<Found> ores = OreScan.scan(copy, id.x(), id.z(), minY, maxY, maxSky, highestOre, lookFor,
                         through);
-                Bukkit.getScheduler().runTask(plugin, () -> arrived(id, change, taken, ores));
+                try {
+                    Bukkit.getScheduler().runTask(plugin, () -> arrived(id, change, taken, ores));
+                } catch (IllegalPluginAccessException ex) {
+                    // The plugin was switched off in the meantime: nobody waits for it.
+                }
             });
         }
         if (queue.isEmpty() && copies != null) {
@@ -526,6 +582,7 @@ public final class CamOreHider implements Listener, PluginPart {
             }
             return;
         }
+        changes.remove(id);
         List<Ore> ores = new ArrayList<>();
         for (Found ore : scanned) {
             if (hidden(world, ore)) {
@@ -684,6 +741,12 @@ public final class CamOreHider implements Listener, PluginPart {
         // itself: looked at again once it is.
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             for (ChunkId id : ids) {
+                // Somebody else may have wanted the chunk meanwhile: that look
+                // still saw the light from before.
+                found.remove(id);
+                if (waiting.containsKey(id)) {
+                    changes.merge(id, 1, Integer::sum);
+                }
                 for (Map.Entry<UUID, Shown> entry : shown.entrySet()) {
                     Player player = Bukkit.getPlayer(entry.getKey());
                     if (player != null && entry.getValue().chunks.containsKey(id)) {

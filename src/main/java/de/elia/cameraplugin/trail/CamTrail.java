@@ -206,8 +206,20 @@ public final class CamTrail implements Listener, PluginPart {
             return;
         }
         FlightTrail trail = flying(event.getPlayer().getUniqueId());
-        if (trail != null) {
+        if (trail != null && !plugin.getTour().isFollowing(event.getPlayer())) {
             trail.moved(event.getFrom(), to);
+        }
+    }
+
+    /**
+     * Notes a step the camera of a guest was taken along on a tour of
+     * {@code /cam follow}. His own steps do not count meanwhile: through the
+     * eyes of his guide his client sends none.
+     */
+    public void followed(Player guest, Location from, Location to) {
+        FlightTrail trail = flying(guest.getUniqueId());
+        if (trail != null) {
+            trail.moved(from, to);
         }
     }
 
@@ -554,7 +566,14 @@ public final class CamTrail implements Listener, PluginPart {
      * its file goes with it, and whoever is shown it no longer is.
      */
     private void forgotten(FlightTrail trail) {
-        if (trail.saved()) {
+        forgotten(trail, true);
+    }
+
+    /**
+     * The same, its file only {@code withFile}.
+     */
+    private void forgotten(FlightTrail trail, boolean withFile) {
+        if (withFile && trail.saved()) {
             store.delete(trail.playerId(), trail.startedAt());
         }
         if (readPending) {
@@ -851,7 +870,9 @@ public final class CamTrail implements Listener, PluginPart {
 
         @Override
         public void run() {
-            if (!viewer.isOnline() || (total >= 0L && ticks >= total)) {
+            // Not isOnline(): it asks for his id, and somebody who logged in
+            // from elsewhere is back under it before this runs again.
+            if (Bukkit.getPlayer(viewer.getUniqueId()) != viewer || (total >= 0L && ticks >= total)) {
                 cancel();
                 viewers.remove(viewer.getUniqueId(), this);
                 return;
@@ -997,7 +1018,10 @@ public final class CamTrail implements Listener, PluginPart {
     private void trim(Deque<FlightTrail> kept) {
         int most = settings.trail().flights();
         while (most > 0 && kept.size() > most) {
-            forgotten(kept.removeLast());
+            FlightTrail trail = kept.removeLast();
+            // Switched over to storage: memory, the files are left as they
+            // are: a flight flown now is no reason to delete one of them.
+            forgotten(trail, inFiles());
         }
     }
 

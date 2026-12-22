@@ -174,10 +174,11 @@ final class SpotList {
      * One button behind a line of the list: its text, and on hovering the
      * text of the same name with {@code -hover} after it - on Bedrock with
      * the command written out, see {@link de.elia.cameraplugin.bedrock.BedrockPlayers#chatButton}.
-     * Nothing when the text is switched off or empty.
+     * Nothing when the text is switched off or empty, nor when the server
+     * would refuse to send the click, see {@link Spot#fitsInChat}.
      */
     List<BaseComponent> button(Player to, String key, String spot, ClickEvent click) {
-        if (!messages.isMessageEnabled(key)) {
+        if (!messages.isMessageEnabled(key) || !Spot.fitsInChat(click.getValue())) {
             return List.of();
         }
         String text = messages.getMessage(key).replace("{spot}", spot);

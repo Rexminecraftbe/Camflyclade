@@ -125,10 +125,30 @@ public final class SessionListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerDeathDecided(PlayerDeathEvent event) {
         Location bodyAt = dropsForBody.remove(event.getEntity().getUniqueId());
-        if (bodyAt == null || (event instanceof Cancellable death && death.isCancelled())) {
+        if (bodyAt == null) {
+            return;
+        }
+        if (event instanceof Cancellable death && death.isCancelled()) {
+            returnToBody(event.getEntity(), bodyAt);
             return;
         }
         dropAtBody(event, bodyAt);
+    }
+
+    /**
+     * Puts a player whose death another plugin called off back where his body
+     * stood. The end of camera mode could not, he had no health then, and he
+     * would live on where his camera was. A tick later, once he has some
+     * again - unless whoever called his death off took him somewhere itself.
+     */
+    private void returnToBody(Player player, Location bodyAt) {
+        Location died = player.getLocation();
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (player.isOnline() && !player.isDead() && !plugin.isInCameraMode(player)
+                    && atBody(player.getLocation(), died)) {
+                plugin.getTeleportGuard().teleportHome(player, bodyAt);
+            }
+        });
     }
 
     /**

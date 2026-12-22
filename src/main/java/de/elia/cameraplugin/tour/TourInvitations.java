@@ -405,8 +405,18 @@ final class TourInvitations {
             return;
         }
         plugin.getStarter().startThen(guest, () -> {
-            if (tours.free(guest) && hasInvited(guide, guest)
-                    && tours.canLead(guide) && !tours.follows(guide.getUniqueId())) {
+            if (!tours.free(guest)) {
+                return;
+            }
+            Map<UUID, Long> own = invitations.get(guest.getUniqueId());
+            if (!guide.isOnline() || !tours.canLead(guide) || tours.follows(guide.getUniqueId())) {
+                messages.sendConfiguredMessage(guest, settings.follow().leadWithoutCam() ? "tour-guide-cannot-lead"
+                        : "tour-guide-gone", "{player}", guide.getName());
+            } else if (own == null || !own.containsKey(guide.getUniqueId())) {
+                messages.sendConfiguredMessage(guest, "tour-no-invitation", "{player}", guide.getName());
+            } else {
+                // Also when its time ran out during the wait before the start:
+                // he accepted it in time.
                 tours.join(guest, guide);
             }
         });
