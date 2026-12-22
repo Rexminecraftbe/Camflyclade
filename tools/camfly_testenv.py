@@ -15160,6 +15160,10 @@ def language_checks(env, bot):
     voreingestellt bei jedem /cam kommen - camera-on und camera-off sind in
     der ausgelieferten Datei aus.
 
+    Eine freie Farbe (&#ff8800) muss im Chat und in der Action-Bar ankommen,
+    dort auch an der Taste {key} und am Text dahinter: Beides nimmt die Farbe
+    davor mit.
+
     Dazu: Eine kaputte Sprachdatei laesst beim Reload alles, wie es war, auch
     die config.yml, die mit ihr zusammen gelesen wird. Eine Sprache ohne
     Datei wird gemeldet und faellt auf Englisch zurueck. Und stehen die alten
@@ -15205,6 +15209,27 @@ def language_checks(env, bot):
         ende = cam()
         FIND.test(f"language: {TESTSPRACHE} - was dort fehlt, kommt aus der englischen Datei",
                   said(ende, "Cam mode ended"), shown(ende))
+
+        # --- Eine freie Farbe, im Chat und in der Action-Bar ---
+        # Die Farbe steht nur im Paket, der Text der Zeile hat sie nicht mehr.
+        sprachdatei.write_text('messages:\n  actionbar-on: "&#ff8800Kamera an, {key} beendet"\n'
+                               '  reload-success: "&#00AAFFNeu &lgeladen"\n', encoding="utf-8")
+        seit = bot.call("chat_packets", since=10 ** 9).get("count", 0)
+        antwort = befehl(bot, "/cam reload", warten=2.5)
+        paket = next((p["text"] for p in bot.call("chat_packets", since=seit).get("packets", [])
+                      if "geladen" in p["text"]), "")
+        FIND.test("&#00AAFF in einem Text des Chats kommt als diese Farbe an",
+                  "#00aaff" in paket.lower() and said(antwort, "Neu geladen"), paket or shown(antwort))
+        seit = bot.call("chat_packets", since=10 ** 9).get("count", 0)
+        start = cam()
+        paket = next((p["text"] for p in bot.call("chat_packets", since=seit).get("packets", [])
+                      if "Kamera an" in p["text"]), "")
+        FIND.test("&#ff8800 in der Action-Bar faerbt den Text, die Taste {key} und was dahinter steht",
+                  paket.lower().count("#ff8800") == 3 and "key.swapOffhand" in paket and "beendet" in paket,
+                  paket or shown(start))
+        cam()
+        sprachdatei.write_text('messages:\n  actionbar-on: "&aKamera an"\n', encoding="utf-8")
+        console(env, "cam reload", pause=2)
 
         # --- Eine kaputte Sprachdatei: der Reload laesst alles, wie es war ---
         # In derselben Runde geht der Spielmodus auf creative. Bleibt er bei
@@ -17337,6 +17362,16 @@ def name_checks(env, bot):
             FIND.test("Ohne Farbcode vorn in armorstand.name-format ist der Name gelb",
                       bool(text) and 'color: "yellow"' in text and f"{BOT_NAME}'s Body" in text,
                       text or "keine Antwort")
+            cam_off(bot)
+            time.sleep(1.0)
+
+        # Eine freie Farbe vorn ersetzt das Gelb genauso.
+        set_option(env, "armorstand.name-format", '"&#ff8800{player}\'s Body"', "messages")
+        if FIND.test("/cam startet mit einer freien Farbe am Namen", start(), ""):
+            text = daten_von(bot, NAME, "text")
+            FIND.test("&#ff8800 vorn in armorstand.name-format gibt dem Namen diese Farbe",
+                      bool(text) and '"#ff8800"' in text.lower() and '"yellow"' not in text
+                      and f"{BOT_NAME}'s Body" in text, text or "keine Antwort")
             cam_off(bot)
             time.sleep(1.0)
 

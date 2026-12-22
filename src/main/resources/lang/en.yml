@@ -2,7 +2,7 @@
 # For another language copy this file, e.g. as de.yml, translate it and set language: de in config.yml - whatever it leaves out comes from the English one built into the plugin.
 # Only en.yml gets the texts it lacks written into it, at the start and with /cam reload (the file as it was is kept in plugins/CamFly/backups).
 
-# Texts the plugin sends, colour codes with & (which are sent, and where to, says message-settings.yml) - search with Ctrl+F for the start of the key:
+# Texts the plugin sends, colour codes with &, any colour as &#ff8800 (which are sent, and where to, says message-settings.yml) - search with Ctrl+F for the start of the key:
 #   actionbar- ................ the action bar in cam mode
 #   armorstand. ............... the name and the hearts over the body
 #   ban-, banlist-, banned- ... /cam ban and /cam banlist

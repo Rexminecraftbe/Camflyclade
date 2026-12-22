@@ -1,6 +1,7 @@
 package de.elia.cameraplugin.bedrock;
 
 import de.elia.cameraplugin.camfly2.CameraPlugin;
+import de.elia.cameraplugin.display.ChatColorRgb;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -27,6 +28,10 @@ import java.util.logging.Level;
  * <p>Geyser on this server is asked first: it holds the connection to the
  * Bedrock client itself. Floodgate also reaches a player whose Geyser runs on
  * a proxy in front of the server - it hands the window on to it.</p>
+ *
+ * <p>These windows know the sixteen colours of the chat alone, so a hex
+ * colour goes out as the nearest of them, see
+ * {@link ChatColorRgb#withoutHex}.</p>
  *
  * <p>The answer comes on a thread of theirs; what it does runs on the main
  * thread, and only while the player is still online.</p>
@@ -163,9 +168,9 @@ public final class BedrockForms {
     public boolean list(Player player, String title, String content, List<String> buttons, IntConsumer clicked,
                         Runnable closed) {
         return send(player, (cumulus, form) -> {
-            form = cumulus.simpleContent().invoke(form, content);
+            form = cumulus.simpleContent().invoke(form, ChatColorRgb.withoutHex(content));
             for (String button : buttons) {
-                form = cumulus.simpleButton().invoke(form, button);
+                form = cumulus.simpleButton().invoke(form, ChatColorRgb.withoutHex(button));
             }
             return form;
         }, Cumulus::simpleBuilder, title, (cumulus, response) -> {
@@ -186,9 +191,9 @@ public final class BedrockForms {
     public boolean question(Player player, String title, String content, String first, String second,
                             Consumer<Boolean> answer, Runnable closed) {
         return send(player, (cumulus, form) -> {
-            form = cumulus.modalContent().invoke(form, content);
-            form = cumulus.modalFirst().invoke(form, first);
-            return cumulus.modalSecond().invoke(form, second);
+            form = cumulus.modalContent().invoke(form, ChatColorRgb.withoutHex(content));
+            form = cumulus.modalFirst().invoke(form, ChatColorRgb.withoutHex(first));
+            return cumulus.modalSecond().invoke(form, ChatColorRgb.withoutHex(second));
         }, Cumulus::modalBuilder, title, (cumulus, response) ->
                 answer.accept((Boolean) cumulus.modalClickedFirst().invoke(response)), closed);
     }
@@ -203,7 +208,8 @@ public final class BedrockForms {
      */
     public boolean input(Player player, String title, String label, String placeholder, Consumer<String> answer,
                          Runnable closed) {
-        return send(player, (cumulus, form) -> cumulus.customInput().invoke(form, label, placeholder, ""),
+        return send(player, (cumulus, form) -> cumulus.customInput().invoke(form,
+                        ChatColorRgb.withoutHex(label), ChatColorRgb.withoutHex(placeholder), ""),
                 Cumulus::customBuilder, title, (cumulus, response) -> {
                     Object text = cumulus.customAnswer().invoke(response, 0);
                     answer.accept(text == null ? "" : text.toString());
@@ -237,7 +243,7 @@ public final class BedrockForms {
         UUID id = player.getUniqueId();
         try {
             Object form = builder.apply(cumulus).invoke(null);
-            form = cumulus.title().invoke(form, title);
+            form = cumulus.title().invoke(form, ChatColorRgb.withoutHex(title));
             form = fill.apply(cumulus, form);
             Consumer<Object> valid = response -> onMain(id, () -> {
                 try {
