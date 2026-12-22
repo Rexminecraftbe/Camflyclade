@@ -1,16 +1,16 @@
-# CamFly - welche Meldung an ist und wohin sie geht. Neu laden mit /cam reload.
-# Die Texte selbst stehen in der Sprachdatei im Ordner lang (welche, sagt language in der config.yml).
+# CamFly - which message is on and where it goes. Reload with /cam reload.
+# The texts themselves are in the language file in the lang folder (which one, says language in config.yml).
 
-# Einzelne Meldungen an- und ausschalten, und wohin sie gehen:
-#   true      = in den Chat
-#   actionbar = über die Hotbar, für etwa drei Sekunden - für Kurzes, das nur gerade zählt: eine Warnung an der Grenze im Flug, warum der Cam-Modus nicht startet, ein Sprung, der nicht geht, was ein Knopf des Menüs gerade umgeschaltet hat. So lange wartet die Zeile der Action-Bar im Cam-Modus (action-bar in der config.yml).
-#   false     = gar nicht
-# Zeilen mit Knöpfen (Liste der Aussichtspunkte, Einladungen, angebotene Aussichtspunkte) kommen immer in den Chat.
-# enabled schaltet alle auf einmal aus: true oder false.
+# Turn individual messages on and off, and where they go:
+#   true      = to chat
+#   actionbar = above the hotbar, for about three seconds - for short things that only count right now: a warning at the border in flight, why the cam mode does not start, a jump that does not work, what a menu button just toggled. That is how long the action bar line waits in cam mode (action-bar in config.yml).
+#   false     = not at all
+# Lines with buttons (list of viewpoints, invitations, offered viewpoints) always go to chat.
+# enabled turns them all off at once: true or false.
 
-# Zu zwei Schaltern - in der Konsole stehen diese Hinweise immer, der Schalter gilt für den Chat dessen, der neu geladen hat:
-#   config-notes   = Hinweise auf Einstellungen ohne Wirkung (config-no-effect)
-#   config-updated = Hinweise des Updaters: eine Datei ergänzt, etwas umbenannt, herausgenommen oder verschoben (config-updated und die Texte daneben in der Sprachdatei)
+# On two switches - in the console these notes always appear, the switch applies to the chat of whoever reloaded:
+#   config-notes   = notes on settings with no effect (config-no-effect)
+#   config-updated = notes from the updater: a file added to, something renamed, removed or moved (config-updated and the texts next to it in the language file)
 message-settings:
   enabled: true
   actionbar-distance: true

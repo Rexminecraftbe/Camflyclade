@@ -46,7 +46,7 @@ final class ConfigParts {
     static final int IN_PARTS = 4;
 
     /** The first line of the table of contents at the top of config.yml, see {@link ConfigUpdater#addComment}. */
-    static final String TABLE_OF_CONTENTS = "# Inhalt - mit Strg+F nach dem Namen suchen:";
+    static final String TABLE_OF_CONTENTS = "# Contents - use Ctrl+F to search for the name:";
 
     /** The sections with a file of their own, and that file - in the order the files are hung behind config.yml. */
     static final Map<String, String> PARTS = parts();

@@ -1,82 +1,82 @@
-# CamFly - Töne. Neu laden mit /cam reload.
-# Die übrigen Einstellungen stehen in der config.yml.
+# CamFly - Sounds. Reload with /cam reload.
+# The other settings are in config.yml.
 
-# Töne im Cam-Modus - nur der Spieler selbst hört sie.
-#   sound  = der Name wie bei /playsound, z. B. block.beacon.activate (auch aus einem Ressourcenpaket)
-#   volume = Lautstärke, 0 bis 1 (0 = Ton aus)
-#   pitch  = Tonhöhe, 0.5 (tief) bis 2 (hoch), 1 = wie er ist
+# Sounds in cam mode - only the player himself hears them.
+#   sound  = the name as with /playsound, e.g. block.beacon.activate (also from a resource pack)
+#   volume = volume, 0 to 1 (0 = sound off)
+#   pitch  = pitch, 0.5 (low) to 2 (high), 1 = as it is
 sounds:
-  # Jede Sekunde der Wartezeit vor dem Start (start-delay)
+  # Every second of the delay before the start (start-delay)
   start-delay:
     sound: block.note_block.hat
     volume: 1.0
     pitch: 1.0
-  # Start des Cam-Modus
+  # Start of cam mode
   start:
     sound: block.beacon.activate
     volume: 1.0
     pitch: 1.0
-  # An einer Grenze (höchstens alle 5 Sekunden)
+  # At a border (at most every 5 seconds)
   border:
     sound: block.note_block.bass
     volume: 1.0
     pitch: 0.5
-  # Wenn das Funksignal abreißt
+  # When the radio signal is lost
   signal-lost:
     sound: block.conduit.deactivate
     volume: 1.0
     pitch: 1.0
-  # Wenn die Kamera rechtzeitig zurück ins Funksignal fliegt (auch ein Follower in die Reichweite seines Leaders)
+  # When the camera flies back into the signal in time (also a follower into his leader's range)
   signal-back:
     sound: block.conduit.activate
     volume: 1.0
     pitch: 1.0
-  # Sprung zurück zum Körper: /cam back und wenn das Funksignal weg bleibt
+  # Jump back to the body: /cam back and when the radio signal stays gone
   back:
     sound: entity.enderman.teleport
     volume: 1.0
     pitch: 1.0
-  # Wenn dem Körper Gefahr droht (body-alarm)
+  # When the body is in danger (body-alarm)
   body-alarm:
     sound: entity.warden.nearby_close
     volume: 1.0
     pitch: 1.0
-  # Wenn ein anderer Spieler den Körper anstupst (nudge)
+  # When another player nudges the body (nudge)
   nudge:
     sound: block.note_block.chime
     volume: 1.0
     pitch: 1.0
-  # Sprung zu einem Aussichtspunkt und mit /cam resume
+  # Jump to a viewpoint and with /cam resume
   spot:
     sound: item.chorus_fruit.teleport
     volume: 1.0
     pitch: 1.0
-  # Wenn einen jemand einlädt, ihm zu folgen (follow)
+  # When someone invites you to follow him (follow)
   follow-invite:
     sound: block.note_block.bell
     volume: 1.0
     pitch: 1.0
-  # Wenn der Leader aus der Reichweite eines Followers fliegt - beide hören ihn
+  # When the leader flies out of a follower's range - both hear it
   follow-reach:
     sound: block.conduit.deactivate
     volume: 1.0
     pitch: 1.0
-  # Ende mit /cam (oder einem Klick auf den eigenen Körper)
+  # End with /cam (or a click on your own body)
   end:
     sound: block.beacon.deactivate
     volume: 1.0
     pitch: 1.0
-  # Ende, weil dem Körper etwas passiert ist: angegriffen, beschädigt, verschoben, ertrinkt, erstickt, Trank
+  # End because something happened to the body: attacked, damaged, moved, drowning, suffocating, potion
   end-body:
     sound: entity.illusioner.mirror_move
     volume: 1.0
     pitch: 1.0
-  # Kurz vor dem Ende durch Zeitlimit, Akku oder AFK
+  # Shortly before the end due to time limit, battery or AFK
   end-warning:
     sound: item.lodestone_compass.lock
     volume: 1.0
     pitch: 1.0
-  # Ende von außen: /cam reload, stop, ban, Zeitlimit, Akku leer, AFK, Teleport, Funksignal weg
+  # End from outside: /cam reload, stop, ban, time limit, battery empty, AFK, teleport, radio signal gone
   end-forced:
     sound: block.respawn_anchor.deplete
     volume: 1.0

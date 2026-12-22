@@ -491,7 +491,8 @@ class ConfigPartsTest {
     @Test
     void commentsThatAreRewordedReadAsTheJarHadThemAndHasThemNow() {
         String old = BuiltIn.text(BEFORE_PARTS);
-        String now = BuiltIn.text(MAIN) + BuiltIn.text(BuiltIn.MENU);
+        // A file of before keeps its German comments: the words of now are those the jar had last in German.
+        String now = BuiltIn.text(BuiltIn.CONFIG_BEFORE_TRANSLATION) + BuiltIn.text(BuiltIn.MENU_BEFORE_TRANSLATION);
         for (Map.Entry<String, String> comment : ConfigMigrations.IN_PARTS_COMMENTS.entrySet()) {
             assertTrue(lines(old).stream().anyMatch(line -> line.strip().equals(comment.getKey())), comment.getKey());
             assertTrue(lines(now).stream().anyMatch(line -> line.strip().equals(comment.getValue())),
