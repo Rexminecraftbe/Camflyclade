@@ -113,8 +113,8 @@ public final class StartChecks implements Listener {
     }
 
     /**
-     * Notes a hit on the body that reached its owner without any damage, with
-     * {@code mirror-damage.damage-mode: false} say. The server hears nothing
+     * Notes a hit on the body that reached its owner without any damage: with
+     * {@code mirror-damage.damage-mode: false}, or a snowball. The server hears nothing
      * of it, so {@link #recordLastDamage} does not either - but it was a hit
      * all the same, and the one who took it waits like the one who struck it.
      */

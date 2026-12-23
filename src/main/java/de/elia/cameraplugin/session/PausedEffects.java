@@ -3,6 +3,7 @@ package de.elia.cameraplugin.session;
 import de.elia.cameraplugin.camfly2.CameraPlugin;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -40,6 +41,28 @@ public final class PausedEffects {
     private static final int MAX_WAIT_TICKS = 20;
 
     private PausedEffects() {
+    }
+
+    /**
+     * Lends the body those of the paused effects that keep harm off a player
+     * where he stands: under water, near a conduit say, and in fire. Without
+     * them it drowned in his place where he never would have. The other ones
+     * count once a hit on the body is passed on to him, with all of his own
+     * effects back on. His time stands still meanwhile, so theirs does not
+     * run out either.
+     *
+     * @param body the entity that takes the hits for him
+     */
+    static void protectBody(LivingEntity body, Collection<PotionEffect> effects) {
+        for (PotionEffect effect : effects) {
+            PotionEffectType type = effect.getType();
+            if (type.equals(PotionEffectType.WATER_BREATHING) || type.equals(PotionEffectType.CONDUIT_POWER)
+                    || type.equals(PotionEffectType.BREATH_OF_THE_NAUTILUS)
+                    || type.equals(PotionEffectType.FIRE_RESISTANCE)) {
+                body.addPotionEffect(new PotionEffect(type, PotionEffect.INFINITE_DURATION, effect.getAmplifier(),
+                        false, false, false));
+            }
+        }
     }
 
     /**

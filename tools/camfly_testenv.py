@@ -3330,6 +3330,8 @@ let knock = null;
 let follower = null;
 // Wie oft der Server ihn bewegen wollte, waehrend er stumm bleibt, siehe velocity.
 let gezogen = 0;
+// Wie oft ihn der Server an eine Stelle gesetzt hat, seit er da ist.
+let gesetzt = 0;
 // Durch welche Entitaet der Server den Bot sehen liess (Paket camera), mit der Zeit.
 const cameras = [];
 // Was watch_blocks gerade mitschreibt, bis watch_stop es abholt.
@@ -3381,6 +3383,7 @@ bot.on('end', (reason) => { out({ event: 'end', reason: String(reason) }); });
 // dasselbe Fenster, nur neu befuellt.
 let windowOpens = 0;
 bot.on('windowOpen', () => { windowOpens++; });
+bot.on('forcedMove', () => { gesetzt++; });
 function soundText(packet) {
   try {
     return JSON.stringify(packet, (k, v) => (typeof v === 'bigint' ? String(v) : v));
@@ -3962,7 +3965,7 @@ async function handle(cmd) {
         try { bot.creative.startFlying(); } catch (e) { /* egal */ }
         bot.physics.gravity = 0;
       }
-      return { ok: true, gezogen };
+      return { ok: true, gezogen, gesetzt };
     }
     case 'knock_start': {
       // Schreibt mit, was den Bot nach einem Treffer bewegt: jedes Paket mit
@@ -7098,6 +7101,32 @@ def statistik_folgen_checks(env, bot):
         weg, weitest = zahl(z2, r"Distance flown: (\d+) blocks"), zahl(z2, r"Farthest from the body: (\d+) blocks")
         FIND.test("Statistik beim Folgen - beim freien Umsehen ebenso, einmal und nicht doppelt",
                   zahl(z2, r"Flights: (\d+)") == 1 and 16 <= weg <= 25 and 16 <= weitest <= 23, zeige(z2))
+
+        cam_off(bot)
+        cam_off(zuschauer)
+        hinstellen(bot, x, y, z)
+        console(env, f"tp {ZUSCHAUER_NAME} {x - 2} {y} {z}", pause=1.0)
+        cam_on(bot)
+        bot.call("fly", wait=30, dy=8, timeout=15000)
+        befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
+        dort = befehl(zuschauer, f"/cam follow accept {BOT_NAME}", warten=3.0)
+        frei = befehl(zuschauer, "/cam follow view", warten=1.5)
+        if FIND.test("Der Follower schaut sich fuer den schnellen Flug frei um",
+                     gesagt(dort, rf"You follow {BOT_NAME} now") and gesagt(frei, r"View while following: free"),
+                     zeige(dort + frei)):
+            # Mit flight-speed.max: 5 schafft ein Leader im Sprint gut fuenf Bloecke je Tick.
+            davor = zuschauer.call("velocity", on=True).get("gesetzt", 0)
+            bot.call("fly", wait=30, dx=162, step=5.4, timeout=15000)
+            time.sleep(1.5)
+            danach = zuschauer.call("velocity", on=True).get("gesetzt", 0)
+            stellen = [bot.call("server_pos", selector=n).get("pos") for n in (BOT_NAME, ZUSCHAUER_NAME)]
+            FIND.test("Sprintet der Leader mit dem hoechsten Tempo, fliegt der Follower mit, statt immer wieder zu "
+                      "springen", danach - davor <= 1 and None not in stellen and math.dist(*stellen) < 3.0,
+                      f"{danach - davor} Mal gesetzt, danach {stellen}")
+            befehl(zuschauer, "/cam follow view", warten=1.0)
+        cam_off(zuschauer)
+        cam_off(bot)
+
         FIND.test("/cam trail eines Followers: seine Flugspur geht denselben Weg mit, beide Male, und nicht doppelt",
                   len(spur) == 2 and 56 <= spur[0] <= 65 and 16 <= spur[1] <= 25, str(spur))
         # Ein neues Stueck beginnt nur nach einem Sprung: beim Annehmen und beim Verlassen.
@@ -8323,6 +8352,12 @@ def angriff_checks(env, bot):
                       and not gesagt(dort, r"[Cc]am mode activated"), zeige(dort))
             time.sleep(5.5)
         set_option(env, "damage-mode", "mirror")
+        cam_off(zuschauer)
+        if FIND.test("Der zweite Spieler ist im Cam-Modus, damage-mode: mirror", koerper_da(), ""):
+            console(env, f"summon minecraft:snowball {spieler[0]} {y + 3} {z} {{Motion:[0.0,-0.5,0.0]}}", pause=1.0)
+            dort = befehl(zuschauer, "/cam")
+            FIND.test("cam-safety: Wen ein Schneeball am Koerper trifft, der wartet wie ohne Cam-Modus",
+                      gesagt(dort, r"Too soon after damage") and not gesagt(dort, r"[Cc]am mode activated"), zeige(dort))
         cam_off(zuschauer)
         console(env, "gamerule pvp false", pause=0.3)
         if FIND.test("Der zweite Spieler ist im Cam-Modus, gamerule pvp false", koerper_da(), ""):
@@ -19363,6 +19398,9 @@ def zustand_checks(env, bot):
     mit voller Luft und ohne Frost, und der Spieler bekam beim Aussteigen
     seine Luft vom Start zurueck.
 
+    Mit Wasseratmung ertrinkt der Koerper nicht, und mit Feuerresistenz tut
+    ihm Feuer nichts, wie dem Spieler dort auch: Der Cam-Modus laeuft weiter.
+
     Gelesen wird am Mannequin, nicht am Ruestungsstaender: Es nimmt die
     Treffer, auch das Ertrinken und das Erfrieren.
 
@@ -19419,7 +19457,36 @@ def zustand_checks(env, bot):
                   and luft_nachher < luft_vorher - 20,
                   f"Spieler vorher {luft_vorher}, Mannequin am Ende {luft_mannequin}, "
                   f"Spieler danach {luft_nachher}")
+
+        # --- Was ihn vor dem Ertrinken und dem Feuer schuetzt ---
+        bot.chat("/effect give @s minecraft:water_breathing infinite 0 true")
+        hinstellen(bot, *im_becken)
+        time.sleep(1.0)
+        if FIND.test("/cam startet unter Wasser mit Wasseratmung", cam_on(bot), ""):
+            medium_fliegen(bot, (im_becken[0], by + 6, im_becken[2]))
+            bot.chat(f"/data merge entity {MANNEQUIN} {{Air:2s}}")
+            time.sleep(3.0)
+            luft = am_mannequin("Air")
+            FIND.test("Der Koerper eines Spielers mit Wasseratmung ertrinkt nicht: Der Cam-Modus laeuft weiter",
+                      spielmodus_ist(bot, "adventure") and luft is not None and luft > 2, f"Luft {luft}")
+            cam_off(bot)
+            FIND.test("Nach dem Cam-Modus hat er seine Wasseratmung wieder",
+                      server_says(bot, "/execute if data entity @s active_effects[{{id:\"minecraft:water_breathing\"}}] "
+                                       "run say {marke}"), "")
+        bot.chat("/effect clear @s")
         hinstellen(bot, *heim)
+        bot.chat("/effect give @s minecraft:fire_resistance infinite 0 true")
+        time.sleep(0.5)
+        if FIND.test("/cam startet mit Feuerresistenz", cam_on(bot), ""):
+            medium_fliegen(bot, (heim[0], by + 6, heim[2]))
+            bot.chat(f"/setblock {bx} {by} {bz} minecraft:fire")
+            time.sleep(3.0)
+            brennt = server_says(bot, f"/execute if block {bx} {by} {bz} minecraft:fire run say {{marke}}")
+            FIND.test("Der Koerper eines Spielers mit Feuerresistenz steht im Feuer: Der Cam-Modus laeuft weiter",
+                      brennt and spielmodus_ist(bot, "adventure"), f"Feuer da: {brennt}")
+            bot.chat(f"/setblock {bx} {by} {bz} minecraft:air")
+            cam_off(bot)
+        bot.chat("/effect clear @s")
 
         # --- Frost ---
         bot.chat(f"/fill {schnee} minecraft:powder_snow")
@@ -19448,6 +19515,8 @@ def zustand_checks(env, bot):
         if spielmodus_ist(bot, "adventure"):
             cam_off(bot)
         hinstellen(bot, *heim)
+        bot.chat("/effect clear @s")
+        bot.chat(f"/setblock {bx} {by} {bz} minecraft:air")
         for bereich in (becken, schnee):
             bot.chat(f"/fill {bereich} minecraft:air")
             time.sleep(0.5)
@@ -24670,8 +24739,8 @@ def friedliche_mobs_checks(env, bot):
     niemand ansieht, und eine Spinne am hellen Tag laufen auf keinen Spieler
     zu. Neben dem Koerper haben sie nach acht Sekunden kein Ziel, und der
     Cam-Modus laeuft noch. Gegenprobe ist ein Zombie: Der greift den Koerper an.
-    Ebenso ein Schleim und ein Magmawuerfel, die nur mit ihrer Beruehrung
-    verletzen: Der Cam-Modus endet.
+    Ebenso ein Schleim, ein Magmawuerfel und ein Schwefelwuerfel mit einem
+    Magmablock, die nur mit ihrer Beruehrung verletzen: Der Cam-Modus endet.
 
     Ein Ghast nimmt nur, wer hoechstens vier Bloecke hoeher oder tiefer steht
     - auch nicht den Koerper, wenn die Kamera neben ihm fliegt -, und ein
@@ -24768,22 +24837,26 @@ def friedliche_mobs_checks(env, bot):
             cam_off(bot)
         console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
         console(env, f"gamemode survival {BOT_NAME}", pause=0.5)
-        for name, art in (("Schleim", "slime"), ("Magmawuerfel", "magma_cube")):
+        for name, art in (("Schleim", "slime"), ("Magmawuerfel", "magma_cube"),
+                          ("Schwefelwuerfel mit einem Magmablock", "sulfur_cube")):
             hinstellen(bot, x, y, z)
             if not FIND.test(f"/cam startet fuer den {name}", cam_on(bot), ""):
                 continue
             hinstellen(bot, x, y + 12, z)
             # Gleich so nah, dass er ihn beruehrt: Zwischen zwei Spruengen laesst
             # er sich bis zu sechs Sekunden Zeit.
-            console(env, f'summon minecraft:{art} {x + 1.4} {y} {z} {{Tags:["{INTERACT_TAG}"],PersistenceRequired:1b,'
-                         f'Silent:1b,Size:1}}', pause=0.5)
+            geschluckt = ',equipment:{body:{id:"minecraft:magma_block",count:1}}' if art == "sulfur_cube" else ""
+            console(env, f'summon minecraft:{art} {x + (0.5 if geschluckt else 1.4)} {y} {z} {{Tags:["{INTERACT_TAG}"],'
+                         f'PersistenceRequired:1b,Silent:1b,Size:1{geschluckt}}}', pause=0.5)
             ende = time.time() + 15.0
             while time.time() < ende and spielmodus_ist(bot, "adventure"):
                 time.sleep(0.5)
             FIND.test(f"Ein {name}, der den Koerper beruehrt, verletzt ihn: der Cam-Modus endet",
                       not spielmodus_ist(bot, "adventure"), "")
-            console(env, f"kill @e[type=minecraft:{art}]", pause=0.3)
-            console(env, f"kill @e[type=minecraft:{art}]", pause=0.3)
+            # Er teilt sich erst, wenn er umgefallen ist, und auch die kleinen
+            # Magmawuerfel verletzen, was sie beruehren.
+            for pause in (1.5, 0.3):
+                console(env, f"kill @e[type=minecraft:{art}]", pause=pause)
             cam_off(bot)
     finally:
         console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
@@ -25021,6 +25094,9 @@ def menue_fenster_checks(env, bot):
     Ein Doppelklick kommt beim Server als zwei Klicks an und dann als einer
     zum Einsammeln (mode 6). Der allein sortiert am Trichter der Admin-Seite
     der Spieler nicht weiter.
+
+    Schaltet jemand die Spots aus, waehrend die Seite der Spots offen ist,
+    zeigt das Fenster die Hauptseite - vorher liess sich weiter springen.
     """
     def fenster():
         return bot.call("window_slots", wait=10)
@@ -25043,8 +25119,21 @@ def menue_fenster_checks(env, bot):
         FIND.test("Der dritte Klick eines Doppelklicks drueckt den Knopf nicht noch einmal",
                   klick.get("clicked") is True and "» " in vorher and nachher == vorher,
                   f"{klick} / {vorher} / {nachher}")
+        bot.call("close_window", wait=10)
+
+        befehl(bot, "/cam menu", warten=1.5)
+        bot.call("click_window", wait=15, slot=11, button=0, mode=0)
+        time.sleep(1.0)
+        davor = fenster().get("title") or ""
+        set_option(env, "enabled", "false", "viewpoints")
+        time.sleep(1.5)
+        danach = fenster()
+        FIND.test("Schaltet jemand die Spots aus, geht die offene Seite der Spots zurueck zur Hauptseite",
+                  "Spots" in davor and danach.get("open") and "Spots" not in (danach.get("title") or "")
+                  and "Cam" in (danach.get("title") or ""), f"{davor} / {danach.get('title')}")
     finally:
         bot.call("close_window", wait=10)
+        set_option(env, "enabled", "true", "viewpoints")
         cam_off(bot)
 
 

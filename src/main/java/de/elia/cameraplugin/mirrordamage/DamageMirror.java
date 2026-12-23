@@ -37,6 +37,7 @@ import org.bukkit.event.entity.EntityKnockbackEvent;
 import org.bukkit.event.entity.ExplosionPrimeEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.tag.DamageTypeTags;
@@ -160,6 +161,14 @@ public final class DamageMirror implements Listener {
         // says.
         if (damagedEntity instanceof ArmorStand
                 && event.getCause() == EntityDamageEvent.DamageCause.SUFFOCATION) {
+            return;
+        }
+
+        // Fire that does nothing to him does nothing to his body, see
+        // PausedEffects#protectBody: the mannequin never gets here with it,
+        // but the armour stand around it knows no effects.
+        if (DamageTypeTags.IS_FIRE.isTagged(event.getDamageSource().getDamageType())
+                && standIn(ownerUUID, damagedEntity).hasPotionEffect(PotionEffectType.FIRE_RESISTANCE)) {
             return;
         }
 
@@ -473,7 +482,8 @@ public final class DamageMirror implements Listener {
 
         if (rawDamage <= 0) {
             // A snowball or an egg: it does nothing to a player it hits, no
-            // damage, no push and no pause.
+            // damage, no push and no pause. A hit it is all the same.
+            plugin.getStartChecks().recordHitTaken(ownerId);
             reportMirroredHit(owner, amount, source, armor, toughness, knockbackResistance,
                     healthBefore, speed, waitedTicks, framesBefore, lastBefore, fireBefore,
                     null, armorNote(false, 0));

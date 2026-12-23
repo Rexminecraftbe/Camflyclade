@@ -97,7 +97,7 @@ rechnen damit.
 | `NoEffectNotesTest`  | Die Hinweise beim Laden auf Einstellungen, die nichts tun, weil eine andere abschaltet, wozu sie gehören (`config-no-effect`): keiner für die Datei, wie sie kommt, und keiner für eine Einstellung, die mit dem Ganzen ebenfalls auf aus steht; mehrere einer Regel in einem Hinweis, jede Einstellung nur einmal, `appearance.outline-color` ohne Umriss, eine mit einer Warnung bleibt dieser überlassen, eine Datei, die der Updater nicht ändern konnte, ganz. Dazu, dass jeder Name in den Regeln in der `config.yml` steht. |
 | `MirrorDamageSettingsTest` | `custom-damage-hearts` und `custom-armor-damage` unter `custom`: eine 0 wird gemeldet und auf 0.1 und 1 gehoben - nur in einer Datei von vor dem siebten Aufräumen, die der Updater nicht ändern konnte, heißt sie weiter „kein Schaden“. |
 | `MenuSettingsTest`   | `menu.access` und `menu.admin-access`: Ohne `/cam menu` (`access: command`) gilt `admin-access: menu` als `command`, mit einem Hinweis - `both` bleibt ohne einen. Dazu die Plätze der ersten Seite: von links `back`, `resume`, `spots`, `follow`; ein ausgelassener Platz neben den alten Plätzen der vier (auch neben `tour` von früher) ist sein alter, neben den neuen sein neuer, beides ohne Hinweis; ein Knopf auf einem besetzten Platz kommt mit Hinweis auf seinen eigenen. |
-| `TourFollowingTest`  | Wie schnell die Kamera eines Gastes dem Leiter nachgeschickt wird: sein Schritt und ein Teil des Abstands, im Blick des Leiters nur der Schritt, und nie schneller als die Grenze. |
+| `TourFollowingTest`  | Wie schnell die Kamera eines Gastes dem Leiter nachgeschickt wird: sein Schritt und ein Teil des Abstands, im Blick des Leiters nur der Schritt, und nie schneller als die Grenze. Mit dem schnellsten Leiter hält sie mit, und zwei seiner Schritte auf einmal sind kein Sprung. |
 | `TourTrailTest`      | Der Weg, dem die Kameras der Gäste beim Folgen zwei Ticks hinter dem Leiter nachfliegen (`TourTrail`): verlorene, doppelte und gesprungene Schritte, Anhalten, ein Weltwechsel. |
 | `EssentialsBackTest` | Der Ort, an den `/back` von EssentialsX führt (`teleport/EssentialsBack`), per Name gelesen und gesetzt: mit einem Plugin, das die drei Methoden hat, ohne eins und mit einem anderen, das sie nicht hat - dann still. |
 | `MobTargetingTest`   | Wann für einen Ertrunkenen Tag ist (`mob/MobTargeting`): bei klarem Himmel, im Regen und bei Gewitter, an den Grenzen der Zeit, in der niemand schlafen könnte. |
@@ -1927,7 +1927,8 @@ Ablehnung sagt warum; aufgestanden geht es · nimmt `/gamemode` dem
 Kamera-Spieler das Fliegen, darf er gleich wieder fliegen und fliegt, und nach
 dem Ende darf er es so wie vor dem Start · das Mannequin atmet und friert mit der
 Luft und dem Frost weiter, die der Spieler beim Start hatte, und nach dem
-Aussteigen hat der Spieler die des Mannequins · voreingestellt steht
+Aussteigen hat der Spieler die des Mannequins; mit Wasseratmung ertrinkt es
+nicht, und mit Feuerresistenz tut ihm Feuer nichts · voreingestellt steht
 `border-mode: barrier` mit `border-block: barrier`, `border-block-water:
 blue_stained_glass`, `border-block-lava: magma_block`,
 `border-block-powder-snow: snow_block` und `border-radius: 5` da · die Kamera
@@ -2242,7 +2243,8 @@ mehr führen, hört es der Gast · die Flugspur eines Followers ist so lang wie
 der Weg des Leaders · mit `mob-target: vanilla` lassen ein ruhiger
 zombifizierter Piglin, ein Enderman und eine Spinne am hellen Tag den Körper in
 Ruhe, ebenso ein Ghast weit über ihm und ein Ertrunkener mit Dreizack am Tag,
-ein Zombie nicht, und ein Schleim oder Magmawürfel, der ihn berührt, verletzt
+ein Zombie nicht, und ein Schleim, ein Magmawürfel oder ein Schwefelwürfel mit
+einem Magmablock, der ihn berührt, verletzt
 ihn · ein Phantom hoch über dem Körper geht nur auf ihn los, wenn der Spieler
 drei Tage nicht geschlafen hat · wer aus dem Kreativmodus startete, dessen Körper
 lässt auch ein Zombie in Ruhe, und ein Pfeil auf ihn beendet nichts · ein getränkter Pfeil auf den Körper bringt ein Achtel
@@ -2250,7 +2252,8 @@ der Zeit des Tranks, der Feuerball einer Lohe zündet den Spieler an, ein
 Treffer kommt auch an, während die Kamera im Ende ist, `damage-counts-armor:
 false` kostet auch in Diamantrüstung den vollen Schaden, und vier Herzen unter
 `damage-mode: custom` sind auf `easy` und `hard` vier Herzen · ein Doppelklick
-im Menü drückt den Knopf kein drittes Mal, und geht das Plugin im laufenden
+im Menü drückt den Knopf kein drittes Mal, schaltet jemand die Spots aus, geht
+die offene Seite der Spots zur Hauptseite zurück, und geht das Plugin im laufenden
 Betrieb aus, ist das Menü zu · wendet ein Plugin den Tod im Cam-Modus ab, steht
 der Spieler lebend dort, wo sein Körper stand · ein Klick auf ein verborgenes
 Erz deckt es nicht auf · `/cam weather rain` gilt nach einem Weltwechsel
@@ -2268,7 +2271,8 @@ zwei Spieler, die nacheinander denselben Namen hatten, beide in der Liste der
 Flugspuren · nimmt jemand den Zähler `cam_mode` weg, endet der Cam-Modus
 trotzdem ganz · ein schwächerer Effekt, der unter einem stärkeren wartet, wartet
 dort nach dem Cam-Modus noch · ein verborgenes Redstone-Erz bleibt Stein, wenn
-es aufleuchtet und wieder ausgeht · die Flugspur eines Followers ist eine Linie
+es aufleuchtet und wieder ausgeht · sprintet ein Leader mit dem höchsten Tempo, fliegt
+ein Follower, der sich frei umsieht, mit, statt zu springen · die Flugspur eines Followers ist eine Linie
 und nicht in Stücke zerrissen · `battery.recharge-offline: false` gilt auch in
 `/cam stats player` · ein Treffer gleich nach der Rückkehr der Kamera aus dem
 Ende kommt an, die Wolke eines Tranks der Heilung am Körper heilt den Spieler,
@@ -2291,7 +2295,8 @@ anderthalb Blöcke hoch, liegt oder duckt sich der Körper wie der Spieler, stat
 zu ersticken, zurück an ihm erstickt auch der nicht, und das Signal geht von
 seinen Augen dort aus · ein Schlag auf einen
 Körper zählt für `after-attack` auch mit `damage-mode: false`, nicht aber, wo
-PvP aus ist, und wen er traf, der wartet dann ebenso · wo PvP aus ist oder ein Team
+PvP aus ist, und wen er traf, der wartet dann ebenso, auch nach einem
+Schneeball · wo PvP aus ist oder ein Team
 kein `friendlyFire` hat, läuft der Cam-Modus nach einem Schlag auf den Körper
 weiter, ebenso nach dem eigenen TNT, und der Wolf eines Schützen lässt den
 Körper in Ruhe, ein Streitkolben

@@ -69,6 +69,11 @@ final class SpotPages {
      * left-click private, right-click public.
      */
     void openSpots(Player player, SpotTab wanted, int pageNumber) {
+        if (!settings.spots().enabled()) {
+            // Switched off while he had the page open.
+            menu.mainPage.openMain(player);
+            return;
+        }
         CamSpots spots = plugin.getSpots();
         boolean sharing = settings.spots().sharing();
         SpotTab tab = sharing ? wanted : SpotTab.PRIVATE;

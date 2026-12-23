@@ -204,6 +204,10 @@ public final class CameraMode {
         // armour, so leather keeps the frost off it as it keeps it off him.
         damageTarget.setRemainingAir(remainingAir);
         damageTarget.setFreezeTicks(freezeTicks);
+        // What keeps him from drowning and burning there keeps his body from
+        // it, too. Before the body is known as one below: an effect on it is
+        // one that hit it, see CamPotionGuard.
+        PausedEffects.protectBody(damageTarget, pausedEffects);
         TextDisplay nameDisplay = bodies.spawnNameDisplay(player, body, absorption);
         TextDisplay heartsFront = bodies.spawnHeartsFront(player, body, absorption);
         Chunk bodyChunk = bodies.holdChunk(body);

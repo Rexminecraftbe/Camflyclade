@@ -39,6 +39,7 @@ import org.bukkit.entity.PiglinAbstract;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Slime;
 import org.bukkit.entity.Spider;
+import org.bukkit.entity.SulfurCube;
 import org.bukkit.entity.Tameable;
 import org.bukkit.entity.Warden;
 import org.bukkit.entity.Zoglin;
@@ -51,6 +52,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.EntityTeleportEvent;
+import org.bukkit.inventory.EntityEquipment;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -80,6 +83,9 @@ public final class MobTargeting implements Listener {
 
     /** What a magma cube deals on top of its attack damage. */
     private static final double MAGMA_CUBE_BONUS = 2.0;
+
+    /** What a sulfur cube with a magma block in it deals to whatever it touches. */
+    private static final double HOT_CUBE_DAMAGE = 1.0;
 
     /**
      * The range of a mob that carries no follow range attribute, in blocks.
@@ -410,9 +416,17 @@ public final class MobTargeting implements Listener {
      * player. The game does that only where one touches a player: after the
      * body, they hopped about on it for good and never did it any harm. The
      * smallest slime harms nobody.
+     *
+     * <p>A sulfur cube that has swallowed a magma block burns whatever it runs
+     * into, but only what it could push - and nothing pushes the body.</p>
      */
     private static void hurtByTouch(LivingEntity body) {
         for (Entity entity : body.getNearbyEntities(1.0, 0.5, 1.0)) {
+            if (entity instanceof SulfurCube cube && isHot(cube) && !cube.isDead()
+                    && cube.getBoundingBox().overlaps(body.getBoundingBox())) {
+                body.damage(HOT_CUBE_DAMAGE, DamageSource.builder(DamageType.SULFUR_CUBE_HOT).build());
+                return;
+            }
             boolean magmaCube = entity instanceof MagmaCube;
             if (!(entity instanceof AbstractCubeMob cube) || !magmaCube && !(entity instanceof Slime && cube.getSize() > 1)
                     || !cube.hasAI() || cube.isDead()) {
@@ -428,6 +442,11 @@ public final class MobTargeting implements Listener {
                 return;
             }
         }
+    }
+
+    private static boolean isHot(SulfurCube cube) {
+        EntityEquipment equipment = cube.getEquipment();
+        return equipment != null && equipment.getItem(EquipmentSlot.BODY).getType() == Material.MAGMA_BLOCK;
     }
 
     /**

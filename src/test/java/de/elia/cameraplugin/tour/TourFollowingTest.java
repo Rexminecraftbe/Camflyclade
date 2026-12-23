@@ -4,6 +4,7 @@ import org.bukkit.util.Vector;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** {@link TourFollowing}: how fast the camera of a guest is sent after the guide. */
 class TourFollowingTest {
@@ -25,8 +26,25 @@ class TourFollowingTest {
 
     @Test
     void cameraIsSentNoFasterThanTheLimit() {
-        assertEquals(4.0, TourFollowing.speed(new Vector(30.0, 0.0, 0.0), GAP, false).length(), 1e-9);
-        assertEquals(4.0, TourFollowing.speed(new Vector(30.0, 0.0, 0.0), GAP, true).length(), 1e-9);
+        assertEquals(8.0, TourFollowing.speed(new Vector(30.0, 0.0, 0.0), GAP, false).length(), 1e-9);
+        assertEquals(8.0, TourFollowing.speed(new Vector(30.0, 0.0, 0.0), GAP, true).length(), 1e-9);
+    }
+
+    @Test
+    void cameraKeepsUpWithTheFastestGuide() {
+        // Sprinting at flight-speed 5 and rising: further a tick than 3.9 blocks, which once were the limit.
+        Vector fastest = new Vector(5.44, 1.88, 0.0);
+        assertEquals(fastest, TourFollowing.speed(fastest, new Vector(), false));
+        assertEquals(fastest, TourFollowing.speed(fastest, new Vector(), true));
+    }
+
+    @Test
+    void twoStepsOfAFastGuideAtOnceAreNoJump() {
+        for (double step : new double[]{0.0, 1.09, 3.27, 5.76}) {
+            assertTrue(TourFollowing.catchUp(new Vector(step, 0.0, 0.0)) > 2.0 * step, "step " + step);
+        }
+        // Slowly, a jump of the guide is one, as before.
+        assertEquals(6.0, TourFollowing.catchUp(STEP));
     }
 
     @Test

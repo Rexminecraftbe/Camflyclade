@@ -52,8 +52,13 @@ final class TourFollowing {
      */
     private static final int MAX_LAG = 20;
 
-    /** The fastest a guest is sent after the guide, in blocks per tick. */
-    private static final double MAX_SPEED = 4.0;
+    /**
+     * The fastest a guest is sent after the guide, in blocks per tick: faster
+     * than any guide flies. One who sprints at the highest
+     * {@code flight-speed} and rises makes nearly six, and the gap is closed
+     * on top.
+     */
+    private static final double MAX_SPEED = 8.0;
 
     /**
      * How often the guide's view is sent again while it holds, in ticks. A
@@ -267,12 +272,13 @@ final class TourFollowing {
         }
         // The line of his flight goes where the guide went, however his camera
         // gets there.
-        plugin.getTrail().followed(guest, behind.toLocation(at.getWorld()), CATCH_UP);
+        double reach = catchUp(pace);
+        plugin.getTrail().followed(guest, behind.toLocation(at.getWorld()), reach);
         Location from = guest.getLocation();
         Vector gap = behind.clone().subtract(from.toVector()).subtract(ahead(guest, state));
         // Through the guide's camera his client does not say where his own is.
         boolean silent = state.viewing && !state.turning && !tours.geyserCamera(guest);
-        if (!from.getWorld().equals(at.getWorld()) || gap.lengthSquared() > CATCH_UP * CATCH_UP) {
+        if (!from.getWorld().equals(at.getWorld()) || gap.lengthSquared() > reach * reach) {
             // Next to the guide himself, whom the reach was measured to.
             Location target = at.clone();
             target.setYaw(from.getYaw());
@@ -313,6 +319,16 @@ final class TourFollowing {
         plugin.getAfk().noteActive(guest);
         updateView(guide, guest, state);
         return null;
+    }
+
+    /**
+     * How far the camera of a guest may be from where it should be at this
+     * pace: {@link #CATCH_UP}, or three steps of a fast guide. Sprinting, he
+     * covers more than that in two - and the network hands two of them over
+     * at once now and then, which is no jump.
+     */
+    static double catchUp(Vector pace) {
+        return Math.max(CATCH_UP, 3.0 * pace.length());
     }
 
     /**
