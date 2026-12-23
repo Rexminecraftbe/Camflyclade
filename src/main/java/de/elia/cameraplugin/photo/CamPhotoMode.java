@@ -140,8 +140,7 @@ public final class CamPhotoMode implements Listener, PluginPart {
      * things it hides on or off, see {@link #toggle}.
      */
     public void command(Player player, String[] args) {
-        if (!settings.photo().enabled()) {
-            messages.sendConfiguredMessage(player, "photo-off");
+        if (!isThere(player)) {
             return;
         }
         if (args.length > 0) {
@@ -187,11 +186,27 @@ public final class CamPhotoMode implements Listener, PluginPart {
     }
 
     /**
+     * Whether there is a photo mode; if not, he is told. Asked again by its
+     * page in the menu: a window of Bedrock that is open stays so when a
+     * {@code /cam reload} switches it off.
+     */
+    private boolean isThere(Player player) {
+        if (!isEnabled()) {
+            messages.sendConfiguredMessage(player, "photo-off");
+            return false;
+        }
+        return true;
+    }
+
+    /**
      * Switches one of the things photo mode hides for him on or off, and
      * keeps that. While photo mode runs for him, it is hidden or shown again
      * at once.
      */
     public void toggle(Player player, PhotoKind kind) {
+        if (!isThere(player)) {
+            return;
+        }
         Set<PhotoKind> kinds = EnumSet.noneOf(PhotoKind.class);
         kinds.addAll(kindsOf(player));
         boolean hide = kinds.add(kind);

@@ -4,6 +4,7 @@ import de.elia.cameraplugin.body.BodySpawner;
 import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.display.GlowMode;
+import de.elia.cameraplugin.interaction.CamInteractionGuard;
 import de.elia.cameraplugin.progress.CamProgressGuard;
 import de.elia.cameraplugin.scoreboard.NoCollisionTeam;
 import de.elia.cameraplugin.spot.SpotLook;
@@ -220,6 +221,7 @@ public final class CameraMode {
         // "which mode was he in" from then on.
         GameMode flyingGameMode = cameraGameMode(originalGameMode);
 
+        CamInteractionGuard.takeOffRiders(player);
         // Before the creative mode below, too: the game names a player in
         // creative mode as no mob's target, so the mobs after him would not be
         // found and would keep him as their target. The ones steered by their
@@ -229,6 +231,9 @@ public final class CameraMode {
         // not ask again whom they follow, and they would follow the camera.
         plugin.getOrbGuard().turnOrbsFromPlayer(player);
 
+        // While his hunger is still his: a plugin that keeps an inventory for
+        // each game mode often keeps the hunger with it.
+        plugin.getHungerGuard().startFor(player);
         // His own things stay in his pockets until the game mode has changed:
         // see switchGameMode, which empties them right after.
         ItemStack[] heldForMode = switchGameMode(player, null, GameMode.CREATIVE);
@@ -283,7 +288,11 @@ public final class CameraMode {
                 if (!player.isOnline() || cameraPlayers.get(player.getUniqueId()) != cameraData) {
                     return;
                 }
+                boolean nightVision = plugin.getNightVision().takeOff(player);
                 cameraData.setHeldForMode(switchGameMode(player, cameraData.getHeldForMode(), flyingGameMode));
+                if (nightVision) {
+                    plugin.getNightVision().putBackOn(player);
+                }
                 player.setAllowFlight(true); // ensure flight remains enabled
                 player.setFlying(true);       // keep player flying
                 plugin.getVisibility().keepInvisible(player);
@@ -317,7 +326,6 @@ public final class CameraMode {
         plugin.getSky().startFor(player);
         plugin.getOreHider().startFor(player);
         plugin.getFireGuard().startFor(player);
-        plugin.getHungerGuard().startFor(player);
         plugin.getGhastGuard().startFor(player);
         plugin.getSulfurCubeGuard().startFor(player);
         plugin.getInventoryGuard().startFor(player);
@@ -515,6 +523,15 @@ public final class CameraMode {
         // inventory away again.
         plugin.getInventoryGuard().stopFor(player);
 
+        // Looked up before the invisibility of the camera goes: his own goes
+        // along when somebody else takes that one off him, see CamPotionGuard.
+        Collection<PotionEffect> pausedEffects = new ArrayList<>(cameraData.getPausedEffects());
+        // Before the game mode changes, the night vision as well: a plugin
+        // that keeps the effects for each game mode would put away those of
+        // the camera as his own for its mode.
+        player.removePotionEffect(PotionEffectType.INVISIBILITY);
+        plugin.getNightVision().stopFor(player);
+
         // *** Restore game mode, inventory and armour ***
         // The game mode first, see switchGameMode: then a plugin keeping an
         // inventory for each game mode puts away what it gave him for the one
@@ -525,16 +542,9 @@ public final class CameraMode {
         playerInventory.setContents(cameraData.getOriginalInventoryContents());
         player.updateInventory();
 
-        // Looked up before the invisibility of the camera goes: his own goes
-        // along when somebody else takes that one off him, see CamPotionGuard.
-        Collection<PotionEffect> pausedEffects = new ArrayList<>(cameraData.getPausedEffects());
-        player.removePotionEffect(PotionEffectType.INVISIBILITY);
         // Back on the locator bar where he stands now, at his body - whose
         // point goes with it further down, in this same tick.
         plugin.getLocatorBar().stopFor(player);
-        // Before the paused effects come back: night vision among them would
-        // otherwise be taken off along with the one of camera mode.
-        plugin.getNightVision().stopFor(player);
         plugin.getSignal().stopFor(player);
 
         // Burning when camera mode began, he burns on: the fire is paused like

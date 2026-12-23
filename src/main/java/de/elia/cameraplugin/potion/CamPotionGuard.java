@@ -297,9 +297,10 @@ public final class CamPotionGuard implements Listener {
             return;
         }
         CameraData data = cameraPlayers.get(event.getEntity().getUniqueId());
-        if (data != null) {
-            data.getPausedEffects().removeIf(effect -> PotionEffectType.INVISIBILITY.equals(effect.getType())
-                    && isEndless(effect.getDuration()));
+        if (data != null && data.getPausedEffects().removeIf(effect ->
+                PotionEffectType.INVISIBILITY.equals(effect.getType()) && isEndless(effect.getDuration()))) {
+            // Not after a crash either.
+            plugin.getCrashGuard().save((Player) event.getEntity(), data);
         }
     }
 

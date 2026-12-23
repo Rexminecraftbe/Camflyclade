@@ -568,9 +568,13 @@ public final class CamSpots implements PluginPart {
     /**
      * Whether he may save a spot where he is: anywhere, or with
      * {@code viewpoints.set-in-cam-only} only in camera mode, where the
-     * camera is. If not, he has been told so.
+     * camera is. Nowhere while the spots are switched off, see
+     * {@link #isThere}. If not, he has been told so.
      */
     public boolean maySetHere(Player player) {
+        if (!isThere(player)) {
+            return false;
+        }
         if (settings.spots().setInCamOnly() && !plugin.isInCameraMode(player)) {
             messages.sendConfiguredMessage(player, "spot-set-cam-only");
             return false;

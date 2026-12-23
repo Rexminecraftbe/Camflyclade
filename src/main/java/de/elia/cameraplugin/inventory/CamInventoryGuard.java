@@ -1,15 +1,24 @@
 package de.elia.cameraplugin.inventory;
 
+import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.camfly2.PluginPart;
+import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.SessionTask;
 import de.elia.cameraplugin.session.SessionTicker;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
-import org.bukkit.plugin.java.JavaPlugin;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -43,7 +52,10 @@ import java.util.function.Predicate;
  *
  * <p>Nothing is lost by this: what the player brought with him is written down
  * in his {@code CameraData} at the start and put back when he leaves, and a
- * block picked in the creative mode was made out of nothing anyway.</p>
+ * block picked in the creative mode was made out of nothing anyway. In any
+ * other mode there is no such pick: what turns up there was given to him - by
+ * a kit, a vote or a command - and goes to his own things, see
+ * {@link #keep(Player, List)}.</p>
  */
 public class CamInventoryGuard implements PluginPart {
 
@@ -56,7 +68,7 @@ public class CamInventoryGuard implements PluginPart {
      */
     private static final long INTERVAL = 1L;
 
-    private final JavaPlugin plugin;
+    private final CameraPlugin plugin;
     /** The tick of each camera mode, which the watching here runs on. */
     private final SessionTicker sessions;
     /**
@@ -72,7 +84,7 @@ public class CamInventoryGuard implements PluginPart {
     /** The sweep of every player currently in camera mode, by player id. */
     private final Map<UUID, SessionTask> tasks = new HashMap<>();
 
-    public CamInventoryGuard(JavaPlugin plugin, SessionTicker sessions, Predicate<Player> inCameraMode) {
+    public CamInventoryGuard(CameraPlugin plugin, SessionTicker sessions, Predicate<Player> inCameraMode) {
         this.sessions = sessions;
         this.plugin = plugin;
         this.inCameraMode = inCameraMode;
@@ -120,6 +132,10 @@ public class CamInventoryGuard implements PluginPart {
         SessionTask task = tasks.remove(player.getUniqueId());
         if (task != null) {
             task.cancel();
+            if (player.isOnline() && inCameraMode.test(player)) {
+                // What he was given since the last look.
+                sweep(player);
+            }
             // Orbs reach him again, the way they would have without camera mode.
             player.setExpCooldown(0);
         }
@@ -140,20 +156,45 @@ public class CamInventoryGuard implements PluginPart {
      */
     private void sweep(Player player) {
         PlayerInventory inventory = player.getInventory();
-        boolean taken = false;
+        List<ItemStack> taken = new ArrayList<>();
         for (int slot = 0; slot < STORAGE_SLOTS; slot++) {
-            if (holdsSomething(inventory.getItem(slot))) {
+            ItemStack item = inventory.getItem(slot);
+            if (holdsSomething(item)) {
+                taken.add(item.clone());
                 inventory.clear(slot);
-                taken = true;
             }
         }
         if (holdsSomething(inventory.getItemInOffHand())) {
+            taken.add(inventory.getItemInOffHand().clone());
             inventory.setItemInOffHand(null);
-            taken = true;
         }
-        if (taken) {
-            player.updateInventory();
+        if (taken.isEmpty()) {
+            return;
         }
+        player.updateInventory();
+        if (player.getGameMode() != GameMode.CREATIVE) {
+            keep(player, taken);
+        }
+    }
+
+    /**
+     * Puts what he was given while his camera flies to his own things, which
+     * he gets back at the end - and what no longer fits in there down at his
+     * feet, where his body stands.
+     */
+    private void keep(Player player, List<ItemStack> given) {
+        CameraData data = plugin.getCameraPlayers().get(player.getUniqueId());
+        ItemStack[] own = data.getOriginalInventoryContents();
+        Inventory pockets = Bukkit.createInventory(null, STORAGE_SLOTS);
+        pockets.setContents(Arrays.copyOf(own, STORAGE_SLOTS));
+        Collection<ItemStack> left = pockets.addItem(given.toArray(new ItemStack[0])).values();
+        System.arraycopy(pockets.getContents(), 0, own, 0, STORAGE_SLOTS);
+        Location feet = data.getBody().getLocation();
+        for (ItemStack item : left) {
+            feet.getWorld().dropItem(feet, item);
+        }
+        // A crash is to give him that back as well.
+        plugin.getCrashGuard().save(player, data);
     }
 
     /**

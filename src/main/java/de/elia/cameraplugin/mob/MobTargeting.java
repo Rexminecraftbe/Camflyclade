@@ -42,6 +42,7 @@ import org.bukkit.entity.Spider;
 import org.bukkit.entity.SulfurCube;
 import org.bukkit.entity.Tameable;
 import org.bukkit.entity.Warden;
+import org.bukkit.entity.Wither;
 import org.bukkit.entity.Zoglin;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
@@ -59,6 +60,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.lang.reflect.Method;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -127,6 +129,9 @@ public final class MobTargeting implements Listener {
 
     /** How far above or below it a ghast, a slime or a magma cube takes a player at most, in blocks. */
     private static final double LEVEL_DISTANCE = 4.0;
+
+    /** The heads of a wither that shoot at a target of their own. */
+    private static final List<Wither.Head> SIDE_HEADS = List.of(Wither.Head.LEFT, Wither.Head.RIGHT);
 
     /** How far to each side a phantom looks for players, and how far in all, in blocks. */
     private static final double PHANTOM_SIDEWAYS = 16.0;
@@ -200,6 +205,16 @@ public final class MobTargeting implements Listener {
                 if (body != null && player.equals(mob.getTarget())) {
                     // Steered by its brain, see above.
                     handOverOnLettingGo(mob, body);
+                }
+            }
+            if (entity instanceof Wither wither) {
+                // Its side heads have a target each of their own, and keep it
+                // while they see it.
+                LivingEntity body = attracts && noticesBody(wither, damageTarget) ? damageTarget : null;
+                for (Wither.Head head : SIDE_HEADS) {
+                    if (player.equals(wither.getTarget(head))) {
+                        wither.setTarget(head, body);
+                    }
                 }
             }
         }
@@ -619,7 +634,12 @@ public final class MobTargeting implements Listener {
         if (data == null) {
             return;
         }
-        if (attractsMobs(data) && event.getEntity() instanceof Mob mob
+        // A side head of a wither takes whom it asked for, whatever target the
+        // event is handed; the body it finds by itself. Its middle head asks
+        // for a player with a reason of its own.
+        boolean sideHead = event.getEntity() instanceof Wither
+                && event.getReason() == EntityTargetEvent.TargetReason.CLOSEST_ENTITY;
+        if (!sideHead && attractsMobs(data) && event.getEntity() instanceof Mob mob
                 && noticesBody(mob, data.getDamageTarget()) && !overlooks(mob, data.getDamageTarget())) {
             event.setTarget(data.getDamageTarget());
             return;

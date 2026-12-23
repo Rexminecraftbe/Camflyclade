@@ -1104,15 +1104,18 @@ def stop_server(env, quiet=False):
 #   testwach <spieler> <ticks>   - wie lange er nicht geschlafen hat; ab 72000 gehen
 #                                  Phantome auf ihn los
 #   testfliegen <spieler> an|aus - ob er fliegen darf, wie /fly von EssentialsX
-#   testreiter <spieler>         - setzt ihm einen Ruestungsstaender als Passagier auf, wie
-#                                  ein Plugin zum Aufsitzen auf Spielern
+#   testwither <spieler> an|ziele|frage - ein ruhender Wither, dessen Seitenkoepfe ihn im
+#                                  Ziel haben, wen sie jetzt im Ziel haben, und ob ein
+#                                  Seitenkopf ihn neu nehmen duerfte
+#   testreiter <spieler> [schild] - setzt ihm einen Ruestungsstaender als Passagier auf, wie
+#                                  ein Plugin zum Aufsitzen auf Spielern, oder eine Schrift
 #   testkoerperweg <spieler>     - entfernt Mannequin und Ruestungsstaender an ihm mit remove(),
 #                                  ohne Schaden, wie ein Plugin gegen Lag es tut
 #   testgottmodus an|aus         - lehnt jeden Schaden an Spielern ab, wie ein God-Mode oder
 #                                  ein Gebiet ohne PvP
 #   testfeuerhieb <spieler>      - trifft das Mannequin an ihm mit einem Schwert mit
 #                                  Verbrennung, gehalten von einem Ruestungsstaender
-#   testmodusinventar an|aus     - ein Inventar je Spielmodus, wie PerWorldInventory mit
+#   testmodusinventar an|aus     - Inventar, Hunger und Effekte je Spielmodus, wie PerWorldInventory mit
 #                                  separate-gamemode-inventories: true (der Voreinstellung)
 #   testbehalten an|aus          - jeder Tote behaelt sein Inventar, auf HIGHEST, wie ein
 #                                  Plugin fuer keepInventory je Welt oder Recht
@@ -1312,6 +1315,11 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
     }
     /** Die Inventare je Spieler und Spielmodus, wie PerWorldInventory sie haelt. */
     private final Map<UUID, Map<GameMode, ItemStack[]>> inventare = new HashMap<>();
+    /** Hunger und Effekte dazu, die es in der Voreinstellung genauso haelt. */
+    private final Map<UUID, Map<GameMode, Zustand>> zustaende = new HashMap<>();
+
+    private record Zustand(int hunger, float saettigung, java.util.List<org.bukkit.potion.PotionEffect> effekte) {
+    }
 
     // Wie ein Kampf-Plugin: Teleports durch Plugins sind gesperrt, auf NORMAL.
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
@@ -1341,6 +1349,16 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
         seine.put(wer.getGameMode(), kopie(wer.getInventory().getContents()));
         ItemStack[] neu = seine.get(event.getNewGameMode());
         wer.getInventory().setContents(neu == null ? new ItemStack[wer.getInventory().getSize()] : kopie(neu));
+        Map<GameMode, Zustand> stand = zustaende.computeIfAbsent(wer.getUniqueId(), id -> new HashMap<>());
+        stand.put(wer.getGameMode(), new Zustand(wer.getFoodLevel(), wer.getSaturation(),
+                java.util.List.copyOf(wer.getActivePotionEffects())));
+        Zustand dort = stand.getOrDefault(event.getNewGameMode(), new Zustand(20, 5.0f, java.util.List.of()));
+        wer.setFoodLevel(dort.hunger());
+        wer.setSaturation(dort.saettigung());
+        for (org.bukkit.potion.PotionEffect effekt : wer.getActivePotionEffects()) {
+            wer.removePotionEffect(effekt.getType());
+        }
+        wer.addPotionEffects(dort.effekte());
     }
 
     private static ItemStack[] kopie(ItemStack[] inhalt) {
@@ -1529,6 +1547,7 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
                 default -> {
                     modusInventar = an;
                     inventare.clear();
+                    zustaende.clear();
                 }
             }
             sender.sendMessage(command.getName() + ": " + (an ? "an" : "aus"));
@@ -1552,6 +1571,42 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
             sender.sendMessage("testfliegen: ok");
             return true;
         }
+        if (name.equals("testwither")) {
+            Player er = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
+            if (er == null) {
+                return false;
+            }
+            org.bukkit.entity.Wither.Head[] koepfe = {org.bukkit.entity.Wither.Head.LEFT, org.bukkit.entity.Wither.Head.RIGHT};
+            if (args[1].equals("an")) {
+                er.getWorld().spawn(er.getLocation().add(8.0, 6.0, 0.0), org.bukkit.entity.Wither.class, w -> {
+                    w.setAI(false);
+                    w.setSilent(true);
+                    w.addScoreboardTag("camflywither");
+                });
+            }
+            for (org.bukkit.entity.Wither w : er.getWorld().getEntitiesByClass(org.bukkit.entity.Wither.class)) {
+                if (!w.getScoreboardTags().contains("camflywither")) {
+                    continue;
+                }
+                if (args[1].equals("frage")) {
+                    org.bukkit.event.entity.EntityTargetEvent sucht = new org.bukkit.event.entity.EntityTargetLivingEntityEvent(
+                            w, er, org.bukkit.event.entity.EntityTargetEvent.TargetReason.CLOSEST_ENTITY);
+                    Bukkit.getPluginManager().callEvent(sucht);
+                    sender.sendMessage("testwither: " + (sucht.isCancelled() ? "abgelehnt" : "erlaubt"));
+                    continue;
+                }
+                StringBuilder ziele = new StringBuilder("testwither:");
+                for (org.bukkit.entity.Wither.Head kopf : koepfe) {
+                    if (args[1].equals("an")) {
+                        w.setTarget(kopf, er);
+                    }
+                    Entity ziel = w.getTarget(kopf);
+                    ziele.append(ziel == null ? " niemand" : ziel.equals(er) ? " spieler" : " " + ziel.getType().getKey().getKey());
+                }
+                sender.sendMessage(ziele.toString());
+            }
+            return true;
+        }
         if (name.equals("testsinken")) {
             Player sinkt = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
             if (sinkt == null) {
@@ -1572,6 +1627,13 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
                     org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.VILLAGE_INVASION);
             sender.sendMessage("testbelagerung: " + (zombie.isValid() ? "kommt" : "abgelehnt"));
             zombie.remove();
+            return true;
+        }
+        if (name.equals("testreiter") && args.length == 2 && Bukkit.getPlayerExact(args[0]) != null) {
+            Player wer = Bukkit.getPlayerExact(args[0]);
+            org.bukkit.entity.TextDisplay schild = wer.getWorld().spawn(wer.getLocation(),
+                    org.bukkit.entity.TextDisplay.class, d -> d.addScoreboardTag("camflyreiter"));
+            sender.sendMessage("testreiter: " + (wer.addPassenger(schild) ? "ok" : "abgelehnt"));
             return true;
         }
         if (name.equals("testreiter") || name.equals("testkoerperweg") || name.equals("testfeuerhieb")) {
@@ -1851,6 +1913,8 @@ commands:
   testfliegen:
     permission: camflytest.plugintp
   testbelagerung:
+    permission: camflytest.plugintp
+  testwither:
     permission: camflytest.plugintp
   testreiter:
     permission: camflytest.plugintp
@@ -18756,7 +18820,9 @@ def gamemode_checks(env, bot):
         time.sleep(1)
 
     def taschen_probe(wert, modus):
-        """Was im Cam-Modus in die Taschen geraet, ist gleich wieder weg."""
+        """Was im Cam-Modus in die Taschen geraet, ist gleich wieder weg. Ein
+        Block, den er in Kreativ aus der Welt klickt, ganz - was ihm sonst
+        jemand gibt, ein Kit etwa, bekommt er am Ende."""
         spielmodus_setzen(bot, modus)
         hinstellen(bot, bx + 0.5, by, bz + 0.5)
         if not FIND.test(f"gamemode {wert}: /cam startet fuer die Taschenprobe",
@@ -18772,6 +18838,27 @@ def gamemode_checks(env, bot):
         FIND.test(f"gamemode {wert}: was im Cam-Modus hineinkommt, "
                   f"wird wieder abgeraeumt", inv.get("count") == 0,
                   ", ".join(inv.get("names") or []) or "leer")
+        if wert != "creative":
+            # Die Taschen voll bis auf den Stapel Stein: Der Diamant passt
+            # nicht mehr hinein und liegt am Koerper.
+            cam_off(bot)
+            time.sleep(0.5)
+            FIND.test(f"gamemode {wert}: was ihm im Flug gegeben wurde, hat er danach",
+                      server_says(bot, "/execute if items entity @s container.* minecraft:stone run say {marke}"), "")
+            console(env, f"clear {BOT_NAME}", pause=0.3)
+            console(env, f"give {BOT_NAME} minecraft:stone {36 * 64 - 1}", pause=0.5)
+            if FIND.test(f"gamemode {wert}: /cam startet mit vollen Taschen", cam_on(bot), ""):
+                hinstellen(bot, bx + 0.5, by + 8, bz + 0.5)
+                console(env, f"give {BOT_NAME} minecraft:stone 1", pause=0.3)
+                console(env, f"give {BOT_NAME} minecraft:diamond 1", pause=0.7)
+                liegt = server_says(bot, f"/execute positioned {bx + 0.5} {by} {bz + 0.5} if entity "
+                                         f"@e[type=minecraft:item,distance=..2] run say {{marke}}")
+                cam_off(bot)
+                zeilen = befehl(bot, "/clear @s minecraft:stone 0")
+                FIND.test(f"gamemode {wert}: bei vollen Taschen liegt es am Koerper, und nichts geht verloren",
+                          liegt and gesagt(zeilen, r"Found 2304 matching"), f"liegt {liegt}, {zeige(zeilen)}")
+            console(env, "kill @e[type=minecraft:item]", pause=0.3)
+            console(env, f"clear {BOT_NAME}", pause=0.3)
         cam_off(bot)
         time.sleep(1)
 
@@ -22179,9 +22266,13 @@ def rueckweg_checks(env, bot):
     Kampf-Plugin, das im Kampf jeden Teleport durch ein Plugin sperrt, lehnte
     ihn ab, und der Cam-Modus endete trotzdem: Der Spieler stand mit seinen
     Sachen dort, wo die Kamera war - bis zu max-distance weit weg, mitten aus
-    dem Kampf heraus. Das Hilfsplugin spielt es nach (testtpsperre). Einen
-    Passagier, den ihm ein anderes Plugin aufsetzt (testreiter), nimmt Paper
-    beim Teleport einfach mit; die Probe steht da, damit es so bleibt. /tp,
+    dem Kampf heraus. Das Hilfsplugin spielt es nach (testtpsperre).
+
+    Einen Passagier, den ihm ein anderes Plugin aufsetzt (testreiter), nahm
+    die Kamera mit, so weit sie fliegt: Beim Start steigt er jetzt ab, und
+    auf eine Kamera kommt keiner. Aus einer anderen Welt holt der Server
+    niemanden zurueck, der etwas traegt - auch keine Schrift ueber dem Kopf,
+    die ein Plugin ihm anhaengt. Er blieb mit seinen Sachen dort. /tp,
     mit dem die Kamera hier an ihren Platz kommt, ist ein Befehl und kein
     Plugin, die Sperre laesst es durch.
     """
@@ -22210,7 +22301,41 @@ def rueckweg_checks(env, bot):
         console(env, "testtpsperre an", pause=0.3)
         lauf(lambda: None, "obwohl ein Plugin Teleports sperrt")
         console(env, "testtpsperre aus", pause=0.3)
-        lauf(lambda: console(env, f"testreiter {BOT_NAME}", pause=0.5), "obwohl ihm etwas aufsitzt")
+        lauf(lambda: console(env, f"testreiter {BOT_NAME}", pause=0.5), "obwohl ihm etwas aufsitzen soll")
+
+        def traegt():
+            return server_says(bot, "/execute as @e[tag=camflyreiter] on vehicle run say {marke}")
+
+        def ist_in(welt):
+            return server_says(bot, f"/execute in minecraft:{welt} positioned {x} {y} {z} if entity "
+                                    f"@a[name={BOT_NAME},distance=..500] run say {{marke}}")
+
+        console(env, "kill @e[tag=camflyreiter]", pause=0.3)
+        hinstellen(bot, x, y, z)
+        console(env, f"testreiter {BOT_NAME}", pause=0.5)
+        davor = traegt()
+        if FIND.test("/cam startet, waehrend ihm etwas aufsitzt", cam_on(bot), ""):
+            FIND.test("Was ihm aufsass, bleibt beim Koerper und fliegt nicht mit der Kamera", davor and not traegt(), "")
+            console(env, "kill @e[tag=camflyreiter]", pause=0.3)
+            console(env, f"testreiter {BOT_NAME}", pause=0.5)
+            FIND.test("Auf die Kamera kommt keiner", spielmodus_ist(bot, "adventure") and not traegt(), "")
+            cam_off(bot)
+        for wie, zusatz in (("obwohl ihm drueben etwas aufsitzen soll", ""),
+                            ("obwohl ihm drueben ein Plugin eine Schrift anhaengt", " schild")):
+            hinstellen(bot, x, y, z)
+            if not FIND.test(f"/cam startet fuer den Rueckweg aus dem Nether, {wie}", cam_on(bot), ""):
+                continue
+            console(env, f"execute in minecraft:the_nether run tp {BOT_NAME} {x} 130 {z}", pause=2.0)
+            drueben = ist_in("the_nether")
+            console(env, f"testreiter {BOT_NAME}{zusatz}", pause=0.5)
+            aus = cam_off(bot)
+            time.sleep(1.0)
+            pos, zurueck = bot.server_pos(), ist_in("overworld")
+            weg = None if pos is None else math.dist(pos, (x, y, z))
+            FIND.test(f"Aus dem Nether steht er nach /cam wieder am Koerper, {wie}",
+                      aus and drueben and zurueck and weg is not None and weg < 0.5,
+                      f"aus {aus}, drueben {drueben}, zurueck {zurueck}, {weg} Bloecke vom Koerper")
+            console(env, "kill @e[tag=camflyreiter]", pause=0.3)
     finally:
         console(env, "testtpsperre aus", pause=0.3)
         console(env, "kill @e[tag=camflyreiter]", pause=0.3)
@@ -22481,6 +22606,10 @@ def modusinventar_checks(env, bot):
     Inventaren der anderen Modi geladen bekam, raeumte er weg - und das
     wurde dann so abgelegt. Das Hilfsplugin spielt PerWorldInventory nach
     (testmodusinventar).
+
+    Hunger und Effekte haelt es genauso: Der Cam-Modus las den Hunger erst
+    nach dem Wechsel und machte so satt, und seine Nachtsicht und seine
+    Unsichtbarkeit blieben dem Modus der Kamera.
     """
     if not FIND.test("Cam-Modus ist vor dem Test der Inventare je Spielmodus aus", cam_off(bot), ""):
         return
@@ -22496,6 +22625,8 @@ def modusinventar_checks(env, bot):
     def modus(name):
         console(env, f"gamemode {name} {BOT_NAME}", pause=0.8)
 
+    nachtsicht = '{active_effects:[{id:"minecraft:night_vision"}]}'
+    unsichtbar = '{active_effects:[{id:"minecraft:invisibility"}]}'
     try:
         console(env, f"clear {BOT_NAME}", pause=0.3)
         console(env, "testmodusinventar an", pause=0.3)
@@ -22527,10 +22658,40 @@ def modusinventar_checks(env, bot):
                   hat("emerald") and not hat("diamond"), "")
         modus("survival")
         FIND.test("Zurueck im Ueberleben: wieder der Diamant", hat("diamond"), "")
+
+        console(env, f"effect give {BOT_NAME} minecraft:invisibility infinite", pause=0.3)
+        # Auf peaceful, wie der Server laeuft, wird niemand hungrig.
+        console(env, "difficulty easy", pause=0.3)
+        console(env, f"effect give {BOT_NAME} minecraft:hunger 15 255", pause=0.5)
+        ende = time.time() + 14.0
+        while time.time() < ende and (bot.server_data("foodLevel") or 20) > 14:
+            time.sleep(0.2)
+        console(env, f"effect clear {BOT_NAME} minecraft:hunger", pause=0.5)
+        davor = bot.server_data("foodLevel")
+        befehl(bot, "/cam nightvision on", warten=0.5)
+        if FIND.test("/cam startet hungrig und unsichtbar, mit Hunger und Effekten je Spielmodus", cam_on(bot), ""):
+            time.sleep(1.0)
+            FIND.test("Die Kamera hat ihre Nachtsicht", nbt_frage(bot, "@s", nachtsicht), "")
+            cam_off(bot)
+            time.sleep(0.5)
+            danach = bot.server_data("foodLevel")
+            FIND.test("Der Flug macht nicht satt", davor is not None and davor < 18 and danach is not None
+                      and danach <= davor, f"{davor} -> {danach}")
+            FIND.test("Seine eigene Unsichtbarkeit ohne Ende hat er danach wieder",
+                      nbt_frage(bot, "@s", unsichtbar) and not nbt_frage(bot, "@s", nachtsicht), "")
+            for name in ("adventure", "creative"):
+                modus(name)
+                FIND.test(f"In {name} bleibt ihm nichts von den Effekten der Kamera",
+                          not nbt_frage(bot, "@s", unsichtbar) and not nbt_frage(bot, "@s", nachtsicht), "")
+            modus("survival")
     finally:
-        console(env, "testmodusinventar aus", pause=0.3)
         cam_off(bot)
+        befehl(bot, "/cam nightvision reset", warten=0.5)
+        console(env, "testmodusinventar aus", pause=0.3)
         modus("survival")
+        console(env, "difficulty peaceful", pause=0.3)
+        console(env, f"effect clear {BOT_NAME}", pause=0.3)
+        console(env, f"effect give {BOT_NAME} minecraft:saturation 2 10", pause=0.3)
         console(env, f"clear {BOT_NAME}", pause=0.3)
         hinstellen(bot, heim[0], heim[1], heim[2])
 
@@ -23946,14 +24107,19 @@ def schlaeger_checks(env, bot):
             waffe(f"minecraft:mace[minecraft:enchantments={{wind_burst:{stufe}}}]")
             if not FIND.test(f"Ziel steht fuer den Windstoss {stufe} auf seinen Koerper", ziel(True), ""):
                 continue
-            console(env, f"tp {ZUSCHAUER_NAME} {x + 1.6} {y + 3.4} {z} 90 70", pause=0)
-            time.sleep(0.3)
-            # Von sich aus bewegt ihn der Stoss kaum, siehe knock_start.
+            # Von sich aus bewegt ihn der Stoss kaum, siehe knock_start. Aus
+            # fuenf Bloecken trifft ihn der Schlag sicher noch im Fallen.
             schlaeger.call("knock_start")
+            console(env, f"tp {ZUSCHAUER_NAME} {x + 1.6} {y + 5} {z} 90 70", pause=0)
+            time.sleep(0.3)
             schlag = schlaeger.call("attack_entity", wait=20, radius=1.0, at=[x, y + 0.5, z], aim=0.8)
             time.sleep(6.0)
-            weg = (schlaeger.call("knock_stop").get("log") or {}).get("path") or [[x, y, z]]
-            oben = max(schritt[1] for schritt in weg) - y
+            mitschrift = schlaeger.call("knock_stop").get("log") or {}
+            ab = max((sprung["schritt"] for sprung in mitschrift.get("teleport", [])), default=0)
+            oben, unten = 0.0, None
+            for schritt in mitschrift.get("path", [])[ab:]:
+                unten = schritt[1] if unten is None else min(unten, schritt[1])
+                oben = max(oben, schritt[1] - unten)
             heil = nbt_frage(bot, ZUSCHAUER_NAME, "{Health:20.0f}")
             FIND.test(f"Ein Streitkolben mit Windstoss {stufe} von oben auf seinen Koerper wirft den Schlaeger hoch, "
                       f"ohne Fallschaden danach", schlag.get("done") and oben >= mindestens and heil,
@@ -24864,6 +25030,9 @@ def friedliche_mobs_checks(env, bot):
     dem Koerper geht auf ihn los, wenn der Bot drei Tage nicht geschlafen hat,
     und sonst nicht. Wer aus dem Kreativmodus startete, dessen Koerper laesst
     auch der Zombie in Ruhe, und ein Treffer beendet den Flug nicht.
+
+    Ein Wither hat drei Ziele. Die beiden der Seitenkoepfe blieben beim
+    Spieler, und sie schossen weiter auf die Kamera (testwither).
     """
     if not FIND.test("Cam-Modus ist vor dem Test der friedlichen Mobs aus", cam_off(bot), ""):
         return
@@ -24936,6 +25105,22 @@ def friedliche_mobs_checks(env, bot):
             cam_off(bot)
         console(env, f"testwach {BOT_NAME} 0", pause=0.3)
 
+        for modus, soll in (("vanilla", "mannequin mannequin"), ("false", "niemand niemand")):
+            set_option(env, "mob-target", modus, "body")
+            hinstellen(bot, x, y, z)
+            vorher = len(server_log(env))
+            console(env, f"testwither {BOT_NAME} an", pause=0.5)
+            if FIND.test(f"/cam startet vor dem Wither, mob-target: {modus}", cam_on(bot), ""):
+                time.sleep(0.5)
+                console(env, f"testwither {BOT_NAME} ziele", pause=0.3)
+                console(env, f"testwither {BOT_NAME} frage", pause=0.5)
+                gesagt_hat = re.findall(r"testwither: (.+)", strip_colors(server_log(env)[vorher:]))
+                FIND.test(f"mob-target: {modus} - auch die Seitenkoepfe eines Withers lassen von der Kamera ab und "
+                          f"nehmen sie nicht wieder", gesagt_hat == ["spieler spieler", soll, "abgelehnt"], str(gesagt_hat))
+            console(env, "kill @e[tag=camflywither]", pause=0.3)
+            cam_off(bot)
+        set_option(env, "mob-target", "vanilla", "body")
+
         hinstellen(bot, x, y, z)
         console(env, f"gamemode creative {BOT_NAME}", pause=0.5)
         if FIND.test("/cam startet aus dem Kreativmodus fuer die Mobs", cam_on(bot), ""):
@@ -24976,6 +25161,7 @@ def friedliche_mobs_checks(env, bot):
             cam_off(bot)
     finally:
         console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+        console(env, "kill @e[tag=camflywither]", pause=0.3)
         console(env, "difficulty peaceful", pause=0.3)
         cam_off(bot)
         console(env, f"gamemode survival {BOT_NAME}", pause=0.3)
@@ -25230,7 +25416,8 @@ def menue_fenster_checks(env, bot):
 
     Schaltet jemand die Spots aus, waehrend die Seite der Spots offen ist,
     zeigt das Fenster die Hauptseite - vorher liess sich weiter springen -,
-    und die Seite der Optionen, die stehen bleibt, loescht keinen mehr.
+    und die Seite der Optionen, die stehen bleibt, loescht keinen mehr. Wer
+    da gerade nach dem Namen eines neuen gefragt ist, erfaehrt es auch.
     """
     def fenster():
         return bot.call("window_slots", wait=10)
@@ -25293,6 +25480,22 @@ def menue_fenster_checks(env, bot):
             FIND.test("Sind die Spots aus, loescht auch die offene Seite der Optionen keinen mehr",
                       "Delete for good" in davor and gesagt(zeilen, r"/cam spot is switched off")
                       and gesagt(liste, r"Bleibt"), f"{davor} / {zeige(zeilen)} / {zeige(liste)}")
+
+        befehl(bot, "/cam menu", warten=1.5)
+        bot.call("click_window", wait=15, slot=11, button=0, mode=0)
+        time.sleep(1.0)
+        neu = next((p for p, i in fenster().get("slots", {}).items()
+                    if item_text(i).split("\n")[0] == "Save a spot here"), None)
+        if FIND.test("Die Seite der Spots hat den Knopf fuer einen neuen", neu is not None, ""):
+            seit = bot.mark()
+            bot.call("click_window", wait=15, slot=int(neu), button=0, mode=0)
+            time.sleep(1.0)
+            gefragt = gesagt(zeilen_seit(bot, seit), r"Type the spot name in chat")
+            set_option(env, "enabled", "false", "viewpoints")
+            zeilen = befehl(bot, "Zuspaet", warten=1.5)
+            set_option(env, "enabled", "true", "viewpoints")
+            FIND.test("Sind die Spots aus, ehe er den Namen des neuen schreibt, erfaehrt er es",
+                      gefragt and gesagt(zeilen, r"/cam spot is switched off"), zeige(zeilen))
     finally:
         bot.call("close_window", wait=10)
         set_option(env, "enabled", "true", "viewpoints")

@@ -267,6 +267,27 @@ public final class CamNightVision implements PluginPart {
         stopLooking(player);
     }
 
+    /**
+     * Takes the night vision of this class off him while his game mode
+     * changes, for {@link #putBackOn(Player)} to put it on again right after:
+     * a plugin that keeps the effects for each game mode puts away what he has
+     * on him then, as his own for the mode he leaves.
+     *
+     * @return whether he had it on
+     */
+    public boolean takeOff(Player player) {
+        if (!given.remove(player.getUniqueId())) {
+            return false;
+        }
+        player.removePotionEffect(PotionEffectType.NIGHT_VISION);
+        return true;
+    }
+
+    /** See {@link #takeOff(Player)}. */
+    public void putBackOn(Player player) {
+        update(player, true);
+    }
+
     /** Stops looking after his night vision, and takes off the one of this class. */
     private void stopLooking(Player player) {
         SessionTask task = tasks.remove(player.getUniqueId());

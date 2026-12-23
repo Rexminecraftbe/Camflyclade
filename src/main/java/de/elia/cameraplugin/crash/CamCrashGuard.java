@@ -291,11 +291,6 @@ public final class CamCrashGuard implements Listener {
                 effects.add(effect);
             }
         }
-        // With the hearts they stood for, as when camera mode ends. A file
-        // from before they were kept has none.
-        PausedEffects.giveBack(player, effects,
-                file.isDouble("health") ? file.getDouble("health") : null,
-                file.isDouble("absorption") ? file.getDouble("absorption") : null);
         GameMode gameMode;
         try {
             gameMode = GameMode.valueOf(file.getString("game-mode", "SURVIVAL").toUpperCase(Locale.ROOT));
@@ -315,6 +310,12 @@ public final class CamCrashGuard implements Listener {
         player.getInventory().clear();
         player.getInventory().setContents(contents);
         player.updateInventory();
+        // After the game mode as well, for a plugin that keeps the effects
+        // with it. With the hearts they stood for, as when camera mode ends. A
+        // file from before they were kept has none.
+        PausedEffects.giveBack(player, effects,
+                file.isDouble("health") ? file.getDouble("health") : null,
+                file.isDouble("absorption") ? file.getDouble("absorption") : null);
         player.setAllowFlight(file.getBoolean("allow-flight"));
         player.setFlying(file.getBoolean("flying"));
         player.setGlowing(file.getBoolean("glowing"));

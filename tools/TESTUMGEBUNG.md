@@ -89,6 +89,7 @@ rechnen damit.
 | `TrailSettingsTest`  | `cam-trail.flights`, `storage` und `keep-days`: in Dateien ohne Grenze und 0 = alle, im Arbeitsspeicher höchstens 20, was nicht geht, wird mit einem Hinweis ersetzt. Dazu `show-seconds` für `fixed` und die vier Zeiten von `dynamic`: voreingestellt bis 50 Blöcke 10 Sekunden, ab 1500 fünf Minuten, und das Längste nie kürzer als das Kürzeste. |
 | `NameDisplayTest`    | Die Farbe der Namen über Körper und Kamera: der Farbcode vorn im Text, ohne einen gelb (Körper) oder die Standardfarbe der Kamera (die des Umrisses, ohne Umriss weiß), die Zeilen der Follower in der Farbe von `player.name-format`, und ein `color`, das eine ältere Datei noch hat, geht vor. |
 | `ChunksAroundTest`   | In welchen Chunks ein Erz neben einem Block liegen kann: mitten im Chunk nur der eigene, am Rand der daneben, in der Ecke auch der schräg gegenüber. |
+| `CamRidersTest`      | Wer beim Start von einem Spieler absteigt, auf dem er sitzt: jeder Spieler, auch über einem Sitz eines Plugins oder in einem Turm; die Schrift eines Plugins bleibt. |
 | `CamInventoryLockTest` | Ein Werfer zieht der Kamera, ihrem Körper und dessen Trefferfläche keine Rüstung an, jedem anderen schon. |
 | `OreSettingsTest`    | `hide-ores.max-y`: eine Höhe, oder `false` für jede Höhe - auch ein `off` ohne Anführungszeichen, das YAML als `false` liest. |
 | `StatsSettingsTest`  | Ein `statistics.view-others: false` von vor dem achten Aufräumen zählt als `admin`. |
@@ -933,7 +934,8 @@ einzutragen.
   `testbelagerung <x> <y> <z>` lässt einen Zombie kommen wie das Spiel bei der
   Belagerung eines Dorfs, `testwach <spieler> <ticks>` sagt, wie lange er nicht
   geschlafen hat, `testfliegen <spieler> an|aus`, ob er fliegen darf wie mit
-  `/fly` von EssentialsX, `testsinken <spieler> <weit>` gibt `/cam` für ihn in dem Tick
+  `/fly` von EssentialsX, `testwither <spieler> an|ziele|frage` stellt einen
+  ruhenden Wither auf, dessen Seitenköpfe ihn im Ziel haben, `testsinken <spieler> <weit>` gibt `/cam` für ihn in dem Tick
   ein, in dem er so weit sank, `testtod <spieler>` bringt mit `setHealth(0)` um - Schaden erreicht einen
   Kamera-Spieler nicht -, `testtodabbruch an|aus` wendet jeden Tod ab,
   `testtoddrop an|aus` legt jedem Toten eine
@@ -943,12 +945,13 @@ einzutragen.
   nächsten Tick `/cam` tippen, solange der Treffer noch zu ihm unterwegs ist.
   Außerdem: `testtpsperre an|aus` lehnt jeden Teleport durch ein Plugin ab
   wie ein Kampf-Plugin, `testreiter <spieler>` setzt ihm einen
-  Rüstungsständer als Passagier auf, `testkoerperweg <spieler>` räumt
+  Rüstungsständer als Passagier auf, mit `schild` dahinter eine Schrift, `testkoerperweg <spieler>` räumt
   Mannequin und Rüstungsständer an ihm mit `remove()` weg wie ein Plugin gegen
   Lag, `testgottmodus an|aus` lehnt jeden Schaden an Spielern ab,
   `testfeuerhieb <spieler>` trifft das Mannequin an ihm mit einem Schwert mit
   Verbrennung, und `testmodusinventar an|aus` gibt jedem Spielmodus ein
-  eigenes Inventar wie PerWorldInventory in seiner Voreinstellung.
+  eigenes Inventar, eigenen Hunger und eigene Effekte wie PerWorldInventory in
+  seiner Voreinstellung.
   Dazu `testbehalten an|aus`, das jeden Toten auf `HIGHEST` sein Inventar
   behalten lässt wie ein Plugin für keepInventory je Welt oder Recht,
   `testkoerperschutz an|aus`, das Mannequins und Rüstungsständer vor Schaden
@@ -1906,7 +1909,8 @@ Startmodus zurück · ein unbekannter Wert wird gemeldet und fällt auf
 vier Werte abgelehnt, und der Spieler bleibt dabei Zuschauer · auch in
 Überleben und Kreativ lässt sich im Cam-Modus kein Block abbauen, Gegenprobe:
 ohne Cam-Modus geht es in beiden sehr wohl · was im Cam-Modus in die Taschen
-kommt, ist im nächsten Tick wieder weg · auf `allow-lava-flight: false` bleibt
+kommt, ist im nächsten Tick wieder weg - was ihm jemand gab, hat er danach
+unter seinen Sachen, und was nicht mehr hineinpasst, liegt am Körper · auf `allow-lava-flight: false` bleibt
 die Kamera über der Lava stehen, auf `allow-water-flight: false` über dem
 Wasser, auf `allow-powder-snow-flight: false` auf dem Pulverschnee und mit dem
 Kopf unter einer Decke daraus, der Cam-Modus läuft dabei weiter und die
@@ -2252,7 +2256,13 @@ ein Zombie nicht, und ein Schleim, ein Magmawürfel oder ein Schwefelwürfel mit
 einem Magmablock, der ihn berührt, verletzt
 ihn · ein Phantom hoch über dem Körper geht nur auf ihn los, wenn der Spieler
 drei Tage nicht geschlafen hat · wer aus dem Kreativmodus startete, dessen Körper
-lässt auch ein Zombie in Ruhe, und ein Pfeil auf ihn beendet nichts · ein getränkter Pfeil auf den Körper bringt ein Achtel
+lässt auch ein Zombie in Ruhe, und ein Pfeil auf ihn beendet nichts · auch die
+Seitenköpfe eines Withers lassen von der Kamera ab und nehmen sie nicht
+wieder · was dem Spieler beim Start aufsitzt, bleibt beim Körper, auf eine
+Kamera kommt keiner, und aus dem Nether kommt er zurück, auch wenn ein Plugin
+ihm dort eine Schrift anhängt · hält ein Plugin Inventar, Hunger und Effekte je
+Spielmodus, macht der Flug nicht satt, und in keinem Modus bleiben Nachtsicht
+und Unsichtbarkeit der Kamera zurück · ein getränkter Pfeil auf den Körper bringt ein Achtel
 der Zeit des Tranks, der Feuerball einer Lohe zündet den Spieler an, ein
 Treffer kommt auch an, während die Kamera im Ende ist, `damage-counts-armor:
 false` kostet auch in Diamantrüstung den vollen Schaden, und vier Herzen unter
@@ -2264,7 +2274,7 @@ Unsichtbarkeit eines Vanish-Plugins kommt danach nicht zurück · was er bei
 `xp-type: points` behält, zählt nicht als neu verdient · ein Doppelklick
 im Menü drückt den Knopf kein drittes Mal, schaltet jemand die Spots aus, geht
 die offene Seite der Spots zur Hauptseite zurück, die der Optionen löscht
-keinen mehr, und geht das Plugin im laufenden
+keinen mehr, wer gerade nach dem Namen eines neuen gefragt ist, erfährt es, und geht das Plugin im laufenden
 Betrieb aus, ist das Menü zu · wendet ein Plugin den Tod im Cam-Modus ab, steht
 der Spieler lebend dort, wo sein Körper stand · ein Klick auf ein verborgenes
 Erz deckt es nicht auf · `/cam weather rain` gilt nach einem Weltwechsel

@@ -38,6 +38,7 @@ import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.util.BoundingBox;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -359,12 +360,40 @@ public final class CamInteractionGuard implements Listener {
      * rule for everything else that can be sat on, and it covers the mount that
      * no right click of his goes through: being put onto something by a command
      * or by another plugin.</p>
+     *
+     * <p>Nor does he carry anybody. A plugin that lets players sit on each
+     * other put them onto his camera, which took them along as far as it may
+     * fly - and he did not get back to his body from another world, for the
+     * server takes nobody there who carries something.</p>
      */
     @EventHandler
     public void onCameraMount(EntityMountEvent event) {
-        if (event.getEntity() instanceof Player player
-                && cameraPlayers.contains(player.getUniqueId())) {
+        if (isCamera(event.getEntity())
+                || event.getEntity() instanceof LivingEntity && isCamera(lowest(event.getMount()))) {
             event.setCancelled(true);
+        }
+    }
+
+    private boolean isCamera(Entity entity) {
+        return entity instanceof Player && cameraPlayers.contains(entity.getUniqueId());
+    }
+
+    /** Who carries all of this: a plugin may put a seat between a player and the one on his head. */
+    private static Entity lowest(Entity carrier) {
+        Entity lowest = carrier;
+        while (lowest.getVehicle() != null) {
+            lowest = lowest.getVehicle();
+        }
+        return lowest;
+    }
+
+    /** Takes off whoever sits on a player as he starts camera mode, see {@link #onCameraMount}. */
+    public static void takeOffRiders(Entity carrier) {
+        for (Entity rider : List.copyOf(carrier.getPassengers())) {
+            takeOffRiders(rider);
+            if (rider instanceof LivingEntity) {
+                rider.leaveVehicle();
+            }
         }
     }
 }

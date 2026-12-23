@@ -131,7 +131,13 @@ public final class CamTeleportGuard implements Listener {
         UUID id = player.getUniqueId();
         homeTeleports.put(id, body);
         try {
-            return teleport(player, body);
+            if (teleport(player, body)) {
+                return true;
+            }
+            // With something on him - the sign of another plugin over his
+            // head, say - the server takes nobody into another world, and
+            // Spigot takes him nowhere: without it, then.
+            return !player.getPassengers().isEmpty() && player.eject() && teleport(player, body);
         } finally {
             homeTeleports.remove(id);
         }
