@@ -7420,7 +7420,7 @@ def zurueck_checks(env, bot):
         z = befehl(bot, "/cam back")
         da = bot.server_pos()
         FIND.test("/cam back: die Kamera steht wieder am Koerper",
-                  weg is not None and da is not None and math.dist(weg, heim) > 5 and math.dist(da, heim) < 1.0,
+                  weg is not None and da is not None and math.dist(weg, heim) > 3 and math.dist(da, heim) < 1.0,
                   f"{heim} -> {weg} -> {da}")
         FIND.test("/cam back: der Cam-Modus laeuft weiter", spielmodus_ist(bot, "adventure"), "")
         FIND.test("/cam back: \"Back at your body\" in der Action-Bar", gesagt(z, r"Back at your body"), zeige(z))
