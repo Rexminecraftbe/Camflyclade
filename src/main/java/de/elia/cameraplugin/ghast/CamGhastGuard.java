@@ -3,6 +3,7 @@ package de.elia.cameraplugin.ghast;
 import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.camfly2.PluginPart;
 import de.elia.cameraplugin.session.SessionTask;
+import de.elia.cameraplugin.spot.JumpCheck;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
@@ -37,15 +38,17 @@ import java.util.UUID;
  */
 public class CamGhastGuard implements PluginPart {
     /**
-     * How far above a happy ghast a player still holds it still, in blocks.
+     * How far above a happy ghast a player still holds it still, as a share of
+     * its height.
      *
      * <p>The ghast is given ten ticks of standing still every tick it finds a
-     * player less than two blocks above it, so two blocks is the reach that has
-     * to be left free. The check below is deliberately a little wider than the
-     * game's own: standing still belongs to the ghast, and being wrong the other
-     * way round would leave it hanging in the air.</p>
+     * player less than half its height above it: two blocks for a grown one,
+     * half a block for a ghastling. That is the reach that has to be left free.
+     * The check below is deliberately a little wider than the game's own:
+     * standing still belongs to the ghast, and being wrong the other way round
+     * would leave it hanging in the air.</p>
      */
-    private static final double STILL_REACH = 2.0;
+    private static final double STILL_REACH = 0.5;
     /** How far past the sides of the ghast the same still applies. */
     private static final double SIDE_REACH = 1.0;
     /** How far below its back a camera still counts as standing on it. */
@@ -138,7 +141,7 @@ public class CamGhastGuard implements PluginPart {
     private boolean holdsStill(HappyGhast ghast, Location camera) {
         BoundingBox box = ghast.getBoundingBox();
         double feet = camera.getY();
-        if (feet < box.getMaxY() - BELOW_REACH || feet > box.getMaxY() + STILL_REACH) {
+        if (feet < box.getMaxY() - BELOW_REACH || feet > box.getMaxY() + stillReach(box)) {
             return false;
         }
         return camera.getX() >= box.getMinX() - SIDE_REACH
@@ -147,8 +150,16 @@ public class CamGhastGuard implements PluginPart {
                 && camera.getZ() <= box.getMaxZ() + SIDE_REACH;
     }
 
+    /** How far above its back this ghast is held still, in blocks. */
+    private static double stillReach(BoundingBox ghast) {
+        return ghast.getHeight() * STILL_REACH;
+    }
+
     /**
-     * Puts the camera above the ghast's reach and hands it back its flight.
+     * Puts the camera above the ghast's reach and hands it back its flight -
+     * unless there is no room for it up there: under a low ceiling it would end
+     * up in the block or a storey higher. The ghast waits then for as long
+     * as the camera stays.
      *
      * <p>A teleport takes the flight away from him - without it back he drops
      * straight onto the ghast he was just taken off. It is given back the way
@@ -157,7 +168,15 @@ public class CamGhastGuard implements PluginPart {
      */
     private void liftOff(Player player, HappyGhast ghast) {
         Location to = player.getLocation();
-        to.setY(ghast.getBoundingBox().getMaxY() + STILL_REACH + CLEARANCE);
+        BoundingBox box = ghast.getBoundingBox();
+        double top = box.getMaxY() + stillReach(box) + CLEARANCE;
+        // The way up as well: a thin ceiling is not to be passed either.
+        while (to.getY() < top) {
+            to.setY(Math.min(top, to.getY() + 1.0));
+            if (JumpCheck.blocked(player, to)) {
+                return;
+            }
+        }
         // A name sitting on him would turn the teleport down.
         plugin.getNameTag().takeOffForTeleport(player);
         plugin.getTeleportGuard().teleport(player, to);

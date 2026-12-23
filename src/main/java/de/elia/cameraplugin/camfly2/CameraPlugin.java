@@ -328,6 +328,7 @@ public final class CameraPlugin extends JavaPlugin {
         new CamKnockbackGuard(this, cameraPlayers).register();
         swingStrength.register();
         damageMirror.watchBursts();
+        teleportGuard.watchEssentials();
         mobTargeting.watchWardenAnger();
         tour.watchTickEnd();
         oreHider.register();

@@ -134,7 +134,7 @@ public final class CamResume implements PluginPart {
             return null;
         }
         Location anchor = data != null ? data.getBody().getLocation() : player.getLocation();
-        Location signalFrom = data != null ? data.getBody().getEyeLocation() : player.getEyeLocation();
+        Location signalFrom = data != null ? data.getDamageTarget().getEyeLocation() : player.getEyeLocation();
         if (!jumpCheck.mayGo(player, anchor, signalFrom, target, "resume")) {
             return null;
         }

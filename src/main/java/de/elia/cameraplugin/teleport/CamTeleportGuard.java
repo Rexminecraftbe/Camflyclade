@@ -12,7 +12,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -52,6 +54,11 @@ public final class CamTeleportGuard implements Listener {
      * rounding.
      */
     private static final double SAME_SPOT = 0.1;
+    /**
+     * How long after EssentialsX said where a teleport is headed it may still
+     * come, in milliseconds: it loads the chunks there first.
+     */
+    private static final long HEADED_MILLIS = 10_000L;
 
     private final CameraPlugin plugin;
     private final CamSettings settings;
@@ -70,12 +77,32 @@ public final class CamTeleportGuard implements Listener {
      * ended once it is certain to happen, see {@link #onTeleportDecided}.
      */
     private final Map<UUID, UUID> arrivals = new HashMap<>();
+    /** Who is on his way to a camera by EssentialsX, see {@link #headFor}. */
+    private final Map<UUID, Headed> headed = new HashMap<>();
+    private final EssentialsTeleports essentials;
+
+    /** Whose camera a teleport is headed for, by what, and until when it counts. */
+    private record Headed(UUID camera, TeleportCause cause, long until) {
+    }
 
     public CamTeleportGuard(CameraPlugin plugin) {
         this.plugin = plugin;
         this.settings = plugin.getSettings();
         this.messages = plugin.getMessages();
         this.cameraPlayers = plugin.getCameraPlayers();
+        this.essentials = new EssentialsTeleports(plugin, this);
+    }
+
+    /** Listens to what EssentialsX says about its teleports, where it is on the server. */
+    public void watchEssentials() {
+        essentials.register();
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        headed.remove(id);
+        essentials.forget(id);
     }
 
     /**
@@ -147,6 +174,9 @@ public final class CamTeleportGuard implements Listener {
         }
         Player camera = cameraAt(player, to);
         if (camera == null) {
+            camera = headedFor(player, event.getCause());
+        }
+        if (camera == null) {
             return;
         }
         CameraData data = cameraPlayers.get(camera.getUniqueId());
@@ -216,8 +246,45 @@ public final class CamTeleportGuard implements Listener {
      * own.
      */
     private boolean endsCamMode(PlayerTeleportEvent event) {
-        return !ownTeleports.contains(event.getPlayer().getUniqueId())
-                && settings.teleportEndsCamMode(event.getCause());
+        return !ownTeleports.contains(event.getPlayer().getUniqueId()) && endsCamMode(event.getCause());
+    }
+
+    boolean endsCamMode(TeleportCause cause) {
+        return settings.teleportEndsCamMode(cause);
+    }
+
+    /** Where the body of a camera player stands, or {@code null} for anybody else. */
+    Location bodyOf(Player player) {
+        CameraData data = cameraPlayers.get(player.getUniqueId());
+        return data == null ? null : data.getBody().getLocation();
+    }
+
+    /**
+     * Notes down that a teleport about to come is headed for a camera, however
+     * far from it the server sees it come out, see {@link EssentialsTeleports}.
+     *
+     * @param target where it is asked to go
+     * @param host   who asked him from camera mode to come, or {@code null}
+     */
+    void headFor(Player traveller, Location target, TeleportCause cause, UUID host) {
+        Player camera = cameraAt(traveller, target);
+        UUID id = camera != null ? camera.getUniqueId() : host;
+        if (id == null) {
+            headed.remove(traveller.getUniqueId());
+        } else {
+            headed.put(traveller.getUniqueId(), new Headed(id, cause, System.currentTimeMillis() + HEADED_MILLIS));
+        }
+    }
+
+    /** Whose camera he is on his way to, see {@link #headFor}, or {@code null}. */
+    private Player headedFor(Player traveller, TeleportCause cause) {
+        Headed to = headed.get(traveller.getUniqueId());
+        if (to == null || to.cause() != cause) {
+            return null;
+        }
+        headed.remove(traveller.getUniqueId());
+        return to.until() >= System.currentTimeMillis() && cameraPlayers.contains(to.camera())
+                ? Bukkit.getPlayer(to.camera()) : null;
     }
 
     /**
@@ -233,7 +300,9 @@ public final class CamTeleportGuard implements Listener {
 
     /**
      * The camera player this teleport would come out at, or {@code null}. The
-     * player being teleported is never his own camera.
+     * player being teleported is never his own camera, and a guest of
+     * {@code /cam follow} is passed over where his guide is: his camera is put
+     * right there, and whoever goes there goes to the guide.
      */
     private Player cameraAt(Player traveller, Location to) {
         for (UUID id : cameraPlayers.ids()) {
@@ -241,7 +310,11 @@ public final class CamTeleportGuard implements Listener {
                 continue;
             }
             Player camera = Bukkit.getPlayer(id);
-            if (camera != null && sameSpot(camera.getLocation(), to)) {
+            if (camera == null || !sameSpot(camera.getLocation(), to)) {
+                continue;
+            }
+            Player guide = plugin.getTour().guideOf(camera);
+            if (guide == null || !sameSpot(guide.getLocation(), to)) {
                 return camera;
             }
         }

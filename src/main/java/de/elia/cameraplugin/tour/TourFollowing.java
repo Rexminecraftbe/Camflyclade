@@ -270,6 +270,8 @@ final class TourFollowing {
         plugin.getTrail().followed(guest, behind.toLocation(at.getWorld()), CATCH_UP);
         Location from = guest.getLocation();
         Vector gap = behind.clone().subtract(from.toVector()).subtract(ahead(guest, state));
+        // Through the guide's camera his client does not say where his own is.
+        boolean silent = state.viewing && !state.turning && !tours.geyserCamera(guest);
         if (!from.getWorld().equals(at.getWorld()) || gap.lengthSquared() > CATCH_UP * CATCH_UP) {
             // Next to the guide himself, whom the reach was measured to.
             Location target = at.clone();
@@ -287,10 +289,13 @@ final class TourFollowing {
             // goes on thinking it does - and gives him his own camera back
             // when it ends.
             state.sinceView = VIEW_REFRESH;
+            if (silent) {
+                // To the server he falls behind all the time, and is put next
+                // to the guide every few blocks: he flew this step all the same.
+                countWay(data, at, behind, pace, true);
+            }
             return null;
         }
-        // Through the guide's camera his client does not say where his own is.
-        boolean silent = state.viewing && !state.turning && !tours.geyserCamera(guest);
         Vector speed = speed(pace, gap, silent);
         boolean still = speed.lengthSquared() < 1.0E-4;
         if (!still || !state.resting) {

@@ -524,9 +524,14 @@ public final class CamMovementGuard implements Listener, PluginPart {
         return data.getBody().getLocation();
     }
 
-    /** Where the signal goes out from in the world of the body: the eyes of the body. */
+    /**
+     * Where the signal goes out from in the world of the body: the eyes of the
+     * body. Those of the entity that takes its hits: under a low ceiling that
+     * one lies the way the player did, while an armour stand has its head in
+     * the block.
+     */
     public Location homeEyes(Player player, CameraData data) {
-        return data.getBody().getEyeLocation();
+        return data.getDamageTarget().getEyeLocation();
     }
 
     /**

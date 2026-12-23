@@ -108,7 +108,7 @@ public final class JumpCheck {
      * there since it was saved. A camera does not fly through blocks, and the
      * jump is no way through them either.
      */
-    private static boolean blocked(Player player, Location feet) {
+    public static boolean blocked(Player player, Location feet) {
         double half = player.getWidth() / 2.0 - TOUCH_MARGIN;
         BoundingBox box = new BoundingBox(feet.getX() - half, feet.getY() + TOUCH_MARGIN, feet.getZ() - half,
                 feet.getX() + half, feet.getY() + player.getHeight() - TOUCH_MARGIN, feet.getZ() + half);

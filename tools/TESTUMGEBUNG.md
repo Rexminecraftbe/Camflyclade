@@ -918,7 +918,9 @@ einzutragen.
   `plugintp <spieler> <x> <y> <z>`. Es merkt sich vorher, wo der Spieler ist,
   und `plugintp <spieler> zurueck` bringt ihn dorthin, wie `/back` von
   EssentialsX, dessen Methoden dafür es hat und als das es dem Server gilt
-  (`provides`). Dazu kann es, was sonst nur andere
+  (`provides`). `plugintpa`, `plugintpahere` und `plugintpja` tun, was dort
+  `/tpa`, `/tpahere` und `/tpaccept` tun: Sie suchen erst den Boden unter dem
+  Ziel und rufen vorher dieselben Ereignisse wie das echte Plugin. Dazu kann es, was sonst nur andere
   Plugins tun: `testfrost <spieler> <ticks>` setzt den Frost,
   `testtod <spieler>` bringt mit `setHealth(0)` um - Schaden erreicht einen
   Kamera-Spieler nicht -, `testtodabbruch an|aus` wendet jeden Tod ab,
@@ -1882,7 +1884,8 @@ solange die Kamera ihn berühren könnte, vier Blöcke daneben und nach dem
 Cam-Modus ist er wieder frei · ein Würfel, der mit dem Widerstand entladen
 wurde, kommt ohne ihn wieder ·
 die Kamera wird von einem Happy Ghast abgehoben, ohne Cam-Modus bleibt der
-Bot darauf stehen · der Cam-Modus läuft voreingestellt im Abenteuermodus,
+Bot darauf stehen, von einem Ghastling nur so weit, wie er stillstünde, und
+unter einer niedrigen Decke gar nicht · der Cam-Modus läuft voreingestellt im Abenteuermodus,
 auf `survival` und `creative` im eingestellten und auf `keep` in dem, in dem
 der Spieler gerade steht · beim Aussteigen kommt er in jedem Fall in seinen
 Startmodus zurück · ein unbekannter Wert wird gemeldet und fällt auf
@@ -1952,7 +1955,9 @@ Rüstungsständer ohne die Marke bleibt stehen · wer im Cam-Modus von einem
 Plugin wie `/tpa` oder mit `/tp` teleportiert wird, ist danach heraus, steht
 am Ziel, hat seine Sachen wieder, sein Körper ist weg, und die Meldung
 kommt · wer zu einer Kamera in der Luft teleportiert wird, landet bei ihrem
-Körper, ihr Cam-Modus endet, und die Meldung nennt, wer kam · mit
+Körper, ihr Cam-Modus endet, und die Meldung nennt, wer kam · ebenso mit
+EssentialsX, das ihn am Boden unter der Kamera absetzen will, und nach
+`/tpahere`, auch wenn der Cam-Modus vor dem Ja endet · mit
 `teleports.plugin: false` und `teleports.command: false` bleibt der
 Kamera-Spieler im Cam-Modus, und wer zu ihm kommt, kommt bei der Kamera an ·
 `/back` führt danach an den Körper und nie zur Kamera ·
@@ -2266,7 +2271,8 @@ durch das er kam, und über einer Schwefelquelle wird der Kamera nicht übel · 
 custom` nur, was dort steht, und mit `false` nichts, der Strahl eines Wächters
 drei Herzen, und ein Schneeball stößt niemanden · in einem Gang, einen oder
 anderthalb Blöcke hoch, liegt oder duckt sich der Körper wie der Spieler, statt
-zu ersticken, und zurück an ihm erstickt auch der nicht · ein Schlag auf einen
+zu ersticken, zurück an ihm erstickt auch der nicht, und das Signal geht von
+seinen Augen dort aus · ein Schlag auf einen
 Körper zählt für `after-attack` auch mit `damage-mode: false`, nicht aber, wo
 PvP aus ist · wo PvP aus ist oder ein Team
 kein `friendlyFire` hat, läuft der Cam-Modus nach einem Schlag auf den Körper
@@ -2277,7 +2283,9 @@ Leaders speichert, ein Punkt wie die Stelle für `/cam resume`, liegt und schaut
 dort, wo der Leader es tat, wer von der Führung weg zu einem Punkt springt,
 schaut danach auch dorthin, steht der Leader still, zieht der Server den Gast
 nicht weiter, und enden beide auf einmal durch `/cam stop all`, stimmen die
-Stelle für `/cam resume` und Strecke und Ende im cam-log · ein Like auf der zweiten Seite der öffentlichen
+Stelle für `/cam resume` und Strecke und Ende im cam-log · wer zu einem Leader
+ohne Cam-Modus teleportiert wird, kommt bei ihm an und nicht am Körper seines
+Gastes · ein Like auf der zweiten Seite der öffentlichen
 Punkte lässt den Spieler auf ihr ·
 Server-Log ohne Fehler des Plugins.
 

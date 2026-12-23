@@ -1071,6 +1071,14 @@ def stop_server(env, quiet=False):
 #   plugintp <spieler> <zu-spieler>
 #   plugintp <spieler> <x> <y> <z>
 #   plugintp <spieler> zurueck
+#   plugintpa <spieler> <zu-spieler>
+#   plugintpahere <spieler> <wer-kommen-soll>
+#   plugintpja <wer-kommen-soll>
+# Die letzten drei tun, was EssentialsX bei /tpa, /tpahere und /tpaccept tut:
+# Es sucht erst den Boden unter dem Ziel, /tpahere geht dorthin, wo der
+# Bittende bei der Bitte war, und vorher ruft es drei eigene Ereignisse. Sie
+# stehen in TPA_HELFER_EREIGNISSE unter den Namen des echten Plugins, siehe
+# teleport/EssentialsTeleports.
 # Vor jedem Teleport merkt es sich wie EssentialsX, wo der Spieler gerade
 # ist, und "zurueck" bringt ihn dorthin, wie /back. Es gilt dem Server auch
 # als "Essentials" und bietet dessen getUser(Player) mit get- und
@@ -1171,9 +1179,23 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
     private boolean koerperschutz;
     private boolean melder;
 
-    /** Der letzte Ort eines Spielers, wie EssentialsX ihn fuer /back fuehrt. */
+    /** Ein Spieler fuer EssentialsX: der Spieler selbst und sein letzter Ort fuer /back. */
     public static final class Nutzer {
+        private final Player spieler;
         private Location letzter;
+
+        Nutzer(Player spieler) {
+            this.spieler = spieler;
+        }
+
+        public Player getBase() {
+            return spieler;
+        }
+
+        /** Fuer den, der etwas befiehlt: dort heisst dieselbe Frage so. */
+        public Player getPlayer() {
+            return spieler;
+        }
 
         public Location getLastLocation() {
             return letzter == null ? null : letzter.clone();
@@ -1187,7 +1209,52 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
     private final Map<UUID, Nutzer> nutzer = new HashMap<>();
 
     public Nutzer getUser(Player spieler) {
-        return nutzer.computeIfAbsent(spieler.getUniqueId(), id -> new Nutzer());
+        Nutzer da = nutzer.get(spieler.getUniqueId());
+        if (da == null || da.getBase() != spieler) {
+            da = new Nutzer(spieler);
+            nutzer.put(spieler.getUniqueId(), da);
+        }
+        return da;
+    }
+
+    /** Eine Bitte von /tpahere, mit dem Ort, an dem der Bittende dabei war. */
+    public static final class Bitte {
+        private final Player von;
+        private Location ort;
+
+        Bitte(Player von) {
+            this.von = von;
+            this.ort = von.getLocation();
+        }
+
+        public Location getLocation() {
+            return ort;
+        }
+
+        public void setLocation(Location ort) {
+            this.ort = ort;
+        }
+    }
+
+    /** Wohin ein Teleport gehen soll. */
+    public record Ziel(Location ort) {
+        public Location getLocation() {
+            return ort;
+        }
+    }
+
+    private final Map<UUID, Bitte> bitten = new HashMap<>();
+
+    /** Teleportiert wie EssentialsX: sagt, wohin es soll, und sucht dann den Boden darunter. */
+    private boolean sicherTeleportieren(Player wer, Location wohin) {
+        Bukkit.getPluginManager().callEvent(new net.ess3.api.events.teleport.PreTeleportEvent(
+                getUser(wer), PlayerTeleportEvent.TeleportCause.COMMAND, new Ziel(wohin)));
+        Location boden = wohin.getBlock().getLocation().add(0.5, 0.0, 0.5);
+        while (boden.getY() > boden.getWorld().getMinHeight()
+                && !boden.clone().subtract(0.0, 1.0, 0.0).getBlock().getType().isSolid()) {
+            boden.subtract(0.0, 1.0, 0.0);
+        }
+        return wer.teleport(boden, PlayerTeleportEvent.TeleportCause.COMMAND);
     }
 
     // Wie ein Plugin fuer keepInventory: zuletzt von allen, die noch etwas
@@ -1577,6 +1644,34 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
             sender.sendMessage("testfrost: ok");
             return true;
         }
+        if (command.getName().equalsIgnoreCase("plugintpja")) {
+            Player kommt = args.length == 1 ? Bukkit.getPlayerExact(args[0]) : null;
+            Bitte bitte = kommt == null ? null : bitten.remove(kommt.getUniqueId());
+            if (bitte == null) {
+                sender.sendMessage("plugintpja: keine Bitte");
+                return true;
+            }
+            Bukkit.getPluginManager().callEvent(new net.essentialsx.api.v2.events.TeleportRequestResponseEvent(
+                    getUser(kommt), getUser(bitte.von), bitte));
+            sender.sendMessage("plugintpja: " + sicherTeleportieren(kommt, bitte.getLocation()));
+            return true;
+        }
+        if (command.getName().equalsIgnoreCase("plugintpa")
+                || command.getName().equalsIgnoreCase("plugintpahere")) {
+            Player wer = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
+            Player anderer = args.length == 2 ? Bukkit.getPlayerExact(args[1]) : null;
+            if (wer == null || anderer == null) {
+                return false;
+            }
+            if (command.getName().equalsIgnoreCase("plugintpa")) {
+                sender.sendMessage("plugintpa: " + sicherTeleportieren(wer, anderer.getLocation()));
+                return true;
+            }
+            Bukkit.getPluginManager().callEvent(new net.ess3.api.events.TPARequestEvent(getUser(wer), getUser(anderer)));
+            bitten.put(anderer.getUniqueId(), new Bitte(wer));
+            sender.sendMessage("plugintpahere: ok");
+            return true;
+        }
         if (args.length != 2 && args.length != 4) {
             return false;
         }
@@ -1610,6 +1705,57 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
 }
 '''
 
+# Die Ereignisse von EssentialsX, unter seinen Namen und mit den Methoden, die
+# CamFly per Name aufruft: was es vor einem Teleport sagt, vor einer Bitte
+# (hier immer /tpahere) und bei der Antwort darauf (hier immer ein Ja).
+TPA_HELFER_EREIGNIS = r'''
+package {paket};
+
+import camflytest.TpaHelfer;
+import org.bukkit.event.Event;
+import org.bukkit.event.HandlerList;
+
+public final class {klasse} extends Event {{
+    private static final HandlerList HANDLERS = new HandlerList();
+{felder}
+    @Override
+    public HandlerList getHandlers() {{
+        return HANDLERS;
+    }}
+
+    public static HandlerList getHandlerList() {{
+        return HANDLERS;
+    }}
+}}
+'''
+
+
+def tpa_helfer_ereignis(paket, klasse, felder, fest=()):
+    """Der Quelltext eines der Ereignisse: felder sind Paare aus Typ und
+    Methode, die der Konstruktor in dieser Reihenfolge bekommt, fest sind
+    Methoden, die immer true sagen."""
+    zeilen = [f"    private final {typ} {name}Wert;" for typ, name in felder]
+    zeilen.append(f"    public {klasse}(" + ", ".join(f"{typ} {name}" for typ, name in felder) + ") {")
+    zeilen += [f"        this.{name}Wert = {name};" for _, name in felder]
+    zeilen.append("    }")
+    zeilen += [f"    public {typ} {name}() {{ return {name}Wert; }}" for typ, name in felder]
+    zeilen += [f"    public boolean {name}() {{ return true; }}" for name in fest]
+    return TPA_HELFER_EREIGNIS.format(paket=paket, klasse=klasse, felder="\n".join(zeilen))
+
+
+TPA_HELFER_EREIGNISSE = {
+    "PreTeleportEvent": tpa_helfer_ereignis("net.ess3.api.events.teleport", "PreTeleportEvent", [
+        ("TpaHelfer.Nutzer", "getTeleportee"),
+        ("org.bukkit.event.player.PlayerTeleportEvent.TeleportCause", "getTeleportCause"),
+        ("TpaHelfer.Ziel", "getTarget")]),
+    "TPARequestEvent": tpa_helfer_ereignis("net.ess3.api.events", "TPARequestEvent", [
+        ("TpaHelfer.Nutzer", "getRequester"), ("TpaHelfer.Nutzer", "getTarget")], ["isTeleportHere"]),
+    "TeleportRequestResponseEvent": tpa_helfer_ereignis(
+        "net.essentialsx.api.v2.events", "TeleportRequestResponseEvent", [
+            ("TpaHelfer.Nutzer", "getRequestee"), ("TpaHelfer.Nutzer", "getRequester"),
+            ("TpaHelfer.Bitte", "getTpaRequest")], ["isAccept"]),
+}
+
 TPA_HELFER_YML = f"""\
 name: {TPA_HELFER_NAME}
 version: 1.0
@@ -1618,6 +1764,12 @@ api-version: '{MC_VERSION}'
 provides: [Essentials]
 commands:
   plugintp:
+    permission: camflytest.plugintp
+  plugintpa:
+    permission: camflytest.plugintp
+  plugintpahere:
+    permission: camflytest.plugintp
+  plugintpja:
     permission: camflytest.plugintp
   testfrost:
     permission: camflytest.plugintp
@@ -1669,9 +1821,10 @@ permissions:
 """
 
 
-def hilfsplugin_bauen(env, ordner, klasse, quelltext, yml, dazu=()):
+def hilfsplugin_bauen(env, ordner, klasse, quelltext, yml, dazu=(), weitere=None):
     """Ein Hilfsplugin des Testservers gegen paper-api uebersetzen und als
     Jar in ordner legen. Gibt (Jar, "") zurueck oder (None, Fehlertext).
+    weitere sind Klassen neben der ersten, nach ihrem Namen.
 
     dazu sind Jars, gegen die es ausserdem uebersetzt wird und deren Klassen
     mit ins Plugin kommen. Gebaut wird nur, wenn sich am Quelltext, an der
@@ -1680,20 +1833,23 @@ def hilfsplugin_bauen(env, ordner, klasse, quelltext, yml, dazu=()):
     frisch ein.
     """
     jars = list(env.paper_api_jars) + list(dazu)
+    quelltexte = {klasse: quelltext, **(weitere or {})}
     stand = hashlib.sha256("\0".join(
-        [quelltext, yml] + [f"{j.name}:{j.stat().st_size}" for j in jars]).encode("utf-8")).hexdigest()
+        [*quelltexte.values(), yml] + [f"{j.name}:{j.stat().st_size}" for j in jars]).encode("utf-8")).hexdigest()
     fertig = ordner / f"{klasse}.jar"
     marke = ordner / "stand"
     if fertig.exists() and marke.exists() and marke.read_text(encoding="utf-8") == stand:
         return fertig, ""
     clean_dir(ordner)
-    quelle = ordner / f"{klasse}.java"
-    quelle.write_text(quelltext, encoding="utf-8")
+    quellen = []
+    for name, text in quelltexte.items():
+        quellen.append(ordner / f"{name}.java")
+        quellen[-1].write_text(text, encoding="utf-8")
     klassen = ordner / "classes"
     klassen.mkdir()
     proc = run([str(env.javac), "-nowarn", "--release", "25",
                 "-cp", os.pathsep.join(str(j) for j in jars),
-                "-d", str(klassen), str(quelle)], check=False, timeout=300)
+                "-d", str(klassen), *map(str, quellen)], check=False, timeout=300)
     if proc.returncode != 0:
         return None, (proc.stdout or "").strip()
     with zipfile.ZipFile(fertig, "w") as jar:
@@ -1723,7 +1879,7 @@ def tpa_helfer_bauen(env, plugins):
         Log.warn(f"{TPA_HELFER_NAME} fehlt: ohne paper-api nicht zu bauen")
         return
     jar, fehler = hilfsplugin_bauen(env, env.work / env.eigen("tpa-helfer"), "TpaHelfer",
-                                    TPA_HELFER_JAVA, TPA_HELFER_YML)
+                                    TPA_HELFER_JAVA, TPA_HELFER_YML, weitere=TPA_HELFER_EREIGNISSE)
     if jar is None:
         Log.warn(f"{TPA_HELFER_NAME} liess sich nicht uebersetzen: {fehler[:300]}")
         return
@@ -6776,8 +6932,10 @@ def statistik_folgen_checks(env, bot):
     config.yml (bis statistics.count-follow-distance). Der Bot fuehrt, der Zuschauer folgt ihm,
     sein Koerper steht zwei Bloecke hinter ihm; der Bot fliegt zwanzig Bloecke
     weg. Mit dem Blick des Leaders (follow.leader-view) stehen beim Follower
-    danach um die zwanzig Bloecke Strecke und weitester Abstand zum Koerper -
-    beim freien Umsehen ebenso, einmal und nicht doppelt: seine eigenen
+    danach um die zwanzig Bloecke weitester Abstand zum Koerper, und in der
+    Strecke fehlt kein Schritt: Dort fliegt der Bot schnell hin, zurueck und
+    wieder hin, sechzig Bloecke, damit das Plugin den Follower oft nachholt.
+    Beim freien Umsehen zwanzig, einmal und nicht doppelt: seine eigenen
     Schritte zaehlen auf der Fuehrung nicht, die Tour zaehlt den Weg. Seine
     Flugspur (/cam trail) sagt beide Male dieselbe Strecke. Das
     Nachholen beim Annehmen, ein Sprung, zaehlt nicht. Fuer den weitesten
@@ -6820,7 +6978,10 @@ def statistik_folgen_checks(env, bot):
             # eigenen Schritte: Der Bot steht, und das Plugin holt ihn nach.
             zuschauer.call("velocity", on=False)
         time.sleep(1.0)
-        bot.call("fly", wait=30, dx=20, timeout=15000)
+        # Schnell und hin und her im Blick des Leaders: Je oefter das Plugin den
+        # Follower nachholt, desto mehr fehlte, zaehlte es diese Schritte nicht.
+        for dx in (20,) if frei else (20, -20, 20):
+            bot.call("fly", wait=30, dx=dx, step=0.5 if frei else 1.0, timeout=15000)
         time.sleep(2.0)
         zuschauer.call("velocity", on=True)
         if frei:
@@ -6857,15 +7018,16 @@ def statistik_folgen_checks(env, bot):
         z1 = runde(frei=False)
         weg, weitest = zahl(z1, r"Distance flown: (\d+) blocks"), zahl(z1, r"Farthest from the body: (\d+) blocks")
         FIND.test("Statistik beim Folgen - mit dem Blick des Leaders zaehlt der Weg, den er den Follower "
-                  "mitnimmt: um die zwanzig Bloecke Strecke und weitester Abstand, das Nachholen beim Annehmen nicht",
-                  zahl(z1, r"Flights: (\d+)") == 1 and 16 <= weg <= 25 and 16 <= weitest <= 23, zeige(z1))
+                  "mitnimmt, auch wo das Plugin ihn alle paar Bloecke nachholt: sechzig Bloecke Strecke und um die "
+                  "zwanzig weitester Abstand, das Nachholen beim Annehmen nicht",
+                  zahl(z1, r"Flights: (\d+)") == 1 and 59 <= weg <= 61 and 16 <= weitest <= 23, zeige(z1))
 
         z2 = runde(frei=True)
         weg, weitest = zahl(z2, r"Distance flown: (\d+) blocks"), zahl(z2, r"Farthest from the body: (\d+) blocks")
         FIND.test("Statistik beim Folgen - beim freien Umsehen ebenso, einmal und nicht doppelt",
                   zahl(z2, r"Flights: (\d+)") == 1 and 16 <= weg <= 25 and 16 <= weitest <= 23, zeige(z2))
         FIND.test("/cam trail eines Followers: seine Flugspur geht denselben Weg mit, beide Male, und nicht doppelt",
-                  len(spur) == 2 and all(16 <= s <= 25 for s in spur), str(spur))
+                  len(spur) == 2 and 56 <= spur[0] <= 65 and 16 <= spur[1] <= 25, str(spur))
         # Ein neues Stueck beginnt nur nach einem Sprung: beim Annehmen und beim Verlassen.
         stuecke = [len(re.findall(r"(?m)^- world:", d.read_text(encoding="utf-8")))
                    for d in sorted((spuren / offline_uuid(ZUSCHAUER_NAME)).glob("*.yml"))]
@@ -15943,6 +16105,29 @@ def ghast_probe(bot, base):
     return None if pos is None else pos[1]
 
 
+def ghastling_probe(bot, base, decke):
+    """Die Kamera dicht ueber einen Ghastling setzen, mit einer Decke aus Stein
+    so viele Bloecke ueber dem Boden, und sagen, wie hoch ueber dem Boden sie
+    danach steht. Er ist knapp einen Block hoch, sein Ruecken liegt bei 2,95.
+    """
+    bx, by, bz = base
+    platte = f"{bx + 9} {by + decke} {bz - 2} {bx + 13} {by + decke} {bz + 2}"
+    bot.chat(f"/kill @e[type=minecraft:happy_ghast,tag={INTERACT_TAG}]")
+    # Erst weg von dort: Mit dem Kopf in der Decke kroeche die Kamera, und
+    # kriechend passte sie darunter.
+    hinstellen(bot, bx + 0.5, by, bz + 0.5)
+    bot.chat(f"/fill {platte} minecraft:stone")
+    time.sleep(0.5)
+    bot.chat(f'/summon minecraft:happy_ghast {bx + 11} {by + 2} {bz} '
+             f'{{Age:-24000,NoAI:1b,NoGravity:1b,Silent:1b,Tags:["{INTERACT_TAG}"]}}')
+    time.sleep(1.0)
+    hinstellen(bot, bx + 11.5, by + 3, bz + 0.5)
+    time.sleep(1.5)
+    pos = bot.server_pos()
+    bot.chat(f"/fill {platte} minecraft:air")
+    return None if pos is None else pos[1] - by
+
+
 def interact_checks(env, bot):
     """Was der Cam-Modus anfassen darf - und was nicht.
 
@@ -15994,6 +16179,7 @@ def interact_checks(env, bot):
 
         drin = interact_proben(bot, base)
         ghast_drin = ghast_probe(bot, base)
+        ghastling_frei, ghastling_eng = (ghastling_probe(bot, base, decke) for decke in (9, 5))
 
         # --- Der eigene Koerper ist das Einzige, was ihm bleibt ---
         hinstellen(bot, bx + 0.5, by, bz + 0.5)
@@ -16045,6 +16231,10 @@ def interact_checks(env, bot):
         FIND.test("Im Cam-Modus wird die Kamera vom Happy Ghast abgehoben",
                   ghast_drin is not None and ghast_drin >= rueckenhoehe + 1.5,
                   f"Hoehe {ghast_drin}, Ruecken bei {rueckenhoehe}")
+        FIND.test("Von einem Ghastling wird sie nur so weit abgehoben, wie er stillstuende",
+                  ghastling_frei is not None and 3.7 <= ghastling_frei <= 4.2, f"Hoehe {ghastling_frei}")
+        FIND.test("Unter einer niedrigen Decke bleibt sie, wo sie ist, statt in die Decke gehoben zu werden",
+                  ghastling_eng is not None and 2.8 <= ghastling_eng <= 3.2, f"Hoehe {ghastling_eng}")
     finally:
         # Auch dann aufraeumen, wenn unterwegs etwas schiefging: Die Testwelt
         # bleibt stehen, und der naechste Lauf faende sonst alles wieder vor.
@@ -19114,7 +19304,8 @@ def kriechen_checks(env, bot):
     dass er anfing, und kostete ein halbes Herz. Jetzt liegt er wie der
     Spieler, und auf dem Rueckweg erstickt auch der nicht - der Server laesst
     ihn dort einen Tick lang stehen. Ebenso in einem Gang von anderthalb
-    Bloecken, in dem er sich duckt. Im Freien steht der Koerper aufrecht.
+    Bloecken, in dem er sich duckt. Das Signal geht von den Augen des
+    liegenden Koerpers aus. Im Freien steht der Koerper aufrecht.
     """
     if not FIND.test("Cam-Modus ist vor dem Test im niedrigen Gang aus", cam_off(bot), ""):
         return
@@ -19153,10 +19344,25 @@ def kriechen_checks(env, bot):
             FIND.test(f"Zurueck im {wie} Gang hat er kein halbes Herz verloren",
                       nbt_frage(bot, BOT_NAME, "{Health:20.0f}"), "")
             console(env, f"fill {gang} minecraft:air", pause=0.2)
+        # Durch Grundgestein geht kein Signal: Vom Kopf des stehenden
+        # Ruestungsstaenders aus war es nach einem Block weg.
+        console(env, f"fill {gang} minecraft:bedrock", pause=0.2)
+        console(env, f"fill {bx - 1} {y} {bz} {bx + 2} {y} {bz} minecraft:air", pause=0.2)
+        set_option(env, "max-distance-mode", "signal")
+        hinstellen(bot, x, y, z)
+        gestartet = cam_on(bot)
+        hinstellen(bot, x + 7, y, z)
+        time.sleep(5.5)
+        FIND.test("Aus dem niedrigen Gang heraus behaelt die Kamera ihr Signal: es geht von den Augen des "
+                  "liegenden Koerpers aus",
+                  gestartet and tp_steht_bei(bot, BOT_NAME, x + 7, y, z), str(bot.server_pos()))
+        cam_off(bot)
+        console(env, f"fill {gang} minecraft:air", pause=0.2)
         hinstellen(bot, x, y, z)
         FIND.test("Im Freien steht der Koerper aufrecht", cam_on(bot) and liegt("standing"), "")
     finally:
         cam_off(bot)
+        set_option(env, "max-distance-mode", "fixed")
         console(env, f"fill {gang} minecraft:air", pause=0.2)
         console(env, "gamerule natural_health_regeneration true", pause=0.3)
         set_option(env, "delay", "5", "cam-safety")
@@ -20961,6 +21167,9 @@ def teleport_checks(env, bot):
       * Wer genau bei einer Kamera landen wuerde - das macht /tpahere aus dem
         Cam-Modus -, landet bei ihrem Koerper und nicht in der Luft, und ihr
         Cam-Modus endet.
+        EssentialsX sucht erst den Boden unter ihr, und /tpahere geht bei ihm
+        dorthin, wo sie bei der Bitte war: auch dann, und auch wenn der
+        Cam-Modus vor dem Ja endet.
     Mit dem Schalter auf false bleibt der Kamera-Spieler im Cam-Modus, und wer
     zu ihm kommt, kommt bei der Kamera an - wie frueher.
 
@@ -21076,6 +21285,33 @@ def teleport_checks(env, bot):
             if ursache == "plugin":
                 FIND.test("Die Meldung teleport-arrival-ended nennt, wer kam",
                           bool(bot.expect(f"{ZUSCHAUER_NAME} was teleported to you", since, 3000)), "")
+
+        # --- Dasselbe mit EssentialsX: Es kommt am Boden unter der Kamera heraus ---
+        def essentials(name, *befehle, danach=None):
+            """Die Kamera zehn Bloecke neben dem Koerper, und ein Befehl von
+            EssentialsX holt den Zuschauer zu ihr. danach fliegt oder endet
+            sie noch, ehe er kommt."""
+            console(env, f"tp {ZUSCHAUER_NAME} {hx} {hy} {hz + 8}", pause=0.5)
+            if not FIND.test(f"{name}: Cam-Modus startet", tp_kamera_hoch(bot, heim)
+                             and bool(bot.call("fly", wait=30, dx=10, timeout=15000)), ""):
+                return
+            for befehl in befehle[:-1]:
+                console(env, befehl, pause=0.5)
+            if danach is not None:
+                danach()
+            console(env, befehle[-1], pause=1.0)
+            FIND.test(f"{name}: der andere kommt an den Koerper statt unter die Kamera, und der Cam-Modus ist aus",
+                      tp_steht_bei(bot, ZUSCHAUER_NAME, *heim) and not spielmodus_ist(bot, "adventure"),
+                      str(bot.call("server_pos", selector=ZUSCHAUER_NAME).get("pos")))
+            cam_off(bot)
+
+        bitte = f"plugintpahere {BOT_NAME} {ZUSCHAUER_NAME}"
+        if helfer:
+            essentials("/tpa von EssentialsX zu einer Kamera", f"plugintpa {ZUSCHAUER_NAME} {BOT_NAME}")
+            essentials("/tpahere von EssentialsX aus dem Cam-Modus, und die Kamera flog weiter", bitte,
+                       f"plugintpja {ZUSCHAUER_NAME}", danach=lambda: bot.call("fly", wait=30, dx=4, timeout=15000))
+            essentials("/tpahere von EssentialsX aus dem Cam-Modus, der vor dem Ja endet", bitte,
+                       f"plugintpja {ZUSCHAUER_NAME}", danach=lambda: cam_off(bot))
 
         # --- Mit dem Schalter auf false bleibt es wie frueher ---
         set_options(env, [("command", "false", "teleports"), ("plugin", "false", "teleports"),
@@ -23368,6 +23604,9 @@ def fuehrung_kette_checks(env, bot):
     einladen, und nahm er an, startete sein Cam-Modus und er folgte dem
     dritten - als Gast und Leiter zugleich, was das Plugin sonst ueberall
     ausschliesst.
+
+    Danach teleportiert ein Plugin den dritten zum Bot. Die Kamera des Gastes
+    steht genau dort, und der dritte kam an dessen Koerper heraus.
     """
     heim = bot.server_pos()
     if heim is None:
@@ -23413,6 +23652,13 @@ def fuehrung_kette_checks(env, bot):
                   gesagt(zeilen, rf"{BOT_NAME} already leads or follows"), zeige(zeilen))
         tabs = dritter.call("tab", text="/cam follow invite ").get("matches", [])
         FIND.test("Tab nach /cam follow invite bietet dem dritten den Bot nicht an", BOT_NAME not in tabs, str(tabs))
+        # Die Kamera des Gastes steht genau beim Bot.
+        cam_off(dritter)
+        console(env, f"plugintp {DRITTER_NAME} {BOT_NAME}", pause=1.5)
+        wo, hier = bot.call("server_pos", selector=DRITTER_NAME).get("pos"), bot.server_pos()
+        FIND.test("Wer zum Leader teleportiert wird, kommt bei ihm an und nicht am Koerper des Gastes, und der "
+                  "Gast folgt weiter", wo is not None and hier is not None and math.dist(wo, hier) < 1.5
+                  and im_cam_modus(bot, ZUSCHAUER_NAME), f"{wo}, Bot bei {hier}")
     finally:
         befehl(bot, "/cam follow end")
         cam_off(bot)
@@ -26746,10 +26992,10 @@ DAUER_VORGABE = {
     "funk": 77, "traenke": 58, "treffergrund": 77, "anfassen": 79, "sulfur_cube": 59,
     "ruestung": 10, "rueckstoss": 560, "rueckstoss_mob": 183, "schieben": 45, "waerter_ziel": 80,
     "uebergabe": 89, "blick": 56, "name": 87, "spielername": 152, "spielmodus": 116, "medium": 204,
-    "fall": 19, "zustand": 19, "kriechen": 60, "kamerakopf": 12, "reiten": 13, "bett": 13, "flug_genommen": 12,
+    "fall": 19, "zustand": 19, "kriechen": 76, "kamerakopf": 12, "reiten": 13, "bett": 13, "flug_genommen": 12,
     "tippfehler": 11, "brand": 18, "tod": 18, "koerpersperre": 24, "treffer_unterwegs": 11,
     "grenze": 140, "portale": 318, "fuehrung_nether": 82, "unbewacht": 177, "liegengeblieben": 40,
-    "teleport": 108, "rueckweg": 21, "befehle_im_cam": 30, "koerper_weg": 37, "effekt_weg": 13,
+    "teleport": 134, "rueckweg": 21, "befehle_im_cam": 30, "koerper_weg": 37, "effekt_weg": 13,
     "feuerhieb": 23, "modusinventar": 25, "spawnen": 102, "fortschritt": 72, "fundsachen": 46,
     "zerschlagen": 72, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
     "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 59, "fuehrung_kette": 41, "umgebung": 23,
