@@ -136,9 +136,13 @@ public final class CamScoutGuard implements Listener, PluginPart {
         double radius = settings.getAntiScoutingRadius();
         CamPhotoMode photo = plugin.getPhotoMode();
         if (!photo.hidesPlayersFrom(viewer)) {
+            // Not the guide he follows: his camera is with him anyway, and he
+            // would lose the view through his eyes.
+            Player guide = plugin.getTour().guideOf(viewer);
             for (Player other : Bukkit.getOnlinePlayers()) {
                 if (!other.equals(viewer)) {
-                    placePlayer(viewer, hidden, other, far(center, other.getLocation(), radius));
+                    placePlayer(viewer, hidden, other,
+                            !other.equals(guide) && far(center, other.getLocation(), radius));
                 }
             }
         }

@@ -1123,7 +1123,14 @@ def stop_server(env, quiet=False):
 #                                  Ruestungsstaendern, wie ein Schutzgebiet
 #   testgiftpfeil <x> <y> <z>    - schiesst einen Giftpfeil auf das Mannequin bei x y z
 #   testmelder an|aus            - sagt im Chat, wenn ein Fahrzeug Schaden nimmt oder etwas
-#                                  Aufgehaengtes abgerissen wird und niemand es abhaelt
+#                                  Aufgehaengtes abgerissen wird und niemand es abhaelt, und auf
+#                                  LOW, wenn ein Klick auf einen Block bis dahin nicht abgehalten ist
+#   testhut <spieler>            - nimmt ihm vom Kopf, was dort sitzt, in die Taschen, wie
+#                                  /hat remove von EssentialsX
+#   testschild <spieler>         - fragt wie EssentialsX vor einem seiner Schilder, ob er es
+#                                  benutzen darf
+#   testtempo an|aus             - stellt das Flugtempo nach jedem Weltwechsel zurueck, wie
+#                                  EssentialsX mit world-change-speed-reset: true (der Voreinstellung)
 #   testmobhieb <x> <y> <z> <art> - ein Mob dieser Art trifft das Mannequin bei x y z, wie sein
 #                                  eigener Angriff es taete (attack()): cave_spider, bee,
 #                                  wither_skeleton, husk; wither_skull und shulker_bullet
@@ -1188,6 +1195,7 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
     private boolean behalten;
     private boolean koerperschutz;
     private boolean melder;
+    private boolean tempo;
 
     /** Ein Spieler fuer EssentialsX: der Spieler selbst und sein letzter Ort fuer /back. */
     public static final class Nutzer {
@@ -1313,6 +1321,21 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
                     + " von " + event.getRemover().getName());
         }
     }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onKlick(org.bukkit.event.player.PlayerInteractEvent event) {
+        if (melder && event.getClickedBlock() != null) {
+            Bukkit.broadcastMessage("testmelder: Klick auf " + event.getClickedBlock().getType().name().toLowerCase());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.NORMAL)
+    public void onWeltwechsel(org.bukkit.event.player.PlayerChangedWorldEvent event) {
+        if (tempo) {
+            event.getPlayer().setFlySpeed(0.1f);
+        }
+    }
+
     /** Die Inventare je Spieler und Spielmodus, wie PerWorldInventory sie haelt. */
     private final Map<UUID, Map<GameMode, ItemStack[]>> inventare = new HashMap<>();
     /** Hunger und Effekte dazu, die es in der Voreinstellung genauso haelt. */
@@ -1530,7 +1553,8 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
         }
         if (name.equals("testtoddrop") || name.equals("testtodabbruch") || name.equals("testspawnsperre") || name.equals("testtpsperre")
                 || name.equals("testgottmodus") || name.equals("testmodusinventar")
-                || name.equals("testbehalten") || name.equals("testkoerperschutz") || name.equals("testmelder")) {
+                || name.equals("testbehalten") || name.equals("testkoerperschutz") || name.equals("testmelder")
+                || name.equals("testtempo")) {
             if (args.length != 1) {
                 return false;
             }
@@ -1544,6 +1568,7 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
                 case "testbehalten" -> behalten = an;
                 case "testkoerperschutz" -> koerperschutz = an;
                 case "testmelder" -> melder = an;
+                case "testtempo" -> tempo = an;
                 default -> {
                     modusInventar = an;
                     inventare.clear();
@@ -1551,6 +1576,25 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
                 }
             }
             sender.sendMessage(command.getName() + ": " + (an ? "an" : "aus"));
+            return true;
+        }
+        if (name.equals("testhut") || name.equals("testschild")) {
+            Player er = args.length == 1 ? Bukkit.getPlayerExact(args[0]) : null;
+            if (er == null) {
+                return false;
+            }
+            if (name.equals("testschild")) {
+                var frage = new net.ess3.api.events.SignInteractEvent(new Nutzer(er));
+                Bukkit.getPluginManager().callEvent(frage);
+                sender.sendMessage("testschild: " + (frage.isCancelled() ? "abgehalten" : "frei"));
+                return true;
+            }
+            ItemStack hut = er.getInventory().getHelmet();
+            er.getInventory().setHelmet(null);
+            if (hut != null) {
+                er.getInventory().addItem(hut);
+            }
+            sender.sendMessage("testhut: " + (hut == null ? "nichts" : hut.getType().name().toLowerCase()));
             return true;
         }
         if (name.equals("testwach")) {
@@ -1871,6 +1915,21 @@ TPA_HELFER_EREIGNISSE = {
         "net.essentialsx.api.v2.events", "TeleportRequestResponseEvent", [
             ("TpaHelfer.Nutzer", "getRequestee"), ("TpaHelfer.Nutzer", "getRequester"),
             ("TpaHelfer.Bitte", "getTpaRequest")], ["isAccept"]),
+    "SignInteractEvent": tpa_helfer_ereignis("net.ess3.api.events", "SignInteractEvent", [
+        ("TpaHelfer.Nutzer", "getUser")]).replace(
+            "extends Event {", """extends Event implements org.bukkit.event.Cancellable {
+    private boolean abgehalten;
+
+    @Override
+    public boolean isCancelled() {
+        return abgehalten;
+    }
+
+    @Override
+    public void setCancelled(boolean cancel) {
+        abgehalten = cancel;
+    }
+"""),
 }
 
 TPA_HELFER_YML = f"""\
@@ -1933,6 +1992,12 @@ commands:
   testgiftpfeil:
     permission: camflytest.plugintp
   testmelder:
+    permission: camflytest.plugintp
+  testhut:
+    permission: camflytest.plugintp
+  testschild:
+    permission: camflytest.plugintp
+  testtempo:
     permission: camflytest.plugintp
   testmobhieb:
     permission: camflytest.plugintp
@@ -12705,6 +12770,27 @@ def ausspaeh_checks(env, bot):
             FIND.test("Nach dem Cam-Modus sieht er den Koerper des Bots wieder", koerper_bei(zuschauer, weit) >= 2,
                       str(koerper_bei(zuschauer, weit)))
             cam_off(bot)
+
+        # Dem Leader folgt seine Kamera ohnehin: Der verschwindet nicht.
+        hinstellen(bot, x + 3, y, z)
+        zuschauer.call("velocity", on=True)
+        befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
+        dort = befehl(zuschauer, f"/cam follow accept {BOT_NAME}", warten=2.0)
+        if FIND.test("Der zweite Spieler folgt dem Bot mit anti-scouting", gesagt(dort, rf"You follow {BOT_NAME} now"),
+                     zeige(dort)):
+            nummer = bot.call("cameras").get("self")
+            marke = zuschauer.call("cameras").get("count", 0)
+            bot.call("walk", wait=20, dx=7, timeout=8000)
+            hinstellen(bot, *weit)
+            time.sleep(2.0)
+            weg = [p for p in zuschauer.call("cameras", since=marke).get("packets", []) if p.get("id") != nummer]
+            FIND.test("Dem Leader ausserhalb von radius schaut er weiter durch die Augen",
+                      not weg and sieht_bei(zuschauer, bot.server_pos()), f"andere Kameras: {weg}")
+            befehl(bot, "/cam follow end")
+            time.sleep(1.5)
+            FIND.test("Nach dem Folgen ist der Leader dort wieder verborgen",
+                      not sieht_bei(zuschauer, bot.server_pos()), "")
+        zuschauer.call("velocity", on=False)
     finally:
         try:
             if zuschauer.proc is not None:
@@ -15387,6 +15473,7 @@ def funk_checks(env, bot):
         pos = bot.server_pos()
         return pos is not None and math.dist(pos, (x, y, z)) < 1.5, pos
 
+    zuschauer = BotClient(env, name=ZUSCHAUER_NAME)
     try:
         FIND.test("Voreingestellt steht camera-mode.max-distance-mode: signal mit max-distance: 256.0 da",
                   re.search(r"(?m)^\s*max-distance-mode:\s*signal\s*$", quelle_config(env)) is not None
@@ -15526,8 +15613,44 @@ def funk_checks(env, bot):
             wort, symbole = anzeige()
             FIND.test(f"Feste Stufen: bei {prozent} % \"{stufe}\" mit {symbol}",
                       wort == stufe and symbole == [symbol], f"{wort} {symbole}")
+
+        # --- Der Leader verlaesst die Reichweite: Das Signal misst nur alle
+        # vier Ticks, deshalb mehrere Anlaeufe ---
+        cam_off(bot)
+        set_options(env, [("lost-seconds", "0", "signal"), ("delay", "0", "cam-safety"),
+                          ("out-of-reach-seconds", "30", "follow"), ("invite-cooldown-seconds", "0", "follow")])
+        zuschauer.start()
+        if not FIND.test("Zweiter Spieler fuer das Funksignal beim Folgen kommt herein",
+                         zuschauer.call("wait_spawn", wait=90, timeout=75000).get("spawned"), ""):
+            return
+        time.sleep(1.5)
+        console(env, f"tp {ZUSCHAUER_NAME} {x} {y} {z + 1}", pause=0.5)
+        hinstellen(bot, x + 3, y, z)
+        zuschauer.call("velocity", on=True)
+        befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
+        dort = befehl(zuschauer, f"/cam follow accept {BOT_NAME}", warten=2.0)
+        if FIND.test("Der zweite Spieler folgt dem Bot mit Funksignal", gesagt(dort, rf"You follow {BOT_NAME} now"),
+                     zeige(dort)):
+            gast, since = f"@a[name={ZUSCHAUER_NAME},distance=..", zuschauer.mark()
+            geholt = 0
+            for _ in range(12):
+                console(env, f"tp {BOT_NAME} {x + 60} {y} {z}", pause=0.5)
+                # Er folgte drei Bloecke neben seinem Koerper.
+                geholt += server_says(bot, f"/execute positioned {x} {y} {z + 1} if entity {gast}2] run say {{marke}}")
+                console(env, f"tp {BOT_NAME} {x + 3} {y} {z}", pause=0.9)
+            dort = [zeile for zeile in leiste_seit(zuschauer, since) if re.search(r"range|lost", zeile)]
+            verloren = [zeile for zeile in dort if re.search(r"[Ss]ignal lost", zeile)]
+            FIND.test("signal.lost-seconds: 0 - fliegt der Leader aus der Reichweite, verliert der Follower sein Signal nicht",
+                      not verloren and not geholt and gesagt(dort, r"out of range"),
+                      f"{len(verloren)} Mal verloren, {geholt} Mal am Koerper; {zeige(dort[-2:])}")
     finally:
         try:
+            if zuschauer.proc is not None:
+                befehl(bot, "/cam follow end")
+                cam_off(zuschauer)
+                zuschauer.stop()
+            set_options(env, [("delay", "5", "cam-safety"), ("out-of-reach-seconds", "5", "follow"),
+                              ("invite-cooldown-seconds", "60", "follow")])
             cam_off(bot)
             luft()
             set_options(env, [("max-distance-mode", "fixed"), ("max-distance", "100.0"),
@@ -18863,7 +18986,22 @@ def gamemode_checks(env, bot):
                 keiner = not server_says(bot, "/execute if items entity @s container.* minecraft:player_head "
                                               "run say {marke}")
                 FIND.test(f"gamemode {wert}: der Kamerakopf kommt dabei nicht in seine Taschen", keiner, "")
+            console(env, f"clear {BOT_NAME}", pause=0.3)
+            im_besitz = "/execute if items entity @s container.* minecraft:player_head run say {marke}"
+            if FIND.test(f"gamemode {wert}: /cam startet mit Kamerakopf", cam_on(bot), ""):
+                time.sleep(0.5)
+                console(env, f"testhut {BOT_NAME}", pause=0.5)
+                kopf = server_says(bot, "/execute if items entity @s armor.head minecraft:player_head run say {marke}")
+                cam_off(bot)
+                FIND.test(f"gamemode {wert}: /hat remove im Flug schenkt ihm den Kamerakopf nicht, er bleibt auf",
+                          kopf and not server_says(bot, im_besitz), f"auf {kopf}")
             set_option(env, "enabled", "false", "camera-head")
+            console(env, f"clear {BOT_NAME}", pause=0.3)
+            if FIND.test(f"gamemode {wert}: /cam startet ohne Kamerakopf", cam_on(bot), ""):
+                console(env, f"item replace entity {BOT_NAME} armor.head with minecraft:player_head", pause=0.5)
+                cam_off(bot)
+                FIND.test(f"gamemode {wert}: einen anderen Kopf, den ein Kit ihm aufsetzt, hat er danach",
+                          server_says(bot, im_besitz), "")
             console(env, f"clear {BOT_NAME}", pause=0.3)
             console(env, f"give {BOT_NAME} minecraft:stone {36 * 64 - 1}", pause=0.5)
             if FIND.test(f"gamemode {wert}: /cam startet mit vollen Taschen", cam_on(bot), ""):
@@ -21335,6 +21473,13 @@ def fuehrung_nether_checks(env, bot):
         cam_off(zuschauer)
         if not FIND.test("/cam startet fuer die Fuehrung im Nether", cam_on(bot), ""):
             return
+        # Eine Stufe schneller, und ein Plugin stellt das drueben zurueck.
+        bot.call("hotbar", slot=0)
+        time.sleep(0.3)
+        bot.call("hotbar", slot=8)
+        time.sleep(0.8)
+        tempo = bot.server_data("abilities.flySpeed")
+        console(env, "testtempo an", pause=0.3)
         bot.chat("/execute in minecraft:overworld run tp @s {:.1f} {:d} {:.1f}".format(
             portal[0] + 0.5, portal[1], portal[2] + 0.5))
         time.sleep(PORTAL_TRAVEL_WAIT)
@@ -21342,6 +21487,11 @@ def fuehrung_nether_checks(env, bot):
         if not FIND.test("Der Bot ist im Cam-Modus durch das Portal in den Nether gekommen",
                          in_nether(bot) and dort is not None, str(dort)):
             return
+        console(env, "testtempo aus", pause=0.3)
+        drueben = bot.server_data("abilities.flySpeed")
+        FIND.test("Drueben fliegt die Kamera so schnell wie davor, auch wenn ein Plugin das Tempo zuruecksetzt",
+                  tempo is not None and drueben is not None and abs(tempo - 0.075) < 0.001
+                  and abs(drueben - tempo) < 0.001, f"{tempo} -> {drueben}")
         # Neben dem Portal drueben ein Gang an der Luft, schraeg weg vom Rahmen
         # - der steht in einer Ebene, und schraeg trifft ihn keine Ecke -, mit
         # zwei Glasflecken, auf denen der Leader nacheinander steht.
@@ -21377,6 +21527,7 @@ def fuehrung_nether_checks(env, bot):
         folgt_drueben("nach dem Aufholen", seit)
     finally:
         try:
+            console(env, "testtempo aus", pause=0.3)
             befehl(bot, "/cam follow leave")
             cam_off(bot)
             if zuschauer.proc is not None:
@@ -21768,6 +21919,20 @@ def teleport_checks(env, bot):
             log = strip_colors(server_log(env)[vorher:])
             FIND.test("Wartete /tpa von EssentialsX, und der andere ist inzwischen weg, steht kein Fehler von CamFly "
                       "im Log", "plugintpa: offline" in log and "Could not pass event" not in log, log[-400:])
+
+            def schild():
+                davor = len(server_log(env))
+                console(env, f"testschild {BOT_NAME}", pause=0.7)
+                treffer = re.search(r"testschild: (\w+)", strip_colors(server_log(env)[davor:]))
+                return treffer.group(1) if treffer else None
+
+            cam_off(bot)
+            ohne = schild()
+            if FIND.test("/cam startet fuer ein Schild von EssentialsX", cam_on(bot), ""):
+                mit = schild()
+                FIND.test("Ein Schild von EssentialsX, [Heal] etwa, geht aus dem Cam-Modus nicht, sonst schon",
+                          ohne == "frei" and mit == "abgehalten", f"ohne {ohne}, im Cam-Modus {mit}")
+            cam_off(bot)
 
         # --- Mit dem Schalter auf false bleibt es wie frueher ---
         set_options(env, [("command", "false", "teleports"), ("plugin", "false", "teleports"),
@@ -22678,6 +22843,31 @@ def modusinventar_checks(env, bot):
         modus("survival")
         FIND.test("Zurueck im Ueberleben: wieder der Diamant", hat("diamond"), "")
 
+        # Stellt ihn jemand im Flug um, gibt das Plugin ihm seine eigenen
+        # Sachen in die Hand: kein Geschenk, sonst haette er sie zweimal.
+        for zuletzt in ("survival", "adventure"):
+            if not FIND.test(f"/cam startet fuer /gamemode im Flug, zuletzt {zuletzt}", cam_on(bot), ""):
+                continue
+            time.sleep(1.0)
+            modus("survival")
+            leer = not hat("diamond")
+            fliegt = nbt_frage(bot, "@s", "{abilities:{flying:1b}}")
+            if zuletzt != "survival":
+                modus(zuletzt)
+                leer = leer and not hat("gold_ingot")
+            cam_off(bot)
+            zeilen = befehl(bot, "/clear @s minecraft:diamond 0")
+            FIND.test(f"/gamemode im Flug, zuletzt {zuletzt}: die Kamera hat leere Taschen und fliegt weiter",
+                      leer and fliegt, f"leer {leer}, fliegt {fliegt}")
+            FIND.test(f"/gamemode im Flug, zuletzt {zuletzt}: seinen Diamanten hat er danach genau einmal",
+                      gesagt(zeilen, r"Found 1 matching") and not hat("gold_ingot"), zeige(zeilen))
+            for name, seins in (("adventure", "gold_ingot"), ("creative", "emerald")):
+                modus(name)
+                zeilen = befehl(bot, f"/clear @s minecraft:{seins} 0")
+                FIND.test(f"/gamemode im Flug, zuletzt {zuletzt}: sein Inventar fuer {name} ist noch da",
+                          gesagt(zeilen, r"Found 1 matching") and not hat("diamond"), zeige(zeilen))
+            modus("survival")
+
         console(env, f"effect give {BOT_NAME} minecraft:invisibility infinite", pause=0.3)
         # Auf peaceful, wie der Server laeuft, wird niemand hungrig.
         console(env, "difficulty easy", pause=0.3)
@@ -22691,6 +22881,10 @@ def modusinventar_checks(env, bot):
         if FIND.test("/cam startet hungrig und unsichtbar, mit Hunger und Effekten je Spielmodus", cam_on(bot), ""):
             time.sleep(1.0)
             FIND.test("Die Kamera hat ihre Nachtsicht", nbt_frage(bot, "@s", nachtsicht), "")
+            modus("creative")
+            FIND.test("Nach /gamemode im Flug hat sie Nachtsicht und Unsichtbarkeit noch",
+                      nbt_frage(bot, "@s", nachtsicht) and nbt_frage(bot, "@s", unsichtbar), "")
+            modus("adventure")
             cam_off(bot)
             time.sleep(0.5)
             danach = bot.server_data("foodLevel")
@@ -22846,6 +23040,10 @@ def kugeln_checks(env, bot):
     fliegt zum Bot und er sammelt sie ein. Mit player-visibility: cam
     sieht der zweite Spieler die Kamera nicht, sein Client hat sie gar nicht,
     und ihm wird die Kugel nicht neu geschickt - dem Bot schon.
+
+    Ein Mob neben der Kamera geht auf den Spieler dahinter los. Ein Piglin
+    laesst los, wer nicht sein naechster ist - der ist fuer ihn weiter die
+    Kamera -, und nahm ihn gleich wieder, in jedem zweiten Tick.
     """
     if not FIND.test("Cam-Modus ist vor dem Test der Erfahrungskugeln aus", cam_off(bot), ""):
         return
@@ -23034,6 +23232,16 @@ def kugeln_checks(env, bot):
                 time.sleep(0.3)
             FIND.test("Eine Kamera dicht neben einem Mob schirmt den Spieler dahinter nicht ab: er geht auf ihn los",
                       nimmt_ihn, "")
+            # Ein Piglin laesst los, wen er nicht als Naechsten findet - und
+            # der Naechste ist fuer ihn die Kamera, in jedem Tick wieder.
+            console(env, weg, pause=0.3)
+            console(env, f'summon minecraft:piglin {x + 1} {y} {z} {{Tags:["{marke}"],PersistenceRequired:1b,'
+                         f'Silent:1b,IsBaby:0b,IsImmuneToZombification:1b,'
+                         f'attributes:[{{id:"minecraft:movement_speed",base:0.0d}}]}}', pause=2.0)
+            auf_ihn = [server_says(bot, f"/execute as @e[type=minecraft:piglin,tag={marke},limit=1] on target "
+                                        f"if entity @s[name={ZUSCHAUER_NAME}] run say {{marke}}") for _ in range(12)]
+            FIND.test("Ein Piglin neben der Kamera bleibt bei dem Spieler dahinter, statt ihn immer wieder loszulassen",
+                      all(auf_ihn), f"{sum(auf_ihn)} von {len(auf_ihn)} Mal im Ziel")
         console(env, weg, pause=0.3)
         console(env, "difficulty peaceful", pause=0.3)
         cam_off(bot)
@@ -23138,9 +23346,28 @@ def zerschlagen_checks(env, bot):
         hinstellen(bot, x, y, z)
         return ergebnis
 
+    def klick():
+        """Ob ein Plugin auf LOW seinen Rechtsklick auf die Werkbank noch
+        fuer erlaubt haelt."""
+        console(env, f"setblock {bx + 2} {y} {bz} minecraft:crafting_table", pause=0.5)
+        hinstellen(bot, x, y, z)
+        since = bot.mark()
+        klicken(bot, "activate_block", x=bx + 2, y=y, z=bz)
+        time.sleep(0.5)
+        durch = gesagt(zeilen_seit(bot, since), r"testmelder: Klick auf crafting_table")
+        bot.call("close_window")
+        console(env, f"setblock {bx + 2} {y} {bz} minecraft:air", pause=0.3)
+        return durch
+
     try:
         console(env, "testmelder an", pause=0.3)
         hinstellen(bot, x, y, z)
+        ohne = klick()
+        if FIND.test("/cam startet fuer den Klick auf einen Block", cam_on(bot), ""):
+            FIND.test("Der Klick der Kamera auf einen Block ist abgehalten, ehe ein anderes Plugin ihn sieht - "
+                      "EssentialsX setzte so den Respawn-Punkt an ein Bett",
+                      ohne and not klick(), f"ohne Cam-Modus kam er an: {ohne}")
+        cam_off(bot)
         aufbauen()
         ohne = proben()
         for art, name, _ in ziele:
@@ -27888,19 +28115,19 @@ DAUER_VORGABE = {
     "startverzoegerung": 44, "flugspur": 58, "vorschlaege": 10, "aussichtspunkte": 103, "foto": 84,
     "zeit_wetter": 46, "nachtsicht_wahl": 66, "naehe": 60, "einstellungen": 89, "teilen": 92,
     "fuehrung": 199, "fuehrung_ohne_cam": 148, "herzen_folgen": 60, "gaestebuch": 178, "weiter": 34,
-    "weiter_himmel": 45, "alle_einladen": 70, "fuehrung_himmel": 80, "ausspaehen": 50,
+    "weiter_himmel": 45, "alle_einladen": 70, "fuehrung_himmel": 80, "ausspaehen": 65,
     "menue": 163, "menue_live": 95, "bedrock": 90, "spotreiter": 125, "spotmoderation": 130, "spotoptionen": 150,
     "tourmoderation": 99,
     "spot_nur_im_cam": 28, "spot_ansicht": 91, "webkarte": 106, "webkarte_spieler": 90, "erze": 75, "erze_antixray": 35, "anstupsen": 81,
-    "funk": 77, "traenke": 58, "treffergrund": 77, "anfassen": 79, "sulfur_cube": 59,
+    "funk": 125, "traenke": 58, "treffergrund": 77, "anfassen": 79, "sulfur_cube": 59,
     "ruestung": 10, "rueckstoss": 610, "rueckstoss_mob": 183, "schieben": 45, "waerter_ziel": 80,
-    "uebergabe": 89, "blick": 56, "name": 87, "spielername": 152, "spielmodus": 130, "medium": 204,
+    "uebergabe": 89, "blick": 56, "name": 87, "spielername": 152, "spielmodus": 145, "medium": 204,
     "fall": 19, "zustand": 19, "kriechen": 76, "kamerakopf": 12, "reiten": 13, "bett": 13, "flug_genommen": 12,
     "tippfehler": 11, "brand": 18, "tod": 18, "koerpersperre": 24, "treffer_unterwegs": 11,
     "grenze": 140, "portale": 318, "fuehrung_nether": 82, "unbewacht": 177, "liegengeblieben": 40,
     "teleport": 134, "rueckweg": 40, "befehle_im_cam": 30, "koerper_weg": 37, "effekt_weg": 13,
-    "feuerhieb": 23, "modusinventar": 40, "spawnen": 114, "fortschritt": 72, "fundsachen": 46,
-    "zerschlagen": 72, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
+    "feuerhieb": 23, "modusinventar": 78, "spawnen": 114, "fortschritt": 72, "fundsachen": 46,
+    "zerschlagen": 82, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
     "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 110, "fuehrung_kette": 41, "umgebung": 23,
     "ende_ausgang": 60, "folgen_grenzen": 75, "friedliche_mobs": 150, "treffer_genau": 129, "menue_fenster": 32,
     "welt_weg": 25, "kamera_ziel": 45, "leader_blick": 60, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129, "plugin_aus": 5,

@@ -2,8 +2,10 @@ package de.elia.cameraplugin.session;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.SkullMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.profile.PlayerProfile;
 
 import java.net.MalformedURLException;
@@ -40,6 +42,9 @@ public final class CameraHead {
     /** The address of the skin in the text of a profile's textures, as the Base64 of a head site holds it. */
     private static final Pattern URL_IN_VALUE = Pattern.compile("\"url\"\\s*:\\s*\"([^\"]+)\"");
 
+    /** What tells a camera head from the heads the players have. */
+    private static final NamespacedKey MARK = new NamespacedKey("camfly", "camera_head");
+
     /** The skin of {@code camera-head.texture} as last read, always one of the texture server. */
     private static String texture = DEFAULT_TEXTURE;
 
@@ -69,6 +74,12 @@ public final class CameraHead {
             template = build(logger);
         }
         return template.clone();
+    }
+
+    /** Whether this item is a camera head, also one with another skin, from before a reload. */
+    public static boolean isOne(ItemStack item) {
+        return item.getType() == Material.PLAYER_HEAD && item.getItemMeta() instanceof SkullMeta meta
+                && meta.getPersistentDataContainer().has(MARK, PersistentDataType.INTEGER);
     }
 
     /**
@@ -152,6 +163,7 @@ public final class CameraHead {
             if (texture.equals(DEFAULT_TEXTURE)) {
                 meta.setLore(Collections.singletonList(DEFAULT_SOURCE));
             }
+            meta.getPersistentDataContainer().set(MARK, PersistentDataType.INTEGER, 1);
             head.setItemMeta(meta);
         }
         return head;

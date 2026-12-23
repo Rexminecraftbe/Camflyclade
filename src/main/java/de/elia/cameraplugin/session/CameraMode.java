@@ -288,8 +288,11 @@ public final class CameraMode {
                 if (!player.isOnline() || cameraPlayers.get(player.getUniqueId()) != cameraData) {
                     return;
                 }
+                // Not while his own things are in his hands, see switchGameMode.
+                plugin.getInventoryGuard().stopFor(player);
                 boolean nightVision = plugin.getNightVision().takeOff(player);
                 cameraData.setHeldForMode(switchGameMode(player, cameraData.getHeldForMode(), flyingGameMode));
+                plugin.getInventoryGuard().startFor(player);
                 if (nightVision) {
                     plugin.getNightVision().putBackOn(player);
                 }

@@ -204,7 +204,13 @@ public final class CamSignal implements PluginPart {
 
     /** One measurement, and what follows from it: the countdown, the end of the flight. */
     private void update(Player player, CameraData data, Link link) {
-        link.strength = measure(player, data);
+        double strength = measure(player, data);
+        if (strength <= 0.0 && plugin.getTour().seenThrough(player) != null) {
+            // The guide is out of reach, not his own camera: the tour gives
+            // him that back and counts down itself, see TourFollowing.
+            return;
+        }
+        link.strength = strength;
         if (link.strength > 0.0) {
             if (link.lostSince != 0L) {
                 // Back in the signal within lost-seconds. Not after going

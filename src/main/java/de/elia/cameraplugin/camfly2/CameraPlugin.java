@@ -30,6 +30,7 @@ import de.elia.cameraplugin.hunger.CamHungerGuard;
 import de.elia.cameraplugin.hunger.CamRegenGuard;
 import de.elia.cameraplugin.interaction.CamInteractionGuard;
 import de.elia.cameraplugin.interaction.CamKnockbackGuard;
+import de.elia.cameraplugin.interaction.EssentialsSigns;
 import de.elia.cameraplugin.interaction.ExitClickGuard;
 import de.elia.cameraplugin.inventory.CamInventoryGuard;
 import de.elia.cameraplugin.inventory.CamInventoryLock;
@@ -298,6 +299,7 @@ public final class CameraPlugin extends JavaPlugin {
                 nameTag,
                 camSulfurCubeGuard,
                 bodySpawner,
+                camInventoryGuard,
                 new CamInventoryLock(cameraPlayers),
                 new CamPotionGuard(this),
                 flightSpeed,
@@ -329,6 +331,7 @@ public final class CameraPlugin extends JavaPlugin {
         swingStrength.register();
         damageMirror.watchBursts();
         teleportGuard.watchEssentials();
+        EssentialsSigns.watch(this, cameraPlayers::contains);
         mobTargeting.watchWardenAnger();
         tour.watchTickEnd();
         oreHider.register();

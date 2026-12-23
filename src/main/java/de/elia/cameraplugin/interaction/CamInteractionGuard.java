@@ -212,7 +212,12 @@ public final class CamInteractionGuard implements Listener {
                 || entity instanceof FallingBlock || entity instanceof TNTPrimed;
     }
 
-    @EventHandler
+    /**
+     * First of all, so that whoever leaves a cancelled click alone does so
+     * here: EssentialsX moves the respawn point of a player to the bed he
+     * clicks, and may well be asked before this plugin.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onPlayerInteract(PlayerInteractEvent event) {
         Player player = event.getPlayer();
         if (!cameraPlayers.contains(player.getUniqueId())) {

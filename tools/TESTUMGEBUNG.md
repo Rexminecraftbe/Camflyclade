@@ -958,7 +958,12 @@ einzutragen.
   und Wurftränken schützt wie ein Schutzgebiet, `testgiftpfeil <x> <y> <z>`,
   das einen Giftpfeil auf das Mannequin dort schießt, und
   `testmelder an|aus`, das im Chat sagt, wenn ein Fahrzeug Schaden nimmt oder
-  ein Rahmen oder Bild abgerissen wird und niemand es abhält.
+  ein Rahmen oder Bild abgerissen wird und niemand es abhält, und auf `LOW`,
+  wenn ein Klick auf einen Block bis dahin nicht abgehalten ist.
+  Wie EssentialsX tun `testhut <spieler>`, das ihm vom Kopf nimmt, was dort
+  sitzt, in die Taschen (`/hat remove`), `testschild <spieler>`, das vor einem
+  seiner Schilder fragt, ob er es benutzen darf, und `testtempo an|aus`, das
+  das Flugtempo nach jedem Weltwechsel zurückstellt.
   Und `testmobhieb <x> <y> <z> <art>`: Ein Mob dieser Art trifft das Mannequin
   dort mit `attack()`, so wie sein eigener Angriff es täte - `cave_spider`,
   `bee`, `wither_skeleton`, `husk` -, oder ein `wither_skull` und ein
@@ -2258,14 +2263,23 @@ ihn · ein Phantom hoch über dem Körper geht nur auf ihn los, wenn der Spieler
 drei Tage nicht geschlafen hat · ein Piglin neben der Kamera lässt den Körper
 in Ruhe, wenn der Spieler Gold trägt · eine Kamera dicht neben einem Mob oder
 einer Erfahrungskugel schirmt niemanden ab: Der Mob geht auf den Spieler
-dahinter los, und die Kugel fliegt zu ihm · wer aus dem Kreativmodus startete, dessen Körper
+dahinter los, ein Piglin bleibt auch bei ihm, und die Kugel fliegt zu ihm · wer aus dem Kreativmodus startete, dessen Körper
 lässt auch ein Zombie in Ruhe, und ein Pfeil auf ihn beendet nichts · auch die
 Seitenköpfe eines Withers lassen von der Kamera ab und nehmen sie nicht
 wieder · was dem Spieler beim Start aufsitzt, bleibt beim Körper, auf eine
 Kamera kommt keiner, und aus dem Nether kommt er zurück, auch wenn ein Plugin
 ihm dort eine Schrift anhängt · hält ein Plugin Inventar, Hunger und Effekte je
 Spielmodus, macht der Flug nicht satt, und in keinem Modus bleiben Nachtsicht
-und Unsichtbarkeit der Kamera zurück · ein getränkter Pfeil auf den Körper bringt ein Achtel
+und Unsichtbarkeit der Kamera zurück; stellt ihn jemand im Flug mit
+`/gamemode` um, hat er danach alles genau einmal · `/hat remove` und ein Kit
+mit einem Kopf: Der Kamerakopf bleibt auf und wird nicht seiner, ein anderer
+Kopf schon · ein Schild von EssentialsX geht aus dem Cam-Modus nicht, und einen
+Klick der Kamera auf einen Block sieht jedes andere Plugin schon abgehalten ·
+stellt ein Plugin das Tempo nach einem Weltwechsel zurück, fliegt die Kamera
+drüben trotzdem so schnell wie davor · mit `anti-scouting` schaut ein Follower
+weiter durch die Augen seines Leaders, auch weiter weg als `radius` · fliegt
+der Leader aus der Reichweite, verliert der Follower mit `lost-seconds: 0` nicht
+sein eigenes Signal · ein getränkter Pfeil auf den Körper bringt ein Achtel
 der Zeit des Tranks, der Feuerball einer Lohe zündet den Spieler an, ein
 Treffer kommt auch an, während die Kamera im Ende ist, `damage-counts-armor:
 false` kostet auch in Diamantrüstung den vollen Schaden, und vier Herzen unter

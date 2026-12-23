@@ -3,6 +3,7 @@ package de.elia.cameraplugin.inventory;
 import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.camfly2.PluginPart;
 import de.elia.cameraplugin.session.CameraData;
+import de.elia.cameraplugin.session.CameraHead;
 import de.elia.cameraplugin.session.SessionTask;
 import de.elia.cameraplugin.session.SessionTicker;
 import org.bukkit.Bukkit;
@@ -10,9 +11,15 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerGameModeChangeEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -58,13 +65,16 @@ import java.util.function.Predicate;
  * a kit, a vote or a command - and goes to his own things, see
  * {@link #keep(Player, List)}.</p>
  */
-public class CamInventoryGuard implements PluginPart {
+public class CamInventoryGuard implements PluginPart, Listener {
 
     /** The slots a player carries his things in: the hotbar and the three rows. */
     private static final int STORAGE_SLOTS = 36;
 
     /** The slot of his helmet, the last of the four of his armour, which follow on those. */
     private static final int HELMET_SLOT = 39;
+
+    /** The slot of his off hand, right after them. */
+    private static final int OFF_HAND_SLOT = 40;
 
     /**
      * Ticks between two sweeps. The lowest there is: the block is in his hand
@@ -87,6 +97,12 @@ public class CamInventoryGuard implements PluginPart {
     private final Predicate<Player> inCameraMode;
     /** The sweep of every player currently in camera mode, by player id. */
     private final Map<UUID, SessionTask> tasks = new HashMap<>();
+    /**
+     * Who was put into another game mode since the last sweep, by player id,
+     * and whether the night vision of the camera is to come back, see
+     * {@link #onGameModeChange(PlayerGameModeChangeEvent)}.
+     */
+    private final Map<UUID, Boolean> newModes = new HashMap<>();
 
     public CamInventoryGuard(CameraPlugin plugin, SessionTicker sessions, Predicate<Player> inCameraMode) {
         this.sessions = sessions;
@@ -140,6 +156,7 @@ public class CamInventoryGuard implements PluginPart {
                 // What he was given since the last look.
                 sweep(player);
             }
+            newModes.remove(player.getUniqueId());
             // Orbs reach him again, the way they would have without camera mode.
             player.setExpCooldown(0);
         }
@@ -154,29 +171,97 @@ public class CamInventoryGuard implements PluginPart {
     }
 
     /**
+     * Somebody puts the camera player into another game mode, with a command
+     * say. A plugin that keeps an inventory for each game mode puts away what
+     * he holds, as his for the mode he leaves, and hands him his things of the
+     * other one - his own ones, where that is the mode he started in: no gift
+     * at all, he would have them twice. So this goes as when camera mode
+     * changes his game mode, see {@code CameraMode#switchGameMode}: he holds
+     * what is his for the mode he leaves, without the effects of the camera,
+     * and what he holds after it is kept for the mode he is in now.
+     */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onGameModeChange(PlayerGameModeChangeEvent event) {
+        Player player = event.getPlayer();
+        UUID id = player.getUniqueId();
+        if (!tasks.containsKey(id) || !inCameraMode.test(player) || newModes.containsKey(id)) {
+            return;
+        }
+        sweep(player);
+        CameraData data = plugin.getCameraPlayers().get(id);
+        newModes.put(id, plugin.getNightVision().takeOff(player));
+        if (plugin.getVisibility().needsInvisibility()) {
+            // Back in the next tick, see CamVisibility. Whoever else takes it
+            // off him ends his own endless one as well, see CamPotionGuard.
+            List<PotionEffect> paused = List.copyOf(data.getPausedEffects());
+            player.removePotionEffect(PotionEffectType.INVISIBILITY);
+            data.getPausedEffects().clear();
+            data.getPausedEffects().addAll(paused);
+        }
+        player.getInventory().setContents(data.getHeldForMode());
+    }
+
+    /** The other half, once the game mode has changed: in the next sweep. */
+    private void keepForMode(Player player, boolean nightVision) {
+        CameraData data = plugin.getCameraPlayers().get(player.getUniqueId());
+        PlayerInventory inventory = player.getInventory();
+        data.setHeldForMode(inventory.getContents());
+        inventory.clear();
+        putHeadOn(inventory);
+        player.updateInventory();
+        if (nightVision) {
+            plugin.getNightVision().putBackOn(player);
+        }
+        plugin.getCrashGuard().save(player, data);
+    }
+
+    /** The camera head back in its place, with {@code camera-head.enabled}. */
+    private void putHeadOn(PlayerInventory inventory) {
+        if (plugin.getSettings().isCameraHeadEnabled()) {
+            inventory.setHelmet(CameraHead.create(plugin.getLogger()));
+        }
+    }
+
+    /**
      * Empties what has turned up in his hands since the last look. The
      * inventory is only sent to him again when something really was taken -
      * in the ordinary case there is nothing to take and nothing to send.
+     *
+     * <p>The camera head is nobody's gift: where it has come off his head -
+     * {@code /hat remove} of EssentialsX puts it into his pockets - it goes
+     * back on.</p>
      */
     private void sweep(Player player) {
-        PlayerInventory inventory = player.getInventory();
-        List<ItemStack> taken = new ArrayList<>();
-        for (int slot = 0; slot <= HELMET_SLOT; slot++) {
-            ItemStack item = inventory.getItem(slot);
-            if (holdsSomething(item) && (slot != HELMET_SLOT || item.getType() != Material.PLAYER_HEAD)) {
-                taken.add(item.clone());
-                inventory.clear(slot);
-            }
-        }
-        if (holdsSomething(inventory.getItemInOffHand())) {
-            taken.add(inventory.getItemInOffHand().clone());
-            inventory.setItemInOffHand(null);
-        }
-        if (taken.isEmpty()) {
+        Boolean nightVision = newModes.remove(player.getUniqueId());
+        if (nightVision != null) {
+            keepForMode(player, nightVision);
             return;
         }
+        PlayerInventory inventory = player.getInventory();
+        boolean headOff = false;
+        boolean swept = false;
+        List<ItemStack> taken = new ArrayList<>();
+        for (int slot = 0; slot <= OFF_HAND_SLOT; slot++) {
+            ItemStack item = inventory.getItem(slot);
+            boolean cameraHead = holdsSomething(item) && CameraHead.isOne(item);
+            if (!holdsSomething(item) || cameraHead && slot == HELMET_SLOT) {
+                continue;
+            }
+            if (!cameraHead) {
+                taken.add(item.clone());
+            }
+            headOff |= cameraHead || slot == HELMET_SLOT;
+            inventory.clear(slot);
+            swept = true;
+        }
+        if (!swept) {
+            return;
+        }
+        if (headOff) {
+            putHeadOn(inventory);
+        }
         player.updateInventory();
-        if (player.getGameMode() != GameMode.CREATIVE) {
+        if (!taken.isEmpty() && player.getGameMode() != GameMode.CREATIVE) {
             keep(player, taken);
         }
     }

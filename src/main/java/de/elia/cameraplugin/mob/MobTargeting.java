@@ -663,7 +663,9 @@ public final class MobTargeting implements Listener {
             event.setTarget(data.getDamageTarget());
             return;
         }
+        // One that is after somebody already, the body say, stays after him.
         Player next = event.getReason() == EntityTargetEvent.TargetReason.CLOSEST_PLAYER
+                && !(event.getEntity() instanceof Mob mob && mob.getTarget() != null)
                 ? nextNearest(event.getEntity(), player) : null;
         if (next != null) {
             event.setTarget(next);
@@ -706,24 +708,24 @@ public final class MobTargeting implements Listener {
     }
 
     /**
-     * Whether this mob, without a target so far, would go for that player if
-     * he were the nearest: a hostile one that goes for whoever it notices,
-     * within its range as the game reckons it, and that sees him. A zombified
-     * piglin is after the one who angered it, a creaking goes by who looks at
-     * it, and a warden by its anger.
+     * Whether this mob would go for that player if he were the nearest: a
+     * hostile one that goes for whoever it notices, within its range as the
+     * game reckons it, and that sees him. A zombified piglin is after the one
+     * who angered it, a creaking goes by who looks at it, and a warden by its
+     * anger.
      */
     private boolean wouldAttack(Mob mob, Player player) {
         if (!(mob instanceof Enemy) || mob instanceof PigZombie || mob instanceof Creaking || mob instanceof Warden
-                || mob.getTarget() != null || player.getGameMode() == GameMode.CREATIVE || player.isInvulnerable()
+                || player.getGameMode() == GameMode.CREATIVE || player.isInvulnerable()
                 || isPeaceful(mob, player) || overlooks(mob, player)
                 || mob instanceof Piglin && wearsGold(player.getInventory().getContents())) {
             return false;
         }
-        if (mob instanceof Phantom) {
-            return phantomNotices(mob, player) && mob.hasLineOfSight(player);
+        if (mob instanceof Phantom && !phantomNotices(mob, player)) {
+            return false;
         }
-        double range = Math.max(vanillaFollowRange(mob) * MobGaze.visibility(player, mob, false),
-                MobGaze.MIN_NOTICE_RANGE);
+        double range = Math.max((mob instanceof Phantom ? PHANTOM_REACH : vanillaFollowRange(mob))
+                * MobGaze.visibility(player, mob, false), MobGaze.MIN_NOTICE_RANGE);
         return mob.getLocation().distanceSquared(player.getLocation()) <= range * range && mob.hasLineOfSight(player);
     }
 
@@ -773,11 +775,17 @@ public final class MobTargeting implements Listener {
             }
             return;
         }
-        if (!(event.getEntity() instanceof Mob mob) || mob instanceof Warden
-                || !settings.body().mobTargetMode().attractsMobs()) {
+        if (!(event.getEntity() instanceof Mob mob) || mob instanceof Warden) {
             return;
         }
         LivingEntity current = mob.getTarget();
+        if (mob instanceof PiglinAbstract && current instanceof Player player && keepsNext(mob, player)) {
+            event.setCancelled(true);
+            return;
+        }
+        if (!settings.body().mobTargetMode().attractsMobs()) {
+            return;
+        }
         if (current instanceof Player player) {
             CameraData data = cameraPlayers.get(player.getUniqueId());
             if (data != null && attractsMobs(data) && noticesBody(mob, data.getDamageTarget())) {
@@ -799,6 +807,26 @@ public final class MobTargeting implements Listener {
             return false;
         }
         return !(mob instanceof Piglin piglin) || !nearZombified(piglin);
+    }
+
+    /**
+     * Whether a piglin or a piglin brute letting go of this player keeps him:
+     * it was handed him by {@link #nextNearest}, and lets go of him in the
+     * next tick, as the nearest player it finds is the camera still. It would
+     * be handed him again right after, and so on, with a grunt each time.
+     */
+    private boolean keepsNext(Mob mob, Player target) {
+        if (cameraPlayers.contains(target.getUniqueId()) || mob instanceof Piglin piglin && nearZombified(piglin)) {
+            return false;
+        }
+        for (UUID id : cameraPlayers.ids()) {
+            Player camera = Bukkit.getPlayer(id);
+            if (camera != null && camera.getWorld().equals(mob.getWorld()) && wouldAttack(mob, camera)
+                    && target.equals(nextNearest(mob, camera))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

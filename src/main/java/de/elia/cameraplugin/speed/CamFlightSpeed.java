@@ -5,7 +5,9 @@ import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 
 import java.math.BigDecimal;
@@ -130,6 +132,21 @@ public final class CamFlightSpeed implements Listener {
         if (messages.isMessageEnabled("flight-speed")) {
             plugin.getActionBar().flash(player,
                     messages.getMessage("flight-speed").replace("{speed}", format(speed)));
+        }
+    }
+
+    /**
+     * A camera flies on in another world as it did before: EssentialsX puts
+     * the speed of whoever changes worlds back to that of the game.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onChangedWorld(PlayerChangedWorldEvent event) {
+        Player player = event.getPlayer();
+        Double speed = speeds.get(player.getUniqueId());
+        if (held.contains(player.getUniqueId())) {
+            player.setFlySpeed(0.0f);
+        } else if (speed != null) {
+            setSpeed(player, speed);
         }
     }
 
