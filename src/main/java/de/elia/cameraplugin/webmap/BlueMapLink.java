@@ -298,12 +298,17 @@ final class BlueMapLink implements MapLink {
         taken.remove(id);
     }
 
-    /** Whether the marker sets put there last time are all still on their maps: not after a reload of BlueMap. */
+    /**
+     * Whether the marker sets put there last time are all still on their maps,
+     * not after a reload of BlueMap - and whether every map of a world with
+     * pins has one, not when it is new.
+     */
     private boolean stillThere(Object api) throws ReflectiveOperationException {
         for (World world : Bukkit.getWorlds()) {
+            boolean pinned = MapPin.anyIn(last, world.getName());
             for (Object blueMap : mapsOf(api, world)) {
                 Object ours = shown.get((String) Calls.call(blueMap, "getId"));
-                if (ours != null && markerSets(blueMap).get(setId) != ours) {
+                if (ours == null ? pinned : markerSets(blueMap).get(setId) != ours) {
                     return false;
                 }
             }

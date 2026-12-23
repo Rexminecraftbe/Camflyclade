@@ -10,6 +10,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.plugin.Plugin;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
@@ -102,7 +103,14 @@ final class EssentialsTeleports {
 
     private void onTeleport(Event event) throws ReflectiveOperationException {
         Player traveller = playerOf(event, "getTeleportee");
-        Location target = (Location) read(read(event, "getTarget"), "getLocation");
+        Location target;
+        try {
+            target = (Location) read(read(event, "getTarget"), "getLocation");
+        } catch (InvocationTargetException ex) {
+            // Whom he was to go to has left while he waited for the teleport:
+            // EssentialsX itself finds out right after this.
+            return;
+        }
         if (traveller == null || target == null) {
             return;
         }

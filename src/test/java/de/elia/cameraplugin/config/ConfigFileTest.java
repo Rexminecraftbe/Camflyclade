@@ -269,6 +269,19 @@ class ConfigFileTest {
     }
 
     @Test
+    void valueYamlTakesForAnUnknownTypeIsAnErrorLikeAnyOther() throws IOException {
+        configFile.saveDefaultFiles();
+        assertTrue(configFile.readConfigInto(null));
+        write(C + BuiltIn.MENU, BuiltIn.text(BuiltIn.MENU).replace("  access: menu", "  access: !command"));
+        console.clear();
+
+        assertFalse(configFile.readConfigInto(null));
+
+        assertEquals("menu", configFile.getConfig().getString("menu.access"));
+        assertTrue(said("The configuration has an error in menu.yml and was not applied"), String.valueOf(console));
+    }
+
+    @Test
     void deletedFileOfAPartComesBackWithTheNextReload() throws IOException {
         configFile.saveDefaultFiles();
         assertTrue(configFile.readConfigInto(null));

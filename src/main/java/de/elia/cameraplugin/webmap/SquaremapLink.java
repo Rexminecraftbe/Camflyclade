@@ -257,14 +257,22 @@ final class SquaremapLink implements MapLink {
         }
     }
 
-    /** Whether the layers put there last time are all still in their worlds: not after a reload of squaremap. */
+    /**
+     * Whether the layers put there last time are all still in their worlds,
+     * not after a reload of squaremap - and whether every world with pins has
+     * one, not when squaremap shows it only since.
+     */
     private boolean stillThere(Object squaremap) throws ReflectiveOperationException {
         Object layerId = key(layerKey);
         for (World world : Bukkit.getWorlds()) {
             Object ours = shown.get(world.getName());
-            Object registry = ours == null ? null : layerRegistry(squaremap, world);
-            if (ours != null && (registry == null || !Boolean.TRUE.equals(Calls.call(registry, "hasEntry", layerId))
-                    || Calls.call(registry, "get", layerId) != ours)) {
+            if (ours == null && !MapPin.anyIn(last, world.getName())) {
+                continue;
+            }
+            Object registry = layerRegistry(squaremap, world);
+            if (ours == null ? registry != null
+                    : registry == null || !Boolean.TRUE.equals(Calls.call(registry, "hasEntry", layerId))
+                    || Calls.call(registry, "get", layerId) != ours) {
                 return false;
             }
         }

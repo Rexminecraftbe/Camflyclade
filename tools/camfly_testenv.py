@@ -1072,6 +1072,7 @@ def stop_server(env, quiet=False):
 #   plugintp <spieler> <x> <y> <z>
 #   plugintp <spieler> zurueck
 #   plugintpa <spieler> <zu-spieler>
+#   plugintpa <spieler> offline
 #   plugintpahere <spieler> <wer-kommen-soll>
 #   plugintpja <wer-kommen-soll>
 # Die letzten drei tun, was EssentialsX bei /tpa, /tpahere und /tpaccept tut:
@@ -1099,6 +1100,7 @@ def stop_server(env, quiet=False):
 #                                  Kampf-Plugin es im Kampf tut
 #   testbelagerung <x> <y> <z>   - ein Zombie, wie ihn das Spiel bei der Belagerung eines
 #                                  Dorfs schickt, und sagt, ob er kommen durfte
+#   testsinken <spieler> <weit>  - /cam im selben Tick, in dem er so weit sank
 #   testwach <spieler> <ticks>   - wie lange er nicht geschlafen hat; ab 72000 gehen
 #                                  Phantome auf ihn los
 #   testreiter <spieler>         - setzt ihm einen Ruestungsstaender als Passagier auf, wie
@@ -1243,7 +1245,8 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
     /** Wohin ein Teleport gehen soll. */
     public record Ziel(Location ort) {
         public Location getLocation() {
-            return ort;
+            // Ohne Ort: ein Spieler, der inzwischen weg ist - so wirft EssentialsX dann.
+            return java.util.Objects.requireNonNull(ort, "offline");
         }
     }
 
@@ -1539,6 +1542,15 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
             sender.sendMessage("testwach: ok");
             return true;
         }
+        if (name.equals("testsinken")) {
+            Player sinkt = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
+            if (sinkt == null) {
+                return false;
+            }
+            sinkt.setFallDistance(Float.parseFloat(args[1]));
+            sender.sendMessage("testsinken: " + sinkt.performCommand("cam"));
+            return true;
+        }
         if (name.equals("testbelagerung")) {
             if (args.length != 3) {
                 return false;
@@ -1682,6 +1694,13 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
             sender.sendMessage("plugintpja: " + sicherTeleportieren(kommt, bitte.getLocation()));
             return true;
         }
+        if (args.length == 2 && args[1].equals("offline")) {
+            Player wer = Bukkit.getPlayerExact(args[0]);
+            Bukkit.getPluginManager().callEvent(new net.ess3.api.events.teleport.PreTeleportEvent(
+                    getUser(wer), PlayerTeleportEvent.TeleportCause.COMMAND, new Ziel(null)));
+            sender.sendMessage("plugintpa: offline");
+            return true;
+        }
         if (command.getName().equalsIgnoreCase("plugintpa")
                 || command.getName().equalsIgnoreCase("plugintpahere")) {
             Player wer = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
@@ -1814,6 +1833,8 @@ commands:
   testtreffercam:
     permission: camflytest.plugintp
   testtpsperre:
+    permission: camflytest.plugintp
+  testsinken:
     permission: camflytest.plugintp
   testwach:
     permission: camflytest.plugintp
@@ -1998,6 +2019,8 @@ public final class FakeBlueMap extends JavaPlugin {
 
     /** Whom the web app hides, as BlueMap keeps it in its file. */
     static final Set<UUID> HIDDEN = ConcurrentHashMap.newKeySet();
+    /** The worlds without a map, by /fakebluemap welt aus <world>. */
+    static final Set<String> WITHOUT_MAP = ConcurrentHashMap.newKeySet();
 
     private Api api;
 
@@ -2064,6 +2087,15 @@ public final class FakeBlueMap extends JavaPlugin {
             stop();
             start();
             getLogger().info("KARTE bluemap neu geladen");
+            return true;
+        }
+        if (args.length == 3 && args[0].equals("welt")) {
+            if (args[1].equals("aus")) {
+                WITHOUT_MAP.add(args[2]);
+            } else {
+                WITHOUT_MAP.remove(args[2]);
+            }
+            getLogger().info("KARTE bluemap welt " + args[1] + " " + args[2]);
             return true;
         }
         if (args.length == 2 && args[0].equals("hide")) {
@@ -2201,7 +2233,7 @@ public final class FakeBlueMap extends JavaPlugin {
         public Optional<BlueMapWorld> getWorld(Object world) {
             String name = world instanceof World bukkit ? bukkit.getName()
                     : world instanceof String text ? text : null;
-            if (name == null || Bukkit.getWorld(name) == null) {
+            if (name == null || Bukkit.getWorld(name) == null || WITHOUT_MAP.contains(name)) {
                 return Optional.empty();
             }
             return Optional.of(mapOf(name).world);
@@ -2876,6 +2908,16 @@ public final class FakeSquaremap extends JavaPlugin implements Squaremap {
                 world.layers.entries.clear();
             }
             getLogger().info("KARTE squaremap neu geladen");
+            return true;
+        }
+        if (args.length == 3 && args[0].equals("welt")) {
+            WorldIdentifier id = BukkitAdapter.worldIdentifier(Bukkit.getWorld(args[2]));
+            if (args[1].equals("aus")) {
+                worlds.remove(id);
+            } else {
+                worlds.putIfAbsent(id, new FakeWorld(id));
+            }
+            getLogger().info("KARTE squaremap welt " + args[1] + " " + args[2]);
             return true;
         }
         if (args.length == 1 && args[0].equals("dump")) {
@@ -11081,7 +11123,20 @@ def fuehrung_checks(env, bot):
                   re.search(r"Again in \d+ s", item_text(f.get("slots", {}).get("0"))),
                   item_text(f.get("slots", {}).get("0")))
         bot.call("close_window", wait=10)
-        set_options(env, [("invitation-seconds", "60", "follow"), ("invite-cooldown-seconds", "0", "follow")])
+        # Rechtzeitig angenommen, und sie laeuft ab, waehrend er auf den Start wartet.
+        set_options(env, [("invite-cooldown-seconds", "0", "follow"), ("seconds", "6", "start-delay")])
+        befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
+        eingeladen = time.time()
+        seit = zuschauer.mark()
+        zuschauer.chat(f"/cam follow accept {BOT_NAME}")
+        time.sleep(max(0.0, 5.3 - (time.time() - eingeladen)))
+        zuschauer.call("tab", text="/cam follow accept ")
+        time.sleep(3.0)
+        dort = zeilen_seit(zuschauer, seit)
+        FIND.test("Rechtzeitig angenommen und abgelaufen, waehrend er auf den Start wartet: Er folgt trotzdem",
+                  im_cam_modus(bot, ZUSCHAUER_NAME) and not gesagt(dort, r"No valid invitation"), zeige(dort))
+        cam_off(zuschauer)
+        set_options(env, [("invitation-seconds", "60", "follow"), ("seconds", "0", "start-delay")])
 
         set_option(env, "enabled", "false", "follow")
         zeilen = befehl(bot, "/cam follow leave")
@@ -14311,14 +14366,15 @@ def spotoptionen_checks(env, bot):
     bleibt -; im Cam-Modus wandert er an die Stelle der Kamera und behaelt
     sein Symbol. Delete und gleich Keep it lassen ihn stehen. Umbenennen,
     Symbol und Loeschen haben keinen eigenen Schalter und stehen auch mit
-    move: false da.
+    move: false da. Wird er geloescht, waehrend die Seite zum Teilen offen
+    ist, macht ein Klick dort ihn nicht wieder oeffentlich.
 
     Auf der Admin-Seite der Punkte steht unter einem Punkt des Bots Linksklick
     hin, Rechtsklick Optionen; seine Optionen fuer Admins haben Umbenennen,
     Symbol, Privat machen und Loeschen. Umbenannt sagt der Chat es dem Admin,
     Privat machen nimmt den oeffentlichen herunter.
     """
-    namen_der_punkte = ("Optneu", "Optalt", "Optzwei", "Optdrei", "Optvier", "Sofort")
+    namen_der_punkte = ("Optneu", "Optalt", "Optzwei", "Optdrei", "Optvier", "Optweg", "Sofort")
 
     def fenster():
         return bot.call("window_slots", wait=10)
@@ -14598,6 +14654,28 @@ def spotoptionen_checks(env, bot):
                   and platz_mit(f, "Rename") is not None and platz_mit(f, "Change icon") is not None
                   and platz_mit(f, "Delete") is not None, str(knoepfe(f)))
         bot.call("close_window", wait=10)
+
+        # --- Teilen, was es nicht mehr gibt ---
+        # Einmal je Sekunde zeichnet sich die Seite neu. Kommt das zwischen
+        # Loeschen und Klick, trifft der keinen Knopf mehr: dann noch einmal.
+        for _ in range(4):
+            befehl(bot, "/cam spot set Optweg")
+            f = optionen("Optweg")
+            teilen = platz_mit(f, "Share or make public")
+            if teilen is not None:
+                klick(teilen)
+            f = fenster()
+            seit = bot.mark()
+            bot.chat("/cam spot delete Optweg")
+            klick(49)
+            zeilen = zeilen_seit(bot, seit)
+            bot.call("close_window", wait=10)
+            if sum("Optweg" in z for z in zeilen) > 1 or "optweg" in geteilt():
+                break
+        FIND.test("Der Punkt ist geloescht, waehrend die Seite zum Teilen offen ist: Der Klick macht ihn nicht wieder "
+                  "oeffentlich", "Share Optweg" in titel(f) and gesagt(zeilen, "Optweg deleted")
+                  and gesagt(zeilen, "No spot.*Optweg|no spot.*Optweg") and "optweg" not in geteilt(),
+                  f"{titel(f)} / {zeige(zeilen)}")
 
         # --- Die Optionen fuer Admins ---
         befehl(bot, "/cam menu", warten=1.0)
@@ -16736,12 +16814,18 @@ def rueckstoss_lauf(env, bot, ziel, cam, treffen):
     # Im Cam-Modus faengt der Flug erst dort an, wo das Ende des Cam-Modus
     # ihn hinsetzt - davor wartet er hoch ueber dem Koerper.
     pfad = log["path"]
+    zu_frueh = False
     if cam:
         versetzt = log["teleport"][0] if log["teleport"] else None
         anfang = versetzt and versetzt["pos"]
         pfad = pfad[versetzt["schritt"]:] if versetzt else []
+        # Der Stoss kam im selben Tick des Bots an wie das Versetzen, obwohl
+        # der Server einen Tick dazwischen liess: Er stand noch nicht am
+        # Boden und rutscht ohne dessen Halt weiter.
+        stoesse = [p["tick"] for p in log["velocity"] + log["explosion"] if p.get("v") or p.get("knockback")]
+        zu_frueh = versetzt is not None and bool(stoesse) and min(stoesse) <= versetzt["schritt"]
     return {"weg": [ende[0] - x, ende[1] - y, ende[2] - z],
-            "erste": erste or explosion, "beendet": beendet,
+            "erste": erste or explosion, "beendet": beendet, "zu_frueh": zu_frueh,
             "anfang": None if anfang is None else [anfang[0] - x, anfang[1] - y, anfang[2] - z],
             "hoehe": max((p[1] for p in pfad), default=y) - y,
             "pakete": len(log["velocity"]),
@@ -16792,7 +16876,10 @@ def rueckstoss_im_takt(ohne, mit, nochmal):
     laeuft dann noch einmal, abwechselnd mit und ohne Cam-Modus, bis ein
     Paar im selben Takt dabei ist; entschieden wird an allen Paaren im
     selben Takt. Kam im Cam-Modus ein Paket mehr oder weniger an, laeuft
-    nichts nach: Das ist ein Stoss zu viel oder zu wenig.
+    nichts nach: Das ist ein Stoss zu viel oder zu wenig. Ebenso noch
+    einmal laeuft sie, wenn der Bot woanders liegt und der Stoss ihn im
+    selben Tick erreichte wie das Versetzen an den Koerper (zu_frueh) -
+    liesse das Plugin die Zeit dazwischen weg, waere es bei jedem Nachlauf so.
 
     `ohne` sind die Laeufe ohne Cam-Modus und bekommen jeden Nachlauf ohne
     ihn dazu, `nochmal(cam)` faehrt einen weiteren Lauf. Gibt die Paare
@@ -16800,12 +16887,14 @@ def rueckstoss_im_takt(ohne, mit, nochmal):
     """
     erstes = (ohne[0], mit)
     if (nochmal is None or gleicher_landeplatz(*erstes)
-            or len(ohne[0]["takt"]) != len(mit["takt"]) or ohne[0]["takt"] == mit["takt"]):
+            or len(ohne[0]["takt"]) != len(mit["takt"])
+            or ohne[0]["takt"] == mit["takt"] and not mit.get("zu_frueh")):
         return [erstes], 0
     mits = [mit]
 
     def im_takt():
-        return [(o, m) for m in mits for o in ohne if o["takt"] == m["takt"]]
+        return [(o, m) for m in mits for o in ohne
+                if o["takt"] == m["takt"] and (not m.get("zu_frueh") or gleicher_landeplatz(o, m))]
 
     nachgefahren = 0
     while not im_takt() and nachgefahren < RUECKSTOSS_NACHLAEUFE:
@@ -19173,6 +19262,9 @@ def fall_checks(env, bot):
       * die Gegenprobe, mit Sanftem Fall anderthalb Bloecke ueber dem Boden,
         so hoch wie ein Sprung: Das tut niemandem weh, /cam muss gehen.
 
+    Und das Ende: Sank die Kamera gerade, als der Cam-Modus endete, nahm er
+    diesen Weg als Fall mit und verletzte sich am Boden neben seinem Koerper.
+
     Nach jeder Probe in der Luft kommt der Bot per /tp ins Wasser des
     Beckens: Es nimmt ihm die Fallstrecke, und kein Aufprall legt die
     cam-safety-Sperre auf die naechsten Proben.
@@ -19223,6 +19315,22 @@ def fall_checks(env, bot):
         # den Server noch, und die Probe sagte nichts.
         probe("Anderthalb Bloecke ueber dem Boden startet /cam wie nach einem "
               "Sprung", knapp_ueber_boden, 0.3, True)
+
+        bot.chat("/effect clear @s")
+        hinstellen(bot, *heim)
+        leben = []
+        if FIND.test("/cam startet fuer das Ende im Sinken", cam_on(bot), ""):
+            bot.call("fly", wait=30, dy=16, timeout=15000)
+            time.sleep(0.5)
+            leben.append(bot.server_data("Health"))
+            console(env, f"testsinken {BOT_NAME} 12", pause=1.0)
+            aus = not spielmodus_ist(bot, "adventure")
+            # Mit Schwerkraft: Erst wenn sein Client den Boden meldet, zaehlt der Fall.
+            bot.call("fall", wait=15, ms=800)
+            leben.append(bot.server_data("Health"))
+            FIND.test("Sinkt die Kamera zwoelf Bloecke, und der Cam-Modus endet im selben Tick, ist das kein Fall "
+                      "des Spielers", aus and None not in leben and leben[1] >= leben[0],
+                      f"Cam-Modus aus {aus}, Leben vorher und nachher {leben}")
     finally:
         bot.chat("/effect clear @s")
         time.sleep(0.4)
@@ -19532,6 +19640,10 @@ def herzen_checks(env, bot):
 
       * Unter einem staerkeren Effekt, der kurz haelt, wartet ein schwaecherer,
         der laenger haelt - nach dem Cam-Modus wartet er dort noch.
+
+      * Eine Brustplatte mit max_health gibt ihm zwanzig Leben mehr. Mit ihr
+        verlor er sie beim Start, und nach dem Cam-Modus blieben die Herzen
+        leer. Ein Treffer auf den Koerper trifft ihn mit allen.
     """
     if not FIND.test("Cam-Modus ist vor dem Test der Herzen aus", cam_off(bot), ""):
         return
@@ -19575,6 +19687,39 @@ def herzen_checks(env, bot):
         bot.chat("/effect clear @s")
         time.sleep(0.5)
 
+        # --- Herzen aus der Ruestung ---
+        bot.chat('/item replace entity @s armor.chest with minecraft:iron_chestplate[attribute_modifiers=['
+                 '{type:"minecraft:max_health",id:"camflytest:herzen",amount:20.0,operation:"add_value",'
+                 'slot:"chest"}]]')
+        time.sleep(0.5)
+
+        def volle_herzen():
+            bot.chat("/effect give @s minecraft:instant_health 1 4")
+            time.sleep(1.0)
+            return bot.server_data("Health")
+
+        vorher = volle_herzen()
+        if FIND.test("Der Bot hat mit seiner Ruestung vierzig Leben", vorher == 40, f"Leben {vorher}") \
+                and FIND.test("/cam startet fuer den Test der Herzen aus der Ruestung", cam_on(bot), ""):
+            time.sleep(1.0)
+            cam_off(bot)
+            nachher = bot.server_data("Health")
+            FIND.test("Nach dem Cam-Modus hat er die Herzen aus seiner Ruestung noch", nachher == vorher,
+                      f"vorher {vorher}, nachher {nachher}")
+            vorher = volle_herzen()
+            ort = bot.server_pos()
+            if FIND.test("/cam startet fuer den Treffer mit Herzen aus der Ruestung",
+                         ort is not None and cam_on(bot), ""):
+                hinstellen(bot, ort[0] - 6, _floor(ort[1] + 0.5), ort[2])
+                console(env, f"damage @e[type=minecraft:mannequin,x={ort[0]},y={ort[1]},z={ort[2]},distance=..1,"
+                             f"limit=1] 6 minecraft:indirect_magic", pause=2.0)
+                nachher = bot.server_data("Health")
+                FIND.test("Ein Treffer von sechs auf den Koerper laesst ihm vierunddreissig",
+                          nachher == vorher - 6 and not spielmodus_ist(bot, "adventure"),
+                          f"vorher {vorher}, nachher {nachher}")
+        bot.chat("/item replace entity @s armor.chest with minecraft:air")
+        time.sleep(0.5)
+
         # --- Ein Effekt unter einem anderen ---
         darunter = 'active_effects[{id:"minecraft:speed"}].hidden_effect.duration'
         bot.chat("/effect give @s minecraft:speed 300 0")
@@ -19593,6 +19738,7 @@ def herzen_checks(env, bot):
         if spielmodus_ist(bot, "adventure"):
             cam_off(bot)
         bot.chat("/effect clear @s")
+        bot.chat("/item replace entity @s armor.chest with minecraft:air")
         time.sleep(0.5)
         console(env, "gamerule natural_health_regeneration true", pause=0.3)
         set_option(env, "delay", "5", "cam-safety")
@@ -21363,6 +21509,11 @@ def teleport_checks(env, bot):
                        f"plugintpja {ZUSCHAUER_NAME}", danach=lambda: bot.call("fly", wait=30, dx=4, timeout=15000))
             essentials("/tpahere von EssentialsX aus dem Cam-Modus, der vor dem Ja endet", bitte,
                        f"plugintpja {ZUSCHAUER_NAME}", danach=lambda: cam_off(bot))
+            vorher = len(server_log(env))
+            console(env, f"plugintpa {ZUSCHAUER_NAME} offline", pause=1.0)
+            log = strip_colors(server_log(env)[vorher:])
+            FIND.test("Wartete /tpa von EssentialsX, und der andere ist inzwischen weg, steht kein Fehler von CamFly "
+                      "im Log", "plugintpa: offline" in log and "Could not pass event" not in log, log[-400:])
 
         # --- Mit dem Schalter auf false bleibt es wie frueher ---
         set_options(env, [("command", "false", "teleports"), ("plugin", "false", "teleports"),
@@ -23232,6 +23383,9 @@ def tod_fern_checks(env, bot):
     behalten liess (keepInventory je Welt oder Recht, auf HIGH oder HIGHEST),
     kam zu spaet: Er behielt sie, und sie lagen zugleich am Koerper - doppelt.
     testbehalten spielt so ein Plugin.
+
+    Der Bergungskompass zeigt dorthin, wo seine Dinge liegen: Der Server
+    merkte sich als Ort des Todes die Kamera.
     """
     if not FIND.test("Cam-Modus ist vor dem Test des Todes fern vom Koerper aus", cam_off(bot), ""):
         return
@@ -23276,6 +23430,9 @@ def tod_fern_checks(env, bot):
             FIND.test("Tod fern vom Koerper: sein Diamant liegt am Koerper und nicht bei der Kamera",
                       koerper and not kamera, f"am Koerper {koerper}, bei der Kamera {kamera}")
             FIND.test("Tod fern vom Koerper: er hat ihn nicht auch noch selbst", not behalten, "")
+            dort = bot.server_data("LastDeathLocation.pos[0]")
+            FIND.test("Tod fern vom Koerper: der Bergungskompass zeigt zum Koerper, wo die Dinge liegen",
+                      dort == _floor(x), f"x = {dort}, der Koerper {_floor(x)}, die Kamera {_floor(x) + 16}")
         console(env, "testbehalten an", pause=0.3)
         ergebnis = lauf("Tod fern vom Koerper, ein Plugin laesst ihn sein Inventar behalten")
         if ergebnis:
@@ -25860,6 +26017,24 @@ def webkarte_checks(env, bot):
         FIND.test("Die naechste Aenderung bringt sie squaremap zurueck",
                   len(nadeln(karte_lesen(env, "fakesquaremap"))) == 1, "")
 
+        # Die Welt der Nadel hat noch keine Karte, und dann eine neue: Der
+        # naechste Durchgang - hier einer, den ein Angebot ausloest - setzt die
+        # Nadel darauf, obwohl sich an ihr nichts geaendert hat.
+        for k in ("fakebluemap", "fakesquaremap"):
+            console(env, f"{k} welt aus world", pause=0.3)
+        console(env, "fakebluemap reload", pause=0.5)
+        console(env, "cam reload", pause=2.0)
+        ohne = [nadeln(karte_lesen(env, k)) for k in ("fakebluemap", "fakesquaremap")]
+        for k in ("fakebluemap", "fakesquaremap"):
+            console(env, f"{k} welt an world", pause=0.3)
+        console(env, "fakebluemap reload", pause=1.5)
+        FIND.test("BlueMap bekommt fuer die Welt der Nadel erst spaeter eine Karte: Die Nadel kommt darauf",
+                  not ohne[0] and len(nadeln(karte_lesen(env, "fakebluemap"))) == 1, str(ohne[0]))
+        befehl(bot, f"/cam spot share Karte {ZUSCHAUER_NAME}", warten=1.0)
+        FIND.test("squaremap zeigt die Welt der Nadel erst spaeter: Die Nadel kommt mit dem naechsten Durchgang dazu",
+                  not ohne[1] and len(nadeln(karte_lesen(env, "fakesquaremap"))) == 1, str(ohne[1]))
+        befehl(bot, f"/cam spot unshare Karte {ZUSCHAUER_NAME}")
+
         # Eine Karte, die erst nach CamFly startet - nachtraeglich
         # installiert oder von einem Plugin-Manager geladen: Alle drei gehen
         # aus, ein Spot wird oeffentlich, waehrend keine da ist, und dann
@@ -25948,6 +26123,8 @@ def webkarte_checks(env, bot):
             set_options(env, [("enabled", "true", "web-map"), ("hidden", "false", "web-map"),
                               ("min-likes", "0", "web-map"), ("min-views", "0", "web-map"),
                               ("link", '""', "web-map")])
+            for k in ("fakebluemap", "fakesquaremap"):
+                console(env, f"{k} welt an world", pause=0.3)
             for k in ("BlueMap", "dynmap", "squaremap"):
                 console(env, f"testplugin an {k}", pause=0.3)
             spots_loeschen(bot, "Karte", "Geheim", "Spaeter")
@@ -27162,14 +27339,14 @@ DAUER_VORGABE = {
     "auslieferung": 15, "liste": 21, "aktionsleiste": 34, "tempo": 32, "nachtsicht": 32, "toene": 28, "taste": 32,
     "protokoll": 26, "akku": 46, "kosten": 28, "statistik": 34, "alte_absturzdatei": 10,
     "zurueck": 23, "endwarnung": 48, "alarm": 49, "knoepfe": 38, "stopp": 41, "bann": 93,
-    "welten": 18, "strukturen": 40, "angriff": 62, "afk": 56, "herzen_am_namen": 34, "herzen": 18, "wartezeit": 46, "akku_speicher": 35,
+    "welten": 18, "strukturen": 40, "angriff": 62, "afk": 56, "herzen_am_namen": 34, "herzen": 36, "wartezeit": 46, "akku_speicher": 35,
     "startverzoegerung": 44, "flugspur": 58, "vorschlaege": 10, "aussichtspunkte": 103, "foto": 84,
     "zeit_wetter": 46, "nachtsicht_wahl": 66, "naehe": 60, "einstellungen": 89, "teilen": 92,
     "fuehrung": 199, "fuehrung_ohne_cam": 148, "herzen_folgen": 60, "gaestebuch": 178, "weiter": 34,
     "weiter_himmel": 45, "alle_einladen": 70, "fuehrung_himmel": 80, "ausspaehen": 50,
     "menue": 163, "menue_live": 95, "bedrock": 90, "spotreiter": 125, "spotmoderation": 130, "spotoptionen": 150,
     "tourmoderation": 99,
-    "spot_nur_im_cam": 28, "spot_ansicht": 91, "webkarte": 75, "webkarte_spieler": 90, "erze": 75, "erze_antixray": 35, "anstupsen": 81,
+    "spot_nur_im_cam": 28, "spot_ansicht": 91, "webkarte": 106, "webkarte_spieler": 90, "erze": 75, "erze_antixray": 35, "anstupsen": 81,
     "funk": 77, "traenke": 58, "treffergrund": 77, "anfassen": 79, "sulfur_cube": 59,
     "ruestung": 10, "rueckstoss": 610, "rueckstoss_mob": 183, "schieben": 45, "waerter_ziel": 80,
     "uebergabe": 89, "blick": 56, "name": 87, "spielername": 152, "spielmodus": 116, "medium": 204,

@@ -1022,7 +1022,7 @@ public final class ConfigUpdater {
         try {
             config.loadFromString(text);
             return config;
-        } catch (InvalidConfigurationException ex) {
+        } catch (InvalidConfigurationException | RuntimeException ex) {
             return null;
         }
     }

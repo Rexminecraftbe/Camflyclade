@@ -80,8 +80,13 @@ final class SpotSharing {
      * Offers one of his spots to a player, from {@code /cam spot share} or
      * the menu. One who accepted it already keeps it as it is.
      */
-    void shareWith(Player player, Spot spot, OfflinePlayer other) {
-        if (!plugin.getSpotModeration().checkNew(player, SpotBans.Kind.SHARED)) {
+    void shareWith(Player player, Spot shown, OfflinePlayer other) {
+        if (!settings.spots().sharing()) {
+            messages.sendConfiguredMessage(player, "spot-share-off");
+            return;
+        }
+        Spot spot = current(player, shown);
+        if (spot == null || !plugin.getSpotModeration().checkNew(player, SpotBans.Kind.SHARED)) {
             return;
         }
         if (other.getUniqueId().equals(player.getUniqueId())) {
@@ -158,9 +163,13 @@ final class SpotSharing {
      * {@code /cam spot share|unshare <spot> all} or the menu. A spot made
      * private keeps whom it is shared with by name, and its likes.
      */
-    void makePublic(Player player, Spot spot, boolean everybody) {
+    void makePublic(Player player, Spot shown, boolean everybody) {
         if (!settings.spots().sharing()) {
             messages.sendConfiguredMessage(player, "spot-share-off");
+            return;
+        }
+        Spot spot = everybody ? current(player, shown) : shown;
+        if (spot == null) {
             return;
         }
         if (everybody) {
@@ -174,6 +183,21 @@ final class SpotSharing {
             messages.sendConfiguredMessage(player, removed ? "spot-unshared-all" : "spot-not-shared-all",
                     "{spot}", spot.name());
         }
+    }
+
+    /**
+     * One of his spots as it is now, or {@code null} when he has it no more,
+     * which he is told. A page of the menu still holds the one it was drawn
+     * with, and an admin may have deleted or renamed it since: shared all the
+     * same, it would be back among the public spots, with nobody to take it
+     * away from there.
+     */
+    private Spot current(Player player, Spot shown) {
+        Spot now = spots.spotsOf(player).get(shown.key());
+        if (now == null) {
+            messages.sendConfiguredMessage(player, "spot-unknown", "{spot}", shown.name());
+        }
+        return now;
     }
 
     /** {@code /cam spot accept Owner:spot}: takes a spot offered to him. */

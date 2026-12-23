@@ -889,7 +889,7 @@ public final class ConfigFile {
         try {
             into.load(file);
             return null;
-        } catch (IOException | InvalidConfigurationException ex) {
+        } catch (IOException | InvalidConfigurationException | RuntimeException ex) {
             return ex;
         }
     }

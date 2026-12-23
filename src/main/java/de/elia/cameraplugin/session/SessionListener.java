@@ -159,6 +159,16 @@ public final class SessionListener implements Listener {
             back.set(event.getEntity(), bodyAt); // noted down where his camera was
         }
         dropAtBody(event, bodyAt);
+        // The recovery compass points to his things as well. The game notes
+        // down where he died only after this event: where his camera was.
+        Player player = event.getEntity();
+        Location died = player.getLocation();
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            Location noted = player.getLastDeathLocation();
+            if (noted != null && noted.getBlock().equals(died.getBlock())) {
+                player.setLastDeathLocation(bodyAt);
+            }
+        });
     }
 
     /**

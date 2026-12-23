@@ -1,10 +1,12 @@
 package de.elia.cameraplugin.session;
 
+import de.elia.cameraplugin.camfly2.CameraPlugin;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -27,8 +29,15 @@ import java.util.List;
  * <p>Both are set back to how they stood when camera mode began - never
  * lower than they are now, so whatever reached the player while the effects
  * were paused counts, an absorption arrow say or a heal.</p>
+ *
+ * <p>What he wears may have hearts of its own as well, an item with the
+ * attribute {@code max_health}. They go and come back like those of health
+ * boost, see {@link #giveBackHeartsOfGear}.</p>
  */
 public final class PausedEffects {
+
+    /** How long the hearts of his gear wait for a tick of his at most, in ticks. */
+    private static final int MAX_WAIT_TICKS = 20;
 
     private PausedEffects() {
     }
@@ -63,6 +72,57 @@ public final class PausedEffects {
                 player.setHealth(wanted);
             }
         }
+    }
+
+    /**
+     * The health he is to have once his things are back: what he has as the
+     * camera, and with it what the camera could not have - all above its own
+     * maximum when camera mode began. What he lost while flying stays lost.
+     *
+     * @param atStart his health when camera mode began
+     */
+    static double healthWithGear(Player player, double atStart) {
+        AttributeInstance max = player.getAttribute(Attribute.MAX_HEALTH);
+        return player.getHealth() + (max == null ? 0.0 : Math.max(0.0, atStart - max.getValue()));
+    }
+
+    /**
+     * Gives him back the hearts that came with his gear. The game took them
+     * the moment camera mode took his things, and lets nobody have more than
+     * his maximum - which grows again only in the tick after his things have
+     * come back. So it waits for that tick, and no longer: a hit on the body
+     * lands on him one tick later, see {@code DamageMirror}, and is to meet
+     * all of them.
+     *
+     * @param health the health he is to have, see {@link #healthWithGear}
+     */
+    static void giveBackHeartsOfGear(CameraPlugin plugin, Player player, double health) {
+        double had = player.getHealth();
+        if (player.isDead() || had >= health) {
+            return;
+        }
+        int restoredAt = player.getTicksLived();
+        new BukkitRunnable() {
+            private int waited = 0;
+
+            @Override
+            public void run() {
+                if (!player.isOnline() || player.isDead() || plugin.isInCameraMode(player)) {
+                    cancel();
+                    return;
+                }
+                if (player.getTicksLived() == restoredAt && ++waited < MAX_WAIT_TICKS) {
+                    return;
+                }
+                cancel();
+                AttributeInstance max = player.getAttribute(Attribute.MAX_HEALTH);
+                double lost = Math.max(0.0, had - player.getHealth());
+                double wanted = max == null ? health : Math.min(health, max.getValue());
+                if (player.getHealth() < wanted - lost) {
+                    player.setHealth(wanted - lost);
+                }
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
     }
 
     /**

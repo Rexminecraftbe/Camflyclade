@@ -60,10 +60,11 @@ final class TourInvitations {
         if (own == null) {
             return guides;
         }
+        // Those whose time ran out are left out, not taken away: one he has
+        // accepted counts until camera mode has started, see startThenJoin.
         long now = System.currentTimeMillis();
-        own.values().removeIf(until -> until < now);
-        for (UUID id : own.keySet()) {
-            Player guide = Bukkit.getPlayer(id);
+        for (Map.Entry<UUID, Long> invitation : own.entrySet()) {
+            Player guide = invitation.getValue() < now ? null : Bukkit.getPlayer(invitation.getKey());
             if (guide != null) {
                 guides.add(guide);
             }

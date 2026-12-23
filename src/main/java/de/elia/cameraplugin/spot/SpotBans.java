@@ -234,7 +234,7 @@ public final class SpotBans {
         YamlConfiguration file = new YamlConfiguration();
         try {
             file.loadFromString(Files.readString(path, StandardCharsets.UTF_8));
-        } catch (IOException | InvalidConfigurationException ex) {
+        } catch (IOException | InvalidConfigurationException | RuntimeException ex) {
             keepBroken(path, ex);
             return;
         }

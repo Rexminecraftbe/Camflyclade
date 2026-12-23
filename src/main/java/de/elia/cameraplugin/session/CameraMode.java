@@ -536,10 +536,18 @@ public final class CameraMode {
         // his effects, and camera mode is no way to put it out.
         player.setFireTicks(Math.max(cameraData.getFireTicksAtStart(), standingInFire ? 160 : 0));
         // With the hearts they stood for: absorption would come back full.
+        double withGear = PausedEffects.healthWithGear(player, cameraData.getHealthAtStart());
         PausedEffects.giveBack(player, cameraData.getPausedEffects(), cameraData.getHealthAtStart(),
                 cameraData.getAbsorptionAtStart());
+        if (!plugin.isShuttingDown()) {
+            PausedEffects.giveBackHeartsOfGear(plugin, player, withGear);
+        }
         player.setAllowFlight(cameraData.getOriginalAllowFlight());
         player.setFlying(cameraData.getOriginalFlying());
+        // Where the camera sank just now is no fall of his. The game takes the
+        // way down off a flying player once a tick only, and after a lag that
+        // is a deep one: it would hurt him on the ground at his body.
+        player.setFallDistance(0.0f);
         player.setGlowing(cameraData.getOriginalGlowing());
         plugin.getGlowMark().clear(player);
         plugin.getFlightSpeed().stopFor(player);

@@ -1,5 +1,6 @@
 package de.elia.cameraplugin.webmap;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -28,6 +29,16 @@ record MapPin(String id, String world, double x, double y, double z, String labe
         CAMERA,
         /** The body a player in camera mode left behind. */
         BODY
+    }
+
+    /** Whether any of these pins lies in the world of that name. */
+    static boolean anyIn(List<MapPin> pins, String world) {
+        for (MapPin pin : pins) {
+            if (pin.world().equals(world)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A pin of a public spot. */
