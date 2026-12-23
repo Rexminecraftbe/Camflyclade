@@ -9,12 +9,14 @@ import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.SessionTask;
 import de.elia.cameraplugin.session.SessionTicker;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.GameRule;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.Statistic;
+import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -27,6 +29,7 @@ import org.bukkit.entity.Drowned;
 import org.bukkit.entity.Enderman;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.ExperienceOrb;
 import org.bukkit.entity.Ghast;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.MagmaCube;
@@ -59,6 +62,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -129,6 +133,12 @@ public final class MobTargeting implements Listener {
 
     /** How far above or below it a ghast, a slime or a magma cube takes a player at most, in blocks. */
     private static final double LEVEL_DISTANCE = 4.0;
+
+    /** Where the four pieces of his armour begin among all a player carries. */
+    private static final int FIRST_ARMOR_SLOT = 36;
+
+    /** How far away an experience orb takes a player to fly to at most, in blocks, the game's own reach. */
+    private static final double ORB_REACH = 8.0;
 
     /** The heads of a wither that shoot at a target of their own. */
     private static final List<Wither.Head> SIDE_HEADS = List.of(Wither.Head.LEFT, Wither.Head.RIGHT);
@@ -574,16 +584,23 @@ public final class MobTargeting implements Listener {
             return false;
         }
         if (mob instanceof Phantom && settings.body().mobTargetMode() == MobTargetMode.VANILLA) {
-            // It circles high above whom it is after, out of its own range,
-            // and looks for him far below but only close by to the sides.
-            Location from = mob.getLocation();
-            Location to = body.getLocation();
-            return Math.abs(to.getX() - from.getX()) <= PHANTOM_SIDEWAYS
-                    && Math.abs(to.getZ() - from.getZ()) <= PHANTOM_SIDEWAYS
-                    && from.distanceSquared(to) <= PHANTOM_REACH * PHANTOM_REACH;
+            return phantomNotices(mob, body);
         }
         double range = sightRangeFor(mob, body);
         return range > 0.0 && mob.getLocation().distanceSquared(body.getLocation()) <= range * range;
+    }
+
+    /**
+     * Whether somebody is close enough for a phantom. It circles high above
+     * whom it is after, out of its own range, and looks for him far below but
+     * only close by to the sides.
+     */
+    private static boolean phantomNotices(Mob phantom, LivingEntity target) {
+        Location from = phantom.getLocation();
+        Location to = target.getLocation();
+        return Math.abs(to.getX() - from.getX()) <= PHANTOM_SIDEWAYS
+                && Math.abs(to.getZ() - from.getZ()) <= PHANTOM_SIDEWAYS
+                && from.distanceSquared(to) <= PHANTOM_REACH * PHANTOM_REACH;
     }
 
     /**
@@ -609,7 +626,8 @@ public final class MobTargeting implements Listener {
      * all, see {@link #onMobLettingGo(EntityTargetEvent)}.</p>
      *
      * <p>So does an experience orb picking the player it flies to. It is no
-     * mob and is turned down in every mode: it stays where it lies. The
+     * mob and never gets to the body: it stays where it lies, or flies to the
+     * next player around, see {@link #nextNearest}. The
      * server asks only when an orb changes the player it follows; the orbs
      * that were flying to the player already when camera mode started, and
      * what the clients make of an orb that is turned down, are
@@ -640,13 +658,83 @@ public final class MobTargeting implements Listener {
         boolean sideHead = event.getEntity() instanceof Wither
                 && event.getReason() == EntityTargetEvent.TargetReason.CLOSEST_ENTITY;
         if (!sideHead && attractsMobs(data) && event.getEntity() instanceof Mob mob
-                && noticesBody(mob, data.getDamageTarget()) && !overlooks(mob, data.getDamageTarget())) {
+                && noticesBody(mob, data.getDamageTarget()) && !overlooks(mob, data.getDamageTarget())
+                && !(mob instanceof Piglin && wearsGold(data.getOriginalInventoryContents()))) {
             event.setTarget(data.getDamageTarget());
+            return;
+        }
+        Player next = event.getReason() == EntityTargetEvent.TargetReason.CLOSEST_PLAYER
+                ? nextNearest(event.getEntity(), player) : null;
+        if (next != null) {
+            event.setTarget(next);
             return;
         }
         // Cancelled rather than handed an empty target: a mob that is already
         // after the body keeps it that way, only the camera player is refused.
         refuse(event);
+    }
+
+    /**
+     * Whom a mob or an experience orb goes for in place of the camera player
+     * it has picked, {@code null} for nobody.
+     *
+     * <p>The game picks the nearest player and asks only then. Turned down and
+     * no more, a camera close to a zombie would keep it off everybody who
+     * stands further away from it than the camera, for as long as it hovers
+     * there - and in a mob farm the orbs off the player beside it. Whoever is
+     * nearer than the camera, the game has passed over by its own rules.</p>
+     */
+    Player nextNearest(Entity seeker, Player camera) {
+        if (!camera.getWorld().equals(seeker.getWorld())) {
+            return null;
+        }
+        Location eyes = seeker instanceof Mob mob ? mob.getEyeLocation() : seeker.getLocation();
+        double cameraAt = eyes.distanceSquared(camera.getLocation());
+        double nearest = Double.MAX_VALUE;
+        Player next = null;
+        for (Player player : seeker.getWorld().getPlayers()) {
+            double distance = eyes.distanceSquared(player.getLocation());
+            if (distance >= cameraAt && distance < nearest && !player.isDead()
+                    && player.getGameMode() != GameMode.SPECTATOR && !cameraPlayers.contains(player.getUniqueId())
+                    && (seeker instanceof Mob mob ? wouldAttack(mob, player)
+                    : seeker instanceof ExperienceOrb && distance < ORB_REACH * ORB_REACH)) {
+                nearest = distance;
+                next = player;
+            }
+        }
+        return next;
+    }
+
+    /**
+     * Whether this mob, without a target so far, would go for that player if
+     * he were the nearest: a hostile one that goes for whoever it notices,
+     * within its range as the game reckons it, and that sees him. A zombified
+     * piglin is after the one who angered it, a creaking goes by who looks at
+     * it, and a warden by its anger.
+     */
+    private boolean wouldAttack(Mob mob, Player player) {
+        if (!(mob instanceof Enemy) || mob instanceof PigZombie || mob instanceof Creaking || mob instanceof Warden
+                || mob.getTarget() != null || player.getGameMode() == GameMode.CREATIVE || player.isInvulnerable()
+                || isPeaceful(mob, player) || overlooks(mob, player)
+                || mob instanceof Piglin && wearsGold(player.getInventory().getContents())) {
+            return false;
+        }
+        if (mob instanceof Phantom) {
+            return phantomNotices(mob, player) && mob.hasLineOfSight(player);
+        }
+        double range = Math.max(vanillaFollowRange(mob) * MobGaze.visibility(player, mob, false),
+                MobGaze.MIN_NOTICE_RANGE);
+        return mob.getLocation().distanceSquared(player.getLocation()) <= range * range && mob.hasLineOfSight(player);
+    }
+
+    /** Whether the armour among all he carries keeps the piglins calm: gold, as the game has it. */
+    private static boolean wearsGold(ItemStack[] contents) {
+        for (ItemStack piece : Arrays.copyOfRange(contents, FIRST_ARMOR_SLOT, FIRST_ARMOR_SLOT + 4)) {
+            if (piece != null && Tag.ITEMS_PIGLIN_SAFE_ARMOR.isTagged(piece.getType())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

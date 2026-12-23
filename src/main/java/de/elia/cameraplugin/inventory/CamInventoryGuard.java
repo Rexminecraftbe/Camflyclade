@@ -42,10 +42,11 @@ import java.util.function.Predicate;
  * world.</p>
  *
  * <p>So this is held by looking instead of by cancelling, which also makes it
- * independent of the way something got in: once a tick the storage slots and
- * the off hand are emptied again. The armour is deliberately left alone, since
- * the camera head of {@code camera-head.enabled} is worn in the helmet slot
- * and a sweep over the armour would take it off him every tick.</p>
+ * independent of the way something got in: once a tick the storage slots, the
+ * armour - a kit may put its own straight on - and the off hand are emptied
+ * again. Only a player head in the helmet slot is left alone: that is where
+ * the camera head of {@code camera-head.enabled} is worn, and the sweep would
+ * take it off him every tick.</p>
  *
  * <p>The off hand is swept with the rest because swapping hands would
  * otherwise carry a picked block out of the slots that are looked at.</p>
@@ -61,6 +62,9 @@ public class CamInventoryGuard implements PluginPart {
 
     /** The slots a player carries his things in: the hotbar and the three rows. */
     private static final int STORAGE_SLOTS = 36;
+
+    /** The slot of his helmet, the last of the four of his armour, which follow on those. */
+    private static final int HELMET_SLOT = 39;
 
     /**
      * Ticks between two sweeps. The lowest there is: the block is in his hand
@@ -157,9 +161,9 @@ public class CamInventoryGuard implements PluginPart {
     private void sweep(Player player) {
         PlayerInventory inventory = player.getInventory();
         List<ItemStack> taken = new ArrayList<>();
-        for (int slot = 0; slot < STORAGE_SLOTS; slot++) {
+        for (int slot = 0; slot <= HELMET_SLOT; slot++) {
             ItemStack item = inventory.getItem(slot);
-            if (holdsSomething(item)) {
+            if (holdsSomething(item) && (slot != HELMET_SLOT || item.getType() != Material.PLAYER_HEAD)) {
                 taken.add(item.clone());
                 inventory.clear(slot);
             }

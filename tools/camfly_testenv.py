@@ -18846,6 +18846,25 @@ def gamemode_checks(env, bot):
             FIND.test(f"gamemode {wert}: was ihm im Flug gegeben wurde, hat er danach",
                       server_says(bot, "/execute if items entity @s container.* minecraft:stone run say {marke}"), "")
             console(env, f"clear {BOT_NAME}", pause=0.3)
+            # Mit Kamerakopf: Der ist seiner und bleibt auf.
+            set_option(env, "enabled", "true", "camera-head")
+            if FIND.test(f"gamemode {wert}: /cam startet fuer die Ruestung aus einem Kit", cam_on(bot), ""):
+                time.sleep(0.5)
+                console(env, f"item replace entity {BOT_NAME} armor.chest with minecraft:diamond_chestplate", pause=0.2)
+                console(env, f"item replace entity {BOT_NAME} armor.feet with minecraft:diamond_boots", pause=0.5)
+                traegt = server_says(bot, "/execute if items entity @s armor.* #minecraft:trimmable_armor "
+                                          "run say {marke}")
+                kopf = server_says(bot, "/execute if items entity @s armor.head minecraft:player_head run say {marke}")
+                cam_off(bot)
+                hat = all(server_says(bot, f"/execute if items entity @s container.* minecraft:diamond_{teil} "
+                                           f"run say {{marke}}") for teil in ("chestplate", "boots"))
+                FIND.test(f"gamemode {wert}: auch was ein Kit ihm im Flug gleich anzieht, hat er danach in den Taschen",
+                          hat and kopf and not traegt, f"danach {hat}, Kamerakopf {kopf}, im Flug an {traegt}")
+                keiner = not server_says(bot, "/execute if items entity @s container.* minecraft:player_head "
+                                              "run say {marke}")
+                FIND.test(f"gamemode {wert}: der Kamerakopf kommt dabei nicht in seine Taschen", keiner, "")
+            set_option(env, "enabled", "false", "camera-head")
+            console(env, f"clear {BOT_NAME}", pause=0.3)
             console(env, f"give {BOT_NAME} minecraft:stone {36 * 64 - 1}", pause=0.5)
             if FIND.test(f"gamemode {wert}: /cam startet mit vollen Taschen", cam_on(bot), ""):
                 hinstellen(bot, bx + 0.5, by + 8, bz + 0.5)
@@ -22971,6 +22990,8 @@ def kugeln_checks(env, bot):
         # Seite - nicht nach oben: Fuenf Bloecke hoch zieht ein Spieler eine
         # Kugel schwaecher, als sie faellt, sie kaeme auch folgend nicht nach.
         console(env, weg, pause=0.3)
+        # Zu weit weg, als dass sie zu ihm fliegen koennte.
+        console(env, f"tp {ZUSCHAUER_NAME} {x - 16} {y} {z} -90 0", pause=0.5)
         hinstellen(bot, x, y, z)
         console(env, f'summon minecraft:experience_orb {x + 3} {y + 0.3} {z} '
                      f'{{Tags:["{marke}","camfly_kugel_folgt"],Value:1s,Count:400}}', pause=1.5)
@@ -22988,6 +23009,36 @@ def kugeln_checks(env, bot):
                       and math.dist((kugel[0], kugel[2]), (x, z)) < 2.5 and kamera[0] < x - 4.0,
                       f"Kugel {kugel}, Startplatz {[x, y, z]}, Kamera {kamera}")
         cam_off(bot)
+
+        # Das Spiel nimmt den naechsten Spieler und fragt erst dann: Eine
+        # Kamera, die naeher ist, schirmte so jeden ab, der weiter weg steht.
+        console(env, weg, pause=0.3)
+        hinstellen(bot, x - 8, y, z)
+        if FIND.test("Cam-Modus zwischen den Kugeln und dem zweiten Spieler gestartet", cam_on(bot), ""):
+            hinstellen(bot, x, y, z)
+            console(env, f"tp {ZUSCHAUER_NAME} {x + 7} {y} {z} 90 0", pause=0.7)
+            kugel_hin((x + 2, y, z), "camfly_kugel_daneben")
+            ende = time.time() + 6.0
+            while time.time() < ende and liegt("camfly_kugel_daneben"):
+                time.sleep(0.3)
+            FIND.test("Eine Kugel neben der Kamera fliegt zu dem Spieler, der fuenf Bloecke weiter steht",
+                      not liegt("camfly_kugel_daneben"), "")
+            console(env, "difficulty easy", pause=0.3)
+            console(env, f"tp {ZUSCHAUER_NAME} {x + 10} {y} {z} 90 0", pause=0.7)
+            console(env, f'summon minecraft:husk {x + 2} {y} {z} {{Tags:["{marke}"],PersistenceRequired:1b,Silent:1b,'
+                         f'IsBaby:0b,attributes:[{{id:"minecraft:movement_speed",base:0.0d}}]}}', pause=0.3)
+            nimmt_ihn, ende = False, time.time() + 8.0
+            while time.time() < ende and not nimmt_ihn:
+                nimmt_ihn = server_says(bot, f"/execute as @e[type=minecraft:husk,tag={marke},limit=1] on target "
+                                             f"if entity @s[name={ZUSCHAUER_NAME}] run say {{marke}}")
+                time.sleep(0.3)
+            FIND.test("Eine Kamera dicht neben einem Mob schirmt den Spieler dahinter nicht ab: er geht auf ihn los",
+                      nimmt_ihn, "")
+        console(env, weg, pause=0.3)
+        console(env, "difficulty peaceful", pause=0.3)
+        cam_off(bot)
+        hinstellen(bot, x, y, z)
+        console(env, f"tp {ZUSCHAUER_NAME} {x - 9} {y} {z} -90 0", pause=0.5)
 
         # Mit player-visibility: cam hat der Client des zweiten Spielers
         # die Kamera nicht - zu ihr fliegt dort nichts.
@@ -23015,6 +23066,7 @@ def kugeln_checks(env, bot):
             if sichtbarkeit_geaendert:
                 set_option(env, "player-visibility", "true")
             console(env, weg, pause=0.3)
+            console(env, "difficulty peaceful", pause=0.2)
             console(env, f"xp set {BOT_NAME} 0 levels", pause=0.2)
             console(env, f"xp set {BOT_NAME} 0 points", pause=0.2)
             hinstellen(bot, heim[0], heim[1], heim[2])
@@ -25031,6 +25083,9 @@ def friedliche_mobs_checks(env, bot):
     und sonst nicht. Wer aus dem Kreativmodus startete, dessen Koerper laesst
     auch der Zombie in Ruhe, und ein Treffer beendet den Flug nicht.
 
+    Ein Piglin geht auf keinen los, der Gold traegt. Die Kamera traegt nie
+    welches: Neben ihr nahm er sie ins Ziel und bekam den Koerper.
+
     Ein Wither hat drei Ziele. Die beiden der Seitenkoepfe blieben beim
     Spieler, und sie schossen weiter auf die Kamera (testwither).
     """
@@ -25104,6 +25159,32 @@ def friedliche_mobs_checks(env, bot):
             console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
             cam_off(bot)
         console(env, f"testwach {BOT_NAME} 0", pause=0.3)
+
+        # Die Kamera traegt nie Gold, wer in Goldstiefeln dasteht schon.
+        for gold in (True, False):
+            hinstellen(bot, x, y, z)
+            if gold:
+                console(env, f"item replace entity {BOT_NAME} armor.feet with minecraft:golden_boots", pause=0.3)
+            if not FIND.test(f"/cam startet fuer den Piglin, {'mit' if gold else 'ohne'} Goldstiefel", cam_on(bot), ""):
+                continue
+            # Unsichtbar bemerkt er sie nur auf zwei Bloecke.
+            hinstellen(bot, x + 5.5, y + 0.5, z)
+            console(env, f'summon minecraft:piglin {x + 4} {y} {z} {{Tags:["{INTERACT_TAG}"],PersistenceRequired:1b,'
+                         f'Silent:1b,IsBaby:0b,IsImmuneToZombification:1b,'
+                         f'equipment:{{mainhand:{{id:"minecraft:golden_sword",count:1}}}}}}', pause=0.3)
+            ziel = False
+            ende = time.time() + 6.0
+            while time.time() < ende and not ziel and spielmodus_ist(bot, "adventure"):
+                ziel = server_says(bot, f"/execute as {mob} on target run say {{marke}}")
+                time.sleep(0.3)
+            los = ziel or not spielmodus_ist(bot, "adventure")
+            if gold:
+                FIND.test("Ein Piglin neben der Kamera laesst den Koerper dessen in Ruhe, der Gold traegt", not los, "")
+            else:
+                FIND.test("Ohne Gold geht der Piglin auf den Koerper los (Gegenprobe)", los, "")
+            console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+            cam_off(bot)
+            console(env, f"clear {BOT_NAME}", pause=0.3)
 
         for modus, soll in (("vanilla", "mannequin mannequin"), ("false", "niemand niemand")):
             set_option(env, "mob-target", modus, "body")
@@ -27813,15 +27894,15 @@ DAUER_VORGABE = {
     "spot_nur_im_cam": 28, "spot_ansicht": 91, "webkarte": 106, "webkarte_spieler": 90, "erze": 75, "erze_antixray": 35, "anstupsen": 81,
     "funk": 77, "traenke": 58, "treffergrund": 77, "anfassen": 79, "sulfur_cube": 59,
     "ruestung": 10, "rueckstoss": 610, "rueckstoss_mob": 183, "schieben": 45, "waerter_ziel": 80,
-    "uebergabe": 89, "blick": 56, "name": 87, "spielername": 152, "spielmodus": 116, "medium": 204,
+    "uebergabe": 89, "blick": 56, "name": 87, "spielername": 152, "spielmodus": 130, "medium": 204,
     "fall": 19, "zustand": 19, "kriechen": 76, "kamerakopf": 12, "reiten": 13, "bett": 13, "flug_genommen": 12,
     "tippfehler": 11, "brand": 18, "tod": 18, "koerpersperre": 24, "treffer_unterwegs": 11,
     "grenze": 140, "portale": 318, "fuehrung_nether": 82, "unbewacht": 177, "liegengeblieben": 40,
-    "teleport": 134, "rueckweg": 21, "befehle_im_cam": 30, "koerper_weg": 37, "effekt_weg": 13,
-    "feuerhieb": 23, "modusinventar": 25, "spawnen": 114, "fortschritt": 72, "fundsachen": 46,
+    "teleport": 134, "rueckweg": 40, "befehle_im_cam": 30, "koerper_weg": 37, "effekt_weg": 13,
+    "feuerhieb": 23, "modusinventar": 40, "spawnen": 114, "fortschritt": 72, "fundsachen": 46,
     "zerschlagen": 72, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
-    "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 59, "fuehrung_kette": 41, "umgebung": 23,
-    "ende_ausgang": 60, "folgen_grenzen": 75, "friedliche_mobs": 104, "treffer_genau": 129, "menue_fenster": 20,
+    "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 110, "fuehrung_kette": 41, "umgebung": 23,
+    "ende_ausgang": 60, "folgen_grenzen": 75, "friedliche_mobs": 150, "treffer_genau": 129, "menue_fenster": 32,
     "welt_weg": 25, "kamera_ziel": 45, "leader_blick": 60, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129, "plugin_aus": 5,
 }
 

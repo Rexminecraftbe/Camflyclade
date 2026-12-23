@@ -103,7 +103,7 @@ rechnen damit.
 | `TourFollowingTest`  | Wie schnell die Kamera eines Gastes dem Leiter nachgeschickt wird: sein Schritt und ein Teil des Abstands, im Blick des Leiters nur der Schritt, und nie schneller als die Grenze. Mit dem schnellsten Leiter hält sie mit, und zwei seiner Schritte auf einmal sind kein Sprung. |
 | `TourTrailTest`      | Der Weg, dem die Kameras der Gäste beim Folgen zwei Ticks hinter dem Leiter nachfliegen (`TourTrail`): verlorene, doppelte und gesprungene Schritte, Anhalten, ein Weltwechsel. |
 | `EssentialsBackTest` | Der Ort, an den `/back` von EssentialsX führt (`teleport/EssentialsBack`), per Name gelesen und gesetzt: mit einem Plugin, das die drei Methoden hat, ohne eins und mit einem anderen, das sie nicht hat - dann still. |
-| `MobTargetingTest`   | Wann für einen Ertrunkenen Tag ist (`mob/MobTargeting`): bei klarem Himmel, im Regen und bei Gewitter, an den Grenzen der Zeit, in der niemand schlafen könnte. |
+| `MobTargetingTest`   | Wann für einen Ertrunkenen Tag ist (`mob/MobTargeting`): bei klarem Himmel, im Regen und bei Gewitter, an den Grenzen der Zeit, in der niemand schlafen könnte. Dazu, zu wem eine Erfahrungskugel neben einer Kamera fliegt: zum nächsten Spieler dahinter, nicht zu einer anderen Kamera, einem Zuschauer, einem Toten oder zu weit weg. |
 
 Ohne Server kennt ein `Material` seine Eigenschaften nicht: `isBlock()` oder
 `isOccluding()` brauchen die Register des Servers und werfen sonst. Was davon
@@ -1909,8 +1909,8 @@ Startmodus zurück · ein unbekannter Wert wird gemeldet und fällt auf
 vier Werte abgelehnt, und der Spieler bleibt dabei Zuschauer · auch in
 Überleben und Kreativ lässt sich im Cam-Modus kein Block abbauen, Gegenprobe:
 ohne Cam-Modus geht es in beiden sehr wohl · was im Cam-Modus in die Taschen
-kommt, ist im nächsten Tick wieder weg - was ihm jemand gab, hat er danach
-unter seinen Sachen, und was nicht mehr hineinpasst, liegt am Körper · auf `allow-lava-flight: false` bleibt
+kommt, ist im nächsten Tick wieder weg - was ihm jemand gab oder ein Kit ihm
+gleich anzog, hat er danach unter seinen Sachen, und was nicht mehr hineinpasst, liegt am Körper · auf `allow-lava-flight: false` bleibt
 die Kamera über der Lava stehen, auf `allow-water-flight: false` über dem
 Wasser, auf `allow-powder-snow-flight: false` auf dem Pulverschnee und mit dem
 Kopf unter einer Decke daraus, der Cam-Modus läuft dabei weiter und die
@@ -2255,7 +2255,10 @@ Ruhe, ebenso ein Ghast weit über ihm und ein Ertrunkener mit Dreizack am Tag,
 ein Zombie nicht, und ein Schleim, ein Magmawürfel oder ein Schwefelwürfel mit
 einem Magmablock, der ihn berührt, verletzt
 ihn · ein Phantom hoch über dem Körper geht nur auf ihn los, wenn der Spieler
-drei Tage nicht geschlafen hat · wer aus dem Kreativmodus startete, dessen Körper
+drei Tage nicht geschlafen hat · ein Piglin neben der Kamera lässt den Körper
+in Ruhe, wenn der Spieler Gold trägt · eine Kamera dicht neben einem Mob oder
+einer Erfahrungskugel schirmt niemanden ab: Der Mob geht auf den Spieler
+dahinter los, und die Kugel fliegt zu ihm · wer aus dem Kreativmodus startete, dessen Körper
 lässt auch ein Zombie in Ruhe, und ein Pfeil auf ihn beendet nichts · auch die
 Seitenköpfe eines Withers lassen von der Kamera ab und nehmen sie nicht
 wieder · was dem Spieler beim Start aufsitzt, bleibt beim Körper, auf eine

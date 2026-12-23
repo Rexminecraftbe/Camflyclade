@@ -67,7 +67,7 @@ public final class MobGaze implements PluginPart {
     private static final double MAX_LOOK_RANGE = 24.0;
 
     /** How close the game lets every mob notice a player, however hidden, in blocks. */
-    private static final double MIN_NOTICE_RANGE = 2.0;
+    static final double MIN_NOTICE_RANGE = 2.0;
 
     /** What sneaking leaves of the distance at which a mob notices a player - the game's value. */
     private static final double SNEAK_VISIBILITY = 0.8;
@@ -311,7 +311,7 @@ public final class MobGaze implements PluginPart {
      *
      * @param ignoreInvisibility whether to reckon as if the player were not invisible
      */
-    private static double visibility(Player player, Mob mob, boolean ignoreInvisibility) {
+    static double visibility(Player player, Mob mob, boolean ignoreInvisibility) {
         double visibility = 1.0;
         if (player.isSneaking()) {
             visibility *= SNEAK_VISIBILITY;
