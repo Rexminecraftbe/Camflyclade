@@ -9,6 +9,7 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Bee;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.WindCharge;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerItemBreakEvent;
@@ -42,6 +43,8 @@ final class AttackerAftermath {
     private static final float MACE_SMASH_FALL = 1.5f;
     /** The little bounce a mace strike from above leaves the attacker with. */
     private static final double MACE_BOUNCE = 0.01;
+    /** How hard the burst of a wind charge throws up whoever stands on it. */
+    private static final double WIND_CHARGE_PUSH = 1.22;
     /** The hunger a swing costs, as the game counts it. */
     private static final float SWING_EXHAUSTION = 0.1f;
 
@@ -70,9 +73,42 @@ final class AttackerAftermath {
                 Vector motion = attacker.getVelocity();
                 attacker.setVelocity(new Vector(motion.getX(), MACE_BOUNCE, motion.getZ()));
                 attacker.setFallDistance(0.0f);
+                burst(attacker, weapon.getEnchantmentLevel(Enchantment.WIND_BURST));
             }
             tire(attacker);
         }
+    }
+
+    /**
+     * The burst a mace with Wind Burst throws the attacker up with. It goes
+     * off as a wind charge under his feet: only after one of those the game
+     * spares him the fall that follows. A higher level throws him further than
+     * a wind charge does, by what it is stronger.
+     */
+    private static void burst(Player attacker, int level) {
+        if (level <= 0 || attacker.isFlying()) {
+            return;
+        }
+        double before = attacker.getVelocity().getY();
+        WindCharge charge = attacker.getWorld().spawn(attacker.getLocation(), WindCharge.class,
+                spawned -> spawned.setShooter(attacker));
+        charge.explode();
+        charge.remove();
+        Vector motion = attacker.getVelocity();
+        double thrown = motion.getY() - before;
+        if (thrown > 0.0) {
+            attacker.setVelocity(motion.setY(before + thrown * windBurst(level) / WIND_CHARGE_PUSH));
+        }
+    }
+
+    /** How hard Wind Burst throws the attacker up at this level, by the numbers of the game. */
+    static double windBurst(int level) {
+        return switch (level) {
+            case 1 -> 1.2;
+            case 2 -> 1.75;
+            case 3 -> 2.2;
+            default -> 1.5 + 0.35 * (level - 1);
+        };
     }
 
     /** Wears down what the attacker struck with and makes him as hungry as the swing does. */

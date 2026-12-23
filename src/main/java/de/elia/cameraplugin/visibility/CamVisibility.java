@@ -2,9 +2,13 @@ package de.elia.cameraplugin.visibility;
 
 import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.config.CamSettings;
+import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
+import de.elia.cameraplugin.session.SessionTask;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
 import java.util.UUID;
 
@@ -31,6 +35,36 @@ public final class CamVisibility {
     public boolean needsInvisibility() {
         return settings.cameraMode().invisible()
                 || settings.cameraMode().visibilityMode() == VisibilityMode.NONE;
+    }
+
+    /**
+     * Keeps the camera player invisible while his camera mode runs, where
+     * {@link #needsInvisibility()} says so: the effect comes back in the next
+     * tick, before anybody sees him, when somebody takes it off him - with
+     * {@code /effect clear}, or a {@code /heal} that takes his effects along.
+     */
+    public void keepInvisible(Player player) {
+        if (!needsInvisibility()) {
+            return;
+        }
+        turnInvisible(player);
+        CameraData data = cameraPlayers.get(player.getUniqueId());
+        new SessionTask() {
+            @Override
+            public void run() {
+                if (!player.isOnline() || cameraPlayers.get(player.getUniqueId()) != data) {
+                    cancel();
+                    return;
+                }
+                turnInvisible(player);
+            }
+        }.runTaskTimer(plugin.getSessionTicker(), player, 1L, 1L);
+    }
+
+    private static void turnInvisible(Player player) {
+        if (!player.hasPotionEffect(PotionEffectType.INVISIBILITY)) {
+            player.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 0, false, false));
+        }
     }
 
     /**

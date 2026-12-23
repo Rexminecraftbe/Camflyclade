@@ -1103,6 +1103,7 @@ def stop_server(env, quiet=False):
 #   testsinken <spieler> <weit>  - /cam im selben Tick, in dem er so weit sank
 #   testwach <spieler> <ticks>   - wie lange er nicht geschlafen hat; ab 72000 gehen
 #                                  Phantome auf ihn los
+#   testfliegen <spieler> an|aus - ob er fliegen darf, wie /fly von EssentialsX
 #   testreiter <spieler>         - setzt ihm einen Ruestungsstaender als Passagier auf, wie
 #                                  ein Plugin zum Aufsitzen auf Spielern
 #   testkoerperweg <spieler>     - entfernt Mannequin und Ruestungsstaender an ihm mit remove(),
@@ -1542,6 +1543,15 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
             sender.sendMessage("testwach: ok");
             return true;
         }
+        if (name.equals("testfliegen")) {
+            Player fliegt = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
+            if (fliegt == null) {
+                return false;
+            }
+            fliegt.setAllowFlight(args[1].equals("an"));
+            sender.sendMessage("testfliegen: ok");
+            return true;
+        }
         if (name.equals("testsinken")) {
             Player sinkt = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
             if (sinkt == null) {
@@ -1837,6 +1847,8 @@ commands:
   testsinken:
     permission: camflytest.plugintp
   testwach:
+    permission: camflytest.plugintp
+  testfliegen:
     permission: camflytest.plugintp
   testbelagerung:
     permission: camflytest.plugintp
@@ -6682,6 +6694,16 @@ def kosten_checks(env, bot):
         time.sleep(0.5)
         FIND.test("start-cost.xp-type: points - von 25 Punkten bleiben 15, Level 1",
                   nbt_frage(bot, "@s", "{XpTotal:15}") and nbt_frage(bot, "@s", "{XpLevel:1}"), "")
+        punkte(1500)
+        stand = bot.server_data("Score")
+        cam_on(bot)
+        cam_off(bot)
+        time.sleep(0.5)
+        danach = bot.server_data("Score")
+        FIND.test("start-cost.xp-type: points - was er behaelt, ist nicht neu verdient: Die Punktzahl auf dem "
+                  "Todesbildschirm bleibt",
+                  nbt_frage(bot, "@s", "{XpTotal:1490}") and nbt_frage(bot, "@s", "{XpLevel:30}")
+                  and stand is not None and danach == stand, f"{stand} / {danach}")
         punkte(5)
         z = befehl(bot, "/cam")
         FIND.test("start-cost.xp-type: points - mit 5 Punkten fehlen 5",
@@ -19305,6 +19327,9 @@ def fall_checks(env, bot):
       * die Gegenprobe, mit Sanftem Fall anderthalb Bloecke ueber dem Boden,
         so hoch wie ein Sprung: Das tut niemandem weh, /cam muss gehen.
 
+    Wer fliegen darf, nimmt nie Fallschaden, und der Fall seines Koerpers tut
+    ihm auch nichts: Der Cam-Modus laeuft weiter.
+
     Und das Ende: Sank die Kamera gerade, als der Cam-Modus endete, nahm er
     diesen Weg als Fall mit und verletzte sich am Boden neben seinem Koerper.
 
@@ -19361,6 +19386,20 @@ def fall_checks(env, bot):
 
         bot.chat("/effect clear @s")
         hinstellen(bot, *heim)
+        console(env, f"effect give {BOT_NAME} minecraft:instant_health 1 5", pause=0.3)
+        console(env, f"testfliegen {BOT_NAME} an", pause=0.3)
+        hinstellen(bot, bx + 0.5, by + 9, bz + 0.5)
+        vorher = bot.server_data("Health")
+        gestartet = cam_on(bot)
+        time.sleep(2.0)
+        laeuft = spielmodus_ist(bot, "adventure")
+        nachher = bot.server_data("Health")
+        FIND.test("Wer fliegen darf, startet neun Bloecke ueber dem Boden: Der Fall seines Koerpers tut ihm nichts, "
+                  "und der Cam-Modus laeuft weiter", gestartet and laeuft and vorher is not None and nachher == vorher,
+                  f"laeuft {laeuft}, Leben {vorher} und {nachher}")
+        cam_off(bot)
+        console(env, f"testfliegen {BOT_NAME} aus", pause=0.3)
+        hinstellen(bot, *heim)
         leben = []
         if FIND.test("/cam startet fuer das Ende im Sinken", cam_on(bot), ""):
             bot.call("fly", wait=30, dy=16, timeout=15000)
@@ -19400,6 +19439,8 @@ def zustand_checks(env, bot):
 
     Mit Wasseratmung ertrinkt der Koerper nicht, und mit Feuerresistenz tut
     ihm Feuer nichts, wie dem Spieler dort auch: Der Cam-Modus laeuft weiter.
+    Ebenso, wo eine Spielregel den Schaden von Spielern fernhaelt oder sein
+    Leder den Frost und seine Eislaeufer den heissen Boden.
 
     Gelesen wird am Mannequin, nicht am Ruestungsstaender: Es nimmt die
     Treffer, auch das Ertrinken und das Erfrieren.
@@ -19487,6 +19528,36 @@ def zustand_checks(env, bot):
             bot.chat(f"/setblock {bx} {by} {bz} minecraft:air")
             cam_off(bot)
         bot.chat("/effect clear @s")
+
+        # --- Was dem Spieler dort nichts taete ---
+        bot.chat("/item replace entity @s armor.head with minecraft:leather_helmet")
+        bot.chat("/item replace entity @s armor.feet with minecraft:iron_boots[minecraft:enchantments={frost_walker:2}]")
+        time.sleep(0.5)
+        staender = "@e[type=minecraft:armor_stand,distance=..12,sort=nearest,limit=1]"
+        proben = [(None, staender, "freeze", "Traegt der Spieler Leder, erfriert auch der Ruestungsstaender nicht"),
+                  (None, staender, "hot_floor", "Traegt er Eislaeufer, tut auch dem Ruestungsstaender heisser Boden nichts")]
+        proben += [(regel, MANNEQUIN, art, f"Mit gamerule {regel} false tut {art} auch dem Koerper nichts") for regel, art in
+                   (("drowning_damage", "drown"), ("fall_damage", "fall"), ("fire_damage", "lava"),
+                    ("freeze_damage", "freeze"))]
+        if FIND.test("/cam startet fuer den Schaden, der ihm dort nichts taete", cam_on(bot), ""):
+            medium_fliegen(bot, (heim[0], by + 4, heim[2]))
+            for regel, wen, art, was in proben:
+                if regel:
+                    console(env, f"gamerule {regel} false", pause=0.3)
+                bot.chat(f"/damage {wen} 2 minecraft:{art}")
+                time.sleep(0.7)
+                FIND.test(f"{was}: Der Cam-Modus laeuft weiter", spielmodus_ist(bot, "adventure"), "")
+                if regel:
+                    console(env, f"gamerule {regel} true", pause=0.3)
+                cam_on(bot)
+            bot.chat(f"/damage {MANNEQUIN} 2 minecraft:drown")
+            time.sleep(0.7)
+            FIND.test("Mit gamerule drowning_damage true beendet drown ihn (Gegenprobe)",
+                      not spielmodus_ist(bot, "adventure"), "")
+            cam_off(bot)
+        bot.chat("/clear @s")
+        bot.chat("/effect give @s minecraft:instant_health 1 5")
+        time.sleep(0.5)
 
         # --- Frost ---
         bot.chat(f"/fill {schnee} minecraft:powder_snow")
@@ -22274,6 +22345,10 @@ def effekt_weg_checks(env, bot):
     hit by the effect invisibility" (heute "your body got invisibility") - der Unsichtbarkeit, die das Mannequin im
     Ruestungsstaender unsichtbar haelt. Ebenso jedes Plugin, das den Koerper
     wegraeumt: Mit ihm gehen seine Effekte.
+
+    Nimmt jemand sie dem Spieler weg, mit /effect clear oder /heal, bleibt
+    seine Kamera unsichtbar. Hatte ihn vorher ein Vanish-Plugin ohne Ende
+    unsichtbar gemacht, ist das danach vorbei, ein Trank wirkt weiter.
     """
     if not FIND.test("Cam-Modus ist vor dem Test des weggenommenen Effekts aus", cam_off(bot), ""):
         return
@@ -22302,6 +22377,27 @@ def effekt_weg_checks(env, bot):
         zeilen = zeilen_seit(bot, since)
         FIND.test("Ein Effekt, der den Koerper trifft, beendet den Cam-Modus weiterhin (Gegenprobe)",
                   not spielmodus_ist(bot, "adventure") and gesagt(zeilen, r"your body got"), zeige(zeilen))
+
+        unsichtbar = '{active_effects:[{id:"minecraft:invisibility"}]}'
+        cam_off(bot)
+        bot.chat("/effect clear @s")
+        time.sleep(0.5)
+        for dauer, danach in (("infinite", False), ("600", True)):
+            bot.chat(f"/effect give @s minecraft:invisibility {dauer} 1")
+            time.sleep(0.5)
+            if not FIND.test(f"/cam startet, wer schon unsichtbar ist ({dauer})", cam_on(bot), ""):
+                continue
+            time.sleep(0.5)
+            console(env, f"effect clear {BOT_NAME}", pause=0.7)
+            FIND.test("/effect clear auf den Spieler: Seine Kamera bleibt unsichtbar",
+                      spielmodus_ist(bot, "adventure") and nbt_frage(bot, "@s", unsichtbar), "")
+            cam_off(bot)
+            time.sleep(0.5)
+            FIND.test("Danach ist er wieder unsichtbar, denn sein Trank wirkt noch" if danach else
+                      "Danach bleibt er nicht fuer immer unsichtbar: Die Unsichtbarkeit ohne Ende ist weg",
+                      nbt_frage(bot, "@s", unsichtbar) is danach, "")
+            bot.chat("/effect clear @s")
+            time.sleep(0.5)
     finally:
         cam_off(bot)
         bot.chat("/effect clear @s")
@@ -23759,6 +23855,8 @@ def schlaeger_checks(env, bot):
     Spieler schlaegt erst den Bot selbst, dann seinen Koerper, und beides
     muss gleich ausgehen. Sein Fallschaden zaehlt zehnfach, damit ein
     abgefangener Fall und einer, der weiterging, sicher auseinanderliegen.
+    Hat der Streitkolben Windstoss, wirft der Schlag ihn wieder hoch, und der
+    Fall danach tut ihm nichts.
 
     Wo das Spiel keinen Spieler einen anderen verletzen laesst - PvP aus oder
     ein Team ohne friendlyFire -, laeuft der Cam-Modus nach dem Schlag weiter,
@@ -23842,6 +23940,24 @@ def schlaeger_checks(env, bot):
             heil = nbt_frage(bot, ZUSCHAUER_NAME, "{Health:20.0f}")
             FIND.test(f"Ein Streitkolben von oben auf {wo} faengt den Fall des Schlaegers ab: kein Fallschaden",
                       schlag.get("done") and heil, str(schlag))
+            cam_off(bot)
+
+        for stufe, mindestens in ((1, 5.0), (3, 12.0)):
+            waffe(f"minecraft:mace[minecraft:enchantments={{wind_burst:{stufe}}}]")
+            if not FIND.test(f"Ziel steht fuer den Windstoss {stufe} auf seinen Koerper", ziel(True), ""):
+                continue
+            console(env, f"tp {ZUSCHAUER_NAME} {x + 1.6} {y + 3.4} {z} 90 70", pause=0)
+            time.sleep(0.3)
+            # Von sich aus bewegt ihn der Stoss kaum, siehe knock_start.
+            schlaeger.call("knock_start")
+            schlag = schlaeger.call("attack_entity", wait=20, radius=1.0, at=[x, y + 0.5, z], aim=0.8)
+            time.sleep(6.0)
+            weg = (schlaeger.call("knock_stop").get("log") or {}).get("path") or [[x, y, z]]
+            oben = max(schritt[1] for schritt in weg) - y
+            heil = nbt_frage(bot, ZUSCHAUER_NAME, "{Health:20.0f}")
+            FIND.test(f"Ein Streitkolben mit Windstoss {stufe} von oben auf seinen Koerper wirft den Schlaeger hoch, "
+                      f"ohne Fallschaden danach", schlag.get("done") and oben >= mindestens and heil,
+                      f"{schlag}, Hoehe {oben:.1f}, heil {heil}")
             cam_off(bot)
 
         waffe("minecraft:iron_sword")
@@ -24885,6 +25001,7 @@ def treffer_genau_checks(env, bot):
     Ein Pfeil des Schadens kostet mit damage-mode: custom nur, was dort
     steht, und mit false nichts. Der Strahl eines Waechters kostet beide
     Teile, den Zauber und den Angriff, und ein Schneeball stoesst niemanden.
+    Ein Dreizack mit Entladung ruft bei Gewitter einen Blitz auf ihn.
     Auch ein Treffer gleich nach der Rueckkehr aus dem Ende kommt an, und
     die Wolke eines verweilenden Tranks der Heilung am Koerper heilt ihn.
     """
@@ -25000,9 +25117,9 @@ def treffer_genau_checks(env, bot):
         for stufe in ("easy", "hard"):
             console(env, f"difficulty {stufe}", pause=0.3)
             if FIND.test(f"/cam startet fuer den festen Schaden auf {stufe}", bereit(), ""):
-                console(env, f"testmobhieb {x} {y} {z} zombie", pause=0.5)
+                console(env, f"testmobhieb {x} {y} {z} husk", pause=0.5)
                 weg = verloren()
-                FIND.test(f"damage-mode: custom mit vier Herzen - ein Zombie kostet auf {stufe} vier Herzen",
+                FIND.test(f"damage-mode: custom mit vier Herzen - ein Wuestenzombie kostet auf {stufe} vier Herzen",
                           fast(weg, 8.0), f"verloren: {weg}")
                 console(env, "kill @e[tag=camflymobhieb]", pause=0.3)
 
@@ -25039,6 +25156,22 @@ def treffer_genau_checks(env, bot):
 
         console(env, "difficulty normal", pause=0.3)
         set_options(env, [("damage-mode", "mirror", "mirror-damage"), ("mob-target", "vanilla", "body")])
+        if FIND.test("/cam startet fuer die Entladung", bereit(), ""):
+            console(env, "weather thunder 60s", pause=0.5)
+            console(env, f'summon minecraft:trident {x} {y + 4} {z} {{Motion:[0.0,-1.0,0.0],item:{{id:"minecraft:trident",'
+                         f'count:1,components:{{"minecraft:enchantments":{{"minecraft:channeling":1}}}}}}}}', pause=1.5)
+            brennt = bot.server_data("Fire")
+            aus = not spielmodus_ist(bot, "adventure")
+            console(env, "weather clear", pause=0.3)
+            console(env, f"fill {_floor(x) - 4} {y} {_floor(z) - 4} {_floor(x) + 4} {y + 3} {_floor(z) + 4} minecraft:air "
+                         f"replace minecraft:fire", pause=0.3)
+            console(env, "kill @e[type=minecraft:trident]", pause=0.3)
+            # Nass von einem Eimer Wasser: Er brennte sonst in die naechste Probe hinein.
+            console(env, f"setblock {_floor(x)} {y} {_floor(z)} minecraft:water", pause=0.7)
+            console(env, f"setblock {_floor(x)} {y} {_floor(z)} minecraft:air", pause=0.7)
+            # Wer nicht brennt, steht auf -20, und jeder Tick im Blitz zaehlt eins dazu.
+            FIND.test("Ein Dreizack mit Entladung auf den Koerper ruft bei Gewitter einen Blitz auf den Spieler",
+                      aus and brennt is not None and brennt > -20, f"Cam-Modus aus {aus}, Feuer {brennt}")
         if FIND.test("/cam startet fuer den Waechter", bereit(), ""):
             # Er sitzt auf: An Land zappelt er sonst umher, und naeher als drei
             # Bloecke am Ziel bricht er seinen Strahl ab.
@@ -25096,7 +25229,8 @@ def menue_fenster_checks(env, bot):
     der Spieler nicht weiter.
 
     Schaltet jemand die Spots aus, waehrend die Seite der Spots offen ist,
-    zeigt das Fenster die Hauptseite - vorher liess sich weiter springen.
+    zeigt das Fenster die Hauptseite - vorher liess sich weiter springen -,
+    und die Seite der Optionen, die stehen bleibt, loescht keinen mehr.
     """
     def fenster():
         return bot.call("window_slots", wait=10)
@@ -25131,9 +25265,38 @@ def menue_fenster_checks(env, bot):
         FIND.test("Schaltet jemand die Spots aus, geht die offene Seite der Spots zurueck zur Hauptseite",
                   "Spots" in davor and danach.get("open") and "Spots" not in (danach.get("title") or "")
                   and "Cam" in (danach.get("title") or ""), f"{davor} / {danach.get('title')}")
+        bot.call("close_window", wait=10)
+
+        # Die Seite der Optionen zeichnet sich nicht von selbst neu.
+        set_option(env, "enabled", "true", "viewpoints")
+        befehl(bot, "/cam spot set Bleibt")
+        befehl(bot, "/cam menu", warten=1.5)
+        bot.call("click_window", wait=15, slot=11, button=0, mode=0)
+        time.sleep(1.0)
+        punkt = next((p for p, i in fenster().get("slots", {}).items() if item_text(i).split("\n")[0] == "Bleibt"), None)
+        if FIND.test("Die Seite der Spots zeigt den neuen Punkt", punkt is not None, ""):
+            bot.call("click_window", wait=15, slot=int(punkt), button=1, mode=0)
+            time.sleep(1.0)
+            loeschen = next((p for p, i in fenster().get("slots", {}).items()
+                             if item_text(i).split("\n")[0] == "Delete"), "16")
+            bot.call("click_window", wait=15, slot=int(loeschen), button=0, mode=0)
+            time.sleep(1.0)
+            davor = item_text(fenster().get("slots", {}).get("22"))
+            set_option(env, "enabled", "false", "viewpoints")
+            seit = bot.mark()
+            bot.call("click_window", wait=15, slot=22, button=0, mode=0)
+            time.sleep(1.5)
+            zeilen = zeilen_seit(bot, seit)
+            set_option(env, "enabled", "true", "viewpoints")
+            bot.call("close_window", wait=10)
+            liste = befehl(bot, "/cam spot list")
+            FIND.test("Sind die Spots aus, loescht auch die offene Seite der Optionen keinen mehr",
+                      "Delete for good" in davor and gesagt(zeilen, r"/cam spot is switched off")
+                      and gesagt(liste, r"Bleibt"), f"{davor} / {zeige(zeilen)} / {zeige(liste)}")
     finally:
         bot.call("close_window", wait=10)
         set_option(env, "enabled", "true", "viewpoints")
+        befehl(bot, "/cam spot delete Bleibt", warten=0.5)
         cam_off(bot)
 
 

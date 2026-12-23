@@ -2,6 +2,7 @@ package de.elia.cameraplugin.potion;
 
 import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.config.Messages;
+import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.EndReason;
 import org.bukkit.Bukkit;
@@ -281,6 +282,30 @@ public final class CamPotionGuard implements Listener {
                 && event.getEntity() instanceof Player player && cameraPlayers.contains(player.getUniqueId())) {
             event.setCancelled(true);
         }
+    }
+
+    /**
+     * Somebody takes his invisibility off the camera player: a vanish plugin
+     * he shows himself again with, say, the one it gave him before camera
+     * mode. It finds that of the camera, his own is paused - and came back
+     * afterwards, to keep him invisible for good. So an endless one goes as
+     * well; one that runs out by itself, from a potion, stays his.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onInvisibilityTaken(EntityPotionEffectEvent event) {
+        if (event.getNewEffect() != null || !PotionEffectType.INVISIBILITY.equals(event.getModifiedType())) {
+            return;
+        }
+        CameraData data = cameraPlayers.get(event.getEntity().getUniqueId());
+        if (data != null) {
+            data.getPausedEffects().removeIf(effect -> PotionEffectType.INVISIBILITY.equals(effect.getType())
+                    && isEndless(effect.getDuration()));
+        }
+    }
+
+    /** Whether an effect of this duration lasts for good: without an end, or the longest there is, which plugins give. */
+    static boolean isEndless(int duration) {
+        return duration == PotionEffect.INFINITE_DURATION || duration > Integer.MAX_VALUE / 2;
     }
 
     /**

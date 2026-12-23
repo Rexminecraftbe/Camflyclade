@@ -286,9 +286,7 @@ public final class CameraMode {
                 cameraData.setHeldForMode(switchGameMode(player, cameraData.getHeldForMode(), flyingGameMode));
                 player.setAllowFlight(true); // ensure flight remains enabled
                 player.setFlying(true);       // keep player flying
-                if (plugin.getVisibility().needsInvisibility() && !player.hasPotionEffect(PotionEffectType.INVISIBILITY)) {
-                    player.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 0, false, false));
-                }
+                plugin.getVisibility().keepInvisible(player);
                 if (settings.isCameraHeadEnabled()) {
                     player.getInventory().setHelmet(CameraHead.create(plugin.getLogger()));
                 }
@@ -527,6 +525,9 @@ public final class CameraMode {
         playerInventory.setContents(cameraData.getOriginalInventoryContents());
         player.updateInventory();
 
+        // Looked up before the invisibility of the camera goes: his own goes
+        // along when somebody else takes that one off him, see CamPotionGuard.
+        Collection<PotionEffect> pausedEffects = new ArrayList<>(cameraData.getPausedEffects());
         player.removePotionEffect(PotionEffectType.INVISIBILITY);
         // Back on the locator bar where he stands now, at his body - whose
         // point goes with it further down, in this same tick.
@@ -541,7 +542,7 @@ public final class CameraMode {
         player.setFireTicks(Math.max(cameraData.getFireTicksAtStart(), standingInFire ? 160 : 0));
         // With the hearts they stood for: absorption would come back full.
         double withGear = PausedEffects.healthWithGear(player, cameraData.getHealthAtStart());
-        PausedEffects.giveBack(player, cameraData.getPausedEffects(), cameraData.getHealthAtStart(),
+        PausedEffects.giveBack(player, pausedEffects, cameraData.getHealthAtStart(),
                 cameraData.getAbsorptionAtStart());
         if (!plugin.isShuttingDown()) {
             PausedEffects.giveBackHeartsOfGear(plugin, player, withGear);

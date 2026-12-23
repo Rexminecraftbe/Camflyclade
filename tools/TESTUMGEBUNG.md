@@ -76,7 +76,9 @@ rechnen damit.
 | `MapAddressTest`     | `web-map.link`: der Name der Welt so geschrieben, wie er in einer Adresse stehen darf, und keine Adresse, wo keine herauskommt. |
 | `LastSeenTest`       | Zwei Spieler, die denselben Namen hatten: Gemeint ist der, der zuletzt da war, Groß- und Kleinschreibung egal. Wer hereinkommt, ist danach nur unter seinem neuen Namen bekannt. |
 | `BeforeDifficultyTest` | Ein fester Schaden kommt an, wie er dasteht: Der Server rechnet den Treffer eines Mobs auf `easy` und `hard` um, und das Plugin gibt ihm den Wert, der danach stimmt. Die Rüstung leidet für den Schaden, den der Server daraus macht. |
-| `CamPotionGuardTest` | Was ein getränkter Pfeil und ein Splash-Trank auf den Körper beim Spieler bewirken: die Zeit eines Effekts mit dem Anteil des Treffers, mindestens ein Tick, und wie viel ein Heiltrank nah und weiter weg heilt. |
+| `AttackerAftermathTest` | Wie hoch ein Streitkolben mit Windstoß den wirft, der einen Körper damit trifft, je Stufe wie im Spiel. |
+| `XpPointsTest`       | Die Erfahrung nach einem Start, der Punkte kostet: Stufe, Balken und Summe passen zu den Punkten, genau an einer Stufe steht sie da, und nichts wird als neu verdient ausgeteilt. |
+| `CamPotionGuardTest` | Was ein getränkter Pfeil und ein Splash-Trank auf den Körper beim Spieler bewirken: die Zeit eines Effekts mit dem Anteil des Treffers, mindestens ein Tick, wie viel ein Heiltrank nah und weiter weg heilt, und welcher Effekt ohne Ende ist. |
 | `CamBorderWallTest`  | Die Glasblöcke am Rand der Reichweite: Jeder wird jedes zehnte Mal, wenn er an der Reihe ist, noch einmal geschickt, gleich wie viele Runden dazwischenliegen. |
 | `FlightTrailTest`    | Die Flugspur eines Followers: Schritte, die das Netz ungleich liefert, ergeben eine Linie, auch bis zum Ende kurz vor dem letzten Schritt, und nur ein Sprung fängt ein neues Stück an. |
 | `CamTrailTest`       | Wie dicht die Linien der Flugspuren gezeichnet werden: ein kurzer Flug mit einem Punkt je halben Block, viele lange zusammen mit höchstens 2000. |
@@ -930,7 +932,8 @@ einzutragen.
   Plugins tun: `testfrost <spieler> <ticks>` setzt den Frost,
   `testbelagerung <x> <y> <z>` lässt einen Zombie kommen wie das Spiel bei der
   Belagerung eines Dorfs, `testwach <spieler> <ticks>` sagt, wie lange er nicht
-  geschlafen hat, `testsinken <spieler> <weit>` gibt `/cam` für ihn in dem Tick
+  geschlafen hat, `testfliegen <spieler> an|aus`, ob er fliegen darf wie mit
+  `/fly` von EssentialsX, `testsinken <spieler> <weit>` gibt `/cam` für ihn in dem Tick
   ein, in dem er so weit sank, `testtod <spieler>` bringt mit `setHealth(0)` um - Schaden erreicht einen
   Kamera-Spieler nicht -, `testtodabbruch an|aus` wendet jeden Tod ab,
   `testtoddrop an|aus` legt jedem Toten eine
@@ -1928,7 +1931,9 @@ Kamera-Spieler das Fliegen, darf er gleich wieder fliegen und fliegt, und nach
 dem Ende darf er es so wie vor dem Start · das Mannequin atmet und friert mit der
 Luft und dem Frost weiter, die der Spieler beim Start hatte, und nach dem
 Aussteigen hat der Spieler die des Mannequins; mit Wasseratmung ertrinkt es
-nicht, und mit Feuerresistenz tut ihm Feuer nichts · voreingestellt steht
+nicht, und mit Feuerresistenz tut ihm Feuer nichts, ebenso wenig, was eine
+Spielregel wie `fall_damage` von Spielern fernhält oder wovor ihn Leder und
+Eisläufer schützen; wer fliegen darf, dessen Körper darf auch fallen · voreingestellt steht
 `border-mode: barrier` mit `border-block: barrier`, `border-block-water:
 blue_stained_glass`, `border-block-lava: magma_block`,
 `border-block-powder-snow: snow_block` und `border-radius: 5` da · die Kamera
@@ -2251,9 +2256,15 @@ lässt auch ein Zombie in Ruhe, und ein Pfeil auf ihn beendet nichts · ein getr
 der Zeit des Tranks, der Feuerball einer Lohe zündet den Spieler an, ein
 Treffer kommt auch an, während die Kamera im Ende ist, `damage-counts-armor:
 false` kostet auch in Diamantrüstung den vollen Schaden, und vier Herzen unter
-`damage-mode: custom` sind auf `easy` und `hard` vier Herzen · ein Doppelklick
+`damage-mode: custom` sind auf `easy` und `hard` vier Herzen; ein Dreizack mit
+Entladung ruft bei Gewitter einen Blitz auf den Spieler, und ein Streitkolben
+mit Windstoß wirft den Schläger hoch, ohne Fallschaden danach · `/effect clear`
+auf den Spieler macht seine Kamera nicht sichtbar, und die endlose
+Unsichtbarkeit eines Vanish-Plugins kommt danach nicht zurück · was er bei
+`xp-type: points` behält, zählt nicht als neu verdient · ein Doppelklick
 im Menü drückt den Knopf kein drittes Mal, schaltet jemand die Spots aus, geht
-die offene Seite der Spots zur Hauptseite zurück, und geht das Plugin im laufenden
+die offene Seite der Spots zur Hauptseite zurück, die der Optionen löscht
+keinen mehr, und geht das Plugin im laufenden
 Betrieb aus, ist das Menü zu · wendet ein Plugin den Tod im Cam-Modus ab, steht
 der Spieler lebend dort, wo sein Körper stand · ein Klick auf ein verborgenes
 Erz deckt es nicht auf · `/cam weather rain` gilt nach einem Weltwechsel

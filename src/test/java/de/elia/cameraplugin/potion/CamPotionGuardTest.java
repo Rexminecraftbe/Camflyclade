@@ -5,8 +5,9 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * {@link CamPotionGuard}: how long an effect lasts that an arrow brings, and
- * how much a splash of instant health heals from further away.
+ * {@link CamPotionGuard}: how long an effect lasts that an arrow brings, how
+ * much a splash of instant health heals from further away, and which effect
+ * lasts for good.
  */
 class CamPotionGuardTest {
 
@@ -20,6 +21,17 @@ class CamPotionGuardTest {
     void effectWithoutATimeLastsATick() {
         assertEquals(1, CamPotionGuard.scaledTicks(1, 0.125));
         assertEquals(1, CamPotionGuard.scaledTicks(0, 1.0));
+    }
+
+    @Test
+    void onlyAnEffectWithoutAnEndLastsForGood() {
+        assertEquals(true, CamPotionGuard.isEndless(-1));
+        assertEquals(true, CamPotionGuard.isEndless(Integer.MAX_VALUE));
+        // Given with the longest time there is an hour ago: it runs down all the same.
+        assertEquals(true, CamPotionGuard.isEndless(Integer.MAX_VALUE - 72_000));
+        // The longest potion there is.
+        assertEquals(false, CamPotionGuard.isEndless(9600));
+        assertEquals(false, CamPotionGuard.isEndless(1));
     }
 
     @Test

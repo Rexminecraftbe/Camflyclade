@@ -11,6 +11,7 @@ import de.elia.cameraplugin.session.EndReason;
 import org.bukkit.Bukkit;
 import org.bukkit.Difficulty;
 import org.bukkit.GameMode;
+import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -20,9 +21,11 @@ import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Guardian;
+import org.bukkit.entity.LightningStrike;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.SmallFireball;
+import org.bukkit.entity.Trident;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventException;
@@ -37,7 +40,6 @@ import org.bukkit.event.entity.EntityKnockbackEvent;
 import org.bukkit.event.entity.ExplosionPrimeEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.potion.PotionEffectType;
 import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.tag.DamageTypeTags;
@@ -74,6 +76,8 @@ public final class DamageMirror implements Listener {
      * as long as his ping.
      */
     private static final int MAX_ARRIVAL_TICKS = 80;
+    /** The light the open sky gives, as the game asks for it. */
+    private static final int FULL_SKY_LIGHT = 15;
     /** Paper's event for every push an entity is given, an explosion's among them. */
     private static final String PAPER_PUSH_EVENT = "io.papermc.paper.event.entity.EntityKnockbackEvent";
     /** The cause Paper's event gives the push of an explosion. */
@@ -164,11 +168,10 @@ public final class DamageMirror implements Listener {
             return;
         }
 
-        // Fire that does nothing to him does nothing to his body, see
-        // PausedEffects#protectBody: the mannequin never gets here with it,
-        // but the armour stand around it knows no effects.
-        if (DamageTypeTags.IS_FIRE.isTagged(event.getDamageSource().getDamageType())
-                && standIn(ownerUUID, damagedEntity).hasPotionEffect(PotionEffectType.FIRE_RESISTANCE)) {
+        // Harm that does nothing to him there does nothing to his body.
+        CameraData data = cameraPlayers.get(ownerUUID);
+        if (HarmlessHits.isHarmless(event.getDamageSource().getDamageType(), damagedEntity.getWorld(),
+                standIn(ownerUUID, damagedEntity), data != null && data.getOriginalAllowFlight())) {
             return;
         }
 
@@ -206,7 +209,6 @@ public final class DamageMirror implements Listener {
 
         // Nor does the game let a hit through to a player in creative mode,
         // whom he stands there for - but for the void, which stops at nobody.
-        CameraData data = cameraPlayers.get(ownerUUID);
         if (data != null && data.isOutOfHarm()
                 && !DamageTypeTags.BYPASSES_INVULNERABILITY.isTagged(event.getDamageSource().getDamageType())) {
             return;
@@ -613,6 +615,7 @@ public final class DamageMirror implements Listener {
         // hit go the same way.
         if (gotThrough && !owner.isDead()) {
             setOnFire(owner, attacker);
+            strikeLightning(owner, attacker);
             MobHitEffects.handOut(owner, attacker, source);
             // The effects of a tipped arrow, which the cancelled hit on the
             // body handed to nobody. After the damage, as the game does it: an
@@ -690,6 +693,21 @@ public final class DamageMirror implements Listener {
         } else if (attacker instanceof SmallFireball) {
             owner.setFireTicks(Math.max(owner.getFireTicks(), 100));
         }
+    }
+
+    /** The lightning a trident with Channeling calls down on whom it hits, in a thunderstorm under the open sky. */
+    private static void strikeLightning(Player owner, Entity attacker) {
+        World world = owner.getWorld();
+        if (!(attacker instanceof Trident trident) || !world.isThundering()
+                || trident.getItem().getEnchantmentLevel(Enchantment.CHANNELING) <= 0
+                || owner.getLocation().getBlock().getLightFromSky() < FULL_SKY_LIGHT) {
+            return;
+        }
+        LightningStrike lightning = world.strikeLightning(owner.getLocation());
+        if (trident.getShooter() instanceof Player thrower) {
+            lightning.setCausingPlayer(thrower);
+        }
+        world.playSound(owner.getLocation(), Sound.ITEM_TRIDENT_THUNDER, 5.0f, 1.0f);
     }
 
     /**

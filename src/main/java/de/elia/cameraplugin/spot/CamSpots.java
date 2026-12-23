@@ -129,6 +129,19 @@ public final class CamSpots implements PluginPart {
         return settings.spots().enabled();
     }
 
+    /**
+     * Whether {@code /cam spot} is there; if not, he is told. Asked again by
+     * everything the menu does with a spot: a page or a window of Bedrock that
+     * is open stays so when a {@code /cam reload} switches the spots off.
+     */
+    private boolean isThere(Player player) {
+        if (!isEnabled()) {
+            messages.sendConfiguredMessage(player, "spot-off");
+            return false;
+        }
+        return true;
+    }
+
     boolean inFile() {
         return settings.spots().storage() == StorageMode.FILE;
     }
@@ -236,8 +249,7 @@ public final class CamSpots implements PluginPart {
 
     /** {@code /cam spot}, with what follows it. */
     public void command(Player player, String[] args) {
-        if (!isEnabled()) {
-            messages.sendConfiguredMessage(player, "spot-off");
+        if (!isThere(player)) {
             return;
         }
         if (args.length == 0 || (args.length == 1 && args[0].equalsIgnoreCase("list"))) {
@@ -301,6 +313,9 @@ public final class CamSpots implements PluginPart {
      * @return the spot, or {@code null} when it was not saved
      */
     public Spot save(Player player, String typed, Location where, SpotLook look, String icon) {
+        if (!isThere(player)) {
+            return null;
+        }
         String name = checkName(player, player.getUniqueId(), typed, null);
         if (name == null || !plugin.getSpotModeration().checkNew(player, SpotBans.Kind.PRIVATE)
                 || !hasRoom(player)) {
@@ -390,6 +405,9 @@ public final class CamSpots implements PluginPart {
 
     /** Renames one of his own spots, from its page of options; he hears how it went. */
     public Spot renameOwn(Player player, String key, String typed) {
+        if (!isThere(player)) {
+            return null;
+        }
         Spot before = spotsOf(player).get(key);
         Spot renamed = rename(player, player.getUniqueId(), key, typed);
         if (renamed != null) {
@@ -400,6 +418,9 @@ public final class CamSpots implements PluginPart {
 
     /** Gives one of his own spots another icon, from the menu; he hears about it. */
     public Spot changeOwnIcon(Player player, String key, String icon) {
+        if (!isThere(player)) {
+            return null;
+        }
         Spot changed = changeIcon(player.getUniqueId(), key, icon);
         if (changed == null) {
             messages.sendConfiguredMessage(player, "spot-unknown", "{spot}", key);
@@ -436,6 +457,9 @@ public final class CamSpots implements PluginPart {
      * @return the spot where it is now, or {@code null}
      */
     public Spot move(Player player, String key) {
+        if (!isThere(player)) {
+            return null;
+        }
         Spot spot = spotsOf(player).get(key);
         if (spot == null) {
             messages.sendConfiguredMessage(player, "spot-unknown", "{spot}", key);
@@ -631,6 +655,9 @@ public final class CamSpots implements PluginPart {
     }
 
     public void delete(Player player, String name) {
+        if (!isThere(player)) {
+            return;
+        }
         Spot spot = spotsOf(player).get(Spot.key(name));
         if (spot == null) {
             messages.sendConfiguredMessage(player, "spot-unknown", "{spot}", name);
@@ -719,6 +746,9 @@ public final class CamSpots implements PluginPart {
      * of a start of {@code /cam}.
      */
     public void jump(Player player, String name) {
+        if (!isThere(player)) {
+            return;
+        }
         Spot spot = ownSpot(player, name);
         Runnable again = () -> jump(player, name);
         if (spot == null && name.indexOf(':') >= 0) {

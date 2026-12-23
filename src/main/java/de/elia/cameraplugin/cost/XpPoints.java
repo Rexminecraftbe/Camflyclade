@@ -23,13 +23,25 @@ final class XpPoints {
 
     /**
      * Gives a player exactly this many points, with the levels and the bar
-     * that go with them.
+     * that go with them. Put down as they are, not handed out: points handed
+     * out are earned to the game, which adds them to his score and plays the
+     * sound of a new level.
      */
     static void set(Player player, int points) {
-        player.setLevel(0);
-        player.setExp(0.0f);
-        player.setTotalExperience(0);
-        player.giveExp(Math.max(0, points));
+        int left = Math.max(0, points);
+        int level = 0;
+        while (left >= toNext(level)) {
+            left -= (int) toNext(level);
+            level++;
+        }
+        player.setLevel(level);
+        player.setExp((float) left / toNext(level));
+        player.setTotalExperience(Math.max(0, points));
+    }
+
+    /** The points it takes from a level to the next one. */
+    private static long toNext(int level) {
+        return forLevel(level + 1) - forLevel(level);
     }
 
     /** The points it takes to get from nothing to a level, by the formulas of the game. */

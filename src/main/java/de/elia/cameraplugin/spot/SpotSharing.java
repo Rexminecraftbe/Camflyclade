@@ -153,6 +153,9 @@ final class SpotSharing {
 
     /** Takes a share back from a player, accepted or offered, from {@code /cam spot unshare} or the menu. */
     void unshareWith(Player player, Spot spot, UUID otherId, String otherName) {
+        if (!isThere(player)) {
+            return;
+        }
         boolean removed = shared.unshare(player.getUniqueId(), spot.key(), otherId);
         messages.sendConfiguredMessage(player, removed ? "spot-unshared" : "spot-not-shared",
                 "{spot}", spot.name(), "{player}", otherName);
@@ -200,6 +203,18 @@ final class SpotSharing {
         return now;
     }
 
+    /**
+     * Whether spots may be shared; if not, he is told. Asked again by what the
+     * menu does with a share, see {@code CamSpots#isThere}.
+     */
+    private boolean isThere(Player player) {
+        if (!settings.spots().sharing()) {
+            messages.sendConfiguredMessage(player, "spot-share-off");
+            return false;
+        }
+        return true;
+    }
+
     /** {@code /cam spot accept Owner:spot}: takes a spot offered to him. */
     void accept(Player player, String label) {
         if (!settings.spots().sharing()) {
@@ -216,6 +231,9 @@ final class SpotSharing {
 
     /** Takes a spot offered to him, from {@code /cam spot accept} or the menu; its owner hears about it. */
     void accept(Player player, Share offered) {
+        if (!isThere(player)) {
+            return;
+        }
         Share share = shared.current(offered);
         if (share == null || !share.isOfferedTo(player.getUniqueId())) {
             messages.sendConfiguredMessage(player, "spot-offer-unknown", "{spot}", shown(offered));
@@ -257,6 +275,9 @@ final class SpotSharing {
 
     /** Turns down an offer or drops a spot he accepted, from {@code /cam spot decline} or the menu. */
     void decline(Player player, Share his) {
+        if (!isThere(player)) {
+            return;
+        }
         Share share = shared.current(his);
         boolean offer = share != null && share.isOfferedTo(player.getUniqueId());
         if (share == null || !shared.decline(share, player.getUniqueId())) {
@@ -287,6 +308,9 @@ final class SpotSharing {
 
     /** Likes a public spot, or no longer does, from {@code /cam spot like} or the menu. */
     void like(Player player, Share spot) {
+        if (!isThere(player)) {
+            return;
+        }
         if (spot.getOwner().equals(player.getUniqueId())) {
             messages.sendConfiguredMessage(player, "spot-like-own");
             return;
