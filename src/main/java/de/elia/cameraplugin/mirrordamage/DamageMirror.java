@@ -499,6 +499,7 @@ public final class DamageMirror implements Listener {
             }
             owner.setNoDamageTicks(20);
             owner.setLastDamage(rawDamage);
+            plugin.getStartChecks().recordHitTaken(ownerId);
             if (attacker != null) {
                 CamPotionGuard.passOnArrowEffects(attacker, owner,
                         settings.mirrorDamage().damageMode() == DamageMode.MIRROR);

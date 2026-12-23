@@ -113,6 +113,16 @@ public final class StartChecks implements Listener {
     }
 
     /**
+     * Notes a hit on the body that reached its owner without any damage, with
+     * {@code mirror-damage.damage-mode: false} say. The server hears nothing
+     * of it, so {@link #recordLastDamage} does not either - but it was a hit
+     * all the same, and the one who took it waits like the one who struck it.
+     */
+    public void recordHitTaken(UUID owner) {
+        lastDamageTimes.put(owner, System.currentTimeMillis());
+    }
+
+    /**
      * Whether a hit on this entity makes the attacker wait, after the three
      * switches of {@code cam-safety.after-attack}:
      *

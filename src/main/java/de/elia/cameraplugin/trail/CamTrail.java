@@ -940,7 +940,7 @@ public final class CamTrail implements Listener, PluginPart {
      * his world. First the length of those parts is measured, so that long
      * lines are drawn with their specks further apart instead of only partly.
      */
-    private void draw(Player viewer, List<FlightTrail> trails) {
+    static void draw(Player viewer, List<FlightTrail> trails) {
         World world = viewer.getWorld();
         Location eye = viewer.getLocation();
         double near = 0.0;
@@ -976,17 +976,23 @@ public final class CamTrail implements Listener, PluginPart {
         double along = 0.0;
         for (FlightTrail.Piece piece : pieces) {
             boolean here = piece.isIn(world);
+            // How far into this part the next speck lies. It goes on from the
+            // part before: a part is often shorter than the way between two
+            // specks, and one for each would be more than MAX_PARTICLES.
+            double next = 0.0;
             for (int i = 0; i + 1 < piece.size(); i++) {
                 double length = piece.length(i);
                 if (here && withinReach(piece, i, length, eye)) {
                     Particle.DustOptions dust = new Particle.DustOptions(
                             color(whole <= 0.0 ? 0.0 : along / whole), SIZE);
-                    int specks = Math.max(1, (int) Math.ceil(length / spacing));
-                    for (int k = 0; k < specks; k++) {
-                        double t = (double) k / specks;
+                    for (; next < length; next += spacing) {
+                        double t = next / length;
                         speck(viewer, lerp(piece.x(i), piece.x(i + 1), t),
                                 lerp(piece.y(i), piece.y(i + 1), t), lerp(piece.z(i), piece.z(i + 1), t), dust);
                     }
+                    next -= length;
+                } else {
+                    next = 0.0;
                 }
                 along += length;
             }

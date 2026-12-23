@@ -79,6 +79,7 @@ rechnen damit.
 | `CamPotionGuardTest` | Was ein getränkter Pfeil und ein Splash-Trank auf den Körper beim Spieler bewirken: die Zeit eines Effekts mit dem Anteil des Treffers, mindestens ein Tick, und wie viel ein Heiltrank nah und weiter weg heilt. |
 | `CamBorderWallTest`  | Die Glasblöcke am Rand der Reichweite: Jeder wird jedes zehnte Mal, wenn er an der Reihe ist, noch einmal geschickt, gleich wie viele Runden dazwischenliegen. |
 | `FlightTrailTest`    | Die Flugspur eines Followers: Schritte, die das Netz ungleich liefert, ergeben eine Linie, auch bis zum Ende kurz vor dem letzten Schritt, und nur ein Sprung fängt ein neues Stück an. |
+| `CamTrailTest`       | Wie dicht die Linien der Flugspuren gezeichnet werden: ein kurzer Flug mit einem Punkt je halben Block, viele lange zusammen mit höchstens 2000. |
 | `PlayerFileTest`     | Die Datei eines Spielers unter `playerdata/stats` (`PlayerFile`): alles kommt so zurück, wie es hineinging, Dateien älterer Versionen, Zahlen unter 0, unsinnige Einstellungen und Text, der kein YAML ist. Was der Foto-Modus ausblendet, auch „nichts“, und ein Wort, das keine Art nennt, fällt weg. |
 | `CameraHeadTest`     | `camera-head.texture` (`CameraHead`): die Adresse von textures.minecraft.net (http oder https, Groß- und Kleinschreibung egal), nur die Zahl am Ende oder der Base64-„Value“ werden zur selben Adresse; andere Seiten, Pfade und Texte werden abgewiesen. Jede Textur hat ein eigenes Profil, die voreingestellte das von immer. |
 | `FollowSettingsTest` | Die Schalter von `follow`, die für mehrere stehen (`leader-look`, `mirror-hands`, `mirror-effects`), und die, deren Platz sie nahmen - in einer Datei, die der Updater nicht ändern konnte. Ebenso `max-guests`, `guide-view`, `guide-name` und `guide-look`, solange ihre neuen Namen fehlen; stehen beide da, gilt der neue. |
@@ -2290,7 +2291,7 @@ anderthalb Blöcke hoch, liegt oder duckt sich der Körper wie der Spieler, stat
 zu ersticken, zurück an ihm erstickt auch der nicht, und das Signal geht von
 seinen Augen dort aus · ein Schlag auf einen
 Körper zählt für `after-attack` auch mit `damage-mode: false`, nicht aber, wo
-PvP aus ist · wo PvP aus ist oder ein Team
+PvP aus ist, und wen er traf, der wartet dann ebenso · wo PvP aus ist oder ein Team
 kein `friendlyFire` hat, läuft der Cam-Modus nach einem Schlag auf den Körper
 weiter, ebenso nach dem eigenen TNT, und der Wolf eines Schützen lässt den
 Körper in Ruhe, ein Streitkolben

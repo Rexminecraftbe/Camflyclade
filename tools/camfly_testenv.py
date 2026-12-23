@@ -8237,7 +8237,7 @@ def angriff_checks(env, bot):
     Der Koerper eines Kamera-Spielers zaehlt wie er selbst, auch wo der
     Treffer mit mirror-damage.damage-mode: false nicht bei ihm ankommt - aber
     nicht, wo das Spiel ihn gar nicht verletzen laesst, mit gamerule pvp
-    false.
+    false. Auch der Getroffene wartet dann, nicht nur, wer zuschlug.
     """
     if not FIND.test("Cam-Modus ist vor dem Angriffstest aus", cam_off(bot), ""):
         return
@@ -8313,7 +8313,15 @@ def angriff_checks(env, bot):
 
         set_option(env, "damage-mode", "false")
         if FIND.test("Der zweite Spieler ist im Cam-Modus, damage-mode: false", koerper_da(), ""):
-            sperrt("players - nach einem Schlag auf einen Koerper mit damage-mode: false wird /cam abgelehnt", spieler)
+            geschlagen, an, zeilen = start_nach(spieler)
+            time.sleep(0.3)
+            dort = befehl(zuschauer, "/cam")
+            FIND.test("after-attack: players - nach einem Schlag auf einen Koerper mit damage-mode: false wird /cam "
+                      "abgelehnt", geschlagen and not an and gesagt(zeilen, r"Too soon after damage"), zeige(zeilen))
+            FIND.test("cam-safety: Auch der Getroffene wartet, obwohl ihn der Treffer mit damage-mode: false nichts "
+                      "kostet", geschlagen and gesagt(dort, r"Too soon after damage")
+                      and not gesagt(dort, r"[Cc]am mode activated"), zeige(dort))
+            time.sleep(5.5)
         set_option(env, "damage-mode", "mirror")
         cam_off(zuschauer)
         console(env, "gamerule pvp false", pause=0.3)
