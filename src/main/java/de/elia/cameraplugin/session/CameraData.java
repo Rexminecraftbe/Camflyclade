@@ -145,6 +145,11 @@ public class CameraData {
     /** The chunk kept loaded for the body while camera mode runs. */
     public Chunk getBodyChunk() { return bodyChunk; }
     public GameMode getOriginalGameMode() { return originalGameMode; }
+    /**
+     * Whether nothing could hurt the player where his body stands: started
+     * from creative mode, the game lets no mob go for him and no hit through.
+     */
+    public boolean isOutOfHarm() { return originalGameMode == GameMode.CREATIVE; }
     public boolean getOriginalAllowFlight() { return originalAllowFlight; }
     public boolean getOriginalFlying() { return originalFlying; }
     /** Whether the player was already glowing before camera mode. */

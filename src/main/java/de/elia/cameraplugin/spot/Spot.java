@@ -146,10 +146,12 @@ public record Spot(String name, String world, double x, double y, double z, floa
     /**
      * A key as one part of a path of a YAML file, where a {@code .} would
      * start a section of its own: written as {@code %2E}, and a {@code %}
-     * as {@code %25}. A key of the time names had neither stays as it was.
+     * as {@code %25}. A {@code =} is written as {@code %3D}: a section with a
+     * key {@code ==} is an object of Bukkit's, and reading the file would
+     * fail. A key of the time names had none of them stays as it was.
      */
     public static String pathKey(String key) {
-        return key.replace("%", "%25").replace(".", "%2E");
+        return key.replace("%", "%25").replace(".", "%2E").replace("=", "%3D");
     }
 
     /** The key a part of a path stands for, see {@link #pathKey}. */
@@ -159,6 +161,9 @@ public record Spot(String name, String world, double x, double y, double z, floa
             char c = part.charAt(i);
             if (c == '%' && part.regionMatches(true, i + 1, "2E", 0, 2)) {
                 key.append('.');
+                i += 2;
+            } else if (c == '%' && part.regionMatches(true, i + 1, "3D", 0, 2)) {
+                key.append('=');
                 i += 2;
             } else if (c == '%' && part.startsWith("25", i + 1)) {
                 key.append('%');

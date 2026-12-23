@@ -19,6 +19,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
+import org.bukkit.event.entity.EntityEvent;
 import org.bukkit.event.entity.SpawnerSpawnEvent;
 
 import java.lang.reflect.Method;
@@ -51,11 +52,15 @@ import java.util.UUID;
  *
  * <p>Natural spawning is measured as the game measures it: the nearest
  * player more than 24 and at most 128 blocks away. A spawner needs one within
- * its own range, its {@code RequiredPlayerRange}. Left alone are the mobs
- * that come under natural spawning without being part of it - phantoms,
- * cats, the wandering trader and his llamas, each brought by a spawner of its
- * own with rules of its own -, patrols, trial spawners, and despawning, which
- * the game keeps reckoning from the camera.</p>
+ * its own range, its {@code RequiredPlayerRange}. The zombies besieging a
+ * village, whom the game sends out for any player in one, need one who counts
+ * near them, and the trap of a skeleton horse one as near as the game wants
+ * him - Paper asks before it, on Spigot the camera sets it off. Left alone
+ * are the mobs that come under natural spawning without being part of it -
+ * phantoms, cats, the wandering trader and his llamas, each brought by a
+ * spawner of its own with rules of its own -, patrols, trial spawners, the
+ * creaking of a creaking heart, and despawning, which the game keeps
+ * reckoning from the camera.</p>
  *
  * <p>On Paper the check runs before the mob is even made, on Paper's
  * {@code PreCreatureSpawnEvent}, looked up at runtime like the events in
@@ -70,6 +75,9 @@ public final class CamSpawnFilter implements Listener {
 
     /** Paper's event before a mob of natural spawning or a spawner is made. */
     private static final String PAPER_PRE_SPAWN = "com.destroystokyo.paper.event.entity.PreCreatureSpawnEvent";
+
+    /** Paper's event before the trap of a skeleton horse goes off. */
+    private static final String PAPER_HORSE_TRAP = "com.destroystokyo.paper.event.entity.SkeletonHorseTrapEvent";
 
     /** Paper's question whether a player counts for spawning at all, as vanish plugins set it. */
     private static final String PAPER_AFFECTS_SPAWNING = "getAffectsSpawning";
@@ -87,6 +95,17 @@ public final class CamSpawnFilter implements Listener {
      * under 35 blocks -, so none of it can come back into reach.
      */
     private static final double GIVE_UP_DISTANCE_SQUARED = (128.0 + 40.0) * (128.0 + 40.0);
+
+    /**
+     * How far the zombies of a siege may come out from the nearest player who
+     * counts, 64 blocks, squared. The game sends them out 32 blocks from the
+     * player it found in a village and up to 8 more along each axis, on the
+     * ground, which may lie well below him.
+     */
+    private static final double SIEGE_DISTANCE_SQUARED = 64.0 * 64.0;
+
+    /** How close a player sets off the trap of a skeleton horse, 10 blocks, squared. */
+    private static final double TRAP_DISTANCE_SQUARED = 10.0 * 10.0;
 
     /**
      * Mobs that come under the reason {@code NATURAL} but have spawners of
@@ -127,6 +146,25 @@ public final class CamSpawnFilter implements Listener {
         if (!registerPaperEvent()) {
             plugin.getServer().getPluginManager().registerEvents(new BukkitNaturalSpawn(), plugin);
         }
+        registerHorseTrap();
+    }
+
+    /** Listens to Paper's event before the trap of a skeleton horse goes off, where the server has it. */
+    private void registerHorseTrap() {
+        Class<? extends Event> trap;
+        try {
+            trap = Class.forName(PAPER_HORSE_TRAP).asSubclass(Event.class);
+        } catch (ClassNotFoundException | ClassCastException ex) {
+            return;
+        }
+        plugin.getServer().getPluginManager().registerEvent(trap, new Listener() {
+        }, EventPriority.NORMAL, (listener, event) -> {
+            // Called off, it stays a trap and asks again in the next tick.
+            if (trap.isInstance(event) && applies()
+                    && nearestSquared(((EntityEvent) event).getEntity().getLocation(), true) >= TRAP_DISTANCE_SQUARED) {
+                ((Cancellable) event).setCancelled(true);
+            }
+        }, plugin, true);
     }
 
     /**
@@ -189,6 +227,15 @@ public final class CamSpawnFilter implements Listener {
         // A range below 0 is the game's "anywhere in the world".
         boolean inRange = range < 0 ? nearest < Double.POSITIVE_INFINITY : nearest < range * range;
         if (!inRange) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** The zombies of a siege come out only near somebody who counts. */
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    public void onSiege(CreatureSpawnEvent event) {
+        if (event.getSpawnReason() == SpawnReason.VILLAGE_INVASION && applies()
+                && nearestSquared(event.getLocation(), false) > SIEGE_DISTANCE_SQUARED) {
             event.setCancelled(true);
         }
     }

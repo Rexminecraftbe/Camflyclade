@@ -16,7 +16,7 @@ import java.util.UUID;
 public final class Share {
 
     private final UUID owner;
-    /** His name, as it was when he last shared or moved the spot. */
+    /** His name, as it was when he last shared a spot or moved a shared one. */
     private String ownerName;
     private Spot spot;
     /** Whether it is public, for everybody: {@code /cam spot share <spot> all}. */

@@ -10,9 +10,11 @@ import de.elia.cameraplugin.session.SessionTask;
 import de.elia.cameraplugin.session.SessionTicker;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRule;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
+import org.bukkit.Statistic;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -21,13 +23,16 @@ import org.bukkit.damage.DamageType;
 import org.bukkit.entity.AbstractCubeMob;
 import org.bukkit.entity.Boat;
 import org.bukkit.entity.Creaking;
+import org.bukkit.entity.Drowned;
 import org.bukkit.entity.Enderman;
 import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Ghast;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.MagmaCube;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Mob;
+import org.bukkit.entity.Phantom;
 import org.bukkit.entity.PigZombie;
 import org.bukkit.entity.Piglin;
 import org.bukkit.entity.PiglinAbstract;
@@ -113,6 +118,16 @@ public final class MobTargeting implements Listener {
 
     /** The light from which on a spider leaves players alone, the game's own bound. */
     private static final int SPIDER_CALM_LIGHT = 12;
+
+    /** How far above or below it a ghast, a slime or a magma cube takes a player at most, in blocks. */
+    private static final double LEVEL_DISTANCE = 4.0;
+
+    /** How far to each side a phantom looks for players, and how far in all, in blocks. */
+    private static final double PHANTOM_SIDEWAYS = 16.0;
+    private static final double PHANTOM_REACH = 64.0;
+
+    /** How long a player has to go without sleep before phantoms go for him, in ticks: three days. */
+    private static final int SLEEPLESS_TICKS = 72_000;
 
     /**
      * How far from its owner a pet that comes back to him by a teleport ends
@@ -300,7 +315,7 @@ public final class MobTargeting implements Listener {
      *                     {@link CameraData#getDamageTarget()}
      */
     public void startMobTargeting(Player player, LivingEntity damageTarget) {
-        if (!settings.body().mobTargetMode().attractsMobs() || searchRadius() <= 0.0) {
+        if (!attractsMobs(cameraPlayers.get(player.getUniqueId())) || searchRadius() <= 0.0) {
             return;
         }
         stopMobTargeting(player);
@@ -380,7 +395,7 @@ public final class MobTargeting implements Listener {
             if (current != null && !current.isDead()) {
                 continue;
             }
-            if (!afterPlayer && isPeaceful(mob)) {
+            if (!afterPlayer && (isPeaceful(mob, player) || overlooks(mob, damageTarget))) {
                 continue;
             }
             if (!noticesBody(mob, damageTarget) || !mob.hasLineOfSight(damageTarget)) {
@@ -417,18 +432,65 @@ public final class MobTargeting implements Listener {
 
     /**
      * Whether this hostile mob would leave a player standing there alone: a
-     * zombified piglin nobody has angered, an enderman nobody has looked at and
-     * a spider in bright light. Sent after the body, a whole horde of zombified
-     * piglins would turn on somebody who had done nothing to them.
+     * zombified piglin nobody has angered, an enderman nobody has looked at, a
+     * spider in bright light and a phantom while he has slept well - it goes
+     * for those who have not for three days. Sent after the body, a whole
+     * horde of zombified piglins would turn on somebody who had done nothing
+     * to them.
      */
-    private static boolean isPeaceful(Mob mob) {
+    private static boolean isPeaceful(Mob mob, Player owner) {
         if (mob instanceof PigZombie piglin) {
             return !piglin.isAngry();
+        }
+        if (mob instanceof Phantom) {
+            return owner.getStatistic(Statistic.TIME_SINCE_REST) < SLEEPLESS_TICKS;
         }
         if (mob instanceof Spider) {
             return mob.getEyeLocation().getBlock().getLightLevel() >= SPIDER_CALM_LIGHT;
         }
         return mob instanceof Enderman;
+    }
+
+    /**
+     * Whether this hostile mob would not pick a player where the body stands,
+     * near as he is: a ghast, a slime and a magma cube take nobody more than
+     * four blocks above or below them, and a drowned by day only somebody in
+     * the water. Handed the body all the same, a ghast would shoot at it from
+     * any height.
+     */
+    private static boolean overlooks(Mob mob, LivingEntity body) {
+        if (mob instanceof Ghast || mob instanceof Slime || mob instanceof MagmaCube) {
+            return Math.abs(body.getLocation().getY() - mob.getLocation().getY()) > LEVEL_DISTANCE;
+        }
+        if (mob instanceof Drowned) {
+            World world = mob.getWorld();
+            return world.getEnvironment() == World.Environment.NORMAL && !body.isInWater()
+                    && isBrightOutside(world.getTime(), world.hasStorm(), world.isThundering());
+        }
+        return false;
+    }
+
+    /**
+     * Whether it is day to the mobs, as the game has it: while nobody could
+     * sleep. Rain shortens the day a little, and in a thunderstorm there is
+     * none.
+     *
+     * @param time the time of the day, 0 to 23999
+     */
+    static boolean isBrightOutside(long time, boolean storm, boolean thunder) {
+        if (storm && thunder) {
+            return false;
+        }
+        return storm ? time < 12_010L || time > 23_991L : time < 12_542L || time > 23_459L;
+    }
+
+    /**
+     * Whether mobs go for this body: in the modes of {@code body.mob-target}
+     * that hand it over, and not for the one of a player who started from
+     * creative mode, whom no mob would touch.
+     */
+    private boolean attractsMobs(CameraData data) {
+        return settings.body().mobTargetMode().attractsMobs() && (data == null || !data.isOutOfHarm());
     }
 
     /**
@@ -477,6 +539,15 @@ public final class MobTargeting implements Listener {
         if (body.isDead() || !mob.getWorld().equals(body.getWorld())) {
             return false;
         }
+        if (mob instanceof Phantom && settings.body().mobTargetMode() == MobTargetMode.VANILLA) {
+            // It circles high above whom it is after, out of its own range,
+            // and looks for him far below but only close by to the sides.
+            Location from = mob.getLocation();
+            Location to = body.getLocation();
+            return Math.abs(to.getX() - from.getX()) <= PHANTOM_SIDEWAYS
+                    && Math.abs(to.getZ() - from.getZ()) <= PHANTOM_SIDEWAYS
+                    && from.distanceSquared(to) <= PHANTOM_REACH * PHANTOM_REACH;
+        }
         double range = sightRangeFor(mob, body);
         return range > 0.0 && mob.getLocation().distanceSquared(body.getLocation()) <= range * range;
     }
@@ -519,7 +590,7 @@ public final class MobTargeting implements Listener {
         if (!(event.getTarget() instanceof Player player)) {
             // In the mode false the body is nobody's target either, not even of
             // a mob that would go for a mannequin by itself.
-            if (isActiveBody(event.getTarget()) && (!settings.body().mobTargetMode().attractsMobs()
+            if (isActiveBody(event.getTarget()) && (!attractsMobs(dataOf(event.getTarget()))
                     || isPetOfHarmless(event.getEntity(), event.getTarget()))) {
                 refuse(event);
             }
@@ -529,8 +600,8 @@ public final class MobTargeting implements Listener {
         if (data == null) {
             return;
         }
-        if (settings.body().mobTargetMode().attractsMobs() && event.getEntity() instanceof Mob mob
-                && noticesBody(mob, data.getDamageTarget())) {
+        if (attractsMobs(data) && event.getEntity() instanceof Mob mob
+                && noticesBody(mob, data.getDamageTarget()) && !overlooks(mob, data.getDamageTarget())) {
             event.setTarget(data.getDamageTarget());
             return;
         }
@@ -582,7 +653,7 @@ public final class MobTargeting implements Listener {
         LivingEntity current = mob.getTarget();
         if (current instanceof Player player) {
             CameraData data = cameraPlayers.get(player.getUniqueId());
-            if (data != null && noticesBody(mob, data.getDamageTarget())) {
+            if (data != null && attractsMobs(data) && noticesBody(mob, data.getDamageTarget())) {
                 event.setTarget(data.getDamageTarget());
             }
         } else if (keepsBody(mob, current)) {
@@ -675,9 +746,8 @@ public final class MobTargeting implements Listener {
      * @param increase how much angrier the warden is about to get
      */
     private boolean keepsAngerOff(Warden warden, Entity target, int increase) {
-        boolean attracts = settings.body().mobTargetMode().attractsMobs();
         if (isActiveBody(target)) {
-            return !attracts;
+            return !attractsMobs(dataOf(target));
         }
         if (!(target instanceof Player player)) {
             return false;
@@ -687,7 +757,7 @@ public final class MobTargeting implements Listener {
             return false;
         }
         LivingEntity body = data.getDamageTarget();
-        if (attracts && increase > 0 && noticesBody(warden, body)) {
+        if (attractsMobs(data) && increase > 0 && noticesBody(warden, body)) {
             warden.increaseAnger(body, increase);
         }
         return true;
@@ -709,6 +779,12 @@ public final class MobTargeting implements Listener {
                 && owner.getLocation().distanceSquared(event.getTo()) <= PET_REACH * PET_REACH) {
             event.setCancelled(true);
         }
+    }
+
+    /** The camera mode this body or hitbox belongs to, or {@code null} for none. */
+    private CameraData dataOf(Entity body) {
+        UUID owner = cameraPlayers.getBodyOrHitboxOwner(body);
+        return owner == null ? null : cameraPlayers.get(owner);
     }
 
     /** Whether the entity is the body or the hitbox of a player in camera mode right now. */

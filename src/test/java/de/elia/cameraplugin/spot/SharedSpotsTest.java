@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -71,5 +72,25 @@ class SharedSpotsTest {
 
         assertEquals(1, shared.of(owner).size());
         assertFalse(shared.publicSpots().isEmpty());
+    }
+
+    /**
+     * The file has one name for all shares of an owner. After he was renamed,
+     * it was that of the last share, and at the next start all of them were
+     * back at the old name.
+     */
+    @Test
+    void newNameOfTheOwnerCountsForAllHisShares() {
+        Spot castle = tower.withName("castle");
+        shared.share(owner, "Alex", tower, null, null);
+        shared.share(owner, "Alex", castle, null, null);
+
+        shared.moved(owner, "Kim", tower);
+        assertEquals(List.of("Kim", "Kim"),
+                shared.of(owner).stream().map(Share::getOwnerName).toList());
+
+        shared.share(owner, "Robin", tower, friend, "Sam");
+        assertEquals(List.of("Robin", "Robin"),
+                shared.of(owner).stream().map(Share::getOwnerName).toList());
     }
 }

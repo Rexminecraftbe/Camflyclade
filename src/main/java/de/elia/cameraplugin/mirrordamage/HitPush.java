@@ -12,11 +12,13 @@ import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.AbstractWindCharge;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Firework;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.SpectralArrow;
 import org.bukkit.entity.TNTPrimed;
+import org.bukkit.entity.ThrownPotion;
 import org.bukkit.entity.Wither;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.inventory.ItemStack;
@@ -42,7 +44,8 @@ import java.util.concurrent.ThreadLocalRandom;
  * <p>These pushes can come out of a hit, each after the rules of the server:</p>
  * <ul>
  *     <li>the push that comes with the damage of almost every hit, away from
- *     the attacker or along the flight of a projectile,</li>
+ *     the attacker, along the flight of a projectile or away from where a
+ *     firework or a potion burst,</li>
  *     <li>the extra push of an arrow shot from a bow with Punch,</li>
  *     <li>what the attacker pushes by itself - the extra push of a swing, a
  *     sweep, a stab, the ram of a goat, the toss of an iron golem and more,
@@ -142,7 +145,12 @@ final class HitPush {
             Location spot = standIn.getLocation();
             double fromX = 0.0;
             double fromZ = 0.0;
-            if (direct instanceof Projectile projectile) {
+            if (direct instanceof Firework || direct instanceof ThrownPotion) {
+                // These burst, and drive away from where they did.
+                Location from = direct.getLocation();
+                fromX = from.getX() - spot.getX();
+                fromZ = from.getZ() - spot.getZ();
+            } else if (direct instanceof Projectile projectile) {
                 // Along the flight it had when it struck - the one it has a
                 // moment later is the bounce off the body.
                 Vector flight = projectile.getVelocity();

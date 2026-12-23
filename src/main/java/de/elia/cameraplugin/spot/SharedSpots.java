@@ -190,7 +190,7 @@ public final class SharedSpots implements PluginPart {
     public boolean share(UUID owner, String ownerName, Spot spot, UUID with, String withName) {
         Share share = shares.computeIfAbsent(owner, id -> new LinkedHashMap<>())
                 .computeIfAbsent(spot.key(), key -> new Share(owner, ownerName, spot));
-        share.setOwnerName(ownerName);
+        named(owner, ownerName);
         share.setSpot(spot);
         boolean added;
         if (with == null) {
@@ -300,9 +300,20 @@ public final class SharedSpots implements PluginPart {
         if (share == null) {
             return;
         }
-        share.setOwnerName(ownerName);
+        named(owner, ownerName);
         share.setSpot(spot);
         save();
+    }
+
+    /**
+     * Gives all his shares the name he has now. The file holds one name for
+     * all of them: with an old one left on a share, they would all go back to
+     * it at the next start.
+     */
+    private void named(UUID owner, String ownerName) {
+        for (Share share : shares.get(owner).values()) {
+            share.setOwnerName(ownerName);
+        }
     }
 
     /**
@@ -365,7 +376,7 @@ public final class SharedSpots implements PluginPart {
         YamlConfiguration file = new YamlConfiguration();
         try {
             file.loadFromString(Files.readString(file(), StandardCharsets.UTF_8));
-        } catch (IOException | InvalidConfigurationException ex) {
+        } catch (IOException | InvalidConfigurationException | RuntimeException ex) {
             keepBroken(ex);
             return;
         }

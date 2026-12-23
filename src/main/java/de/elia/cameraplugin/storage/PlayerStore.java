@@ -175,7 +175,7 @@ public final class PlayerStore implements PluginPart {
             try {
                 String text = pendingTexts.get(path);
                 file.loadFromString(text != null ? text : Files.readString(path, StandardCharsets.UTF_8));
-            } catch (IOException | InvalidConfigurationException ex) {
+            } catch (IOException | InvalidConfigurationException | RuntimeException ex) {
                 continue;
             }
             ConfigurationSection spots = file.getConfigurationSection("spots");
@@ -223,7 +223,7 @@ public final class PlayerStore implements PluginPart {
         }
         try {
             return PlayerFile.read(text != null ? text : Files.readString(path, StandardCharsets.UTF_8));
-        } catch (IOException | InvalidConfigurationException ex) {
+        } catch (IOException | InvalidConfigurationException | RuntimeException ex) {
             keepBroken(path, ex);
             return new PlayerRecord();
         }

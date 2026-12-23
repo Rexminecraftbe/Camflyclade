@@ -1097,6 +1097,10 @@ def stop_server(env, quiet=False):
 #                                  im naechsten Tick /cam tippen, ehe der Treffer bei ihm ist
 #   testtpsperre an|aus          - lehnt jeden Teleport durch ein Plugin ab, wie ein
 #                                  Kampf-Plugin es im Kampf tut
+#   testbelagerung <x> <y> <z>   - ein Zombie, wie ihn das Spiel bei der Belagerung eines
+#                                  Dorfs schickt, und sagt, ob er kommen durfte
+#   testwach <spieler> <ticks>   - wie lange er nicht geschlafen hat; ab 72000 gehen
+#                                  Phantome auf ihn los
 #   testreiter <spieler>         - setzt ihm einen Ruestungsstaender als Passagier auf, wie
 #                                  ein Plugin zum Aufsitzen auf Spielern
 #   testkoerperweg <spieler>     - entfernt Mannequin und Ruestungsstaender an ihm mit remove(),
@@ -1526,6 +1530,28 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
             sender.sendMessage(command.getName() + ": " + (an ? "an" : "aus"));
             return true;
         }
+        if (name.equals("testwach")) {
+            Player wach = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
+            if (wach == null) {
+                return false;
+            }
+            wach.setStatistic(org.bukkit.Statistic.TIME_SINCE_REST, Integer.parseInt(args[1]));
+            sender.sendMessage("testwach: ok");
+            return true;
+        }
+        if (name.equals("testbelagerung")) {
+            if (args.length != 3) {
+                return false;
+            }
+            org.bukkit.World welt = Bukkit.getWorlds().get(0);
+            Location wo = new Location(welt, Double.parseDouble(args[0]), Double.parseDouble(args[1]),
+                    Double.parseDouble(args[2]));
+            org.bukkit.entity.Zombie zombie = welt.spawn(wo, org.bukkit.entity.Zombie.class,
+                    org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.VILLAGE_INVASION);
+            sender.sendMessage("testbelagerung: " + (zombie.isValid() ? "kommt" : "abgelehnt"));
+            zombie.remove();
+            return true;
+        }
         if (name.equals("testreiter") || name.equals("testkoerperweg") || name.equals("testfeuerhieb")) {
             Player wer = args.length == 1 ? Bukkit.getPlayerExact(args[0]) : null;
             if (wer == null) {
@@ -1788,6 +1814,10 @@ commands:
   testtreffercam:
     permission: camflytest.plugintp
   testtpsperre:
+    permission: camflytest.plugintp
+  testwach:
+    permission: camflytest.plugintp
+  testbelagerung:
     permission: camflytest.plugintp
   testreiter:
     permission: camflytest.plugintp
@@ -9264,11 +9294,23 @@ def aussichtspunkt_checks(env, bot):
         zeilen = befehl(bot, f"/cam spot {BOT_NAME}:list")
         FIND.test("/cam spot Besitzer:list - der eigene Punkt list springt", gesagt(zeilen, r"At spot list"),
                   zeige(zeilen))
+        # Der Name == ist fuer Bukkit das Zeichen eines Objekts, das es bauen
+        # soll: Danach war keine Datei mehr zu lesen, in der er als Schluessel
+        # stand - weder die des Spielers noch die der Aufrufe und Freigaben.
+        zeilen = (befehl(bot, "/cam spot set ==") + befehl(bot, "/cam spot ==")
+                  + befehl(bot, "/cam spot share == all"))
+        FIND.test("Auch == ist ein Name: gesetzt, angesprungen und geteilt",
+                  gesagt(zeilen, r"Spot == saved\.") and gesagt(zeilen, r"At spot =="), zeige(zeilen))
         cam_off(bot)
         console(env, "cam reload", pause=2)
         zeilen = befehl(bot, "/cam spot list")
         FIND.test("Nach /cam reload ist Mein Haus.1 aus der Datei wieder da", gesagt(zeilen, r"- Mein Haus\.1: "),
                   zeige(zeilen))
+        FIND.test("Nach /cam reload ist auch == wieder da und geteilt, und keine Datei ist unlesbar",
+                  gesagt(zeilen, r"- ==: ") and "%3D%3D" in geteilte_datei(env)
+                  and not list((env.server / "plugins" / "CamFly" / "playerdata").rglob("*.broken")),
+                  zeige(zeilen) + " | " + " ".join(geteilte_datei(env)[-300:].split()))
+        befehl(bot, "/cam spot delete ==")
         zeilen = befehl(bot, "/cam spot delete Mein Haus.1") + befehl(bot, "/cam spot delete list")
         FIND.test("/cam spot delete Mein Haus.1 und list - beide geloescht",
                   gesagt(zeilen, r"Spot Mein Haus\.1 deleted") and gesagt(zeilen, r"Spot list deleted"), zeige(zeilen))
@@ -9300,7 +9342,7 @@ def aussichtspunkt_checks(env, bot):
             set_options(env, [("max-distance", "100.0"), ("max-distance-mode", "fixed"),
                               ("max-per-player", "10"), ("storage", "file"),
                               ("start-distance", "16", "viewpoints")])
-            spots_loeschen(bot, "Turm", "Weit", "Mem", "Dritter", "Mein Haus.1", "list")
+            spots_loeschen(bot, "Turm", "Weit", "Mem", "Dritter", "Mein Haus.1", "list", "==")
             bot.chat(f"/fill {wand} minecraft:air")
             bot.chat(f"/setblock {bx} {y} {bz} minecraft:air")
             bot.chat(f"/fillbiome {biom} minecraft:plains")
@@ -16551,6 +16593,12 @@ def rueckstoss_proben(x, y, z):
     # Langsam und ohne Beschleunigung: Schneller fliegt eine Windkugel durch
     # einen Spieler hindurch, ohne ihn zu treffen.
     wind = "Motion:[-0.3d,0.0d,0.0d],acceleration_power:0.0d"
+    # Die beiden fliegen quer am Ziel vorbei und von ihm weg: Gestossen wird
+    # weg von dort, wo sie platzen, nicht in ihrer Flugrichtung.
+    rakete = ('Life:0,LifeTime:1,ShotAtAngle:1b,Motion:[0.0d,0.0d,0.4d],FireworksItem:{id:"minecraft:firework_rocket",'
+              'count:1,components:{"minecraft:fireworks":{explosions:[{shape:"small_ball",colors:[I;255]}]}}}')
+    schaden = ('Motion:[0.2d,-0.4d,0.0d],Item:{id:"minecraft:splash_potion",count:1,'
+               'components:{"minecraft:potion_contents":{potion:"minecraft:harming"}}}')
     return [
         ("Pfeil", f"summon minecraft:arrow {x + 4} {y + 1} {z} {{{flug},{marke}}}"),
         ("Pfeil mit Schlag II",
@@ -16560,6 +16608,8 @@ def rueckstoss_proben(x, y, z):
         ("Windkugel", f"summon minecraft:wind_charge {x + 4} {y + 1} {z} {{{wind},{marke}}}"),
         ("Windkugel eines Breeze",
          f"summon minecraft:breeze_wind_charge {x + 4} {y + 1} {z} {{{wind},{marke}}}"),
+        ("Feuerwerksrakete daneben", f"summon minecraft:firework_rocket {x + 2} {y + 1} {z} {{{rakete},{marke}}}"),
+        ("Schadenstrank daneben", f"summon minecraft:splash_potion {x + 1.5} {y + 1} {z} {{{schaden},{marke}}}"),
     ]
 
 
@@ -16827,7 +16877,8 @@ def rueckstoss_checks(env, bot):
     Rueckstoss II, ein Schwungschlag, der den Koerper neben seinem Ziel
     trifft, ein Speerstich, auch mit Rueckstoss II, und ein Streitkolben, der
     neben dem Koerper aufschlaegt und ihn ohne Schaden wegstoesst - alles von
-    Osten her. Dazu zwei Windkugeln, die mit ihrem Treffer explodieren, und
+    Osten her. Dazu zwei Windkugeln, die mit ihrem Treffer explodieren, eine
+    Feuerwerksrakete und ein Wurftrank des Schadens, die daneben platzen, und
     Pfeil, TNT, Windkugel, Sprintschlag und Speerstich noch einmal mit
     damage-mode: false - dort gibt das Plugin den Stoss ganz von Hand weiter.
 
@@ -21537,6 +21588,9 @@ MONSTER_DER_NACHT = ("zombie", "zombie_villager", "zombie_horse", "skeleton", "c
 # Das Etikett der Schweine aus dem Spawner des Spawntests.
 SPAWNER_ETIKETT = "camfly_spawner"
 
+# Das Etikett der Skelettpferde, deren Falle er prueft.
+FALLEN_ETIKETT = "camfly_falle"
+
 
 def monster_bei(bot, x, y, z, weit=64):
     """Ob ein Monster der Nacht hoechstens so weit von dieser Stelle steht."""
@@ -21571,6 +21625,11 @@ def spawn_checks(env, bot):
     Koerper aendert sich nichts -, mit false keine. max-distance steht dafuer
     auf 400. Die Sichtweite des Testservers ist 2: Monster kommen nur in
     einem Ring von 24 bis gut 40 Bloecken um die Kamera.
+
+    Mit body schickt das Spiel auch keine Belagerung zu einer Kamera weit vom
+    Koerper (das Hilfsplugin laesst einen Zombie dafuer kommen, wie das Spiel
+    es taete - wuerfeln laesst sie sich nicht), und die Falle eines
+    Skelettpferds bleibt gespannt. Am Koerper gibt es beides wie ohne Plugin.
 
     Jedes set_option laedt neu und beendet damit den Cam-Modus. Ohne
     Cam-Modus spawnt um den Bot selbst etwas; deshalb wird erst nach dem
@@ -21609,6 +21668,24 @@ def spawn_checks(env, bot):
         hinstellen(bot, *neben_spawner)
         time.sleep(5.0)
         return True
+
+    def belagerung(wo):
+        """Was das Hilfsplugin zu einem Zombie einer Belagerung dort sagt."""
+        stand = log_stand(env)
+        console(env, f"testbelagerung {wo[0]} {wo[1]} {wo[2]}", pause=0.5)
+        treffer = re.findall(r"testbelagerung: (\w+)", strip_colors(log_seit(env, stand)))
+        return treffer[-1] if treffer else "keine Antwort"
+
+    def falle_bleibt(wo):
+        """Ob ein Skelettpferd dort nach drei Sekunden noch eine Falle ist."""
+        console(env, f"execute in minecraft:overworld run summon minecraft:skeleton_horse {wo[0]} {wo[1]} {wo[2]} "
+                     f'{{SkeletonTrap:1b,Tags:["{FALLEN_ETIKETT}"]}}', pause=3.0)
+        pferd = f"@e[type=minecraft:skeleton_horse,tag={FALLEN_ETIKETT},limit=1]"
+        da = server_says(bot, f"/execute if entity {pferd} run say {{marke}}")
+        bleibt = nbt_frage(bot, pferd, "{SkeletonTrap:1b}")
+        for art in ("skeleton", "skeleton_horse"):
+            console(env, f"kill @e[type=minecraft:{art}]", pause=0.1)
+        return bleibt if da else None
 
     def kamera_bis_monster(wo, sekunden):
         """Warten, bis um wo ein Monster steht, hoechstens so lange."""
@@ -21665,6 +21742,11 @@ def spawn_checks(env, bot):
 
         # --- Natuerliches Spawnen, nachts ---
         set_options(env, [("max-distance", "400.0"), ("mob-spawning", "camera")])
+        # Von heim aus: Kaemen die ersten Monster noch um den Platz vor dem
+        # Spawner, stuenden sie womoeglich gleich neben dem naechsten Start.
+        # Was trotzdem trifft, soll den Bot nicht toeten.
+        hinstellen(bot, *heim)
+        bot.chat(f"/effect give {BOT_NAME} minecraft:resistance infinite 255 true")
         # Erst die Spielregeln, dann die Schwierigkeit: Ob Monster spawnen,
         # rechnet der Server nur beim Wechsel der Schwierigkeit neu aus.
         console(env, "gamerule spawn_monsters true")
@@ -21672,7 +21754,7 @@ def spawn_checks(env, bot):
         console(env, "difficulty easy")
         console(env, "time set midnight", pause=1.0)
 
-        hinstellen(bot, *heim)
+        monster_weg(env)
         if FIND.test("Natuerliches Spawnen: Cam-Modus startet", cam_on(bot), ""):
             hinstellen(bot, *weit_weg)
             monster_weg(env)
@@ -21681,15 +21763,23 @@ def spawn_checks(env, bot):
 
         set_option(env, "mob-spawning", "body")
         hinstellen(bot, *heim)
+        monster_weg(env)
         if FIND.test("mob-spawning: body, Kamera weit weg - Cam-Modus startet", cam_on(bot), ""):
             hinstellen(bot, *weit_weg)
             monster_weg(env)
             time.sleep(12.0)
             FIND.test("mob-spawning: body - um die Kamera 200 Bloecke vom Koerper kommt kein Monster",
                       not monster_bei(bot, *weit_weg), "")
+            sagt = belagerung((weit_weg[0] + 20, weit_weg[1], weit_weg[2]))
+            FIND.test("mob-spawning: body - eine Kamera weit vom Koerper loest keine Belagerung eines Dorfs aus",
+                      sagt == "abgelehnt", sagt)
+            bleibt = falle_bleibt((weit_weg[0] + 5, weit_weg[1], weit_weg[2]))
+            FIND.test("mob-spawning: body - neben der Kamera weit vom Koerper bleibt die Falle eines Skelettpferds "
+                      "gespannt", bleibt is True, str(bleibt))
 
         set_option(env, "mob-spawning", "false")
         hinstellen(bot, *heim)
+        monster_weg(env)
         if FIND.test("mob-spawning: false, Kamera am Koerper - Cam-Modus startet", cam_on(bot), ""):
             bot.call("fly", wait=30, dy=4, dx=0, timeout=15000)
             monster_weg(env)
@@ -21699,11 +21789,18 @@ def spawn_checks(env, bot):
 
         set_option(env, "mob-spawning", "body")
         hinstellen(bot, *heim)
+        monster_weg(env)
         if FIND.test("mob-spawning: body, Kamera am Koerper - Cam-Modus startet", cam_on(bot), ""):
             bot.call("fly", wait=30, dy=4, dx=0, timeout=15000)
             monster_weg(env)
             FIND.test("mob-spawning: body - haengt die Kamera ueber dem Koerper, kommen Monster wie ohne Plugin",
                       kamera_bis_monster(heim, 30), "")
+            monster_weg(env)
+            sagt = belagerung((hx + 20, hy, hz))
+            FIND.test("mob-spawning: body - am Koerper kommt eine Belagerung wie ohne Plugin", sagt == "kommt", sagt)
+            bleibt = falle_bleibt((hx + 5, hy, hz))
+            FIND.test("mob-spawning: body - am Koerper geht die Falle eines Skelettpferds los", bleibt is False,
+                      str(bleibt))
     finally:
         try:
             # Noch im Cam-Modus: peaceful nimmt die Monster mit.
@@ -21715,6 +21812,7 @@ def spawn_checks(env, bot):
             console(env, f"execute in minecraft:overworld run setblock {sx} {sy} {sz} minecraft:air", pause=0.3)
             schweine_weg()
             set_options(env, [("max-distance", "100.0"), ("mob-spawning", "body")])
+            bot.chat(f"/effect clear {BOT_NAME}")
             hinstellen(bot, *heim)
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Spawntest: {exc}")
@@ -23546,6 +23644,16 @@ def schlaeger_checks(env, bot):
                          f'Motion:[-1.0,0.0,0.0],damage:2.0d}}', pause=5.0)
             FIND.test("Der Pfeil eines anderen mit gamerule pvp false: sein zahmer Wolf laesst den Koerper in Ruhe, "
                       "der Cam-Modus laeuft weiter", spielmodus_ist(bot, "adventure"), "")
+            console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+            # Sein TNT, noch vor dem Start gezuendet. Auf Obsidian reisst es
+            # keine Grube auf.
+            platte = f"{_floor(x) - 3} {_floor(y) - 1} {_floor(z) - 3} {_floor(x) + 5} {_floor(y) - 1} {_floor(z) + 3}"
+            console(env, f"fill {platte} minecraft:obsidian", pause=0.3)
+            console(env, f'summon minecraft:tnt {x + 2.5} {y} {z} {{Tags:["{INTERACT_TAG}"],fuse:1,'
+                         f'owner:{uuid_als_nbt(offline_uuid(BOT_NAME))}}}', pause=1.5)
+            FIND.test("Auch das eigene TNT trifft mit gamerule pvp false den Koerper nicht, wie ohne Cam-Modus",
+                      spielmodus_ist(bot, "adventure"), "")
+            console(env, f"fill {platte} minecraft:grass_block", pause=0.3)
         console(env, "gamerule pvp true", pause=0.3)
         cam_off(bot)
         set_options(env, [("type", "armorstand", "body"), ("mob-target", "false", "body")])
@@ -24399,6 +24507,13 @@ def friedliche_mobs_checks(env, bot):
     Cam-Modus laeuft noch. Gegenprobe ist ein Zombie: Der greift den Koerper an.
     Ebenso ein Schleim und ein Magmawuerfel, die nur mit ihrer Beruehrung
     verletzen: Der Cam-Modus endet.
+
+    Ein Ghast nimmt nur, wer hoechstens vier Bloecke hoeher oder tiefer steht
+    - auch nicht den Koerper, wenn die Kamera neben ihm fliegt -, und ein
+    Ertrunkener mit Dreizack am Tag nur, wer im Wasser ist. Ein Phantom ueber
+    dem Koerper geht auf ihn los, wenn der Bot drei Tage nicht geschlafen hat,
+    und sonst nicht. Wer aus dem Kreativmodus startete, dessen Koerper laesst
+    auch der Zombie in Ruhe, und ein Treffer beendet den Flug nicht.
     """
     if not FIND.test("Cam-Modus ist vor dem Test der friedlichen Mobs aus", cam_off(bot), ""):
         return
@@ -24416,13 +24531,20 @@ def friedliche_mobs_checks(env, bot):
         for name, art, dazu in (("Ein ruhiger zombifizierter Piglin", "zombified_piglin", ",IsBaby:0b"),
                                 ("Ein Enderman, den niemand ansieht,", "enderman", ""),
                                 ("Eine Spinne am hellen Tag", "spider", ""),
+                                ("Ein Ghast weit ueber dem Koerper", "ghast",
+                                 ',attributes:[{id:"minecraft:flying_speed",base:0.0d}]'),
+                                ("Ein Ertrunkener mit Dreizack am Tag", "drowned",
+                                 ',IsBaby:0b,equipment:{mainhand:{id:"minecraft:trident",count:1},'
+                                 'head:{id:"minecraft:stone",count:1}}'),
                                 ("Ein Zombie", "zombie", ",IsBaby:0b")):
+            hoch = 25 if art == "ghast" else 0
             hinstellen(bot, x, y, z)
             if not FIND.test(f"/cam startet fuer die friedlichen Mobs: {art}", cam_on(bot), ""):
                 continue
-            # Von oben sieht die Kamera dem Enderman nicht in die Augen.
-            hinstellen(bot, x, y + 12, z)
-            console(env, f'summon minecraft:{art} {x + 4} {y} {z} {{Tags:["{INTERACT_TAG}"],PersistenceRequired:1b,'
+            # Von oben sieht die Kamera dem Enderman nicht in die Augen. Neben
+            # dem Ghast nimmt er sie ins Ziel, und der Koerper bekaeme es.
+            hinstellen(bot, x, y + max(12, hoch), z)
+            console(env, f'summon minecraft:{art} {x + 4 + hoch / 5} {y + hoch} {z} {{Tags:["{INTERACT_TAG}"],PersistenceRequired:1b,'
                          f'Silent:1b{dazu}}}', pause=0.5)
             ziel = False
             ende = time.time() + 8.0
@@ -24437,12 +24559,58 @@ def friedliche_mobs_checks(env, bot):
                           "er hat ein Ziel" if ziel else "" if laeuft else "der Cam-Modus endete")
             console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
             cam_off(bot)
+        for wach in (0, 100000):
+            hinstellen(bot, x, y, z)
+            console(env, f"testwach {BOT_NAME} {wach}", pause=0.3)
+            if not FIND.test(f"/cam startet fuer das Phantom, {wach} Ticks wach", cam_on(bot), ""):
+                continue
+            # Die Kamera weit zur Seite: Das Phantom soll den Koerper finden,
+            # nicht sie. Ausgeschlafen steht es nah genug, dass nur der Schlaf
+            # zaehlt, sonst so hoch, wie Phantome kreisen.
+            hinstellen(bot, x - 24, y + 4, z)
+            console(env, f'summon minecraft:phantom {x} {y + (28 if wach else 9)} {z} {{Tags:["{INTERACT_TAG}"],'
+                         f'PersistenceRequired:1b,Silent:1b,active_effects:[{{id:"minecraft:fire_resistance",'
+                         f'duration:-1,amplifier:0b}}]}}', pause=0.3)
+            ziel = False
+            ende = time.time() + 4.0
+            while time.time() < ende and not ziel and spielmodus_ist(bot, "adventure"):
+                ziel = server_says(bot, f"/execute as {mob} on target run say {{marke}}")
+                time.sleep(0.2)
+            los = ziel or not spielmodus_ist(bot, "adventure")
+            if wach:
+                FIND.test("Ein Phantom hoch ueber dem Koerper geht auf ihn los, wenn der Spieler lange nicht "
+                          "geschlafen hat", los, "")
+            else:
+                FIND.test("Ein Phantom laesst den Koerper eines Ausgeschlafenen in Ruhe", not los, "")
+            console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+            cam_off(bot)
+        console(env, f"testwach {BOT_NAME} 0", pause=0.3)
+
+        hinstellen(bot, x, y, z)
+        console(env, f"gamemode creative {BOT_NAME}", pause=0.5)
+        if FIND.test("/cam startet aus dem Kreativmodus fuer die Mobs", cam_on(bot), ""):
+            hinstellen(bot, x, y + 12, z)
+            console(env, f'summon minecraft:zombie {x + 4} {y} {z} {{Tags:["{INTERACT_TAG}"],PersistenceRequired:1b,'
+                         f'Silent:1b,IsBaby:0b}}', pause=5.0)
+            ziel = server_says(bot, f"/execute as {mob} on target run say {{marke}}")
+            FIND.test("Ein Zombie laesst den Koerper dessen in Ruhe, der aus dem Kreativmodus startete",
+                      spielmodus_ist(bot, "adventure") and not ziel, "")
+            console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+            console(env, f'summon minecraft:arrow {x + 1.5} {y + 1} {z} {{Tags:["{INTERACT_TAG}"],'
+                         f'Motion:[-1.0,0.0,0.0],damage:2.0d}}', pause=1.5)
+            FIND.test("Auch ein Pfeil auf ihn beendet den Cam-Modus nicht: dem Spieler taete er nichts",
+                      spielmodus_ist(bot, "adventure"), "")
+            cam_off(bot)
+        console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+        console(env, f"gamemode survival {BOT_NAME}", pause=0.5)
         for name, art in (("Schleim", "slime"), ("Magmawuerfel", "magma_cube")):
             hinstellen(bot, x, y, z)
             if not FIND.test(f"/cam startet fuer den {name}", cam_on(bot), ""):
                 continue
             hinstellen(bot, x, y + 12, z)
-            console(env, f'summon minecraft:{art} {x + 2} {y} {z} {{Tags:["{INTERACT_TAG}"],PersistenceRequired:1b,'
+            # Gleich so nah, dass er ihn beruehrt: Zwischen zwei Spruengen laesst
+            # er sich bis zu sechs Sekunden Zeit.
+            console(env, f'summon minecraft:{art} {x + 1.4} {y} {z} {{Tags:["{INTERACT_TAG}"],PersistenceRequired:1b,'
                          f'Silent:1b,Size:1}}', pause=0.5)
             ende = time.time() + 15.0
             while time.time() < ende and spielmodus_ist(bot, "adventure"):
@@ -24456,6 +24624,8 @@ def friedliche_mobs_checks(env, bot):
         console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
         console(env, "difficulty peaceful", pause=0.3)
         cam_off(bot)
+        console(env, f"gamemode survival {BOT_NAME}", pause=0.3)
+        console(env, f"testwach {BOT_NAME} 0", pause=0.3)
         bot.chat("/effect clear @s")
         time.sleep(0.5)
         set_options(env, [("delay", "5", "cam-safety"), ("mob-target", "false", "body")])
@@ -24631,8 +24801,11 @@ def treffer_genau_checks(env, bot):
         console(env, "difficulty normal", pause=0.3)
         set_options(env, [("damage-mode", "mirror", "mirror-damage"), ("mob-target", "vanilla", "body")])
         if FIND.test("/cam startet fuer den Waechter", bereit(), ""):
-            console(env, f'summon minecraft:guardian {x + 5} {y} {z} {{Tags:["{INTERACT_TAG}"],PersistenceRequired:1b,'
-                         f'Silent:1b,Motion:[0.0,0.0,0.0]}}', pause=0.5)
+            # Er sitzt auf: An Land zappelt er sonst umher, und naeher als drei
+            # Bloecke am Ziel bricht er seinen Strahl ab.
+            console(env, f'summon minecraft:armor_stand {x + 5} {y} {z} {{Tags:["{INTERACT_TAG}"],Marker:1b,Invisible:1b,'
+                         f'Passengers:[{{id:"minecraft:guardian",Tags:["{INTERACT_TAG}"],PersistenceRequired:1b,'
+                         f'Silent:1b}}]}}', pause=0.5)
             ende = time.time() + 15.0
             while time.time() < ende and spielmodus_ist(bot, "adventure"):
                 time.sleep(0.2)
@@ -26305,7 +26478,9 @@ def erze_checks(env, bot):
             console(env, f"setblock {kx + 1} {ky} {wand[2]} minecraft:observer[facing=east]", pause=0.05)
             console(env, f"setblock {kx + 2} {ky} {wand[2]} minecraft:observer[facing=west]", pause=0.05 + ky % 7 / 40)
         stellungen = set()
-        for i in range(12):
+        for i in range(60):
+            if stellungen == {True, False}:
+                break
             # Nicht im Takt von vier Ticks fragen: Der Kolben stuende jedes Mal gleich.
             time.sleep(0.05 * (i % 4))
             stellungen.add(server_says(bot, f"/execute if block {kx} {y + 6} {wand[2]} "
@@ -26853,10 +27028,16 @@ def step_tests(env):
                       f"{start_pos} -> {back}")
 
         # --- Reload, von der Konsole und vom Spieler ---
+        # Gewartet wird auf die Meldung: Neben sechs anderen Servern kommt
+        # sie kurz nach dem Start auch erst nach mehr als zwei Sekunden.
         console(env, "cam reload", pause=2)
-        FIND.nebenbei("/cam reload von der Konsole",
-                      "camfly reloaded" in strip_colors(server_log(env)).lower(),
-                      "")
+        neu = False
+        for _ in range(20):
+            neu = "camfly reloaded" in strip_colors(server_log(env)).lower()
+            if neu:
+                break
+            time.sleep(0.5)
+        FIND.nebenbei("/cam reload von der Konsole", neu, "")
         since = bot.mark()
         bot.chat("/cam reload")
         hit = bot.expect("CamFly reloaded|Reloading CamFly", since, 8000)
@@ -26990,16 +27171,16 @@ DAUER_VORGABE = {
     "tourmoderation": 99,
     "spot_nur_im_cam": 28, "spot_ansicht": 91, "webkarte": 75, "webkarte_spieler": 90, "erze": 75, "erze_antixray": 35, "anstupsen": 81,
     "funk": 77, "traenke": 58, "treffergrund": 77, "anfassen": 79, "sulfur_cube": 59,
-    "ruestung": 10, "rueckstoss": 560, "rueckstoss_mob": 183, "schieben": 45, "waerter_ziel": 80,
+    "ruestung": 10, "rueckstoss": 610, "rueckstoss_mob": 183, "schieben": 45, "waerter_ziel": 80,
     "uebergabe": 89, "blick": 56, "name": 87, "spielername": 152, "spielmodus": 116, "medium": 204,
     "fall": 19, "zustand": 19, "kriechen": 76, "kamerakopf": 12, "reiten": 13, "bett": 13, "flug_genommen": 12,
     "tippfehler": 11, "brand": 18, "tod": 18, "koerpersperre": 24, "treffer_unterwegs": 11,
     "grenze": 140, "portale": 318, "fuehrung_nether": 82, "unbewacht": 177, "liegengeblieben": 40,
     "teleport": 134, "rueckweg": 21, "befehle_im_cam": 30, "koerper_weg": 37, "effekt_weg": 13,
-    "feuerhieb": 23, "modusinventar": 25, "spawnen": 102, "fortschritt": 72, "fundsachen": 46,
+    "feuerhieb": 23, "modusinventar": 25, "spawnen": 114, "fortschritt": 72, "fundsachen": 46,
     "zerschlagen": 72, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
     "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 59, "fuehrung_kette": 41, "umgebung": 23,
-    "ende_ausgang": 60, "folgen_grenzen": 75, "friedliche_mobs": 60, "treffer_genau": 129, "menue_fenster": 20,
+    "ende_ausgang": 60, "folgen_grenzen": 75, "friedliche_mobs": 104, "treffer_genau": 129, "menue_fenster": 20,
     "welt_weg": 25, "kamera_ziel": 45, "leader_blick": 60, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129, "plugin_aus": 5,
 }
 

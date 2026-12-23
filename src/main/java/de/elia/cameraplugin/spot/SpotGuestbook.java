@@ -368,7 +368,7 @@ public final class SpotGuestbook implements Listener, PluginPart {
         YamlConfiguration file = new YamlConfiguration();
         try {
             file.loadFromString(Files.readString(file(), StandardCharsets.UTF_8));
-        } catch (IOException | InvalidConfigurationException ex) {
+        } catch (IOException | InvalidConfigurationException | RuntimeException ex) {
             keepBroken(ex);
             return;
         }

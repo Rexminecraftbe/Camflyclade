@@ -90,10 +90,28 @@ class SpotTest {
 
     @Test
     void pathKeyIsReadBackAsTheKeyItWas() {
-        for (String key : new String[]{"v1.2", "100%", "a%2Eb", "a%25b", "...", "%", "tower"}) {
+        for (String key : new String[]{"v1.2", "100%", "a%2Eb", "a%25b", "...", "%", "tower", "==", "a=b", "%3D"}) {
             assertEquals(key, Spot.fromPathKey(Spot.pathKey(key)), key);
         }
         assertEquals("a.b", Spot.fromPathKey("a%2eb"));
+        // As it was written before the sign had a way of its own.
+        assertEquals("a=b", Spot.fromPathKey("a=b"));
+    }
+
+    /**
+     * To Bukkit a section with a key {@code ==} is an object it is to build:
+     * the whole file with such a spot could not be read any more.
+     */
+    @Test
+    void nameOfTwoEqualSignsLeavesTheFileReadable() throws InvalidConfigurationException {
+        assertEquals("==", throughAFile(spot("==")).name());
+
+        YamlConfiguration views = new YamlConfiguration();
+        views.set("owner." + Spot.pathKey("=="), 3);
+        YamlConfiguration again = new YamlConfiguration();
+        again.loadFromString(views.saveToString());
+        String key = again.getConfigurationSection("owner").getKeys(false).iterator().next();
+        assertEquals("==", Spot.fromPathKey(key));
     }
 
     @Test

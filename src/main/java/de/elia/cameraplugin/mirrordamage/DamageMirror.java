@@ -39,6 +39,7 @@ import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.projectiles.ProjectileSource;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.tag.DamageTypeTags;
 import org.bukkit.util.Vector;
 
 import java.lang.reflect.Method;
@@ -173,15 +174,7 @@ public final class DamageMirror implements Listener {
             return;
         }
 
-        // Where the game lets no player hurt the other, because PvP is off or
-        // by their team, his body is no more to be hit than he is: passed on,
-        // the hit would cost him nothing but his flight, as often as somebody
-        // likes. The body is no player to the game, which does not ask.
-        if (event.getDamageSource().getCausingEntity() instanceof Player other && !other.equals(owner)
-                && !plugin.getNoCollisionTeam().mayHurt(other, owner, damagedEntity.getWorld())) {
-            return;
-        }
-
+        // His own swing at his body is the way back, whatever may hurt him.
         if (event instanceof EntityDamageByEntityEvent selfHit &&
                 selfHit.getDamager().getUniqueId().equals(owner.getUniqueId())) {
             messages.sendConfiguredMessage(owner, "camera-off");
@@ -189,6 +182,24 @@ public final class DamageMirror implements Listener {
             // His button is still down: in the creative mode it would break
             // the block behind the body, which is gone now.
             plugin.getExitClickGuard().guard(owner);
+            return;
+        }
+
+        // Where the game lets no player hurt the other, because PvP is off or
+        // by their team, his body is no more to be hit than he is: passed on,
+        // the hit would cost him nothing but his flight, as often as somebody
+        // likes. The body is no player to the game, which does not ask. It
+        // spares him his own TNT and arrows there as well.
+        if (event.getDamageSource().getCausingEntity() instanceof Player other
+                && !plugin.getNoCollisionTeam().mayHurt(other, owner, damagedEntity.getWorld())) {
+            return;
+        }
+
+        // Nor does the game let a hit through to a player in creative mode,
+        // whom he stands there for - but for the void, which stops at nobody.
+        CameraData data = cameraPlayers.get(ownerUUID);
+        if (data != null && data.isOutOfHarm()
+                && !DamageTypeTags.BYPASSES_INVULNERABILITY.isTagged(event.getDamageSource().getDamageType())) {
             return;
         }
 

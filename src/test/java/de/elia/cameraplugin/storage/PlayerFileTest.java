@@ -106,11 +106,13 @@ class PlayerFileTest {
         PlayerRecord record = new PlayerRecord();
         record.putSpot("Alex", spot("v1.2"));
         record.putSpot("Alex", spot("100%"));
+        record.putSpot("Alex", spot("=="));
 
         PlayerRecord read = again(record);
 
         assertEquals("v1.2", read.getSpots().get("v1.2").name());
         assertEquals("100%", read.getSpots().get("100%").name());
+        assertEquals("==", read.getSpots().get("==").name());
     }
 
     @Test

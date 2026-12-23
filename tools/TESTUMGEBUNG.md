@@ -69,9 +69,9 @@ rechnen damit.
 | `BatteryChargeTest`  | Die Rechnung des Akkus (`BatteryCharge`): Entladen im Flug, Laden bis zur Kapazität, eine Uhr, die zurückspringt, die Wartezeit bis `min-start`, der Füllstand der Bossbar, kein Start mit leerem Akku. |
 | `CamTimeLimitTest`   | Wie die Texte eine Dauer schreiben (`formatDuration`, `formatSeconds`), wie lange ein Cooldown noch läuft - auch nach einem neuen `cooldown.seconds` -, und seine Bossbar. |
 | `BanTimeTest`        | Die Zeiten von `/cam ban` (`BanTime`): was als Zeit gilt und was schon zum Grund gehört, die Einheiten, die Obergrenze von hundert Jahren, und welcher Text sagt, wie sich ein Bann geändert hat. Dazu wann ein `BanList.Ban` noch gilt. |
-| `SpotTest`           | Erlaubte Namen eines Spots (auch Emoji), wonach er gefunden wird, Punkt und Prozent im Pfad der YAML-Datei, und dass ein Spot samt Zeit, Wetter, Nachtsicht und Icon aus der Datei so zurückkommt, wie er hineinging - auch mit Namen wie `1e3`, `true` oder `null`. Ein Name, den der Client in einem Befehl abwiese, verliert diese Zeichen, und passt ein Befehl nicht in den Chat, bekommt er keinen Knopf. |
+| `SpotTest`           | Erlaubte Namen eines Spots (auch Emoji), wonach er gefunden wird, Punkt, Prozent und Gleichheitszeichen im Pfad der YAML-Datei, und dass ein Spot samt Zeit, Wetter, Nachtsicht und Icon aus der Datei so zurückkommt, wie er hineinging - auch mit Namen wie `1e3`, `true` oder `null`. Ein Name, den der Client in einem Befehl abwiese, verliert diese Zeichen, und passt ein Befehl nicht in den Chat, bekommt er keinen Knopf. |
 | `ShareTest`          | Für wen ein geteilter Spot gilt: öffentlich, angeboten, angenommen, nie für den Besitzer; Likes bleiben, solange er privat ist. |
-| `SharedSpotsTest`    | Ein geteilter Spot, den sein Besitzer zurücknimmt, während im Menü eines anderen noch sein Knopf steht: Er gilt nicht mehr, und ein Klick darauf scheitert nicht und lässt die anderen Spots des Besitzers stehen. |
+| `SharedSpotsTest`    | Ein geteilter Spot, den sein Besitzer zurücknimmt, während im Menü eines anderen noch sein Knopf steht: Er gilt nicht mehr, und ein Klick darauf scheitert nicht und lässt die anderen Spots des Besitzers stehen. Heißt der Besitzer inzwischen anders, gilt sein neuer Name für alle seine geteilten Spots. |
 | `MapAddressTest`     | `web-map.link`: der Name der Welt so geschrieben, wie er in einer Adresse stehen darf, und keine Adresse, wo keine herauskommt. |
 | `LastSeenTest`       | Zwei Spieler, die denselben Namen hatten: Gemeint ist der, der zuletzt da war, Groß- und Kleinschreibung egal. Wer hereinkommt, ist danach nur unter seinem neuen Namen bekannt. |
 | `BeforeDifficultyTest` | Ein fester Schaden kommt an, wie er dasteht: Der Server rechnet den Treffer eines Mobs auf `easy` und `hard` um, und das Plugin gibt ihm den Wert, der danach stimmt. Die Rüstung leidet für den Schaden, den der Server daraus macht. |
@@ -98,6 +98,7 @@ rechnen damit.
 | `TourFollowingTest`  | Wie schnell die Kamera eines Gastes dem Leiter nachgeschickt wird: sein Schritt und ein Teil des Abstands, im Blick des Leiters nur der Schritt, und nie schneller als die Grenze. |
 | `TourTrailTest`      | Der Weg, dem die Kameras der Gäste beim Folgen zwei Ticks hinter dem Leiter nachfliegen (`TourTrail`): verlorene, doppelte und gesprungene Schritte, Anhalten, ein Weltwechsel. |
 | `EssentialsBackTest` | Der Ort, an den `/back` von EssentialsX führt (`teleport/EssentialsBack`), per Name gelesen und gesetzt: mit einem Plugin, das die drei Methoden hat, ohne eins und mit einem anderen, das sie nicht hat - dann still. |
+| `MobTargetingTest`   | Wann für einen Ertrunkenen Tag ist (`mob/MobTargeting`): bei klarem Himmel, im Regen und bei Gewitter, an den Grenzen der Zeit, in der niemand schlafen könnte. |
 
 Ohne Server kennt ein `Material` seine Eigenschaften nicht: `isBlock()` oder
 `isOccluding()` brauchen die Register des Servers und werfen sonst. Was davon
@@ -922,7 +923,9 @@ einzutragen.
   `/tpa`, `/tpahere` und `/tpaccept` tun: Sie suchen erst den Boden unter dem
   Ziel und rufen vorher dieselben Ereignisse wie das echte Plugin. Dazu kann es, was sonst nur andere
   Plugins tun: `testfrost <spieler> <ticks>` setzt den Frost,
-  `testtod <spieler>` bringt mit `setHealth(0)` um - Schaden erreicht einen
+  `testbelagerung <x> <y> <z>` lässt einen Zombie kommen wie das Spiel bei der
+  Belagerung eines Dorfs, `testwach <spieler> <ticks>` sagt, wie lange er nicht
+  geschlafen hat, `testtod <spieler>` bringt mit `setHealth(0)` um - Schaden erreicht einen
   Kamera-Spieler nicht -, `testtodabbruch an|aus` wendet jeden Tod ab,
   `testtoddrop an|aus` legt jedem Toten eine
   Nautilusschale in die Drops, `testspawnsperre an|aus` verbietet Plugins
@@ -1823,8 +1826,9 @@ derselbe Treffer ihn ohne Cam-Modus hinstößt - vom Schützen weg und nicht
 zu ihm hin -: ein Schlag, ein Sprintschlag voll und halb ausgeholt, ein
 Schwert mit Rückstoß II, ein Schwungschlag, der den Körper neben seinem Ziel
 trifft, ein Speerstich und ein Speerstich mit Rückstoß II, ein Streitkolben,
-der neben dem Körper aufschlägt, und zwei Windkugeln, die mit ihrem Treffer
-explodieren · ein Wüstenzombie, der mit dem Körper anders steht als mit dem
+der neben dem Körper aufschlägt, zwei Windkugeln, die mit ihrem Treffer
+explodieren, und eine Feuerwerksrakete und ein Wurftrank des Schadens, die
+daneben platzen · ein Wüstenzombie, der mit dem Körper anders steht als mit dem
 Kopf, stößt entlang des Körpers, ein Eisengolem wirft hoch, und der
 Schallstoß eines Wärters schleudert weit weg, alles wie ohne Cam-Modus ·
 Pfeil, TNT, Windkugel, Sprintschlag und Speerstich auch mit
@@ -1969,7 +1973,9 @@ bei ihm ist, wohl aber, wenn der Körper davor steht; `camera` lässt ihn mit
 der Kamera laufen, `false` auch mit dem Körper davor nicht · nachts kommen mit
 `camera` um eine Kamera 200 Blöcke vom Körper Monster, mit `body` dort keine;
 hängt die Kamera über dem Körper, kommen mit `body` Monster, mit `false`
-keine · die Kamera in einem Stück Wüste bringt kein Kriterium von
+keine · mit `body` löst eine Kamera weit vom Körper keine Belagerung eines Dorfs
+aus, und neben ihr bleibt die Falle eines Skelettpferds gespannt; am Körper
+kommt beides · die Kamera in einem Stück Wüste bringt kein Kriterium von
 „Abenteuerzeit“, `/advancement` im Cam-Modus keinen Fortschritt, ein Rezept
 aber schon; ohne Cam-Modus bringt dieselbe Wüste das Kriterium, und mit
 `progress-guard.advancements: false` auch die Kamera · die geflogene Strecke
@@ -2091,7 +2097,9 @@ Stein an der Stelle und unter `max-distance-mode: signal` hinter Grundgestein
 springt sie nicht, die Meldung sagt warum · ein falscher Name, ein Wort des
 Befehls, ein unbekannter Punkt und ein voller Platz werden abgewiesen, ein
 Name, den es gibt, wandert trotzdem, und gelöscht ist gelöscht · die
-Tab-Vervollständigung bietet `set`, `delete`, `list` und die Namen an · mit
+Tab-Vervollständigung bietet `set`, `delete`, `list` und die Namen an · auch
+`==` ist ein Name: gesetzt und geteilt steht er nach dem Reload wieder da, und
+keine Datei ist unlesbar · mit
 `storage: memory` steht nichts in der Datei, nach dem Reload ist der Punkt
 noch da, und zurück auf `file` ist er weg und die Punkte aus der Datei wieder
 da · voreingestellt ist `photo-mode` an und hat nur noch `enabled` - was er
@@ -2227,8 +2235,11 @@ dabei, ist die Zeile gleich weg · kann der Leader nach `start-delay` niemanden
 mehr führen, hört es der Gast · die Flugspur eines Followers ist so lang wie
 der Weg des Leaders · mit `mob-target: vanilla` lassen ein ruhiger
 zombifizierter Piglin, ein Enderman und eine Spinne am hellen Tag den Körper in
-Ruhe, ein Zombie nicht, und ein Schleim oder Magmawürfel, der ihn berührt,
-verletzt ihn · ein getränkter Pfeil auf den Körper bringt ein Achtel
+Ruhe, ebenso ein Ghast weit über ihm und ein Ertrunkener mit Dreizack am Tag,
+ein Zombie nicht, und ein Schleim oder Magmawürfel, der ihn berührt, verletzt
+ihn · ein Phantom hoch über dem Körper geht nur auf ihn los, wenn der Spieler
+drei Tage nicht geschlafen hat · wer aus dem Kreativmodus startete, dessen Körper
+lässt auch ein Zombie in Ruhe, und ein Pfeil auf ihn beendet nichts · ein getränkter Pfeil auf den Körper bringt ein Achtel
 der Zeit des Tranks, der Feuerball einer Lohe zündet den Spieler an, ein
 Treffer kommt auch an, während die Kamera im Ende ist, `damage-counts-armor:
 false` kostet auch in Diamantrüstung den vollen Schaden, und vier Herzen unter
@@ -2276,7 +2287,8 @@ seinen Augen dort aus · ein Schlag auf einen
 Körper zählt für `after-attack` auch mit `damage-mode: false`, nicht aber, wo
 PvP aus ist · wo PvP aus ist oder ein Team
 kein `friendlyFire` hat, läuft der Cam-Modus nach einem Schlag auf den Körper
-weiter, und der Wolf eines Schützen lässt den Körper in Ruhe, ein Streitkolben
+weiter, ebenso nach dem eigenen TNT, und der Wolf eines Schützen lässt den
+Körper in Ruhe, ein Streitkolben
 neben der Kamera stößt sie nicht weg, und wo sie schwebt, lässt sich ein Block
 setzen, auch ein Zaun · was ein Gast im Blick des
 Leaders speichert, ein Punkt wie die Stelle für `/cam resume`, liegt und schaut
