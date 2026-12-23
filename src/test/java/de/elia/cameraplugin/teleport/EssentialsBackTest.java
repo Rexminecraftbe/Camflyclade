@@ -32,6 +32,15 @@ class EssentialsBackTest {
 
     public static final class User {
         private Location last;
+        private int flightTick = -1;
+
+        public int getFlightTick() {
+            return flightTick;
+        }
+
+        public void setFlightTick(int tick) {
+            flightTick = tick;
+        }
 
         public Location getLastLocation() {
             return last;
@@ -61,12 +70,32 @@ class EssentialsBackTest {
     }
 
     @Test
+    void takesTheFlightOfTheCameraOutOfWhatItNotedDown() {
+        // The tick it wrote down for one who flies; what he has now; what is right for him.
+        Object[][] cases = {{812, false, false, -1}, {812, true, false, -812}, {812, true, true, 812},
+                {-812, false, false, -1}, {-1, true, true, -1}, {-1, false, false, -1}};
+        for (Object[] each : cases) {
+            User user = new User();
+            user.flightTick = (int) each[0];
+            Player player = (Player) Proxy.newProxyInstance(EssentialsBackTest.class.getClassLoader(),
+                    new Class<?>[]{Player.class}, (proxy, method, args) -> switch (method.getName()) {
+                        case "getAllowFlight" -> each[1];
+                        case "isFlying" -> each[2];
+                        default -> null;
+                    });
+            new EssentialsBack(() -> new Essentials(user)).noteFlight(player);
+            assertEquals(each[3], user.flightTick, java.util.Arrays.toString(each));
+        }
+    }
+
+    @Test
     void isSilentWithoutThePluginOrWithOneThatIsDifferent() {
         Location body = new Location(null, 1.5, 64.0, -2.5);
         for (EssentialsBack back : new EssentialsBack[]{new EssentialsBack(() -> null),
                 new EssentialsBack(Object::new), new EssentialsBack(() -> new Essentials(null))}) {
             assertNull(back.spotOf(PLAYER));
             assertDoesNotThrow(() -> back.set(PLAYER, body));
+            assertDoesNotThrow(() -> back.noteFlight(PLAYER));
         }
     }
 }

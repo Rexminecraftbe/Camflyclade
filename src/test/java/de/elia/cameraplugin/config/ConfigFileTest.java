@@ -294,6 +294,21 @@ class ConfigFileTest {
     }
 
     @Test
+    void deletedConfigAndLanguageFileComeBackWithTheNextReload() throws IOException {
+        configFile.saveDefaultFiles();
+        assertTrue(configFile.readConfigInto(null));
+        Files.delete(folder.resolve(C + "config.yml"));
+        Files.delete(folder.resolve(C + "lang/en.yml"));
+
+        assertTrue(configFile.readConfigInto(null));
+
+        assertEquals(BuiltIn.text("config.yml"), read(C + "config.yml"));
+        assertEquals(BuiltIn.text("lang/en.yml"), read(C + "lang/en.yml"));
+        assertTrue(said("config.yml was missing and has been written anew with the default values."));
+        assertTrue(said("lang/en.yml was missing and has been written anew with the default values."));
+    }
+
+    @Test
     void backupsOfOlderVersionsMoveIntoTheirFolderWithoutLosingOne() throws IOException {
         configFile.saveDefaultFiles();
         // As an older version left them: next to their files, right in the folder of the plugin.

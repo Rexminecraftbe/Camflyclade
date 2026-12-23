@@ -484,8 +484,12 @@ public final class CamMovementGuard implements Listener, PluginPart {
      * @return the spot he was put down at
      */
     private Location bringBack(Player player, CameraData data) {
-        Location target = returnTarget(data, data.getPortalEntry());
-        putDown(player, data, target);
+        Location entry = data.getPortalEntry();
+        Location target = returnTarget(data, entry);
+        if (putDown(player, data, target) && target != entry) {
+            // Back at his body, no spot shows him its time any more.
+            plugin.getSpots().dropLook(player);
+        }
         return target;
     }
 

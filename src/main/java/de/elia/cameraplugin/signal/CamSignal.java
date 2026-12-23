@@ -291,6 +291,8 @@ public final class CamSignal implements PluginPart {
         link.lostSince = 0L;
         String back = "signal-back-to-body";
         if (settings.signal().loss() == SignalLoss.BACK && plugin.getMovementGuard().returnHome(player, data)) {
+            // Back at his body, no spot shows him its time any more.
+            plugin.getSpots().dropLook(player);
             settings.sounds().back().play(player);
             if (messages.isMessageEnabled(back)) {
                 plugin.getActionBar().flash(player, messages.getMessage(back));

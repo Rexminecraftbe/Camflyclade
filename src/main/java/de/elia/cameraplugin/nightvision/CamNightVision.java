@@ -1,5 +1,6 @@
 package de.elia.cameraplugin.nightvision;
 
+import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.camfly2.PluginPart;
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
@@ -8,7 +9,6 @@ import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.SessionTask;
 import de.elia.cameraplugin.session.SessionTicker;
 import org.bukkit.entity.Player;
-import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
@@ -67,7 +67,7 @@ public final class CamNightVision implements PluginPart {
     private static final PotionEffect NIGHT_VISION = new PotionEffect(
             PotionEffectType.NIGHT_VISION, PotionEffect.INFINITE_DURATION, 0, false, false, false);
 
-    private final JavaPlugin plugin;
+    private final CameraPlugin plugin;
     /** The tick of each camera mode, which the watching here runs on. */
     private final SessionTicker sessions;
     private final CamSettings settings;
@@ -83,7 +83,7 @@ public final class CamNightVision implements PluginPart {
     /** The mode of the guide each guest follows, in place of his own, see {@link #showGuide}. */
     private final Map<UUID, NightVisionMode> guideModes = new HashMap<>();
 
-    public CamNightVision(JavaPlugin plugin, SessionTicker sessions, CamSettings settings, Messages messages,
+    public CamNightVision(CameraPlugin plugin, SessionTicker sessions, CamSettings settings, Messages messages,
                           CameraPlayers cameraPlayers, CamPreferences preferences) {
         this.sessions = sessions;
         this.plugin = plugin;
@@ -237,7 +237,9 @@ public final class CamNightVision implements PluginPart {
      * weather make it, so the open sky at night is dark as well as a cave.
      */
     private boolean isDark(Player player) {
-        int light = player.getEyeLocation().getBlock().getLightLevel();
+        // Through the eyes of a guide his camera is there, see CamTour#seenThrough.
+        Player through = plugin.getTour().seenThrough(player);
+        int light = (through != null ? through : player).getEyeLocation().getBlock().getLightLevel();
         int limit = settings.getNightVisionLightLevel();
         return light <= (given.contains(player.getUniqueId()) ? limit + MARGIN : limit);
     }

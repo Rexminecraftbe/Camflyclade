@@ -1,5 +1,6 @@
 package de.elia.cameraplugin.fire;
 
+import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.camfly2.PluginPart;
 import de.elia.cameraplugin.config.ConfigReader;
 import de.elia.cameraplugin.session.SessionTask;
@@ -12,7 +13,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.entity.EntityCombustEvent;
 import org.bukkit.event.block.BlockSpreadEvent;
-import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.*;
 
@@ -55,7 +55,7 @@ public class CamFireGuard implements Listener, PluginPart {
     private static final double RADIUS_SIDEWAYS_SQUARED = RADIUS_SIDEWAYS * RADIUS_SIDEWAYS;
     private static final int RANGE_XZ = (int) Math.ceil(RADIUS_SIDEWAYS);
 
-    private final JavaPlugin plugin;
+    private final CameraPlugin plugin;
     /** The tick of each camera mode, which the watching here runs on. */
     private final SessionTicker sessions;
 
@@ -67,7 +67,7 @@ public class CamFireGuard implements Listener, PluginPart {
     private final Map<UUID, SessionTask> tasks = new HashMap<>();
     private final Map<UUID, Set<Block>> hiddenMap = new HashMap<>();
 
-    public CamFireGuard(JavaPlugin plugin, SessionTicker sessions) {
+    public CamFireGuard(CameraPlugin plugin, SessionTicker sessions) {
         this.sessions = sessions;
         this.plugin = plugin;
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
@@ -130,7 +130,8 @@ public class CamFireGuard implements Listener, PluginPart {
     }
 
     private void updateHiddenFire(Player p) {
-        Location loc = p.getLocation();
+        // Around the guide, while he sees through the eyes of one.
+        Location loc = plugin.getTour().viewOf(p);
         World w = loc.getWorld();
         if (w == null) return;
 
@@ -164,7 +165,7 @@ public class CamFireGuard implements Listener, PluginPart {
         for (UUID id : tasks.keySet()) {
             Player p = plugin.getServer().getPlayer(id);
             if (p == null) continue;
-            Location loc = p.getLocation();
+            Location loc = plugin.getTour().viewOf(p);
             if (!block.getWorld().equals(loc.getWorld())) continue;
             double dx = block.getX() - loc.getBlockX();
             double dz = block.getZ() - loc.getBlockZ();

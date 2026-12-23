@@ -47,6 +47,7 @@ import org.bukkit.entity.Tameable;
 import org.bukkit.entity.Warden;
 import org.bukkit.entity.Wither;
 import org.bukkit.entity.Zoglin;
+import org.bukkit.entity.memory.MemoryKey;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventException;
@@ -761,7 +762,7 @@ public final class MobTargeting implements Listener {
      * tick. They keep it here as long as they notice it and see it - the body
      * stands in for the player, and they would have kept him. A piglin still
      * runs from a zombified piglin or a zoglin close by, as it would while
-     * after him.</li>
+     * after him, and turns on whoever hits it, see {@link #turnsOnAnother}.</li>
      * </ul>
      *
      * <p>The warden is left out: what it goes for follows its anger, see
@@ -803,7 +804,7 @@ public final class MobTargeting implements Listener {
      */
     private boolean keepsBody(Mob mob, LivingEntity target) {
         if (!(mob instanceof PiglinAbstract || mob instanceof Creaking) || target == null || !isActiveBody(target)
-                || !noticesBody(mob, target) || !mob.hasLineOfSight(target)) {
+                || !noticesBody(mob, target) || !mob.hasLineOfSight(target) || turnsOnAnother(mob, target)) {
             return false;
         }
         return !(mob instanceof Piglin piglin) || !nearZombified(piglin);
@@ -816,7 +817,8 @@ public final class MobTargeting implements Listener {
      * be handed him again right after, and so on, with a grunt each time.
      */
     private boolean keepsNext(Mob mob, Player target) {
-        if (cameraPlayers.contains(target.getUniqueId()) || mob instanceof Piglin piglin && nearZombified(piglin)) {
+        if (cameraPlayers.contains(target.getUniqueId()) || mob instanceof Piglin piglin && nearZombified(piglin)
+                || turnsOnAnother(mob, target)) {
             return false;
         }
         for (UUID id : cameraPlayers.ids()) {
@@ -827,6 +829,31 @@ public final class MobTargeting implements Listener {
             }
         }
         return false;
+    }
+
+    /**
+     * Whether a piglin or a piglin brute lets go of its target because it is
+     * angry at somebody else, who hit it say: him it goes for first, and
+     * letting go is its only way there. Held on to its target, it would take
+     * the beating without fighting back. Only somebody the game would have it
+     * go for: at anybody else it would let go in every tick, and be handed the
+     * same target again.
+     */
+    private boolean turnsOnAnother(Mob mob, LivingEntity target) {
+        UUID angryAt = mob instanceof PiglinAbstract ? mob.getMemory(MemoryKey.ANGRY_AT) : null;
+        if (angryAt == null || angryAt.equals(target.getUniqueId()) || cameraPlayers.contains(angryAt)
+                || !(Bukkit.getEntity(angryAt) instanceof LivingEntity other) || other.isDead()
+                || other.isInvulnerable() || !other.getWorld().equals(mob.getWorld())) {
+            return false;
+        }
+        double range = vanillaFollowRange(mob);
+        if (other instanceof Player player) {
+            if (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) {
+                return false;
+            }
+            range = Math.max(range * MobGaze.visibility(player, mob, false), MobGaze.MIN_NOTICE_RANGE);
+        }
+        return mob.getLocation().distanceSquared(other.getLocation()) <= range * range;
     }
 
     /**

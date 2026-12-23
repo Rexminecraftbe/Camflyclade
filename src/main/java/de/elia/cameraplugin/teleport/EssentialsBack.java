@@ -49,6 +49,29 @@ public final class EssentialsBack {
         }
     }
 
+    /**
+     * Notes down the flight he has now for the world he is being teleported
+     * to. Ahead of a teleport into another world it writes down that of whoever
+     * may fly, and gives it to him over there - and a camera player was still
+     * flying his camera then. Nothing is noted down that was not before.
+     */
+    public void noteFlight(Player player) {
+        try {
+            Object user = userOf(player);
+            if (user == null) {
+                return;
+            }
+            int tick = Math.abs((int) user.getClass().getMethod("getFlightTick").invoke(user));
+            if (tick > 1) {
+                // The tick it was in, negative for one who may fly and does not.
+                user.getClass().getMethod("setFlightTick", int.class)
+                        .invoke(user, !player.getAllowFlight() ? -1 : player.isFlying() ? tick : -tick);
+            }
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ex) {
+            // As above: he keeps what it gives him.
+        }
+    }
+
     private Object userOf(Player player) throws ReflectiveOperationException {
         Object plugin = essentials.get();
         return plugin == null ? null : plugin.getClass().getMethod("getUser", Player.class).invoke(plugin, player);

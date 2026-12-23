@@ -109,13 +109,19 @@ public final class CamTeleportGuard implements Listener {
      * Teleports a player on camera mode's own behalf, a teleport this guard
      * lets through untouched.
      *
+     * <p>Where only a camera moves, or goes back to its body, it is not one by
+     * a plugin to the others: he makes no trip. EssentialsX has nobody hurt a
+     * player for some seconds after a trip, and the hit on his body that ended
+     * camera mode would do nothing to him.</p>
+     *
      * @return whether the server carried it out
      */
     public boolean teleport(Player player, Location to) {
         UUID id = player.getUniqueId();
+        boolean trip = !cameraPlayers.contains(id) && !homeTeleports.containsKey(id);
         ownTeleports.add(id);
         try {
-            return player.teleport(to);
+            return player.teleport(to, trip ? TeleportCause.PLUGIN : TeleportCause.UNKNOWN);
         } finally {
             ownTeleports.remove(id);
         }
@@ -219,6 +225,8 @@ public final class CamTeleportGuard implements Listener {
         if (leaves) {
             messages.sendMessage(player, "teleport-ended");
             plugin.exitCameraModeForTeleport(player);
+            // With his own flight back, not that of his camera.
+            plugin.getEssentialsBack().noteFlight(player);
         }
         if (cameraId == null || !cameraPlayers.contains(cameraId)) {
             return;

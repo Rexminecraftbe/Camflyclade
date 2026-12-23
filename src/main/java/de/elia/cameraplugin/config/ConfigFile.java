@@ -278,20 +278,26 @@ public final class ConfigFile {
         saveIfMissing(languagePath(DEFAULT_LANGUAGE));
     }
 
-    /** Copies a file out of the jar into the config folder, unless it is there already. */
-    private void saveIfMissing(String path) {
+    /**
+     * Copies a file out of the jar into the config folder, unless it is there already.
+     *
+     * @return whether it was written now
+     */
+    private boolean saveIfMissing(String path) {
         Path target = file(path);
         if (Files.exists(target)) {
-            return;
+            return false;
         }
         try (InputStream stream = plugin.getResource(path)) {
             if (stream == null) {
-                return;
+                return false;
             }
             Files.createDirectories(target.getParent());
             Files.copy(stream, target);
+            return true;
         } catch (IOException ex) {
             plugin.getLogger().log(Level.SEVERE, "Could not save " + path + " to " + target, ex);
+            return false;
         }
     }
 
@@ -325,6 +331,15 @@ public final class ConfigFile {
      */
     public boolean readConfigInto(CommandSender initiator) {
         tidyFolders(initiator, true);
+        if (config != null) {
+            // Deleted while the server runs: back like the files next to it,
+            // see completeConfig. At the start saveDefaultFiles did it.
+            for (String path : List.of(CONFIG_FILE, languagePath(DEFAULT_LANGUAGE))) {
+                if (saveIfMissing(path)) {
+                    reportUpdate("config-created", path, initiator);
+                }
+            }
+        }
         Map<String, YamlConfiguration> files = new LinkedHashMap<>();
         String broken = null;
         Exception problem = null;

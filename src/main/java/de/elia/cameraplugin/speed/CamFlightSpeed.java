@@ -53,6 +53,8 @@ public final class CamFlightSpeed implements Listener {
     private final Map<UUID, Double> speeds = new HashMap<>();
     /** The fly speed each camera player had before, which he gets back at the end. */
     private final Map<UUID, Float> originalSpeeds = new HashMap<>();
+    /** The speed each camera player walks at, which changing worlds must not take, see {@link #onChangedWorld}. */
+    private final Map<UUID, Float> walkSpeeds = new HashMap<>();
     /** The camera players whose keys move them no longer: guests of a tour, which their guide steers. */
     private final Set<UUID> held = new HashSet<>();
 
@@ -68,6 +70,7 @@ public final class CamFlightSpeed implements Listener {
      */
     public void startFor(Player player) {
         originalSpeeds.putIfAbsent(player.getUniqueId(), player.getFlySpeed());
+        walkSpeeds.putIfAbsent(player.getUniqueId(), player.getWalkSpeed());
         Double own = plugin.getPreferences().flightSpeed(player);
         setSpeed(player, own == null ? settings.flightSpeed().start()
                 : Math.min(settings.flightSpeed().max(), Math.max(settings.flightSpeed().min(), own)));
@@ -98,6 +101,7 @@ public final class CamFlightSpeed implements Listener {
     public void stopFor(Player player) {
         held.remove(player.getUniqueId());
         speeds.remove(player.getUniqueId());
+        walkSpeeds.remove(player.getUniqueId());
         Float original = originalSpeeds.remove(player.getUniqueId());
         if (original != null) {
             player.setFlySpeed(original);
@@ -137,11 +141,16 @@ public final class CamFlightSpeed implements Listener {
 
     /**
      * A camera flies on in another world as it did before: EssentialsX puts
-     * the speed of whoever changes worlds back to that of the game.
+     * the speed of whoever changes worlds back to that of the game. So it does
+     * with the speed he walks at, and his body never went anywhere.
      */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onChangedWorld(PlayerChangedWorldEvent event) {
         Player player = event.getPlayer();
+        Float walking = walkSpeeds.get(player.getUniqueId());
+        if (walking != null) {
+            player.setWalkSpeed(walking);
+        }
         Double speed = speeds.get(player.getUniqueId());
         if (held.contains(player.getUniqueId())) {
             player.setFlySpeed(0.0f);
