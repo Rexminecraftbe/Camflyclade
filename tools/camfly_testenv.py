@@ -24935,13 +24935,14 @@ def treffer_genau_checks(env, bot):
 
         # Der Server rechnet den Hieb eines Mobs um, ehe er die Ruestung
         # trifft: 8 Punkte sind auf easy 5 und auf hard 12, und jedes Teil
-        # leidet um ein Viertel davon.
+        # leidet um ein Viertel davon. Ein Wuestenzombie, weil ein Zombie im
+        # Tageslicht brennt und den Spieler damit anzuenden kann.
         brust = 'equipment.chest.components."minecraft:damage"'
         for stufe, soll in (("easy", 1), ("hard", 3)):
             console(env, f"difficulty {stufe}", pause=0.3)
             console(env, f"item replace entity {BOT_NAME} armor.chest with minecraft:diamond_chestplate", pause=0.3)
             if FIND.test(f"/cam startet fuer die Ruestung auf {stufe}", bereit(), ""):
-                console(env, f"summon minecraft:zombie {x + 2} {y} {z} {{NoAI:1b,Silent:1b,Tags:[\"camflymobhieb\"]}}",
+                console(env, f"summon minecraft:husk {x + 2} {y} {z} {{NoAI:1b,Silent:1b,Tags:[\"camflymobhieb\"]}}",
                         pause=0.3)
                 console(env, f"{koerper} damage @s 8 minecraft:mob_attack by @e[tag=camflymobhieb,limit=1]", pause=0.3)
                 verloren()
