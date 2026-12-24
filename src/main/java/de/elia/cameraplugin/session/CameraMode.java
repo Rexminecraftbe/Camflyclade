@@ -682,6 +682,15 @@ public final class CameraMode {
         plugin.getCrashGuard().delete(player);
         plugin.getStats().record(player, cameraData);
         plugin.getCamLog().ended(player, cameraData, reason, seenFrom);
+        if (!toBody && !plugin.isShuttingDown()) {
+            // Up where his camera is for now, he is saved once more when he
+            // has come to where he is going: a crash would drop him from there.
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (player.isOnline() && !player.isDead() && !cameraPlayers.contains(player.getUniqueId())) {
+                    plugin.getCrashGuard().saveNow(player);
+                }
+            }, 1L);
+        }
         if (!plugin.isShuttingDown()) {
             if (homeThroughWorlds) {
                 keepOwnGameMode(player, cameraData);

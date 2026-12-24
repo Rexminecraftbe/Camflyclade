@@ -28,7 +28,8 @@ import java.util.function.BiConsumer;
  * back at the body - whatever a region gave or took when it flew in or out is
  * settled by that -, and there he is himself again, see {@link #ahead}. From
  * there the teleport takes him on, and what he has after all of them have
- * looked is what he comes out with, see {@link #leave}.</p>
+ * looked is what he comes out with, see {@link #leave}. Should one of them call
+ * it off, they hear the same way back, see {@link #stay}.</p>
  */
 public final class OwnState {
 
@@ -45,18 +46,28 @@ public final class OwnState {
         }
     }
 
-    /** A teleport under way: his camera mode, and what the camera had before it. */
-    private record Teleport(CameraData data, Rights camera) {
+    /**
+     * A teleport under way.
+     *
+     * @param data   his camera mode
+     * @param camera what the camera had before it
+     * @param atBody what the others left it when they heard it was back
+     */
+    private record Teleport(CameraData data, Rights camera, Rights atBody) {
     }
 
     /** Tells the other plugins that the camera of a player is back at his body. */
     private final BiConsumer<Player, CameraData> home;
+    /** Tells them that it is where it was again. */
+    private final BiConsumer<Player, CameraData> away;
     /** Changes the game mode of a player, see {@link FlightAside#changeGameMode}. */
     private final BiConsumer<Player, GameMode> change;
     private final Map<UUID, Teleport> teleports = new HashMap<>();
 
-    public OwnState(BiConsumer<Player, CameraData> home, BiConsumer<Player, GameMode> change) {
+    public OwnState(BiConsumer<Player, CameraData> home, BiConsumer<Player, CameraData> away,
+                    BiConsumer<Player, GameMode> change) {
         this.home = home;
+        this.away = away;
         this.change = change;
     }
 
@@ -68,20 +79,31 @@ public final class OwnState {
             // another: he is himself already.
             return;
         }
-        teleports.put(player.getUniqueId(), new Teleport(data, Rights.of(player)));
+        Rights camera = Rights.of(player);
+        Teleport teleport = new Teleport(data, camera, camera);
+        teleports.put(player.getUniqueId(), teleport);
         // The flight of the camera first, as when it goes home, see CameraMode.
         player.setFlying(false);
         player.setAllowFlight(false);
         home.accept(player, data);
-        give(player, Rights.atStart(data));
+        // Not if a plugin teleported him elsewhere as it heard of it.
+        if (teleports.replace(player.getUniqueId(), teleport, new Teleport(data, camera, Rights.of(player)))) {
+            give(player, Rights.atStart(data));
+        }
     }
 
-    /** The teleport was called off: camera mode goes on. */
+    /**
+     * The teleport was called off: camera mode goes on. The others hear that
+     * the camera has left the body again, or the next step it may not take
+     * would be sent back to there, by a plugin that knows it at the body.
+     */
     public void stay(Player player, CameraData data) {
         Teleport teleport = teleports.remove(player.getUniqueId());
         if (teleport == null || teleport.data() != data) {
             return;
         }
+        give(player, teleport.atBody());
+        away.accept(player, data);
         give(player, teleport.camera());
     }
 

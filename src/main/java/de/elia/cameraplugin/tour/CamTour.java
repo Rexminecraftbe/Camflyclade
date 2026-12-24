@@ -426,7 +426,7 @@ public final class CamTour implements Listener, PluginPart {
      */
     public Location viewOf(Player player) {
         Player through = seenThrough(player);
-        return (through != null && through.getWorld().equals(player.getWorld()) ? through : player).getLocation();
+        return placeOf(through != null && through.getWorld().equals(player.getWorld()) ? through : player);
     }
 
     /** His guests, in the order they joined. */
@@ -589,7 +589,7 @@ public final class CamTour implements Listener, PluginPart {
     boolean mayJoin(Player guide, Player other) {
         if (cameraPlayers.contains(other.getUniqueId())) {
             return free(other) && near(guide, other)
-                    && inReach(other, cameraPlayers.get(other.getUniqueId()), guide.getLocation());
+                    && inReach(other, cameraPlayers.get(other.getUniqueId()), besides(guide));
         }
         return !busy(other) && distanceOutside(guide, other) <= settings.follow().startDistance()
                 && reachableFrom(other, guide);
@@ -611,7 +611,7 @@ public final class CamTour implements Listener, PluginPart {
      * reaches.
      */
     boolean reachableFrom(Player other, Player guide) {
-        Location where = guide.getLocation();
+        Location where = besides(guide);
         Location body = other.getLocation();
         if (!where.getWorld().equals(body.getWorld())) {
             return false;
@@ -768,7 +768,7 @@ public final class CamTour implements Listener, PluginPart {
             return;
         }
         CameraData data = cameraPlayers.get(guest.getUniqueId());
-        if (!inReach(guest, data, guide.getLocation())) {
+        if (!inReach(guest, data, besides(guide))) {
             messages.sendConfiguredMessage(guest, "tour-guide-out-of-reach", "{player}", guide.getName());
             return;
         }

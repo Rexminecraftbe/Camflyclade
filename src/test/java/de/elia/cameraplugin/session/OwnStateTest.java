@@ -50,7 +50,8 @@ class OwnStateTest {
             });
 
     /** The plugin of the regions hears of the way home as well, see {@link OwnState}. */
-    private final OwnState own = new OwnState((camera, data) -> goTo(this.home), Player::setGameMode);
+    private final OwnState own = new OwnState((camera, data) -> goTo(this.home),
+            (camera, data) -> goTo(this.away), Player::setGameMode);
 
     // What a plugin with regions keeps: WorldGuard with game-mode, its ExtraFlags with fly.
 
@@ -65,7 +66,9 @@ class OwnStateTest {
 
     /** The region his body stands in, or {@code null}. */
     private Region home;
-    /** The region he is in, or {@code null}. */
+    /** The region his camera is in, or {@code null}. */
+    private Region away;
+    /** The region the plugin has him in, or {@code null}. */
     private Region region;
     /** What he had before the region, as the plugin notes it. */
     private GameMode modeOutside;
@@ -107,6 +110,7 @@ class OwnStateTest {
         flying = false;
         region = null;
         home = at;
+        away = at;
         goTo(at);
         CameraData data = new CameraData(null, null, null, null, mode, mayFly, false, false, null, null);
         mode = CAMERA;
@@ -121,6 +125,7 @@ class OwnStateTest {
     }
 
     private void cameraTo(Region to) {
+        away = to;
         goTo(to);
         fly();
     }
@@ -239,5 +244,20 @@ class OwnStateTest {
         own.stay(player, data);
         own.stay(player, data);
         assertEquals(new OwnState.Rights(CAMERA, true, true), OwnState.Rights.of(player));
+    }
+
+    @Test
+    void norDoesThePluginOfTheRegionsHaveItAtTheBody() {
+        CameraData data = start(GameMode.SURVIVAL, false, ADVENTURE);
+        cameraTo(CREATIVE);
+        own.ahead(player, data);
+        assertEquals(ADVENTURE, region);
+        own.stay(player, data);
+        assertEquals(CREATIVE, region);
+        assertEquals(new OwnState.Rights(GameMode.CREATIVE, true, true), OwnState.Rights.of(player));
+        // Out of there it is as before, and so is he when he is carried off then.
+        cameraTo(null);
+        assertEquals(GameMode.SURVIVAL, mode);
+        assertEquals(with(GameMode.SURVIVAL, false), carriedTo(data, null));
     }
 }

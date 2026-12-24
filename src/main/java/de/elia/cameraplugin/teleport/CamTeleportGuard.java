@@ -78,7 +78,7 @@ public final class CamTeleportGuard implements Listener {
      * ended once it is certain to happen, see {@link #onTeleportDecided}.
      */
     private final Map<UUID, UUID> arrivals = new HashMap<>();
-    /** The way home the others are only being told of right now, or {@code null}, see {@link #announceHome}. */
+    /** The way the others are only being told of right now, or {@code null}, see {@link #announce}. */
     private PlayerTeleportEvent announced;
     /** Who is on his way to a camera by EssentialsX, see {@link #headFor}. */
     private final Map<UUID, Headed> headed = new HashMap<>();
@@ -131,14 +131,15 @@ public final class CamTeleportGuard implements Listener {
 
     /**
      * Tells the other plugins that the camera of a player is back at his body,
-     * as they hear it at the end of camera mode, without moving him: the
-     * teleport under way takes him on from where he is, see {@link OwnState}.
+     * as they hear it at the end of camera mode, or has left it again, without
+     * moving him: the teleport under way takes him on from where he is, see
+     * {@link OwnState}.
      */
-    public void announceHome(Player player, Location body) {
+    public void announce(Player player, Location from, Location to) {
         UUID id = player.getUniqueId();
         ownTeleports.add(id);
-        homeTeleports.put(id, body);
-        announced = new PlayerTeleportEvent(player, player.getLocation(), body, TeleportCause.UNKNOWN);
+        homeTeleports.put(id, to);
+        announced = new PlayerTeleportEvent(player, from, to, TeleportCause.UNKNOWN);
         try {
             Bukkit.getPluginManager().callEvent(announced);
         } finally {
@@ -255,8 +256,7 @@ public final class CamTeleportGuard implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onTeleportDecided(PlayerTeleportEvent event) {
         if (event == announced) {
-            // The teleport itself is still to come, and with it his spot for
-            // /back.
+            // His spot for /back is a matter of the teleport itself.
             return;
         }
         Player player = event.getPlayer();

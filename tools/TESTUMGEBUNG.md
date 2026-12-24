@@ -92,7 +92,7 @@ rechnen damit.
 | `CamRidersTest`      | Wer beim Start von einem Spieler absteigt, auf dem er sitzt: jeder Spieler, auch über einem Sitz eines Plugins oder in einem Turm; die Schrift eines Plugins bleibt. |
 | `TurnedBackStepTest` | Welchen Schritt der Kamera ein anderes Plugin nur zurückgeschickt hat - in die Mitte des Blocks, aus dem sie kam, wie WorldGuard - und welcher eine Reise ist: weit weg, in eine andere Welt oder unverändert. |
 | `FlightAsideTest`    | Der Flug eines Spielers, beiseitegelegt, während andere Plugins nach einem Wechsel des Spielmodus nachsehen: dazwischen sieht ihn keiner, danach ist er wieder da; der des Kreativmodus bleibt, und wer ihn nicht hat, bekommt keinen. |
-| `OwnStateTest`       | Mit welchem Spielmodus und Flug ein Spieler aus dem Cam-Modus kommt, wenn ihn ein Teleport fortträgt: Was ihm eine Region gab, bleibt dort, auch wenn nur seine Kamera sie verließ oder betrat, was sie der Kamera gab oder nahm, betrifft ihn nicht, am Ziel in einer Region gilt deren Modus und danach wieder seiner, und ein abgesagter Teleport lässt die Kamera, wie sie war. |
+| `OwnStateTest`       | Mit welchem Spielmodus und Flug ein Spieler aus dem Cam-Modus kommt, wenn ihn ein Teleport fortträgt: Was ihm eine Region gab, bleibt dort, auch wenn nur seine Kamera sie verließ oder betrat, was sie der Kamera gab oder nahm, betrifft ihn nicht, am Ziel in einer Region gilt deren Modus und danach wieder seiner, und ein abgesagter Teleport lässt die Kamera, wie sie war - auch für das Plugin, dem die Region gehört. |
 | `CamInventoryLockTest` | Ein Werfer zieht der Kamera, ihrem Körper und dessen Trefferfläche keine Rüstung an, jedem anderen schon. |
 | `OreSettingsTest`    | `hide-ores.max-y`: eine Höhe, oder `false` für jede Höhe - auch ein `off` ohne Anführungszeichen, das YAML als `false` liest. |
 | `StatsSettingsTest`  | Ein `statistics.view-others: false` von vor dem achten Aufräumen zählt als `admin`. |
@@ -1443,6 +1443,10 @@ einzutragen.
   `/cam`. Ohne Portal hat er drüben zwar keinen Anker, und CamFly holt ihn beim
   ersten Schritt zurück - aber nach einem Weltwechsel stimmt bei mineflayer die
   eigene Position nicht mehr, und der Schritt landete einmal mitten im Nether.
+* **Ein Piglin, der Gold am Boden sieht, greift niemanden an.** Er bestaunt den
+  Barren zehn Sekunden lang, auch wenn er ihn nicht erreicht, und wehrt sich
+  nicht einmal. Der Abschnitt `kugeln` räumt deshalb vorher weg, was ein anderer
+  liegen ließ.
 * **Ein Passagier verträgt sich nicht mit einem Teleport.** So wurde es
   ausprobiert, bevor es `name-mode: ride` gab: Saß der Name als Passagier auf dem
   Spieler, lehnte Spigot 26.2 jeden `player.teleport()` ab - nach `/cam` blieb
@@ -2005,7 +2009,9 @@ EssentialsX, das ihn am Boden unter der Kamera absetzen will, und nach
 `/tpahere`, auch wenn der Cam-Modus vor dem Ja endet · mit
 `teleports.plugin: false` und `teleports.command: false` bleibt der
 Kamera-Spieler im Cam-Modus, und wer zu ihm kommt, kommt bei der Kamera an ·
-`/back` führt danach an den Körper und nie zur Kamera ·
+`/back` führt danach an den Körper und nie zur Kamera, auch wenn es vorher schon
+woandershin führte, und auf der Platte steht er am Ziel statt in der Luft an der
+Kamera ·
 eine Ender-Perle von vor dem Cam-Modus bringt den Spieler selbst hin: er ist
 heraus, steht bei ihr, hat seine Sachen wieder, sein Körper ist weg, und die
 Meldung kommt; mit `teleports.ender-pearl: false` nimmt sie nur die Kamera mit ·
@@ -2316,7 +2322,8 @@ war oder schon hinaus, und in eine Kreativzone getragen hat er danach wieder
 seinen eigenen Spielmodus; fliegt nur die Kamera durch eine Region mit
 Abenteuermodus oder Flugverbot, behält er seinen Kreativmodus und seinen eigenen
 Flug, und gibt ein Plugin jedem Spielmodus ein eigenes Inventar, passt es danach zu
-seinem · sagt ein Plugin den Teleport einer Kamera ab, fliegt sie weiter, wo sie war · geht der Leader in eine Region, in die ein Follower
+seinem · sagt ein Plugin den Teleport einer Kamera ab, fliegt sie weiter, wo sie
+war, und die Region, in die er führte, hält sie weiter nur auf · geht der Leader in eine Region, in die ein Follower
 nicht darf, zählt dessen Action-Bar, und nach `out-of-reach-seconds` ist das
 Folgen vorbei · gibt ein Plugin jedem den Spielmodus der
 Welt, in die er kommt, behält er nach einem Flug in eine andere seinen · holt
@@ -2327,7 +2334,8 @@ fliegt mit, ohne bei jedem Stück zu springen; darf der Follower nicht mit in di
 Region, in die der Ghast sinkt, ist sein Leader außer Reichweite, statt dass er
 dort stehen bleibt · lenkt der Leader einen Happy Ghast selbst, steht sein Name
 über seinem Kopf und die Kamera des Followers über dem Rücken, nicht im Bauch des
-Tiers · mit
+Tiers, ein Spot, den sich der Follower dabei merkt, ist im Sattel, und auch mit den
+Füßen des Tiers in Lava kann er einladen · mit
 `night-vision: dark` zählt im Blick des Leaders das Licht bei ihm · ein getränkter Pfeil auf den Körper bringt ein Achtel
 der Zeit des Tranks, der Feuerball einer Lohe zündet den Spieler an, ein
 Treffer kommt auch an, während die Kamera im Ende ist, `damage-counts-armor:

@@ -1222,6 +1222,8 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
     private boolean modusFlug;
     private boolean weltModus;
     private Integer sperreAb;
+    /** Wo jeder zuletzt sein durfte, wie es WorldGuard sich merkt: Dorthin geht ein verbotener Schritt. */
+    private final Map<UUID, Location> gueltig = new HashMap<>();
     private boolean sperreTeleport;
     private UUID flugWer;
     private Location flugMitte;
@@ -1483,6 +1485,8 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
         if (gesperrt(event.getPlayer(), event.getFrom(), event.getTo())) {
             event.setCancelled(true);
             abgewiesen++;
+        } else if (sperreAb != null) {
+            gueltig.put(event.getPlayer().getUniqueId(), event.getTo().clone());
         }
     }
 
@@ -1523,8 +1527,12 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
                 event.getPlayer().teleport(nach);
                 return;
             }
-            event.setTo(new Location(von.getWorld(), von.getBlockX() + 0.5, von.getBlockY(), von.getBlockZ() + 0.5,
+            Location dort = gueltig.getOrDefault(event.getPlayer().getUniqueId(), von);
+            event.setTo(new Location(dort.getWorld(), dort.getBlockX() + 0.5, dort.getBlockY(), dort.getBlockZ() + 0.5,
                     nach.getYaw(), nach.getPitch()));
+        } else if (sperreAb != null && (von.getBlockX() != nach.getBlockX() || von.getBlockY() != nach.getBlockY()
+                || von.getBlockZ() != nach.getBlockZ())) {
+            gueltig.put(event.getPlayer().getUniqueId(), nach.clone());
         }
     }
 
@@ -1817,6 +1825,7 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
             sperreTeleport = args.length == 2;
             sperreNur = nur == null ? null : nur.getUniqueId();
             sperreAb = args[0].equals("aus") ? null : Integer.valueOf(args[0]);
+            gueltig.clear();
             sender.sendMessage("testsperrzone: " + args[0] + ", " + abgewiesen + " Teleporte abgewiesen");
             abgewiesen = 0;
             return true;
@@ -4455,7 +4464,8 @@ async function handle(cmd) {
     case 'lenken': {
       // Lenkt das Tier, auf dem er sitzt, wie ein echter Client: In jedem
       // Tick schickt er, wo es jetzt ist. 'von' ist, wo es steht, 'schritt'
-      // der Weg je Tick, 'ticks' wie oft. Antwortet gleich und lenkt weiter.
+      // der Weg je Tick, 'ticks' wie oft. 'sagen' schickt er in jedem achten
+      // Tick gleich hinterher. Antwortet gleich und lenkt weiter.
       const at = [...cmd.von];
       let ticks = cmd.ticks;
       const lenker = setInterval(() => {
@@ -4464,6 +4474,7 @@ async function handle(cmd) {
         try {
           bot._client.write('vehicle_move', { x: at[0], y: at[1], z: at[2], yaw: cmd.yaw || 0, pitch: 0,
                                               onGround: false });
+          if (cmd.sagen && ticks % 8 === 0) bot.chat(cmd.sagen);
         } catch (e) { clearInterval(lenker); }
       }, 50);
       return {};
@@ -22183,6 +22194,12 @@ def teleport_checks(env, bot):
             if ursache == "plugin":
                 FIND.test("Die Meldung teleport-ended kommt",
                           bool(bot.expect("you were teleported", since, 3000)), "")
+                # Das Ende speichert ihn, waehrend er noch oben an der Kamera
+                # ist: Nach einem Absturz fiele er von dort herunter.
+                daten = env.server / "world" / "players" / "data" / f"{offline_uuid(BOT_NAME)}.dat"
+                platz = nbt_lesen(daten).get("Pos") if daten.exists() else None
+                FIND.test("Auf der Platte steht er danach am Ziel, nicht in der Luft an der Kamera",
+                          platz is not None and math.dist(platz, ziel) < 1.5, f"{platz}, Ziel {ziel}")
                 # Langsam fallend: Von der Kamera fiele er sonst zum Koerper.
                 console(env, f"effect give {BOT_NAME} minecraft:slow_falling 5 0 true", pause=0.3)
                 console(env, f"plugintp {BOT_NAME} zurueck", pause=0.5)
@@ -23641,6 +23658,9 @@ def kugeln_checks(env, bot):
             # Ein Piglin laesst los, wen er nicht als Naechsten findet - und
             # der Naechste ist fuer ihn die Kamera, in jedem Tick wieder.
             console(env, weg, pause=0.3)
+            # Sieht er Gold am Boden, das ein Abschnitt davor liegen liess,
+            # bestaunt er es zehn Sekunden lang und greift niemanden an.
+            console(env, "kill @e[type=minecraft:item]", pause=0.3)
             # Der Schlag danach darf ihn nicht von der Kamera wegstossen.
             console(env, f'summon minecraft:piglin {x + 1} {y} {z} {{Tags:["{marke}"],PersistenceRequired:1b,'
                          f'Silent:1b,IsBaby:0b,IsImmuneToZombification:1b,'
@@ -23649,7 +23669,9 @@ def kugeln_checks(env, bot):
             auf_ihn = [server_says(bot, f"/execute as @e[type=minecraft:piglin,tag={marke},limit=1] on target "
                                         f"if entity @s[name={ZUSCHAUER_NAME}] run say {{marke}}") for _ in range(12)]
             FIND.test("Ein Piglin neben der Kamera bleibt bei dem Spieler dahinter, statt ihn immer wieder loszulassen",
-                      all(auf_ihn), f"{sum(auf_ihn)} von {len(auf_ihn)} Mal im Ziel")
+                      all(auf_ihn), f"{sum(auf_ihn)} von {len(auf_ihn)} Mal im Ziel" if all(auf_ihn) else
+                      f"{auf_ihn}, " + zeige(befehl(bot, f"/data get entity @e[type=minecraft:piglin,tag={marke},"
+                                                         "limit=1]")))
             FIND.test("Schlaegt ihn ein anderer, geht er auf den los",
                       piglin_wehrt_sich(env, bot, marke, x + 1, y, z + 2), "")
         console(env, weg, pause=0.3)
@@ -25800,19 +25822,30 @@ def fremde_plugins_checks(env, bot):
                 console(env, f"testfliegen {BOT_NAME} aus", pause=0.3)
 
         # Abgesagt setzt der Server ihn dorthin, woher er kam: an die Kamera.
+        # WorldGuard hielt sie seit der Heimkehr, die CamFly vor der Reise
+        # meldet, fuer am Koerper und schickte den naechsten Schritt dorthin.
         hinstellen(bot, x, y, z)
         set_option(env, "command", "true", "teleports")
         if FIND.test("/cam startet vor einem abgesagten Teleport", cam_on(bot), ""):
             time.sleep(0.5)
-            bot.call("fly", wait=30, dx=2, dy=3, timeout=8000)
-            davor = bot.server_pos()
             console(env, f"testsperrzone {_floor(x) + 5}", pause=0.3)
+            bot.call("fly", wait=30, dx=0.2, dy=3.6, dz=0.3, timeout=8000)
+            bot.call("fly", wait=30, dx=8, dy=0, timeout=4000)
+            time.sleep(0.5)
+            davor = bot.server_pos()
             console(env, f"tp {BOT_NAME} {x + 9} {y} {z}", pause=1.0)
             pos = bot.server_pos()
             FIND.test("Sagt ein Plugin den Teleport einer Kamera ab, fliegt sie weiter, wo sie war",
                       spielmodus_ist(bot, "adventure") and tp_koerper_da(bot, x, y, z) and darf_fliegen()
                       and davor is not None and pos is not None
                       and all(abs(a - b) < 0.5 for a, b in zip(davor, pos)), f"{davor} -> {pos}")
+            bot.call("fly", wait=30, dx=8, dy=0, timeout=4000)
+            time.sleep(0.5)
+            pos = bot.server_pos()
+            FIND.test("Danach haelt die Region, in die er wollte, sie weiter nur auf: Der Schritt geht an ihren Rand "
+                      "zurueck, nicht an den Koerper",
+                      spielmodus_ist(bot, "adventure") and tp_koerper_da(bot, x, y, z)
+                      and pos is not None and x + 2 < pos[0] < x + 4.6 and pos[1] > y + 2.5, f"{davor} -> {pos}")
             console(env, "testsperrzone aus", pause=0.3)
             cam_off(bot)
         set_option(env, "command", "false", "teleports")
@@ -25883,7 +25916,8 @@ def folgen_ghast_checks(env, bot):
     Lenkt der Bot den Ghast selbst, steht er fuer jedes Plugin an dessen
     Fuessen: Der Server setzt ihn mit jedem Schritt des Tiers dorthin und erst
     spaeter im Tick wieder in den Sattel. Sein Name stand dann im Bauch des
-    Ghasts, und die Kamera des Gastes auch.
+    Ghasts, die Kamera des Gastes auch und jeder Spot, den dieser sich dabei
+    merkte. Standen die Fuesse in Lava, konnte er niemanden einladen.
     """
     if not FIND.test("Cam-Modus ist vor dem Test des Gastes am Happy Ghast aus", cam_off(bot), ""):
         return
@@ -26002,6 +26036,24 @@ def folgen_ghast_checks(env, bot):
                       "die Kamera des Gastes sieht ueber den Ruecken, und der Ghast bleibt frei",
                       gesagt(zeilen, "View while following: free") and gelenkt and all(all(w) for w in werte),
                       f"{wo} -> {dort}, Name/Gast/frei {werte}, {zeige(zeilen)}")
+        # Durch die Augen seines Leaders merkt sich der Gast dessen Stelle.
+        zeilen = befehl(zuschauer, "/cam follow view", warten=1.0)
+        console(env, f"execute as {ghast} at @s run tp @s {x + 6} {y + 6} {z}", pause=1.5)
+        wo = bot.call("server_pos", selector=ghast).get("pos")
+        spots = {}
+        if FIND.test("Der Gast sieht durch die Augen seines Leaders, bevor er sich Spots merkt",
+                     gesagt(zeilen, "View while following: the leader's") and wo is not None, zeige(zeilen)):
+            bot.call("lenken", von=wo, schritt=[0.0, 0.0, 0.05], ticks=90)
+            time.sleep(0.5)
+            seit = zuschauer.mark()
+            for nr in range(1, 9):
+                zuschauer.chat(f"/cam spot set Sattel{nr}")
+                time.sleep(0.33)
+            time.sleep(2.0)
+            gemerkt = zeige(zeilen_seit(zuschauer, seit))
+            spots = {f"Sattel{nr}": f"Sattel{nr} saved" in gemerkt for nr in range(1, 9)}
+        zeilen = befehl(zuschauer, "/cam follow view", warten=1.0)
+
         # Eine Region, in die nur der Leader darf, faengt gleich neben dem Gast
         # an: Er bleibt zurueck, noch ueber dem Ruecken, und der Ghast sinkt.
         wo = bot.call("server_pos", selector=ZUSCHAUER_NAME).get("pos")
@@ -26019,6 +26071,36 @@ def folgen_ghast_checks(env, bot):
                       "ist ausser Reichweite",
                       all(los for los, _ in werte) and gesagt(zeilen, r"out of range: following ends in"),
                       f"{werte}, {zeige(zeilen)}")
+        console(env, "testsperrzone aus", pause=0.3)
+        befehl(zuschauer, "/cam follow leave", warten=1.0)
+        # Aus dem Weg: Seine Kamera wuerde ueber den Ruecken gehoben.
+        console(env, f"execute as {ghast} at @s run tp @s ~ ~15 ~", pause=0.5)
+        hoehen = []
+        for name in spots:
+            befehl(zuschauer, f"/cam spot {name}", warten=0.8)
+            dort = bot.call("server_pos", selector=ZUSCHAUER_NAME).get("pos")
+            hoehen.append(None if dort is None else round(dort[1] - (y + 6), 2))
+            befehl(zuschauer, f"/cam spot delete {name}", warten=0.2)
+        FIND.test("Ein Spot, den sich der Gast durch die Augen eines lenkenden Leaders merkt, ist im Sattel, nicht im "
+                  "Bauch des Ghasts", len(spots) == 8 and all(spots.values())
+                  and all(hoch is not None and abs(hoch - 3.4) < 0.3 for hoch in hoehen), f"{spots}, {hoehen}")
+
+        # Der Ghast steht mit den Fuessen in Lava, der Leader sitzt darueber.
+        set_option(env, "allow-lava-flight", "false", "camera-mode")
+        console(env, f"gamemode creative {BOT_NAME}", pause=0.3)
+        gx, gz = _floor(x) + 6, _floor(z)
+        console(env, f"fill {gx - 2} {BODEN_Y} {gz - 2} {gx + 2} {BODEN_Y} {gz + 2} minecraft:lava", pause=0.3)
+        console(env, f"execute as {ghast} at @s run tp @s {gx + 0.5} {BODEN_Y + 0.5} {gz + 0.5}", pause=1.0)
+        wo = bot.call("server_pos", selector=ghast).get("pos")
+        zeilen = []
+        if wo is not None:
+            seit = bot.mark()
+            bot.call("lenken", von=wo, schritt=[0.0, 0.0, 0.0], ticks=96,
+                     sagen=f"/cam follow invite {ZUSCHAUER_NAME}")
+            time.sleep(6.0)
+            zeilen = zeilen_seit(bot, seit)
+        FIND.test("Lenkt der Leader ein Tier, das mit den Fuessen in Lava steht, kann er trotzdem einladen",
+                  gesagt(zeilen, rf"Invited {ZUSCHAUER_NAME}") and not gesagt(zeilen, "camera range"), zeige(zeilen))
     finally:
         zuschauer.call("velocity", on=False)
         befehl(zuschauer, "/cam follow leave", warten=0.5)
@@ -26027,7 +26109,10 @@ def folgen_ghast_checks(env, bot):
         bot.chat(f"/ride {BOT_NAME} dismount")
         console(env, f"kill @e[type=minecraft:happy_ghast,tag={INTERACT_TAG}]", pause=0.3)
         console(env, "testsperrzone aus", pause=0.3)
-        set_option(env, "invite-cooldown-seconds", "60", "follow")
+        console(env, f"fill {_floor(x) + 4} {BODEN_Y} {_floor(z) - 2} {_floor(x) + 8} {BODEN_Y} {_floor(z) + 2} "
+                     "minecraft:grass_block", pause=0.3)
+        console(env, f"gamemode survival {BOT_NAME}", pause=0.3)
+        set_options(env, [("invite-cooldown-seconds", "60", "follow"), ("allow-lava-flight", "true", "camera-mode")])
         cam_off(bot)
         hinstellen(bot, *heim)
 
@@ -29029,12 +29114,12 @@ DAUER_VORGABE = {
     "fall": 19, "zustand": 19, "kriechen": 76, "kamerakopf": 12, "reiten": 13, "bett": 13, "flug_genommen": 12,
     "tippfehler": 11, "brand": 18, "tod": 18, "koerpersperre": 24, "treffer_unterwegs": 11,
     "grenze": 140, "portale": 318, "fuehrung_nether": 82, "unbewacht": 177, "liegengeblieben": 40,
-    "teleport": 134, "rueckweg": 40, "befehle_im_cam": 30, "koerper_weg": 37, "effekt_weg": 13,
-    "feuerhieb": 23, "modusinventar": 78, "spawnen": 114, "fortschritt": 72, "fundsachen": 46,
+    "teleport": 175, "rueckweg": 40, "befehle_im_cam": 30, "koerper_weg": 37, "effekt_weg": 13,
+    "feuerhieb": 23, "modusinventar": 99, "spawnen": 114, "fortschritt": 72, "fundsachen": 46,
     "zerschlagen": 82, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
     "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 110, "fuehrung_kette": 41, "umgebung": 23,
     "ende_ausgang": 60, "folgen_grenzen": 75, "friedliche_mobs": 150, "treffer_genau": 129, "menue_fenster": 32,
-    "welt_weg": 25, "folgen_ghast": 35, "fremde_plugins": 70, "kamera_ziel": 45, "leader_blick": 60, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129, "plugin_aus": 5,
+    "welt_weg": 25, "folgen_ghast": 105, "fremde_plugins": 170, "kamera_ziel": 45, "leader_blick": 60, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129, "plugin_aus": 5,
 }
 
 # So lange braucht ein Server, bis sein erster Abschnitt anfaengt: starten,

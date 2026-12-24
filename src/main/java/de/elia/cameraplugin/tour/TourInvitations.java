@@ -153,7 +153,7 @@ final class TourInvitations {
             messages.sendConfiguredMessage(guide, "tour-too-far", "{player}", other.getName());
             return;
         }
-        if (inCam ? !tours.inReach(other, cameraPlayers.get(other.getUniqueId()), guide.getLocation())
+        if (inCam ? !tours.inReach(other, cameraPlayers.get(other.getUniqueId()), tours.besides(guide))
                 : !tours.reachableFrom(other, guide)) {
             messages.sendConfiguredMessage(guide, "tour-out-of-reach", "{player}", other.getName());
             return;
