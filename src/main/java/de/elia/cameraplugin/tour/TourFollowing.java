@@ -9,6 +9,7 @@ import de.elia.cameraplugin.session.ClientFrost;
 import de.elia.cameraplugin.timelimit.CamTimeLimit;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.entity.HappyGhast;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
@@ -87,6 +88,9 @@ final class TourFollowing {
      */
     static final int FROST_REFRESH = 5;
 
+    /** How long a guest whose way to his guide another plugin turned down waits before the next try. */
+    private static final long TURNED_DOWN_MILLIS = 1000L;
+
     private final CameraPlugin plugin;
     private final CamSettings settings;
     private final Messages messages;
@@ -156,6 +160,13 @@ final class TourFollowing {
             Vector step = along ? at.toVector().subtract(tour.last.toVector()) : new Vector();
             tour.last = at.clone();
             Vector pace = tour.trail.next(at.toVector(), step, along);
+            Vector behind = tour.trail.behind().clone();
+            if (guide.getVehicle() instanceof HappyGhast) {
+                // Down with him at once: where he was in the saddle two ticks
+                // ago is close above the back of a ghast that sinks, and a
+                // camera there holds it still, see CamGhastGuard.
+                behind.setY(Math.min(behind.getY(), at.getY()));
+            }
             List<String> away = new ArrayList<>();
             long soonest = Long.MAX_VALUE;
             Iterator<Map.Entry<UUID, Guest>> guests = new ArrayList<>(tour.guests.entrySet()).iterator();
@@ -168,7 +179,7 @@ final class TourFollowing {
                     continue;
                 }
                 Guest state = next.getValue();
-                Long left = follow(guide, guest, data, state, at, tour.trail.behind(), pace, now);
+                Long left = follow(guide, guest, data, state, at, behind, pace, now);
                 if (left != null) {
                     away.add(guest.getName());
                     soonest = Math.min(soonest, left);
@@ -231,36 +242,16 @@ final class TourFollowing {
      */
     private Long follow(Player guide, Player guest, CameraData data, Guest state, Location at, Vector behind,
                         Vector pace, long now) {
-        if (!tours.inReach(guest, data, at)) {
-            if (state.outSince == 0L) {
-                state.outSince = now;
-                state.shownSeconds = -1L;
-                state.resting = true;
-                guest.setVelocity(new Vector());
-                state.sent.clear();
-                // Back to his own camera, which stands at its border: he sees
-                // no further than he could fly himself.
-                unview(guest, state);
-                settings.sounds().followReach().play(guest);
-                settings.sounds().followReach().play(guide);
-            }
-            long left = settings.follow().outOfReachSeconds() * 1000L - (now - state.outSince);
-            if (left <= 0L) {
-                tours.drop(guide.getUniqueId(), guest.getUniqueId());
-                messages.sendConfiguredMessage(guest, "tour-reach-lost", "{player}", guide.getName());
-                messages.sendConfiguredMessage(guide, "tour-reach-lost-guide", "{player}", guest.getName());
-                return null;
-            }
-            long seconds = (left + 999L) / 1000L;
-            if (seconds != state.shownSeconds) {
-                state.shownSeconds = seconds;
-                if (messages.isMessageEnabled("tour-reach-warning")) {
-                    plugin.getActionBar().warn(guest, messages.getMessage("tour-reach-warning")
-                            .replace("{player}", guide.getName())
-                            .replace("{time}", CamTimeLimit.formatDuration(seconds)));
-                }
-            }
-            return seconds;
+        double reach = catchUp(pace);
+        Location from = guest.getLocation();
+        Vector gap = behind.clone().subtract(from.toVector()).subtract(ahead(guest, state));
+        // Through the guide's camera his client does not say where his own is.
+        boolean silent = state.viewing && !state.turning && !tours.geyserCamera(guest);
+        boolean far = !from.getWorld().equals(at.getWorld()) || gap.lengthSquared() > reach * reach;
+        if (!tours.inReach(guest, data, at)
+                // Next to the guide himself, whom the reach was measured to.
+                || far && !catchUpWithGuide(guest, data, state, at, now)) {
+            return outOfReach(guide, guest, state, now);
         }
         if (state.outSince != 0L) {
             state.outSince = 0L;
@@ -272,15 +263,8 @@ final class TourFollowing {
         }
         // The line of his flight goes where the guide went, however his camera
         // gets there.
-        double reach = catchUp(pace);
         plugin.getTrail().followed(guest, behind.toLocation(at.getWorld()), reach);
-        Location from = guest.getLocation();
-        Vector gap = behind.clone().subtract(from.toVector()).subtract(ahead(guest, state));
-        // Through the guide's camera his client does not say where his own is.
-        boolean silent = state.viewing && !state.turning && !tours.geyserCamera(guest);
-        if (!from.getWorld().equals(at.getWorld()) || gap.lengthSquared() > reach * reach) {
-            // Next to the guide himself, whom the reach was measured to.
-            jumpToGuide(guest, data, state, at);
+        if (far) {
             if (silent) {
                 // To the server he falls behind all the time, and is put next
                 // to the guide every few blocks: he flew this step all the same.
@@ -308,16 +292,75 @@ final class TourFollowing {
     }
 
     /**
+     * Counts down while the guide is out of a guest's reach, and drops him
+     * from the tour once the time is up.
+     *
+     * @return the seconds he has left, or {@code null} once he is gone
+     */
+    private Long outOfReach(Player guide, Player guest, Guest state, long now) {
+        if (state.outSince == 0L) {
+            state.outSince = now;
+            state.shownSeconds = -1L;
+            state.resting = true;
+            guest.setVelocity(new Vector());
+            state.sent.clear();
+            // Back to his own camera, which stands at its border: he sees
+            // no further than he could fly himself.
+            unview(guest, state);
+            settings.sounds().followReach().play(guest);
+            settings.sounds().followReach().play(guide);
+        }
+        long left = settings.follow().outOfReachSeconds() * 1000L - (now - state.outSince);
+        if (left <= 0L) {
+            tours.drop(guide.getUniqueId(), guest.getUniqueId());
+            messages.sendConfiguredMessage(guest, "tour-reach-lost", "{player}", guide.getName());
+            messages.sendConfiguredMessage(guide, "tour-reach-lost-guide", "{player}", guest.getName());
+            return null;
+        }
+        long seconds = (left + 999L) / 1000L;
+        if (seconds != state.shownSeconds) {
+            state.shownSeconds = seconds;
+            if (messages.isMessageEnabled("tour-reach-warning")) {
+                plugin.getActionBar().warn(guest, messages.getMessage("tour-reach-warning")
+                        .replace("{player}", guide.getName())
+                        .replace("{time}", CamTimeLimit.formatDuration(seconds)));
+            }
+        }
+        return seconds;
+    }
+
+    /**
+     * Puts the camera of a guest who fell behind next to his guide - unless
+     * another plugin turns that down, as WorldGuard does where the guide went
+     * into a region the guest may not enter: the guide is out of his reach
+     * then as well. Tried again every {@value #TURNED_DOWN_MILLIS}
+     * milliseconds: with each try that plugin may tell him so in the chat.
+     *
+     * @return whether he is next to the guide now
+     */
+    private boolean catchUpWithGuide(Player guest, CameraData data, Guest state, Location at, long now) {
+        if (now < state.turnedDownUntil) {
+            return false;
+        }
+        boolean moved = jumpToGuide(guest, data, state, at);
+        state.turnedDownUntil = moved ? 0L : now + TURNED_DOWN_MILLIS;
+        return moved;
+    }
+
+    /**
      * Puts the camera of a guest next to his guide, looking the way it looks.
      *
      * @param at where the guide is now
+     * @return whether the server carried the teleport out
      */
-    void jumpToGuide(Player guest, CameraData data, Guest state, Location at) {
+    boolean jumpToGuide(Player guest, CameraData data, Guest state, Location at) {
         Location from = guest.getLocation();
         Location target = at.clone();
         target.setYaw(from.getYaw());
         target.setPitch(from.getPitch());
-        plugin.getMovementGuard().jumpTo(guest, data, target);
+        if (!plugin.getMovementGuard().jumpTo(guest, data, target)) {
+            return false;
+        }
         guest.setVelocity(new Vector());
         state.resting = true;
         // Put where the server knows he is: nothing he was sent before
@@ -329,6 +372,7 @@ final class TourFollowing {
         // goes on thinking it does - and gives him his own camera back
         // when it ends.
         state.sinceView = VIEW_REFRESH;
+        return true;
     }
 
     /**

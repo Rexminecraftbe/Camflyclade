@@ -92,6 +92,7 @@ rechnen damit.
 | `CamRidersTest`      | Wer beim Start von einem Spieler absteigt, auf dem er sitzt: jeder Spieler, auch über einem Sitz eines Plugins oder in einem Turm; die Schrift eines Plugins bleibt. |
 | `TurnedBackStepTest` | Welchen Schritt der Kamera ein anderes Plugin nur zurückgeschickt hat - in die Mitte des Blocks, aus dem sie kam, wie WorldGuard - und welcher eine Reise ist: weit weg, in eine andere Welt oder unverändert. |
 | `FlightAsideTest`    | Der Flug eines Spielers, beiseitegelegt, während andere Plugins nach einem Wechsel des Spielmodus nachsehen: dazwischen sieht ihn keiner, danach ist er wieder da; der des Kreativmodus bleibt, und wer ihn nicht hat, bekommt keinen. |
+| `OwnStateTest`       | Mit welchem Spielmodus und Flug ein Spieler aus dem Cam-Modus kommt, wenn ihn ein Teleport fortträgt: Was ihm eine Region gab, bleibt dort, auch wenn nur seine Kamera sie verließ oder betrat, am Ziel in einer Region gilt deren Modus und danach wieder seiner, und ein abgesagter Teleport lässt die Kamera, wie sie war. |
 | `CamInventoryLockTest` | Ein Werfer zieht der Kamera, ihrem Körper und dessen Trefferfläche keine Rüstung an, jedem anderen schon. |
 | `OreSettingsTest`    | `hide-ores.max-y`: eine Höhe, oder `false` für jede Höhe - auch ein `off` ohne Anführungszeichen, das YAML als `false` liest. |
 | `StatsSettingsTest`  | Ein `statistics.view-others: false` von vor dem achten Aufräumen zählt als `admin`. |
@@ -974,11 +975,14 @@ einzutragen.
   Spielmodus weiter (`gamemode-change-preserve-flying: true`).
   `testweltmodus an|aus` stellt wie Multiverse-Core jeden, der in eine Welt
   kommt, einen Tick später auf Überleben, `testflugzone <spieler>
-  region|plot|aus` lässt ihn vier Blöcke um sich fliegen und merkt sich wie
-  WorldGuard ExtraFlags oder PlotSquared, ob er es ohne die Zone darf, und
+  region|plot|kreativ|aus [abstand]` lässt ihn vier Blöcke um sich fliegen und
+  merkt sich wie WorldGuard ExtraFlags oder PlotSquared, ob er es ohne die Zone
+  darf - `kreativ` gibt ihm stattdessen den Kreativmodus, wie WorldGuard mit
+  `game-mode: creative`, und mit einem Abstand liegt die Zone so weit östlich -, und
   `testsperrzone <x>|aus` schickt jeden Schritt über dieses x in die Mitte des
-  Blocks davor, wie WorldGuard mit `entry: deny` - mit `teleport` hinter dem x
-  teleportiert es den Spieler mitten im Schritt zurück, wie PlotSquared.
+  Blocks davor und weist jeden Teleport dorthin ab, wie WorldGuard mit
+  `entry: deny` - mit `teleport` hinter dem x teleportiert es den Spieler
+  mitten im Schritt zurück, wie PlotSquared, mit `nur <spieler>` gilt es nur ihm.
   Und `testmobhieb <x> <y> <z> <art>`: Ein Mob dieser Art trifft das Mannequin
   dort mit `attack()`, so wie sein eigener Angriff es täte - `cave_spider`,
   `bee`, `wither_skeleton`, `husk` -, oder ein `wither_skull` und ein
@@ -2305,11 +2309,17 @@ die Nachtsicht nach dem Portal aus dem Ende · eine Region mit `entry: deny`
 oder ein gesperrter Plot hält die Kamera nur auf, statt den Cam-Modus dort in der Luft zu beenden · wer
 nur in einer Region oder auf einem Plot fliegen darf, darf es nach `/cam`
 weiter nur dort, und rettet ein Plugin den Flug über einen neuen Spielmodus,
-steht er danach trotzdem am Boden · gibt ein Plugin jedem den Spielmodus der
+steht er danach trotzdem am Boden · trägt ihn ein Teleport aus dem Cam-Modus
+fort, bleiben Flug und Kreativmodus einer Region dort, ob die Kamera noch darin
+war oder schon hinaus, und in eine Kreativzone getragen hat er danach wieder
+seinen eigenen Spielmodus · geht der Leader in eine Region, in die ein Follower
+nicht darf, zählt dessen Action-Bar, und nach `out-of-reach-seconds` ist das
+Folgen vorbei · gibt ein Plugin jedem den Spielmodus der
 Welt, in die er kommt, behält er nach einem Flug in eine andere seinen · holt
 `max-distance` die Kamera aus dem Nether zurück, schützt ihn danach kein Plugin
 vor PvP wie nach einer Reise · sinkt der Happy Ghast, auf dem der Leader reitet,
-hält ihn die Kamera eines Followers, der sich frei umsieht, nicht an · mit
+hält ihn die Kamera eines Followers nicht an, in beiden Ansichten, und sie
+fliegt mit, ohne bei jedem Stück zu springen · mit
 `night-vision: dark` zählt im Blick des Leaders das Licht bei ihm · ein getränkter Pfeil auf den Körper bringt ein Achtel
 der Zeit des Tranks, der Feuerball einer Lohe zündet den Spieler an, ein
 Treffer kommt auch an, während die Kamera im Ende ist, `damage-counts-armor:

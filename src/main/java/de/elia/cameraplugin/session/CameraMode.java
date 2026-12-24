@@ -259,6 +259,7 @@ public final class CameraMode {
         CameraData cameraData = new CameraData(body, hitbox, nameDisplay, bodyChunk, originalGameMode, originalAllowFlight, originalFlying, originalGlowing, originalInventory, pausedEffects);
         cameraData.setHeartsFront(heartsFront);
         cameraData.setHeldForMode(heldForMode);
+        cameraData.setCameraGameMode(GameMode.CREATIVE);
         // Before the crash file below, which keeps them as well.
         cameraData.setMovementAtStart(CamProgressGuard.readMovement(player));
         cameraData.setHeartsAtStart(health, absorption);
@@ -292,6 +293,7 @@ public final class CameraMode {
                 // Not while his own things are in his hands, see switchGameMode.
                 plugin.getInventoryGuard().stopFor(player);
                 boolean nightVision = plugin.getNightVision().takeOff(player);
+                cameraData.setCameraGameMode(flyingGameMode);
                 cameraData.setHeldForMode(switchGameMode(player, cameraData.getHeldForMode(), flyingGameMode));
                 plugin.getInventoryGuard().startFor(player);
                 if (nightVision) {
@@ -396,14 +398,7 @@ public final class CameraMode {
         if (heldForOldMode != null) {
             inventory.setContents(heldForOldMode);
         }
-        FlightAside flight = new FlightAside(player);
-        if (!plugin.isShuttingDown()) {
-            Bukkit.getScheduler().runTask(plugin, flight::take);
-        }
-        player.setGameMode(to);
-        if (!plugin.isShuttingDown()) {
-            Bukkit.getScheduler().runTask(plugin, flight::giveBack);
-        }
+        FlightAside.changeGameMode(plugin, player, to);
         ItemStack[] held = inventory.getContents();
         inventory.clear();
         player.updateInventory();
@@ -434,7 +429,7 @@ public final class CameraMode {
     }
 
     public void exitCameraMode(Player player, EndReason reason) {
-        exitCameraMode(player, true, reason);
+        exitCameraMode(player, true, reason, null);
     }
 
     /**
@@ -442,10 +437,13 @@ public final class CameraMode {
      * teleporting away right now, see
      * {@link de.elia.cameraplugin.teleport.CamTeleportGuard}. He is not put
      * back at his body first: the teleport under way takes him on from where
-     * he is.
+     * he is, with the game mode and the flight he has at the far end, see
+     * {@link OwnState}.
      */
     public void exitCameraModeForTeleport(Player player) {
-        exitCameraMode(player, false, EndReason.TELEPORT);
+        CameraData data = cameraPlayers.get(player.getUniqueId());
+        exitCameraMode(player, false, EndReason.TELEPORT,
+                data == null ? null : plugin.getOwnState().leave(player, data));
     }
 
     /**
@@ -456,7 +454,7 @@ public final class CameraMode {
      * spawn of the main world, as whoever joins after his world has gone.
      */
     public void exitCameraModeWithoutWorld(Player player) {
-        exitCameraMode(player, false, EndReason.BODY);
+        exitCameraMode(player, false, EndReason.BODY, null);
         plugin.getTeleportGuard().teleport(player, Bukkit.getWorlds().get(0).getSpawnLocation());
         plugin.getMessages().sendMessage(player, "body-gone");
     }
@@ -466,8 +464,10 @@ public final class CameraMode {
      *               when a teleport carries him off anyway, or his world is
      *               gone
      * @param reason why it ends, which picks the sound and goes into the log
+     * @param given  the game mode and the flight he comes out with, or
+     *               {@code null} for those he had when it started
      */
-    private void exitCameraMode(Player player, boolean toBody, EndReason reason) {
+    private void exitCameraMode(Player player, boolean toBody, EndReason reason, OwnState.Rights given) {
         CameraData cameraData = cameraPlayers.get(player.getUniqueId());
         NoCollisionTeam team = plugin.getNoCollisionTeam();
         if (cameraData == null) {
@@ -495,6 +495,7 @@ public final class CameraMode {
             plugin.getCamModeObjective().setScore(player, 0);
             return;
         }
+        OwnState.Rights own = given != null ? given : OwnState.Rights.atStart(cameraData);
         // What the flight showed, for /cam resume: before a tour he follows
         // ends, and before the sky of the world comes back.
         SpotLook lastLook = plugin.getSpots().lookOf(player);
@@ -580,7 +581,7 @@ public final class CameraMode {
         // The game mode first, see switchGameMode: then a plugin keeping an
         // inventory for each game mode puts away what it gave him for the one
         // of the camera, and his own things come into his hands after it.
-        switchGameMode(player, cameraData.getHeldForMode(), cameraData.getOriginalGameMode());
+        switchGameMode(player, cameraData.getHeldForMode(), own.mode());
         // setContents() writes every slot back, armour included.
         PlayerInventory playerInventory = player.getInventory();
         playerInventory.setContents(cameraData.getOriginalInventoryContents());
@@ -601,8 +602,8 @@ public final class CameraMode {
         if (!plugin.isShuttingDown()) {
             PausedEffects.giveBackHeartsOfGear(plugin, player, withGear);
         }
-        player.setAllowFlight(cameraData.getOriginalAllowFlight());
-        player.setFlying(cameraData.getOriginalFlying());
+        player.setAllowFlight(own.mayFly());
+        player.setFlying(own.flying());
         // Where the camera sank just now is no fall of his. The game takes the
         // way down off a flying player once a tick only, and after a lag that
         // is a deep one: it would hurt him on the ground at his body.

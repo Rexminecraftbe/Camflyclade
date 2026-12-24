@@ -6,6 +6,7 @@ import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.EndReason;
+import de.elia.cameraplugin.session.OwnState;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -103,6 +104,22 @@ public final class CamTeleportGuard implements Listener {
         UUID id = event.getPlayer().getUniqueId();
         headed.remove(id);
         essentials.forget(id);
+        plugin.getOwnState().forget(id);
+    }
+
+    /**
+     * Before any other plugin looks at the teleport of a camera player: one
+     * that ends camera mode finds him with his own game mode and flight, see
+     * {@link OwnState}.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onTeleportAhead(PlayerTeleportEvent event) {
+        Player player = event.getPlayer();
+        CameraData data = cameraPlayers.get(player.getUniqueId());
+        if (data != null) {
+            plugin.getOwnState().ahead(player, data,
+                    !event.isCancelled() && endsCamMode(event) && !staysPut(event));
+        }
     }
 
     /**
@@ -218,6 +235,9 @@ public final class CamTeleportGuard implements Listener {
         boolean leaves = ends && data != null && !staysPut(event);
         if (data != null) {
             keepBackSpot(player, data, leaves);
+            if (!leaves) {
+                plugin.getOwnState().stay(player, data);
+            }
         }
         if (!ends) {
             return;

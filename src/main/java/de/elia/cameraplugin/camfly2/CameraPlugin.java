@@ -64,6 +64,8 @@ import de.elia.cameraplugin.session.CameraMode;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.EndReason;
 import de.elia.cameraplugin.session.ExitKey;
+import de.elia.cameraplugin.session.FlightAside;
+import de.elia.cameraplugin.session.OwnState;
 import de.elia.cameraplugin.session.SessionListener;
 import de.elia.cameraplugin.session.SessionTicker;
 import de.elia.cameraplugin.session.SessionTracker;
@@ -192,6 +194,7 @@ public final class CameraPlugin extends JavaPlugin {
     private final CamBorderWall borderWall = new CamBorderWall(this);
     private final EssentialsBack essentialsBack = new EssentialsBack();
     private final CamTeleportGuard teleportGuard = new CamTeleportGuard(this);
+    private final OwnState ownState = new OwnState((player, mode) -> FlightAside.changeGameMode(this, player, mode));
     private final CameraMode cameraMode = new CameraMode(this);
     private final CamWebMap webMap = new CamWebMap(this, log);
     private final CamOreHider oreHider = new CamOreHider(this);
@@ -627,6 +630,11 @@ public final class CameraPlugin extends JavaPlugin {
     /** Ends camera mode, with the sound that goes with the reason. */
     public void exitCameraMode(Player player, EndReason reason) {
         cameraMode.exitCameraMode(player, reason);
+    }
+
+    /** The game mode and the flight of a player a teleport takes out of camera mode. */
+    public OwnState getOwnState() {
+        return ownState;
     }
 
     /** Ends camera mode for a player being teleported away, see {@link CameraMode#exitCameraModeForTeleport}. */

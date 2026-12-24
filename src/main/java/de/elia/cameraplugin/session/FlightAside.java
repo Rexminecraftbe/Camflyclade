@@ -1,5 +1,7 @@
 package de.elia.cameraplugin.session;
 
+import de.elia.cameraplugin.camfly2.CameraPlugin;
+import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.entity.Player;
 
@@ -21,7 +23,7 @@ import org.bukkit.entity.Player;
  * of the other plugins are made while the game mode changes. Nobody moves in
  * between.</p>
  */
-final class FlightAside {
+public final class FlightAside {
 
     private final Player player;
     private boolean taken;
@@ -29,6 +31,18 @@ final class FlightAside {
 
     FlightAside(Player player) {
         this.player = player;
+    }
+
+    /** Changes the game mode of a player, his flight put aside while other plugins look at it. */
+    public static void changeGameMode(CameraPlugin plugin, Player player, GameMode to) {
+        FlightAside flight = new FlightAside(player);
+        if (!plugin.isShuttingDown()) {
+            Bukkit.getScheduler().runTask(plugin, flight::take);
+        }
+        player.setGameMode(to);
+        if (!plugin.isShuttingDown()) {
+            Bukkit.getScheduler().runTask(plugin, flight::giveBack);
+        }
     }
 
     /** Takes his flight, unless it is the one every player has in his game mode. */

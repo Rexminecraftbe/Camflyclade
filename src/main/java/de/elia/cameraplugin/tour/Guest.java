@@ -8,6 +8,8 @@ import java.util.ArrayDeque;
 final class Guest {
     /** Since when the guide is out of his reach, 0 while he is within it. */
     long outSince;
+    /** Until when his camera is not put next to the guide, once another plugin turned that down. */
+    long turnedDownUntil;
     /** The seconds his warning showed last, -1 while it shows none. */
     long shownSeconds = -1L;
     /** Whether he was last sent no speed at all, so standing still is not sent again every tick. */

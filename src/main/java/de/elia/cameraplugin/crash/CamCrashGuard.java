@@ -5,6 +5,7 @@ import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.log.ConsoleLog;
 import de.elia.cameraplugin.progress.CamProgressGuard;
 import de.elia.cameraplugin.session.CameraData;
+import de.elia.cameraplugin.session.FlightAside;
 import de.elia.cameraplugin.session.PausedEffects;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -306,7 +307,9 @@ public final class CamCrashGuard implements Listener {
         } else {
             player.getInventory().clear();
         }
-        player.setGameMode(gameMode);
+        player.setFlying(false);
+        player.setAllowFlight(false);
+        FlightAside.changeGameMode(plugin, player, gameMode);
         player.getInventory().clear();
         player.getInventory().setContents(contents);
         player.updateInventory();
@@ -316,8 +319,6 @@ public final class CamCrashGuard implements Listener {
         PausedEffects.giveBack(player, effects,
                 file.isDouble("health") ? file.getDouble("health") : null,
                 file.isDouble("absorption") ? file.getDouble("absorption") : null);
-        player.setAllowFlight(file.getBoolean("allow-flight"));
-        player.setFlying(file.getBoolean("flying"));
         player.setGlowing(file.getBoolean("glowing"));
         float flySpeed = (float) file.getDouble("fly-speed", 0.1);
         player.setFlySpeed(Math.max(-1.0f, Math.min(1.0f, flySpeed)));
@@ -340,6 +341,10 @@ public final class CamCrashGuard implements Listener {
                     file.getDouble("body.z"), (float) file.getDouble("body.yaw"),
                     (float) file.getDouble("body.pitch")));
         }
+        // Only at his body, as at the end of camera mode: a plugin that lets
+        // players fly in a region there would take this for his own flight.
+        player.setAllowFlight(file.getBoolean("allow-flight"));
+        player.setFlying(file.getBoolean("allow-flight") && file.getBoolean("flying"));
     }
 
     /** The items of a list in the file, as many as fit into his inventory; anything else is an empty slot. */

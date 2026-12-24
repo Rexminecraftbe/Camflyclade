@@ -53,6 +53,13 @@ public class CamGhastGuard implements PluginPart {
     private static final double SIDE_REACH = 1.0;
     /** How far below its back a camera still counts as standing on it. */
     private static final double BELOW_REACH = 0.5;
+    /**
+     * The same for the guest of whoever rides it, in blocks. The saddle is 0.6
+     * below its back, and sinking, the ghast is always a little below the guest
+     * who follows down: he is not to be put back into the saddle for that, only
+     * once he is about to hold it still.
+     */
+    private static final double BELOW_REACH_OF_GUEST = 0.2;
     /** Put between camera and reach, so a tick of drift does not undo the lift. */
     private static final double CLEARANCE = 0.5;
     /** The box around the camera that is searched for ghasts, in blocks. */
@@ -91,7 +98,9 @@ public class CamGhastGuard implements PluginPart {
                     // Lifted off, the tour would pull him down again to his
                     // guide in the saddle, through the reach of the ghast, and
                     // hold it there for good. The saddle itself is below it.
-                    plugin.getTour().putNextToGuide(player);
+                    if (holdsStill(ghast, player.getLocation(), BELOW_REACH_OF_GUEST)) {
+                        plugin.getTour().putNextToGuide(player);
+                    }
                 } else if (guide == null || plugin.getCameraPlayers().contains(guide.getUniqueId())
                         || !holdsStill(ghast, guide.getLocation())) {
                     liftOff(player, ghast);
@@ -150,9 +159,13 @@ public class CamGhastGuard implements PluginPart {
 
     /** Whether a camera at this spot keeps that ghast from flying on. */
     private boolean holdsStill(HappyGhast ghast, Location camera) {
+        return holdsStill(ghast, camera, BELOW_REACH);
+    }
+
+    private static boolean holdsStill(HappyGhast ghast, Location camera, double belowReach) {
         BoundingBox box = ghast.getBoundingBox();
         double feet = camera.getY();
-        if (feet < box.getMaxY() - BELOW_REACH || feet > box.getMaxY() + stillReach(box)) {
+        if (feet < box.getMaxY() - belowReach || feet > box.getMaxY() + stillReach(box)) {
             return false;
         }
         return camera.getX() >= box.getMinX() - SIDE_REACH
