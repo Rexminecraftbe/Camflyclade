@@ -92,7 +92,7 @@ rechnen damit.
 | `CamRidersTest`      | Wer beim Start von einem Spieler absteigt, auf dem er sitzt: jeder Spieler, auch über einem Sitz eines Plugins oder in einem Turm; die Schrift eines Plugins bleibt. |
 | `TurnedBackStepTest` | Welchen Schritt der Kamera ein anderes Plugin nur zurückgeschickt hat - in die Mitte des Blocks, aus dem sie kam, wie WorldGuard - und welcher eine Reise ist: weit weg, in eine andere Welt oder unverändert. |
 | `FlightAsideTest`    | Der Flug eines Spielers, beiseitegelegt, während andere Plugins nach einem Wechsel des Spielmodus nachsehen: dazwischen sieht ihn keiner, danach ist er wieder da; der des Kreativmodus bleibt, und wer ihn nicht hat, bekommt keinen. |
-| `OwnStateTest`       | Mit welchem Spielmodus und Flug ein Spieler aus dem Cam-Modus kommt, wenn ihn ein Teleport fortträgt: Was ihm eine Region gab, bleibt dort, auch wenn nur seine Kamera sie verließ oder betrat, am Ziel in einer Region gilt deren Modus und danach wieder seiner, und ein abgesagter Teleport lässt die Kamera, wie sie war. |
+| `OwnStateTest`       | Mit welchem Spielmodus und Flug ein Spieler aus dem Cam-Modus kommt, wenn ihn ein Teleport fortträgt: Was ihm eine Region gab, bleibt dort, auch wenn nur seine Kamera sie verließ oder betrat, was sie der Kamera gab oder nahm, betrifft ihn nicht, am Ziel in einer Region gilt deren Modus und danach wieder seiner, und ein abgesagter Teleport lässt die Kamera, wie sie war. |
 | `CamInventoryLockTest` | Ein Werfer zieht der Kamera, ihrem Körper und dessen Trefferfläche keine Rüstung an, jedem anderen schon. |
 | `OreSettingsTest`    | `hide-ores.max-y`: eine Höhe, oder `false` für jede Höhe - auch ein `off` ohne Anführungszeichen, das YAML als `false` liest. |
 | `StatsSettingsTest`  | Ein `statistics.view-others: false` von vor dem achten Aufräumen zählt als `admin`. |
@@ -104,6 +104,7 @@ rechnen damit.
 | `MirrorDamageSettingsTest` | `custom-damage-hearts` und `custom-armor-damage` unter `custom`: eine 0 wird gemeldet und auf 0.1 und 1 gehoben - nur in einer Datei von vor dem siebten Aufräumen, die der Updater nicht ändern konnte, heißt sie weiter „kein Schaden“. |
 | `MenuSettingsTest`   | `menu.access` und `menu.admin-access`: Ohne `/cam menu` (`access: command`) gilt `admin-access: menu` als `command`, mit einem Hinweis - `both` bleibt ohne einen. Dazu die Plätze der ersten Seite: von links `back`, `resume`, `spots`, `follow`; ein ausgelassener Platz neben den alten Plätzen der vier (auch neben `tour` von früher) ist sein alter, neben den neuen sein neuer, beides ohne Hinweis; ein Knopf auf einem besetzten Platz kommt mit Hinweis auf seinen eigenen. |
 | `TourFollowingTest`  | Wie schnell die Kamera eines Gastes dem Leiter nachgeschickt wird: sein Schritt und ein Teil des Abstands, im Blick des Leiters nur der Schritt, und nie schneller als die Grenze. Mit dem schnellsten Leiter hält sie mit, und zwei seiner Schritte auf einmal sind kein Sprung. |
+| `SaddlesTest`        | Wo ein Leiter ist, der ein Tier lenkt: im Sattel, in dem er zuletzt zu sehen war, mit dem Tier gedreht, und nicht an dessen Füßen, wohin ihn der Server mit jedem Schritt setzt; nie darin gesehen, sitzt er dicht unter dem Rücken. |
 | `TourTrailTest`      | Der Weg, dem die Kameras der Gäste beim Folgen zwei Ticks hinter dem Leiter nachfliegen (`TourTrail`): verlorene, doppelte und gesprungene Schritte, Anhalten, ein Weltwechsel. |
 | `EssentialsBackTest` | Der Ort, an den `/back` von EssentialsX führt (`teleport/EssentialsBack`), per Name gelesen und gesetzt: mit einem Plugin, das die drei Methoden hat, ohne eins und mit einem anderen, das sie nicht hat - dann still. Dazu der Flug, den es sich vor einem Teleport in eine andere Welt merkt: der des Spielers, nicht der seiner Kamera. |
 | `MobTargetingTest`   | Wann für einen Ertrunkenen Tag ist (`mob/MobTargeting`): bei klarem Himmel, im Regen und bei Gewitter, an den Grenzen der Zeit, in der niemand schlafen könnte. Dazu, zu wem eine Erfahrungskugel neben einer Kamera fliegt: zum nächsten Spieler dahinter, nicht zu einer anderen Kamera, einem Zuschauer, einem Toten oder zu weit weg. |
@@ -975,10 +976,10 @@ einzutragen.
   Spielmodus weiter (`gamemode-change-preserve-flying: true`).
   `testweltmodus an|aus` stellt wie Multiverse-Core jeden, der in eine Welt
   kommt, einen Tick später auf Überleben, `testflugzone <spieler>
-  region|plot|kreativ|aus [abstand]` lässt ihn vier Blöcke um sich fliegen und
+  region|plot|kreativ|abenteuer|flugverbot|aus [abstand]` lässt ihn vier Blöcke um sich fliegen und
   merkt sich wie WorldGuard ExtraFlags oder PlotSquared, ob er es ohne die Zone
-  darf - `kreativ` gibt ihm stattdessen den Kreativmodus, wie WorldGuard mit
-  `game-mode: creative`, und mit einem Abstand liegt die Zone so weit östlich -, und
+  darf - `kreativ` und `abenteuer` geben ihm stattdessen diesen Spielmodus, wie
+  WorldGuard mit `game-mode: creative`, in `flugverbot` fliegt keiner, und mit einem Abstand liegt die Zone so weit östlich -, und
   `testsperrzone <x>|aus` schickt jeden Schritt über dieses x in die Mitte des
   Blocks davor und weist jeden Teleport dorthin ab, wie WorldGuard mit
   `entry: deny` - mit `teleport` hinter dem x teleportiert es den Spieler
@@ -2312,14 +2313,21 @@ weiter nur dort, und rettet ein Plugin den Flug über einen neuen Spielmodus,
 steht er danach trotzdem am Boden · trägt ihn ein Teleport aus dem Cam-Modus
 fort, bleiben Flug und Kreativmodus einer Region dort, ob die Kamera noch darin
 war oder schon hinaus, und in eine Kreativzone getragen hat er danach wieder
-seinen eigenen Spielmodus · geht der Leader in eine Region, in die ein Follower
+seinen eigenen Spielmodus; fliegt nur die Kamera durch eine Region mit
+Abenteuermodus oder Flugverbot, behält er seinen Kreativmodus und seinen eigenen
+Flug, und gibt ein Plugin jedem Spielmodus ein eigenes Inventar, passt es danach zu
+seinem · sagt ein Plugin den Teleport einer Kamera ab, fliegt sie weiter, wo sie war · geht der Leader in eine Region, in die ein Follower
 nicht darf, zählt dessen Action-Bar, und nach `out-of-reach-seconds` ist das
 Folgen vorbei · gibt ein Plugin jedem den Spielmodus der
 Welt, in die er kommt, behält er nach einem Flug in eine andere seinen · holt
 `max-distance` die Kamera aus dem Nether zurück, schützt ihn danach kein Plugin
 vor PvP wie nach einer Reise · sinkt der Happy Ghast, auf dem der Leader reitet,
 hält ihn die Kamera eines Followers nicht an, in beiden Ansichten, und sie
-fliegt mit, ohne bei jedem Stück zu springen · mit
+fliegt mit, ohne bei jedem Stück zu springen; darf der Follower nicht mit in die
+Region, in die der Ghast sinkt, ist sein Leader außer Reichweite, statt dass er
+dort stehen bleibt · lenkt der Leader einen Happy Ghast selbst, steht sein Name
+über seinem Kopf und die Kamera des Followers über dem Rücken, nicht im Bauch des
+Tiers · mit
 `night-vision: dark` zählt im Blick des Leaders das Licht bei ihm · ein getränkter Pfeil auf den Körper bringt ein Achtel
 der Zeit des Tranks, der Feuerball einer Lohe zündet den Spieler an, ein
 Treffer kommt auch an, während die Kamera im Ende ist, `damage-counts-armor:

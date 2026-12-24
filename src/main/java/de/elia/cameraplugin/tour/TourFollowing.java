@@ -155,7 +155,7 @@ final class TourFollowing {
             }
             boolean guideOut = !cameraPlayers.contains(guideId);
             boolean mirrored = guideOut && mirror.isOn();
-            Location at = guide.getLocation();
+            Location at = tours.besides(guide);
             boolean along = tour.last != null && tour.last.getWorld().equals(at.getWorld());
             Vector step = along ? at.toVector().subtract(tour.last.toVector()) : new Vector();
             tour.last = at.clone();
@@ -247,7 +247,9 @@ final class TourFollowing {
         Vector gap = behind.clone().subtract(from.toVector()).subtract(ahead(guest, state));
         // Through the guide's camera his client does not say where his own is.
         boolean silent = state.viewing && !state.turning && !tours.geyserCamera(guest);
-        boolean far = !from.getWorld().equals(at.getWorld()) || gap.lengthSquared() > reach * reach;
+        // As long as another plugin keeps him from there, he is far from his guide.
+        boolean far = state.turnedDownUntil != 0L || !from.getWorld().equals(at.getWorld())
+                || gap.lengthSquared() > reach * reach;
         if (!tours.inReach(guest, data, at)
                 // Next to the guide himself, whom the reach was measured to.
                 || far && !catchUpWithGuide(guest, data, state, at, now)) {
@@ -338,7 +340,7 @@ final class TourFollowing {
      *
      * @return whether he is next to the guide now
      */
-    private boolean catchUpWithGuide(Player guest, CameraData data, Guest state, Location at, long now) {
+    boolean catchUpWithGuide(Player guest, CameraData data, Guest state, Location at, long now) {
         if (now < state.turnedDownUntil) {
             return false;
         }
@@ -353,7 +355,7 @@ final class TourFollowing {
      * @param at where the guide is now
      * @return whether the server carried the teleport out
      */
-    boolean jumpToGuide(Player guest, CameraData data, Guest state, Location at) {
+    private boolean jumpToGuide(Player guest, CameraData data, Guest state, Location at) {
         Location from = guest.getLocation();
         Location target = at.clone();
         target.setYaw(from.getYaw());

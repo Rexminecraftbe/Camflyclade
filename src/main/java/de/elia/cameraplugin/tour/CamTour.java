@@ -15,6 +15,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
+import org.bukkit.entity.HappyGhast;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
@@ -124,6 +125,9 @@ import java.util.UUID;
  */
 public final class CamTour implements Listener, PluginPart {
 
+    /** How much lower than a guide on a happy ghast the cameras of his guests are, in blocks. */
+    private static final double BELOW_ON_GHAST = 0.6;
+
     /** Paper's event at the end of every tick, see {@link #watchTickEnd()}. */
     private static final String TICK_END = "com.destroystokyo.paper.event.server.ServerTickEndEvent";
 
@@ -174,6 +178,7 @@ public final class CamTour implements Listener, PluginPart {
     private final TourInvitations invites;
     /** Takes the cameras of the guests along after their guides, every tick. */
     private final TourFollowing following;
+    private final Saddles saddles = new Saddles();
     /** What guests and guides do with the guide's items, see {@link #guestEvents()}. */
     private final TourGuestEvents guestEvents;
 
@@ -503,15 +508,33 @@ public final class CamTour implements Listener, PluginPart {
      * Puts the camera of a guest right where his guide is now, without waiting
      * for it to get there by itself: over the back of a happy ghast the guide
      * rides it would hold that one in the air, see
-     * {@link de.elia.cameraplugin.ghast.CamGhastGuard}.
+     * {@link de.elia.cameraplugin.ghast.CamGhastGuard}. Turned down by another
+     * plugin, the guide is out of his reach from then on.
      */
     public void putNextToGuide(Player guest) {
         Guest state = stateOf(guest.getUniqueId());
         CameraData data = cameraPlayers.get(guest.getUniqueId());
         Player guide = guideOf(guest);
         if (state != null && data != null && guide != null) {
-            following.jumpToGuide(guest, data, state, guide.getLocation());
+            following.catchUpWithGuide(guest, data, state, besides(guide), System.currentTimeMillis());
         }
+    }
+
+    /** Where a player is, in the saddle of what he steers, see {@link Saddles}. */
+    public Location placeOf(Player player) {
+        return saddles.placeOf(player);
+    }
+
+    /**
+     * Where the camera of a guest goes next to his guide: where the guide is -
+     * on a happy ghast somewhat lower, still looking over its back. The camera
+     * gets everywhere a moment later than he does, and close above the back of
+     * a ghast that sinks it would hold that one still, see
+     * {@link de.elia.cameraplugin.ghast.CamGhastGuard}.
+     */
+    Location besides(Player guide) {
+        Location at = placeOf(guide);
+        return guide.getVehicle() instanceof HappyGhast ? at.subtract(0.0, BELOW_ON_GHAST, 0.0) : at;
     }
 
     /** The guides whose invitations he has and that still hold, by name. */
@@ -750,7 +773,7 @@ public final class CamTour implements Listener, PluginPart {
             return;
         }
         invites.accepted(guest.getUniqueId(), guide.getUniqueId());
-        if (!plugin.getMovementGuard().jumpTo(guest, data, guide.getLocation())) {
+        if (!plugin.getMovementGuard().jumpTo(guest, data, besides(guide))) {
             return;
         }
         // Following somebody, he no longer looks at the spot he jumped to.
@@ -935,6 +958,7 @@ public final class CamTour implements Listener, PluginPart {
     public void onQuit(PlayerQuitEvent event) {
         stopFor(event.getPlayer());
         mirror.forget(event.getPlayer().getUniqueId());
+        saddles.forget(event.getPlayer().getUniqueId());
         freeLook.remove(event.getPlayer().getUniqueId());
         visibility.forget(event.getPlayer().getUniqueId());
     }

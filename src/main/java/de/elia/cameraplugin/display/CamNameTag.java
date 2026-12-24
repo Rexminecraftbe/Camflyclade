@@ -284,7 +284,7 @@ public final class CamNameTag implements Listener, PluginPart {
     private Location nameLocation(Player player) {
         double over = guides.contains(player.getUniqueId()) && !replacing.contains(player.getUniqueId())
                 ? overNameTag() : 0.0;
-        return player.getLocation().add(0.0, player.getHeight() + NameDisplay.ABOVE_HEAD + over, 0.0);
+        return plugin.getTour().placeOf(player).add(0.0, player.getHeight() + NameDisplay.ABOVE_HEAD + over, 0.0);
     }
 
     /**

@@ -8,7 +8,6 @@ import java.lang.reflect.Proxy;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -50,130 +49,193 @@ class OwnStateTest {
                 default -> throw new UnsupportedOperationException(method.getName());
             });
 
-    private final OwnState own = new OwnState(Player::setGameMode);
+    /** The plugin of the regions hears of the way home as well, see {@link OwnState}. */
+    private final OwnState own = new OwnState((camera, data) -> goTo(this.home), Player::setGameMode);
 
-    /** What he had before the region, as the plugin of a region with a game mode notes it, or {@code null}. */
-    private GameMode modeOutside;
+    // What a plugin with regions keeps: WorldGuard with game-mode, its ExtraFlags with fly.
 
-    private void intoRegion(GameMode of) {
-        if (mode != of) {
-            modeOutside = modeOutside == null ? mode : modeOutside;
-            player.setGameMode(of);
-        }
+    /** A region with a game mode, or with a word on the flight there. */
+    private record Region(GameMode mode, Boolean fly) {
     }
 
-    private void outOfRegion() {
-        if (modeOutside != null) {
+    private static final Region CREATIVE = new Region(GameMode.CREATIVE, null);
+    private static final Region ADVENTURE = new Region(GameMode.ADVENTURE, null);
+    private static final Region FLIGHT = new Region(null, true);
+    private static final Region NO_FLIGHT = new Region(null, false);
+
+    /** The region his body stands in, or {@code null}. */
+    private Region home;
+    /** The region he is in, or {@code null}. */
+    private Region region;
+    /** What he had before the region, as the plugin notes it. */
+    private GameMode modeOutside;
+    private Boolean flightOutside;
+
+    /** What the plugin does as he crosses a border, by the bytecode of WorldGuard 7.0.22. */
+    private void goTo(Region to) {
+        if (to == region) {
+            return;
+        }
+        GameMode gives = to == null ? null : to.mode();
+        if (gives != null) {
+            if (mode != gives) {
+                modeOutside = modeOutside == null ? mode : modeOutside;
+                player.setGameMode(gives);
+            } else if (modeOutside == null) {
+                // That of the server.
+                modeOutside = GameMode.SURVIVAL;
+            }
+        } else if (modeOutside != null) {
             player.setGameMode(modeOutside);
             modeOutside = null;
         }
+        Boolean flies = to == null ? null : to.fly();
+        if (flies != null) {
+            flightOutside = flightOutside == null ? mayFly : flightOutside;
+            player.setAllowFlight(flies);
+        } else if (flightOutside != null) {
+            player.setAllowFlight(flightOutside);
+            flightOutside = null;
+        }
+        region = to;
     }
 
-    /** The camera takes a step, and something happens to it at a border there. */
-    private void step(CameraData data, Runnable atTheBorder) {
-        OwnState.Rights before = OwnState.Rights.of(player);
-        atTheBorder.run();
-        OwnState.crossed(player, data, before);
-        // As CamMovementGuard holds it, every tick.
-        player.setAllowFlight(true);
-        player.setFlying(true);
-    }
-
-    private void asCamera() {
+    /** He starts camera mode as himself, in the region his body stands in. */
+    private CameraData start(GameMode outside, boolean flies, Region at) {
+        mode = outside;
+        mayFly = flies || outside == GameMode.CREATIVE;
+        flying = false;
+        region = null;
+        home = at;
+        goTo(at);
+        CameraData data = new CameraData(null, null, null, null, mode, mayFly, false, false, null, null);
         mode = CAMERA;
+        fly();
+        return data;
+    }
+
+    /** As CamMovementGuard holds it, every tick. */
+    private void fly() {
         mayFly = true;
         flying = true;
     }
 
-    private OwnState.Rights carriedOff(CameraData data, Runnable pastTheOthers) {
-        own.ahead(player, data, true);
-        pastTheOthers.run();
+    private void cameraTo(Region to) {
+        goTo(to);
+        fly();
+    }
+
+    private OwnState.Rights carriedTo(CameraData data, Region to) {
+        own.ahead(player, data);
+        goTo(to);
         return own.leave(player, data);
     }
 
-    private static CameraData startedWith(GameMode mode, boolean mayFly) {
-        CameraData data = new CameraData(null, null, null, null, mode, mayFly, false, false, null, null);
-        data.setCameraGameMode(CAMERA);
-        return data;
+    /** What he has out there once he has left the region the teleport took him to. */
+    private OwnState.Rights outside() {
+        goTo(null);
+        return OwnState.Rights.of(player);
+    }
+
+    private static OwnState.Rights with(GameMode mode, boolean mayFly) {
+        return new OwnState.Rights(mode, mayFly, false);
     }
 
     @Test
     void outOfACreativeZoneHeIsNotInCreativeModeAtHome() {
-        modeOutside = GameMode.SURVIVAL;
-        OwnState.Rights at = carriedOff(startedWith(GameMode.CREATIVE, true), this::outOfRegion);
-        assertEquals(new OwnState.Rights(GameMode.SURVIVAL, false, false), at);
-    }
-
-    @Test
-    void norWhenTheCameraHadLeftTheZoneBefore() {
-        modeOutside = GameMode.SURVIVAL;
-        CameraData data = startedWith(GameMode.CREATIVE, true);
-        step(data, this::outOfRegion);
-        assertEquals(new OwnState.Rights(GameMode.SURVIVAL, false, false), carriedOff(data, () -> { }));
+        assertEquals(with(GameMode.SURVIVAL, false),
+                carriedTo(start(GameMode.SURVIVAL, false, CREATIVE), null));
+        // Nor when the camera had left the zone before.
+        CameraData left = start(GameMode.SURVIVAL, false, CREATIVE);
+        cameraTo(null);
+        assertEquals(with(GameMode.SURVIVAL, false), carriedTo(left, null));
+        // Nor in an adventure spawn, and out of it neither.
+        CameraData toSpawn = start(GameMode.SURVIVAL, false, CREATIVE);
+        cameraTo(null);
+        assertEquals(with(GameMode.ADVENTURE, false), carriedTo(toSpawn, ADVENTURE));
+        assertEquals(with(GameMode.SURVIVAL, false), outside());
     }
 
     @Test
     void outOfAnAdventureSpawnHeCanDigAgain() {
-        modeOutside = GameMode.SURVIVAL;
-        assertEquals(GameMode.SURVIVAL,
-                carriedOff(startedWith(GameMode.ADVENTURE, false), this::outOfRegion).mode());
+        assertEquals(with(GameMode.SURVIVAL, false),
+                carriedTo(start(GameMode.SURVIVAL, false, ADVENTURE), null));
     }
 
     @Test
     void intoACreativeZoneHeGetsItsModeAndHisOwnBackOutside() {
-        OwnState.Rights at = carriedOff(startedWith(GameMode.SURVIVAL, false),
-                () -> intoRegion(GameMode.CREATIVE));
-        assertEquals(GameMode.CREATIVE, at.mode());
-        assertTrue(at.mayFly());
-        assertEquals(GameMode.SURVIVAL, modeOutside);
+        OwnState.Rights at = carriedTo(start(GameMode.SURVIVAL, false, null), CREATIVE);
+        assertEquals(with(GameMode.CREATIVE, true), at);
+        assertEquals(with(GameMode.SURVIVAL, false), outside());
+        // The camera in there already.
+        CameraData data = start(GameMode.SURVIVAL, false, null);
+        cameraTo(CREATIVE);
+        assertEquals(with(GameMode.CREATIVE, true), carriedTo(data, CREATIVE));
+        assertEquals(with(GameMode.SURVIVAL, false), outside());
     }
 
     @Test
     void aZoneOnlyTheCameraFlewIntoLeavesNothingWithHim() {
-        CameraData data = startedWith(GameMode.SURVIVAL, false);
-        step(data, () -> intoRegion(GameMode.CREATIVE));
-        assertEquals(new OwnState.Rights(GameMode.SURVIVAL, false, false), carriedOff(data, this::outOfRegion));
-        // And out of it again on its own.
-        step(data, () -> intoRegion(GameMode.CREATIVE));
-        step(data, this::outOfRegion);
-        assertEquals(GameMode.SURVIVAL, carriedOff(data, () -> { }).mode());
+        CameraData data = start(GameMode.SURVIVAL, false, null);
+        cameraTo(CREATIVE);
+        assertEquals(with(GameMode.SURVIVAL, false), carriedTo(data, null));
+        // And from there into an adventure spawn.
+        data = start(GameMode.SURVIVAL, false, null);
+        cameraTo(CREATIVE);
+        assertEquals(with(GameMode.ADVENTURE, false), carriedTo(data, ADVENTURE));
+        assertEquals(with(GameMode.SURVIVAL, false), outside());
+    }
+
+    @Test
+    void aZoneWithTheGameModeOfTheCameraDoesNotTakeHisOwn() {
+        CameraData left = start(GameMode.CREATIVE, false, null);
+        cameraTo(ADVENTURE);
+        cameraTo(null);
+        assertEquals(with(GameMode.CREATIVE, true), carriedTo(left, null));
+        CameraData inside = start(GameMode.CREATIVE, false, null);
+        cameraTo(ADVENTURE);
+        assertEquals(with(GameMode.CREATIVE, true), carriedTo(inside, null));
     }
 
     @Test
     void theFlightOfARegionStaysThere() {
-        CameraData inside = startedWith(GameMode.SURVIVAL, true);
-        assertFalse(carriedOff(inside, () -> player.setAllowFlight(false)).mayFly());
-        asCamera();
-        CameraData left = startedWith(GameMode.SURVIVAL, true);
-        step(left, () -> player.setAllowFlight(false));
-        assertFalse(carriedOff(left, () -> { }).mayFly());
-        asCamera();
+        CameraData inside = start(GameMode.SURVIVAL, false, FLIGHT);
+        assertEquals(with(GameMode.SURVIVAL, false), carriedTo(inside, null));
+        CameraData left = start(GameMode.SURVIVAL, false, FLIGHT);
+        cameraTo(null);
+        assertEquals(with(GameMode.SURVIVAL, false), carriedTo(left, null));
         // Into one, where he may.
-        assertTrue(carriedOff(startedWith(GameMode.SURVIVAL, false), () -> player.setAllowFlight(true)).mayFly());
+        assertEquals(with(GameMode.SURVIVAL, true), carriedTo(start(GameMode.SURVIVAL, false, null), FLIGHT));
+        assertEquals(with(GameMode.SURVIVAL, false), outside());
     }
 
     @Test
-    void outOfARegionWhereNobodyFliesHeDoesNotGetTheFlightOfTheCamera() {
-        CameraData data = startedWith(GameMode.SURVIVAL, false);
-        step(data, () -> player.setAllowFlight(false));
-        // The plugin gives back what it took: that of the camera.
-        assertFalse(carriedOff(data, () -> player.setAllowFlight(true)).mayFly());
+    void aRegionWhereNobodyFliesTakesAndGivesNothing() {
+        for (boolean flies : new boolean[]{true, false}) {
+            CameraData inside = start(GameMode.SURVIVAL, flies, null);
+            cameraTo(NO_FLIGHT);
+            assertEquals(with(GameMode.SURVIVAL, flies), carriedTo(inside, null));
+            CameraData left = start(GameMode.SURVIVAL, flies, null);
+            cameraTo(NO_FLIGHT);
+            cameraTo(null);
+            assertEquals(with(GameMode.SURVIVAL, flies), carriedTo(left, null));
+        }
     }
 
     @Test
     void hisOwnFlightComesAlong() {
+        start(GameMode.SURVIVAL, true, null);
         CameraData data = new CameraData(null, null, null, null, GameMode.SURVIVAL, true, true, false, null, null);
-        data.setCameraGameMode(CAMERA);
-        assertEquals(new OwnState.Rights(GameMode.SURVIVAL, true, true), carriedOff(data, () -> { }));
+        assertEquals(new OwnState.Rights(GameMode.SURVIVAL, true, true), carriedTo(data, null));
     }
 
     @Test
     void aTeleportCalledOffLeavesTheCameraAsItWas() {
-        CameraData data = startedWith(GameMode.SURVIVAL, false);
-        own.ahead(player, data, true);
-        assertEquals(new OwnState.Rights(GameMode.SURVIVAL, false, false), OwnState.Rights.of(player));
+        CameraData data = start(GameMode.SURVIVAL, false, null);
+        own.ahead(player, data);
+        assertEquals(with(GameMode.SURVIVAL, false), OwnState.Rights.of(player));
         // Another one in the middle of it, called off as well.
-        own.ahead(player, data, true);
+        own.ahead(player, data);
         own.stay(player, data);
         own.stay(player, data);
         assertEquals(new OwnState.Rights(CAMERA, true, true), OwnState.Rights.of(player));

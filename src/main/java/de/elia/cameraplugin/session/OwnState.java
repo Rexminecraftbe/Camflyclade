@@ -23,18 +23,19 @@ import java.util.function.BiConsumer;
  * the game mode of the camera for his own and left him in it when he walked
  * out again.</p>
  *
- * <p>So a teleport that ends camera mode finds him as himself before any other
- * plugin looks at it, see {@link #ahead}, and what he has after all of them is
- * what he comes out with, see {@link #leave}. What a region gave or took when
- * the camera flew across its border before is noted down as it happens, see
- * {@link #crossed}.</p>
+ * <p>So a teleport that ends camera mode goes the way it would have gone
+ * without it. Before any other plugin looks at it, they hear that the camera is
+ * back at the body - whatever a region gave or took when it flew in or out is
+ * settled by that -, and there he is himself again, see {@link #ahead}. From
+ * there the teleport takes him on, and what he has after all of them have
+ * looked is what he comes out with, see {@link #leave}.</p>
  */
 public final class OwnState {
 
     /** What a player may do. */
     public record Rights(GameMode mode, boolean mayFly, boolean flying) {
 
-        public static Rights of(Player player) {
+        static Rights of(Player player) {
             return new Rights(player.getGameMode(), player.getAllowFlight(), player.isFlying());
         }
 
@@ -44,123 +45,64 @@ public final class OwnState {
         }
     }
 
-    /**
-     * A teleport under way.
-     *
-     * @param camera   what the camera had before it
-     * @param shown    whether he was made himself for it
-     * @param ofRegion whether the game mode of the camera was one a region gave it
-     */
-    private record Teleport(CameraData data, Rights camera, boolean shown, boolean ofRegion) {
+    /** A teleport under way: his camera mode, and what the camera had before it. */
+    private record Teleport(CameraData data, Rights camera) {
     }
 
+    /** Tells the other plugins that the camera of a player is back at his body. */
+    private final BiConsumer<Player, CameraData> home;
     /** Changes the game mode of a player, see {@link FlightAside#changeGameMode}. */
     private final BiConsumer<Player, GameMode> change;
     private final Map<UUID, Teleport> teleports = new HashMap<>();
 
-    public OwnState(BiConsumer<Player, GameMode> change) {
+    public OwnState(BiConsumer<Player, CameraData> home, BiConsumer<Player, GameMode> change) {
+        this.home = home;
         this.change = change;
     }
 
-    /**
-     * A teleport of a camera player is about to go round the other plugins.
-     *
-     * @param leaves whether it ends camera mode, should nobody call it off
-     */
-    public void ahead(Player player, CameraData data, boolean leaves) {
+    /** A teleport that ends camera mode, should nobody call it off, is about to go round the other plugins. */
+    public void ahead(Player player, CameraData data) {
         Teleport around = teleports.get(player.getUniqueId());
-        // One plugin teleports him in the middle of the teleport of another:
-        // he is himself already.
-        Rights camera = around != null && around.data() == data && around.shown() ? around.camera()
-                : Rights.of(player);
-        boolean ofRegion = camera.mode() == data.getRegionGameMode();
-        teleports.put(player.getUniqueId(), new Teleport(data, camera, leaves, ofRegion));
-        if (leaves) {
-            give(player, data, ofRegion ? camera.mode() : data.getOriginalGameMode());
+        if (around != null && around.data() == data) {
+            // One plugin teleports him in the middle of the teleport of
+            // another: he is himself already.
+            return;
         }
+        teleports.put(player.getUniqueId(), new Teleport(data, Rights.of(player)));
+        // The flight of the camera first, as when it goes home, see CameraMode.
+        player.setFlying(false);
+        player.setAllowFlight(false);
+        home.accept(player, data);
+        give(player, Rights.atStart(data));
     }
 
-    /** The teleport is over and he is still in camera mode: it goes on as the camera. */
+    /** The teleport was called off: camera mode goes on. */
     public void stay(Player player, CameraData data) {
         Teleport teleport = teleports.remove(player.getUniqueId());
         if (teleport == null || teleport.data() != data) {
             return;
         }
-        if (!teleport.shown()) {
-            crossed(player, data, teleport.camera());
-            return;
-        }
-        if (player.getGameMode() != teleport.camera().mode()) {
-            change.accept(player, teleport.camera().mode());
-        }
-        player.setAllowFlight(true);
-        player.setFlying(true);
+        give(player, teleport.camera());
     }
 
     /** The teleport is certain and ends camera mode: what he comes out with. */
     Rights leave(Player player, CameraData data) {
-        Teleport teleport = teleports.get(player.getUniqueId());
-        if (teleport == null || teleport.data() != data || !teleport.shown()) {
-            ahead(player, data, true);
-            teleport = teleports.get(player.getUniqueId());
-        }
+        // Where the teleport was called off at first, say, or went elsewhere.
+        ahead(player, data);
         teleports.remove(player.getUniqueId());
-        if (teleport.ofRegion() && player.getGameMode() == data.getCameraGameMode()) {
-            // Out of a region the camera had flown into: the plugin gave him
-            // back what he came in with, the game mode of the camera.
-            give(player, data, data.getOriginalGameMode());
+        return Rights.of(player);
+    }
+
+    private void give(Player player, Rights rights) {
+        if (player.getGameMode() != rights.mode()) {
+            change.accept(player, rights.mode());
         }
-        Rights own = Rights.of(player);
-        // The same with the flight of the camera, out of a region where
-        // nobody flies.
-        boolean ofCamera = data.isFlightTaken() && !data.getOriginalAllowFlight() && !alwaysFlies(own.mode());
-        return ofCamera ? new Rights(own.mode(), false, false) : own;
+        player.setAllowFlight(rights.mayFly());
+        player.setFlying(rights.flying());
     }
 
     /** Forgets a player who left the server. */
     public void forget(UUID playerId) {
         teleports.remove(playerId);
-    }
-
-    /**
-     * Notes down what a region gave the camera or took from it, after a step
-     * or a teleport that camera mode goes on after.
-     *
-     * @param before what the camera had before it
-     */
-    public static void crossed(Player player, CameraData data, Rights before) {
-        GameMode now = player.getGameMode();
-        if (now != before.mode()) {
-            // Its own one again: it was in the region only as the camera.
-            data.setRegionGameMode(now == data.getCameraGameMode() ? null : now);
-        } else if (before.mayFly() && !player.getAllowFlight()) {
-            data.setFlightTaken();
-        }
-    }
-
-    private void give(Player player, CameraData data, GameMode mode) {
-        // The flight first, see CameraMode: a plugin may keep up whoever flies
-        // while his game mode changes.
-        player.setFlying(false);
-        player.setAllowFlight(false);
-        if (player.getGameMode() != mode) {
-            change.accept(player, mode);
-        }
-        boolean mayFly = mayFly(data, mode);
-        player.setAllowFlight(mayFly);
-        player.setFlying(mayFly && data.getOriginalFlying());
-    }
-
-    /** Whether he may fly as himself in this game mode. */
-    private static boolean mayFly(CameraData data, GameMode mode) {
-        if (mode != data.getOriginalGameMode()) {
-            // What he had at the start went with the game mode.
-            return alwaysFlies(mode);
-        }
-        return data.getOriginalAllowFlight() && (!data.isFlightTaken() || alwaysFlies(mode));
-    }
-
-    private static boolean alwaysFlies(GameMode mode) {
-        return mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR;
     }
 }

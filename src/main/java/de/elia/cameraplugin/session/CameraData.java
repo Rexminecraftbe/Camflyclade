@@ -107,9 +107,6 @@ public class CameraData {
     private Location backSpotAtStart;
     private ItemStack[] heldForMode;
     private float flySpeedAtStart = 0.1f;
-    private GameMode cameraGameMode;
-    private GameMode regionGameMode;
-    private boolean flightTaken;
     /**
      * The team he stood in on the main scoreboard when camera mode started,
      * or {@code null}, see {@link de.elia.cameraplugin.scoreboard.NoCollisionTeam#teamOf}.
@@ -155,18 +152,6 @@ public class CameraData {
     public boolean isOutOfHarm() { return originalGameMode == GameMode.CREATIVE; }
     public boolean getOriginalAllowFlight() { return originalAllowFlight; }
     public boolean getOriginalFlying() { return originalFlying; }
-    /** The game mode camera mode has put the player into. */
-    public GameMode getCameraGameMode() { return cameraGameMode; }
-    void setCameraGameMode(GameMode cameraGameMode) { this.cameraGameMode = cameraGameMode; }
-    /**
-     * The game mode another plugin gave the camera as it crossed the border of
-     * a region, or {@code null}, see {@link OwnState#crossed}.
-     */
-    GameMode getRegionGameMode() { return regionGameMode; }
-    void setRegionGameMode(GameMode regionGameMode) { this.regionGameMode = regionGameMode; }
-    /** Whether another plugin took the flight off the camera at such a border. */
-    boolean isFlightTaken() { return flightTaken; }
-    void setFlightTaken() { flightTaken = true; }
     /** Whether the player was already glowing before camera mode. */
     public boolean getOriginalGlowing() { return originalGlowing; }
     public ItemStack[] getOriginalInventoryContents() { return originalInventoryContents; }

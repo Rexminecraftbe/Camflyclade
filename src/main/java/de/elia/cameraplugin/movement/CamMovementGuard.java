@@ -10,7 +10,6 @@ import de.elia.cameraplugin.portal.PortalRules;
 import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.ClientFrost;
-import de.elia.cameraplugin.session.OwnState;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -104,10 +103,8 @@ public final class CamMovementGuard implements Listener, PluginPart {
      * @param player whose camera it is
      * @param from   where it came from
      * @param to     where it went
-     * @param data   his camera mode
-     * @param rights the game mode and the flight it had before
      */
-    private record Step(UUID player, Location from, Location to, CameraData data, OwnState.Rights rights) {
+    private record Step(UUID player, Location from, Location to) {
     }
 
     public CamMovementGuard(CameraPlugin plugin) {
@@ -173,9 +170,7 @@ public final class CamMovementGuard implements Listener, PluginPart {
     public void onStep(PlayerMoveEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         Location to = event.getTo();
-        CameraData data = cameraPlayers.get(id);
-        step = to == null || data == null ? null : new Step(id, event.getFrom().clone(), to.clone(), data,
-                OwnState.Rights.of(event.getPlayer()));
+        step = to == null || !cameraPlayers.contains(id) ? null : new Step(id, event.getFrom().clone(), to.clone());
     }
 
     /**
@@ -228,10 +223,6 @@ public final class CamMovementGuard implements Listener, PluginPart {
      */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onStoppedStep(PlayerMoveEvent event) {
-        Player player = event.getPlayer();
-        if (step != null && step.data() == cameraPlayers.get(player.getUniqueId())) {
-            OwnState.crossed(player, step.data(), step.rights());
-        }
         step = null;
         if (event.isCancelled() && cameraPlayers.contains(event.getPlayer().getUniqueId())) {
             ClientFrost.resend(event.getPlayer());

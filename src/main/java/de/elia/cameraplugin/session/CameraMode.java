@@ -259,7 +259,6 @@ public final class CameraMode {
         CameraData cameraData = new CameraData(body, hitbox, nameDisplay, bodyChunk, originalGameMode, originalAllowFlight, originalFlying, originalGlowing, originalInventory, pausedEffects);
         cameraData.setHeartsFront(heartsFront);
         cameraData.setHeldForMode(heldForMode);
-        cameraData.setCameraGameMode(GameMode.CREATIVE);
         // Before the crash file below, which keeps them as well.
         cameraData.setMovementAtStart(CamProgressGuard.readMovement(player));
         cameraData.setHeartsAtStart(health, absorption);
@@ -293,7 +292,6 @@ public final class CameraMode {
                 // Not while his own things are in his hands, see switchGameMode.
                 plugin.getInventoryGuard().stopFor(player);
                 boolean nightVision = plugin.getNightVision().takeOff(player);
-                cameraData.setCameraGameMode(flyingGameMode);
                 cameraData.setHeldForMode(switchGameMode(player, cameraData.getHeldForMode(), flyingGameMode));
                 plugin.getInventoryGuard().startFor(player);
                 if (nightVision) {
@@ -580,8 +578,10 @@ public final class CameraMode {
         // *** Restore game mode, inventory and armour ***
         // The game mode first, see switchGameMode: then a plugin keeping an
         // inventory for each game mode puts away what it gave him for the one
-        // of the camera, and his own things come into his hands after it.
-        switchGameMode(player, cameraData.getHeldForMode(), own.mode());
+        // of the camera, and his own things come into his hands after it. They
+        // are those of the game mode he started in, whatever a teleport takes
+        // him into: the change to that one comes further down.
+        switchGameMode(player, cameraData.getHeldForMode(), cameraData.getOriginalGameMode());
         // setContents() writes every slot back, armour included.
         PlayerInventory playerInventory = player.getInventory();
         playerInventory.setContents(cameraData.getOriginalInventoryContents());
@@ -602,6 +602,12 @@ public final class CameraMode {
         if (!plugin.isShuttingDown()) {
             PausedEffects.giveBackHeartsOfGear(plugin, player, withGear);
         }
+        plugin.getHungerGuard().stopFor(player);
+        if (player.getGameMode() != own.mode()) {
+            // The region a teleport takes him into has a game mode of its own:
+            // he changes into it with everything he has, as on foot.
+            FlightAside.changeGameMode(plugin, player, own.mode());
+        }
         player.setAllowFlight(own.mayFly());
         player.setFlying(own.flying());
         // Where the camera sank just now is no fall of his. The game takes the
@@ -618,7 +624,6 @@ public final class CameraMode {
         LivingEntity standIn = cameraData.getDamageTarget();
         player.setRemainingAir(standIn.getRemainingAir());
         ClientFrost.resend(player, standIn.getFreezeTicks());
-        plugin.getHungerGuard().stopFor(player);
         // After every teleport of the end: what the camera moved is put back.
         plugin.getProgressGuard().stopFor(player, cameraData);
 

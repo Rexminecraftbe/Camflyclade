@@ -1141,12 +1141,14 @@ def stop_server(env, quiet=False):
 #                                  EssentialsX mit gamemode-change-preserve-flying: true
 #   testweltmodus an|aus         - einen Tick nach jedem Weltwechsel Ueberleben, wie Multiverse-Core
 #                                  mit enforce-gamemode: true (der Voreinstellung)
-#   testflugzone <spieler> region|plot|kreativ|aus [abstand] - um ihn darf er fliegen, vier
+#   testflugzone <spieler> region|plot|kreativ|abenteuer|flugverbot|aus [abstand] - um ihn darf er fliegen, vier
 #                                  Bloecke weit, oder die Zone liegt um den Abstand oestlich; mit
 #                                  aus verlaesst er sie. region merkt sich, ob er ohne sie fliegen
 #                                  darf, wie WorldGuard ExtraFlags mit fly: allow, plot wie
 #                                  PlotSquared mit der Flagge fly; kreativ gibt ihm den
-#                                  Kreativmodus, wie WorldGuard mit game-mode: creative
+#                                  Kreativmodus, wie WorldGuard mit game-mode: creative,
+#                                  abenteuer den Abenteuermodus; in flugverbot fliegt keiner,
+#                                  wie mit fly: deny
 #   testsperrzone <x> [teleport|nur <spieler>]|aus - ab diesem x kommt keiner hinein: Sein Schritt geht in die
 #                                  Mitte des Blocks davor, wie WorldGuard mit entry: deny es tut,
 #                                  mit teleport teleportiert es ihn mitten im Schritt zurueck, wie
@@ -1224,7 +1226,8 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
     private UUID flugWer;
     private Location flugMitte;
     private boolean flugPlot;
-    private boolean flugKreativ;
+    private boolean flugVerbot;
+    private GameMode flugModus;
     /** Sein Spielmodus ohne die Zone mit dem Kreativmodus, null: nichts gemerkt. */
     private GameMode modusOhneZone;
     /** Wen die Sperrzone abhaelt, null: jeden. */
@@ -1404,9 +1407,9 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
         if (flugMitte == null || !er.getUniqueId().equals(flugWer) || inFlugzone(von) == inFlugzone(nach)) {
             return;
         }
-        if (flugKreativ) {
+        if (flugModus != null) {
             if (inFlugzone(nach)) {
-                inKreativzone(er);
+                inModuszone(er);
             } else {
                 ausDerFlugzone(er);
             }
@@ -1414,24 +1417,25 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
         }
         if (inFlugzone(nach)) {
             // plot: was abweicht von dem, was sein Spielmodus ihm gibt.
-            ohneZone = flugPlot ? (er.getAllowFlight() ? true : null) : (er.getAllowFlight() ? null : false);
-            er.setAllowFlight(true);
+            ohneZone = flugPlot ? (er.getAllowFlight() ? true : null)
+                    : er.getAllowFlight() == flugVerbot ? flugVerbot : null;
+            er.setAllowFlight(!flugVerbot);
         } else {
             ausDerFlugzone(er);
         }
     }
 
-    private void inKreativzone(Player er) {
-        if (er.getGameMode() != GameMode.CREATIVE) {
+    private void inModuszone(Player er) {
+        if (er.getGameMode() != flugModus) {
             modusOhneZone = modusOhneZone == null ? er.getGameMode() : modusOhneZone;
-            er.setGameMode(GameMode.CREATIVE);
+            er.setGameMode(flugModus);
         } else if (modusOhneZone == null) {
             modusOhneZone = Bukkit.getDefaultGameMode();
         }
     }
 
     private void ausDerFlugzone(Player er) {
-        if (flugKreativ) {
+        if (flugModus != null) {
             GameMode ohne = modusOhneZone;
             modusOhneZone = null;
             if (ohne != null) {
@@ -1496,7 +1500,7 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
                 er.setFlying(true);
             }, 1L);
         }
-        if (flugMitte != null && !flugPlot && !flugKreativ && er.getUniqueId().equals(flugWer)
+        if (flugMitte != null && !flugPlot && !flugVerbot && flugModus == null && er.getUniqueId().equals(flugWer)
                 && event.getNewGameMode() != GameMode.CREATIVE && event.getNewGameMode() != GameMode.SPECTATOR) {
             Bukkit.getScheduler().runTask(this, () -> {
                 if (flugMitte != null && inFlugzone(er.getLocation())) {
@@ -1831,12 +1835,14 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
                 flugWer = er.getUniqueId();
                 flugMitte = er.getLocation().add(args.length > 2 ? Double.parseDouble(args[2]) : 0.0, 0.0, 0.0);
                 flugPlot = args[1].equals("plot");
-                flugKreativ = args[1].equals("kreativ");
+                flugVerbot = args[1].equals("flugverbot");
+                flugModus = args[1].equals("kreativ") ? GameMode.CREATIVE
+                        : args[1].equals("abenteuer") ? GameMode.ADVENTURE : null;
                 ohneZone = null;
                 modusOhneZone = null;
                 if (inFlugzone(er.getLocation())) {
-                    if (flugKreativ) {
-                        inKreativzone(er);
+                    if (flugModus != null) {
+                        inModuszone(er);
                     } else {
                         ohneZone = er.getAllowFlight() || flugPlot ? null : false;
                         er.setAllowFlight(true);
@@ -4445,6 +4451,22 @@ async function handle(cmd) {
         }
       };
       return { pos: where() };
+    }
+    case 'lenken': {
+      // Lenkt das Tier, auf dem er sitzt, wie ein echter Client: In jedem
+      // Tick schickt er, wo es jetzt ist. 'von' ist, wo es steht, 'schritt'
+      // der Weg je Tick, 'ticks' wie oft. Antwortet gleich und lenkt weiter.
+      const at = [...cmd.von];
+      let ticks = cmd.ticks;
+      const lenker = setInterval(() => {
+        if (ticks-- <= 0) { clearInterval(lenker); return; }
+        for (let k = 0; k < 3; k++) at[k] += cmd.schritt[k];
+        try {
+          bot._client.write('vehicle_move', { x: at[0], y: at[1], z: at[2], yaw: cmd.yaw || 0, pitch: 0,
+                                              onGround: false });
+        } catch (e) { clearInterval(lenker); }
+      }, 50);
+      return {};
     }
     case 'knock_stop': {
       if (!knock) return { log: null };
@@ -22140,6 +22162,10 @@ def teleport_checks(env, bot):
             if ursache == "plugin" and not FIND.test("Hilfsplugin fuer tpa steht bereit", helfer,
                                                      f"{TPA_HELFER_NAME}.jar"):
                 continue
+            if ursache == "plugin":
+                # Eine Stelle fuer /back von vorher: die am Ziel.
+                console(env, f"plugintp {BOT_NAME} {ziel[0]} {ziel[1]} {ziel[2]}", pause=0.5)
+                console(env, f"plugintp {BOT_NAME} {heim[0]} {heim[1]} {heim[2]}", pause=0.5)
             if not tp_kamera_hoch(bot, heim):
                 FIND.test(f"teleports.{ursache}: Cam-Modus startet", False, "")
                 continue
@@ -23211,6 +23237,42 @@ def modusinventar_checks(env, bot):
                           gesagt(zeilen, r"Found 1 matching") and not hat("diamond"), zeige(zeilen))
             modus("survival")
 
+        # Eine Region mit eigenem Spielmodus gibt ihm mitten in dem Teleport,
+        # der den Cam-Modus beendet, einen anderen: Zu dem gehoert ein anderes
+        # Inventar als zu dem, in dem er /cam getippt hat.
+        def genau_einmal(seins, *andere):
+            zeilen = befehl(bot, f"/clear @s minecraft:{seins} 0")
+            return gesagt(zeilen, r"Found 1 matching") and not any(hat(item) for item in andere)
+
+        hinstellen(bot, x, y, z)
+        console(env, f"testflugzone {BOT_NAME} kreativ", pause=0.8)
+        drin = genau_einmal("emerald", "diamond", "gold_ingot")
+        if FIND.test("/cam startet in einer Kreativzone mit deren Inventar", drin and cam_on(bot), f"darin {drin}"):
+            time.sleep(1.0)
+            console(env, f"plugintp {BOT_NAME} {x + 9} {y} {z}", pause=1.5)
+            draussen = genau_einmal("diamond", "emerald", "gold_ingot")
+            modus("creative")
+            kreativ = genau_einmal("emerald", "diamond", "gold_ingot")
+            modus("survival")
+            FIND.test("Traegt ihn ein Teleport aus der Kreativzone fort, hat er draussen sein Inventar fuers "
+                      "Ueberleben, und das der Zone bleibt dort",
+                      draussen and kreativ and genau_einmal("diamond", "emerald", "gold_ingot"),
+                      f"draussen {draussen}, Kreativ {kreativ}")
+        console(env, f"testflugzone {BOT_NAME} aus", pause=0.3)
+        modus("survival")
+        hinstellen(bot, x, y, z)
+        console(env, f"testflugzone {BOT_NAME} abenteuer 9", pause=0.3)
+        if FIND.test("/cam startet vor einem Teleport in eine Zone mit Abenteuermodus", cam_on(bot), ""):
+            time.sleep(1.0)
+            console(env, f"plugintp {BOT_NAME} {x + 9} {y} {z}", pause=1.5)
+            drin = genau_einmal("gold_ingot", "diamond", "emerald")
+            console(env, f"plugintp {BOT_NAME} {x} {y} {z}", pause=1.5)
+            FIND.test("Traegt ihn ein Teleport in eine Zone mit Abenteuermodus, hat er dort dessen Inventar und danach "
+                      "wieder seines, genau einmal",
+                      drin and genau_einmal("diamond", "gold_ingot", "emerald"), f"darin {drin}")
+        console(env, f"testflugzone {BOT_NAME} aus", pause=0.3)
+        modus("survival")
+
         console(env, f"effect give {BOT_NAME} minecraft:invisibility infinite", pause=0.3)
         # Auf peaceful, wie der Server laeuft, wird niemand hungrig.
         console(env, "difficulty easy", pause=0.3)
@@ -23243,6 +23305,7 @@ def modusinventar_checks(env, bot):
     finally:
         cam_off(bot)
         befehl(bot, "/cam nightvision reset", warten=0.5)
+        console(env, f"testflugzone {BOT_NAME} aus", pause=0.3)
         console(env, "testmodusinventar aus", pause=0.3)
         modus("survival")
         console(env, "difficulty peaceful", pause=0.3)
@@ -25591,7 +25654,9 @@ def fremde_plugins_checks(env, bot):
     was ihm die Zone gibt, Flug oder Kreativmodus - ob die Kamera noch darin
     war oder schon heraus. Endet der Teleport in einer Kreativzone, hat er
     dort deren Spielmodus und danach wieder seinen eigenen, nicht den der
-    Kamera.
+    Kamera. Fliegt nur die Kamera durch eine Zone mit game-mode: adventure
+    oder eine, in der keiner fliegt, behaelt er bei einem Teleport seinen
+    Kreativmodus und seinen eigenen Flug.
     testmodusflug: Fliegt er nach EssentialsX nach einem Wechsel des
     Spielmodus weiter, steht er nach dem Cam-Modus trotzdem am Boden.
     testweltmodus: Gibt ein Plugin jedem, der in eine Welt kommt, deren
@@ -25709,6 +25774,49 @@ def fremde_plugins_checks(env, bot):
         console(env, f"testflugzone {BOT_NAME} aus", pause=0.3)
         console(env, f"gamemode survival {BOT_NAME}", pause=0.3)
 
+        # Zonen, durch die nur die Kamera fliegt: Sie geben ihr etwas oder
+        # nehmen es ihr, und nichts davon ist seins.
+        for zone, modus, womit in (("abenteuer", "creative", "seinen Kreativmodus"),
+                                   ("flugverbot", "survival", "seinen eigenen Flug")):
+            for hinaus in (False, True):
+                hinstellen(bot, x, y, z)
+                console(env, f"gamemode {modus} {BOT_NAME}", pause=0.3)
+                console(env, f"testfliegen {BOT_NAME} an", pause=0.3)
+                console(env, f"testflugzone {BOT_NAME} {zone} 6", pause=0.3)
+                wo = "die Kamera war schon hinaus" if hinaus else "die Kamera war noch darin"
+                if not FIND.test(f"/cam startet vor einer Zone fuer die Kamera allein ({zone}, {wo})", cam_on(bot), ""):
+                    continue
+                time.sleep(0.5)
+                bot.call("fly", wait=30, dx=5, dy=1, timeout=8000)
+                if hinaus:
+                    bot.call("fly", wait=30, dx=-5, dy=2, timeout=8000)
+                time.sleep(0.5)
+                da = fort(x + 12)
+                FIND.test(f"Traegt ihn danach ein Teleport aus dem Cam-Modus fort, hat er noch {womit} ({wo})",
+                          da and spielmodus_ist(bot, modus) and darf_fliegen(),
+                          f"angekommen {da}, {modus} {spielmodus_ist(bot, modus)}, darf fliegen {darf_fliegen()}")
+                console(env, f"testflugzone {BOT_NAME} aus", pause=0.3)
+                console(env, f"gamemode survival {BOT_NAME}", pause=0.3)
+                console(env, f"testfliegen {BOT_NAME} aus", pause=0.3)
+
+        # Abgesagt setzt der Server ihn dorthin, woher er kam: an die Kamera.
+        hinstellen(bot, x, y, z)
+        set_option(env, "command", "true", "teleports")
+        if FIND.test("/cam startet vor einem abgesagten Teleport", cam_on(bot), ""):
+            time.sleep(0.5)
+            bot.call("fly", wait=30, dx=2, dy=3, timeout=8000)
+            davor = bot.server_pos()
+            console(env, f"testsperrzone {_floor(x) + 5}", pause=0.3)
+            console(env, f"tp {BOT_NAME} {x + 9} {y} {z}", pause=1.0)
+            pos = bot.server_pos()
+            FIND.test("Sagt ein Plugin den Teleport einer Kamera ab, fliegt sie weiter, wo sie war",
+                      spielmodus_ist(bot, "adventure") and tp_koerper_da(bot, x, y, z) and darf_fliegen()
+                      and davor is not None and pos is not None
+                      and all(abs(a - b) < 0.5 for a, b in zip(davor, pos)), f"{davor} -> {pos}")
+            console(env, "testsperrzone aus", pause=0.3)
+            cam_off(bot)
+        set_option(env, "command", "false", "teleports")
+
         hinstellen(bot, x, y, z)
         console(env, "testmodusflug an", pause=0.3)
         if FIND.test("/cam startet, waehrend ein Plugin den Flug ueber den Spielmodus rettet", cam_on(bot), ""):
@@ -25752,6 +25860,7 @@ def fremde_plugins_checks(env, bot):
                          "testweltmodus aus", "testessentials aus"):
             console(env, schalter, pause=0.2)
         cam_off(bot)
+        set_option(env, "command", "false", "teleports")
         console(env, f"gamemode survival {BOT_NAME}", pause=0.3)
         console(env, f"testfliegen {BOT_NAME} aus", pause=0.3)
         set_option(env, "max-distance-mode", "fixed")
@@ -25766,9 +25875,15 @@ def folgen_ghast_checks(env, bot):
     Waechter hebt eine Kamera deshalb darueber. Der Gast haengt seinem Leader
     aber ein Stueck nach: Sinkt der Ghast, war er schon darueber, wurde
     gehoben, vom Folgen wieder heruntergezogen und so weiter - der Ghast stand
-    fuer immer still. Hier reitet der Bot ohne Cam-Modus, ein /tp laesst den
-    Ghast ein Stueck sinken, und danach ist er frei (still_timeout 0), und der
-    Gast ist bei seinem Leader im Sattel.
+    fuer immer still. Ebenso, wenn der Leader sinkend in eine Region fliegt,
+    in die der Gast nicht darf (testsperrzone). Hier reitet der Bot ohne
+    Cam-Modus, ein /tp laesst den Ghast ein Stueck sinken, und danach ist er
+    frei (still_timeout 0), und der Gast ist bei seinem Leader im Sattel.
+
+    Lenkt der Bot den Ghast selbst, steht er fuer jedes Plugin an dessen
+    Fuessen: Der Server setzt ihn mit jedem Schritt des Tiers dorthin und erst
+    spaeter im Tick wieder in den Sattel. Sein Name stand dann im Bauch des
+    Ghasts, und die Kamera des Gastes auch.
     """
     if not FIND.test("Cam-Modus ist vor dem Test des Gastes am Happy Ghast aus", cam_off(bot), ""):
         return
@@ -25784,11 +25899,22 @@ def folgen_ghast_checks(env, bot):
         hoch = [bot.call("server_pos", selector=wer).get("pos") for wer in (ZUSCHAUER_NAME, BOT_NAME)]
         return None if None in hoch else round(hoch[0][1] - hoch[1][1], 2)
 
+    def bei_ihm(wo):
+        """Im Sattel oder etwas darunter, wo er ueber den Ruecken sieht."""
+        return wo is not None and -1.0 < wo < 0.5
+
     def frei():
         return nbt_frage(bot, ghast, "{still_timeout:0}")
 
+    def ueber_dem_ghast(was, von, bis):
+        """Ob etwas so weit ueber den Fuessen des Ghasts ist, um ihn herum."""
+        return server_says(bot, f"/execute at {ghast} positioned ~-3 ~{von} ~-3 if entity "
+                                f"@e[{was},dx=6,dy={bis - von - 1:.1f},dz=6] run say {{marke}}")
+
     try:
         console(env, f"kill @e[type=minecraft:happy_ghast,tag={INTERACT_TAG}]", pause=0.3)
+        # Ein Abschnitt davor kann ihn gerade erst eingeladen haben.
+        set_option(env, "invite-cooldown-seconds", "0", "follow")
         hinstellen(bot, x, y, z)
         zuschauer.start()
         if not FIND.test("Zweiter Spieler fuer den Gast am Happy Ghast kommt herein",
@@ -25820,7 +25946,7 @@ def folgen_ghast_checks(env, bot):
             zuschauer.call("velocity", on=True, stumm=blick != "free")
             for _ in range(10):
                 wo = abstand()
-                if wo is not None and abs(wo) < 0.3:
+                if bei_ihm(wo):
                     break
                 time.sleep(0.5)
             reitet = server_says(bot, "/execute on vehicle run say {marke}")
@@ -25828,7 +25954,7 @@ def folgen_ghast_checks(env, bot):
             if not FIND.test(f"Der Bot reitet einen Happy Ghast, sein Gast ist bei ihm (Blick: {blick}), und der "
                              "Ghast ist frei",
                              gesagt(zeilen, f"View while following: {blick}") and reitet and vorher
-                             and wo is not None and abs(wo) < 0.3,
+                             and bei_ihm(wo),
                              f"reitet {reitet}, frei {vorher}, {wo}, {zeige(zeilen)}"):
                 continue
             console(env, f"execute as {ghast} at @s run tp @s ~ ~-{sinken} ~", pause=3.0)
@@ -25839,7 +25965,7 @@ def folgen_ghast_checks(env, bot):
             FIND.test("Sinkt der Happy Ghast des Leaders ein Stueck, haelt ihn die Kamera des Gastes danach nicht an, "
                       f"und sie bleibt bei seinem Leader (Blick: {blick})",
                       server_says(bot, "/execute on vehicle run say {marke}")
-                      and all(los and weg is not None and abs(weg) < 0.5 for los, weg in werte), str(werte))
+                      and all(los and bei_ihm(weg) for los, weg in werte), str(werte))
             # Sinkt er laufend, soll die Kamera ihm nachfliegen und nicht bei
             # jeder Pruefung springen: Jeder Sprung dreht den Gast zurueck.
             davor = zuschauer.call("velocity", on=True, stumm=blick != "free").get("gesetzt", 0)
@@ -25853,6 +25979,46 @@ def folgen_ghast_checks(env, bot):
                       + (", ohne zu springen" if blick == "free" else "") + f" (Blick: {blick})",
                       all(los for los, _ in werte) and (spruenge <= 2 or blick != "free"),
                       f"{spruenge} Spruenge, {werte}")
+        # Lenkt er selbst: Sein Client schickt in jedem Tick, wo das Tier ist.
+        # Der Ruecken ist 4 Bloecke ueber den Fuessen, der Sattel 3,4.
+        zeilen = befehl(zuschauer, "/cam follow view", warten=1.0)
+        zuschauer.call("velocity", on=True)
+        time.sleep(1.0)
+        for wie, schritt in (("geradeaus", [0.0, 0.0, 0.1]), ("sinkend", [0.0, -0.1, -0.1])):
+            wo = bot.call("server_pos", selector=ghast).get("pos")
+            if wo is None:
+                continue
+            bot.call("lenken", von=wo, schritt=schritt, ticks=50)
+            time.sleep(0.6)
+            werte = []
+            for _ in range(6):
+                werte.append((ueber_dem_ghast("type=minecraft:text_display", 4.5, 6.5)
+                              and not ueber_dem_ghast("type=minecraft:text_display", 0.0, 4.0),
+                              ueber_dem_ghast(f"type=minecraft:player,name={ZUSCHAUER_NAME}", 4.0, 5.0), frei()))
+            time.sleep(1.5)
+            dort = bot.call("server_pos", selector=ghast).get("pos")
+            gelenkt = dort is not None and abs(dort[2] - wo[2]) > 3.0
+            FIND.test(f"Lenkt der Leader den Happy Ghast selbst ({wie}), steht sein Name ueber seinem Kopf im Sattel, "
+                      "die Kamera des Gastes sieht ueber den Ruecken, und der Ghast bleibt frei",
+                      gesagt(zeilen, "View while following: free") and gelenkt and all(all(w) for w in werte),
+                      f"{wo} -> {dort}, Name/Gast/frei {werte}, {zeige(zeilen)}")
+        # Eine Region, in die nur der Leader darf, faengt gleich neben dem Gast
+        # an: Er bleibt zurueck, noch ueber dem Ruecken, und der Ghast sinkt.
+        wo = bot.call("server_pos", selector=ZUSCHAUER_NAME).get("pos")
+        if FIND.test("Der Gast sieht sich vor einer Region, in die nur sein Leader darf, frei um",
+                     gesagt(zeilen, "View while following: free") and wo is not None, zeige(zeilen)):
+            seit = zuschauer.mark()
+            console(env, f"testsperrzone {_floor(wo[0]) + 1} nur {ZUSCHAUER_NAME}", pause=0.3)
+            console(env, f"execute as {ghast} at @s run tp @s ~1.2 ~-1.6 ~", pause=2.0)
+            werte = []
+            for _ in range(8):
+                werte.append((frei(), abstand()))
+                time.sleep(0.15)
+            zeilen = leiste_seit(zuschauer, seit)
+            FIND.test("Darf der Gast nicht mit in die Region, haelt er den Ghast seines Leaders nicht an, und der Leader "
+                      "ist ausser Reichweite",
+                      all(los for los, _ in werte) and gesagt(zeilen, r"out of range: following ends in"),
+                      f"{werte}, {zeige(zeilen)}")
     finally:
         zuschauer.call("velocity", on=False)
         befehl(zuschauer, "/cam follow leave", warten=0.5)
@@ -25860,6 +26026,8 @@ def folgen_ghast_checks(env, bot):
         zuschauer.stop()
         bot.chat(f"/ride {BOT_NAME} dismount")
         console(env, f"kill @e[type=minecraft:happy_ghast,tag={INTERACT_TAG}]", pause=0.3)
+        console(env, "testsperrzone aus", pause=0.3)
+        set_option(env, "invite-cooldown-seconds", "60", "follow")
         cam_off(bot)
         hinstellen(bot, *heim)
 

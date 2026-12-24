@@ -194,7 +194,9 @@ public final class CameraPlugin extends JavaPlugin {
     private final CamBorderWall borderWall = new CamBorderWall(this);
     private final EssentialsBack essentialsBack = new EssentialsBack();
     private final CamTeleportGuard teleportGuard = new CamTeleportGuard(this);
-    private final OwnState ownState = new OwnState((player, mode) -> FlightAside.changeGameMode(this, player, mode));
+    private final OwnState ownState = new OwnState(
+            (player, data) -> teleportGuard.announceHome(player, data.getBody().getLocation()),
+            (player, mode) -> FlightAside.changeGameMode(this, player, mode));
     private final CameraMode cameraMode = new CameraMode(this);
     private final CamWebMap webMap = new CamWebMap(this, log);
     private final CamOreHider oreHider = new CamOreHider(this);

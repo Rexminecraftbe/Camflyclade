@@ -78,6 +78,8 @@ public final class CamTeleportGuard implements Listener {
      * ended once it is certain to happen, see {@link #onTeleportDecided}.
      */
     private final Map<UUID, UUID> arrivals = new HashMap<>();
+    /** The way home the others are only being told of right now, or {@code null}, see {@link #announceHome}. */
+    private PlayerTeleportEvent announced;
     /** Who is on his way to a camera by EssentialsX, see {@link #headFor}. */
     private final Map<UUID, Headed> headed = new HashMap<>();
     private final EssentialsTeleports essentials;
@@ -109,16 +111,40 @@ public final class CamTeleportGuard implements Listener {
 
     /**
      * Before any other plugin looks at the teleport of a camera player: one
-     * that ends camera mode finds him with his own game mode and flight, see
-     * {@link OwnState}.
+     * that ends camera mode finds him as himself, see {@link OwnState}.
      */
-    @EventHandler(priority = EventPriority.LOWEST)
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onTeleportAhead(PlayerTeleportEvent event) {
         Player player = event.getPlayer();
         CameraData data = cameraPlayers.get(player.getUniqueId());
-        if (data != null) {
-            plugin.getOwnState().ahead(player, data,
-                    !event.isCancelled() && endsCamMode(event) && !staysPut(event));
+        if (data != null && endsCamMode(event) && !staysPut(event)) {
+            plugin.getOwnState().ahead(player, data);
+            Location body = data.getBody().getLocation();
+            if (body.getWorld().equals(event.getFrom().getWorld())) {
+                // Who looks at what lies between here and there finds him on
+                // his way from the body as well. Never from another world: the
+                // server goes by this one to tell whether he changes it.
+                event.setFrom(body);
+            }
+        }
+    }
+
+    /**
+     * Tells the other plugins that the camera of a player is back at his body,
+     * as they hear it at the end of camera mode, without moving him: the
+     * teleport under way takes him on from where he is, see {@link OwnState}.
+     */
+    public void announceHome(Player player, Location body) {
+        UUID id = player.getUniqueId();
+        ownTeleports.add(id);
+        homeTeleports.put(id, body);
+        announced = new PlayerTeleportEvent(player, player.getLocation(), body, TeleportCause.UNKNOWN);
+        try {
+            Bukkit.getPluginManager().callEvent(announced);
+        } finally {
+            announced = null;
+            homeTeleports.remove(id);
+            ownTeleports.remove(id);
         }
     }
 
@@ -228,6 +254,11 @@ public final class CamTeleportGuard implements Listener {
      */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onTeleportDecided(PlayerTeleportEvent event) {
+        if (event == announced) {
+            // The teleport itself is still to come, and with it his spot for
+            // /back.
+            return;
+        }
         Player player = event.getPlayer();
         UUID cameraId = arrivals.remove(player.getUniqueId());
         CameraData data = cameraPlayers.get(player.getUniqueId());
@@ -237,6 +268,10 @@ public final class CamTeleportGuard implements Listener {
             keepBackSpot(player, data, leaves);
             if (!leaves) {
                 plugin.getOwnState().stay(player, data);
+                if (event.isCancelled()) {
+                    // Called off, the server puts him where he set out from.
+                    event.setFrom(player.getLocation());
+                }
             }
         }
         if (!ends) {
@@ -331,7 +366,8 @@ public final class CamTeleportGuard implements Listener {
      */
     private static boolean staysPut(PlayerTeleportEvent event) {
         Location to = event.getTo();
-        return to != null && sameSpot(event.getFrom(), to);
+        // Not where the event says he sets out from, see onTeleportAhead.
+        return to != null && sameSpot(event.getPlayer().getLocation(), to);
     }
 
     /**
