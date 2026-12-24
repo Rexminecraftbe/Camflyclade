@@ -257,10 +257,12 @@ public final class CamTeleportGuard implements Listener {
     /**
      * Whether this teleport is one that ends camera mode: by a command or by
      * another plugin, as the config file has it, and not one of camera mode's
-     * own.
+     * own - nor one that only turns a step of the camera back, at the edge of
+     * a plot he may not enter, say.
      */
     private boolean endsCamMode(PlayerTeleportEvent event) {
-        return !ownTeleports.contains(event.getPlayer().getUniqueId()) && endsCamMode(event.getCause());
+        return !ownTeleports.contains(event.getPlayer().getUniqueId()) && endsCamMode(event.getCause())
+                && !plugin.getMovementGuard().turnsStepBack(event.getPlayer(), event.getTo());
     }
 
     boolean endsCamMode(TeleportCause cause) {

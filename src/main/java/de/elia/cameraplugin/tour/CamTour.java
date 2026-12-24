@@ -499,6 +499,21 @@ public final class CamTour implements Listener, PluginPart {
         return guide != null && guest.getWorld().equals(guide.getWorld());
     }
 
+    /**
+     * Puts the camera of a guest right where his guide is now, without waiting
+     * for it to get there by itself: over the back of a happy ghast the guide
+     * rides it would hold that one in the air, see
+     * {@link de.elia.cameraplugin.ghast.CamGhastGuard}.
+     */
+    public void putNextToGuide(Player guest) {
+        Guest state = stateOf(guest.getUniqueId());
+        CameraData data = cameraPlayers.get(guest.getUniqueId());
+        Player guide = guideOf(guest);
+        if (state != null && data != null && guide != null) {
+            following.jumpToGuide(guest, data, state, guide.getLocation());
+        }
+    }
+
     /** The guides whose invitations he has and that still hold, by name. */
     public List<Player> invitationsOf(Player player) {
         return invites.invitationsOf(player);

@@ -90,6 +90,8 @@ rechnen damit.
 | `NameDisplayTest`    | Die Farbe der Namen über Körper und Kamera: der Farbcode vorn im Text, ohne einen gelb (Körper) oder die Standardfarbe der Kamera (die des Umrisses, ohne Umriss weiß), die Zeilen der Follower in der Farbe von `player.name-format`, und ein `color`, das eine ältere Datei noch hat, geht vor. |
 | `ChunksAroundTest`   | In welchen Chunks ein Erz neben einem Block liegen kann: mitten im Chunk nur der eigene, am Rand der daneben, in der Ecke auch der schräg gegenüber. |
 | `CamRidersTest`      | Wer beim Start von einem Spieler absteigt, auf dem er sitzt: jeder Spieler, auch über einem Sitz eines Plugins oder in einem Turm; die Schrift eines Plugins bleibt. |
+| `TurnedBackStepTest` | Welchen Schritt der Kamera ein anderes Plugin nur zurückgeschickt hat - in die Mitte des Blocks, aus dem sie kam, wie WorldGuard - und welcher eine Reise ist: weit weg, in eine andere Welt oder unverändert. |
+| `FlightAsideTest`    | Der Flug eines Spielers, beiseitegelegt, während andere Plugins nach einem Wechsel des Spielmodus nachsehen: dazwischen sieht ihn keiner, danach ist er wieder da; der des Kreativmodus bleibt, und wer ihn nicht hat, bekommt keinen. |
 | `CamInventoryLockTest` | Ein Werfer zieht der Kamera, ihrem Körper und dessen Trefferfläche keine Rüstung an, jedem anderen schon. |
 | `OreSettingsTest`    | `hide-ores.max-y`: eine Höhe, oder `false` für jede Höhe - auch ein `off` ohne Anführungszeichen, das YAML als `false` liest. |
 | `StatsSettingsTest`  | Ein `statistics.view-others: false` von vor dem achten Aufräumen zählt als `admin`. |
@@ -967,6 +969,16 @@ einzutragen.
   `testtempo <spieler> <tempo>` läuft er so schnell -, und
   `testessentials an|aus`: vier Sekunden nach einem Teleport durch ein Plugin
   oder einen Befehl kein PvP, und wer fliegt, fliegt auch in der anderen Welt.
+  `testessentials <spieler>` sagt, ob ihn das gerade schützt, und mit
+  `testmodusflug an|aus` fliegt, wer fliegt, auch nach einem Wechsel des
+  Spielmodus weiter (`gamemode-change-preserve-flying: true`).
+  `testweltmodus an|aus` stellt wie Multiverse-Core jeden, der in eine Welt
+  kommt, einen Tick später auf Überleben, `testflugzone <spieler>
+  region|plot|aus` lässt ihn vier Blöcke um sich fliegen und merkt sich wie
+  WorldGuard ExtraFlags oder PlotSquared, ob er es ohne die Zone darf, und
+  `testsperrzone <x>|aus` schickt jeden Schritt über dieses x in die Mitte des
+  Blocks davor, wie WorldGuard mit `entry: deny` - mit `teleport` hinter dem x
+  teleportiert es den Spieler mitten im Schritt zurück, wie PlotSquared.
   Und `testmobhieb <x> <y> <z> <art>`: Ein Mob dieser Art trifft das Mannequin
   dort mit `attack()`, so wie sein eigener Angriff es täte - `cave_spider`,
   `bee`, `wither_skeleton`, `husk` -, oder ein `wither_skull` und ein
@@ -2288,7 +2300,16 @@ lässt dort niemanden fliegen · mit `anti-scouting` schaut ein Follower
 weiter durch die Augen seines Leaders, auch weiter weg als `radius` · fliegt
 der Leader aus der Reichweite, verliert der Follower mit `lost-seconds: 0` nicht
 sein eigenes Signal, und holt der Signalverlust die Kamera an den Körper, gilt
-dort wieder die eigene Zeit und nicht die des Spots, von dem sie kam · mit
+dort wieder die eigene Zeit und nicht die des Spots, von dem sie kam, ebenso
+die Nachtsicht nach dem Portal aus dem Ende · eine Region mit `entry: deny`
+oder ein gesperrter Plot hält die Kamera nur auf, statt den Cam-Modus dort in der Luft zu beenden · wer
+nur in einer Region oder auf einem Plot fliegen darf, darf es nach `/cam`
+weiter nur dort, und rettet ein Plugin den Flug über einen neuen Spielmodus,
+steht er danach trotzdem am Boden · gibt ein Plugin jedem den Spielmodus der
+Welt, in die er kommt, behält er nach einem Flug in eine andere seinen · holt
+`max-distance` die Kamera aus dem Nether zurück, schützt ihn danach kein Plugin
+vor PvP wie nach einer Reise · sinkt der Happy Ghast, auf dem der Leader reitet,
+hält ihn die Kamera eines Followers, der sich frei umsieht, nicht an · mit
 `night-vision: dark` zählt im Blick des Leaders das Licht bei ihm · ein getränkter Pfeil auf den Körper bringt ein Achtel
 der Zeit des Tranks, der Feuerball einer Lohe zündet den Spieler an, ein
 Treffer kommt auch an, während die Kamera im Ende ist, `damage-counts-armor:

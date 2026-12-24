@@ -280,21 +280,7 @@ final class TourFollowing {
         boolean silent = state.viewing && !state.turning && !tours.geyserCamera(guest);
         if (!from.getWorld().equals(at.getWorld()) || gap.lengthSquared() > reach * reach) {
             // Next to the guide himself, whom the reach was measured to.
-            Location target = at.clone();
-            target.setYaw(from.getYaw());
-            target.setPitch(from.getPitch());
-            plugin.getMovementGuard().jumpTo(guest, data, target);
-            guest.setVelocity(new Vector());
-            state.resting = true;
-            // Put where the server knows he is: nothing he was sent before
-            // takes him any further.
-            state.sent.clear();
-            // After the jump the client may have to find the guide anew: the
-            // guide's view goes out again the next tick he follows him. Until
-            // then his client may still see through the guide, so the tour
-            // goes on thinking it does - and gives him his own camera back
-            // when it ends.
-            state.sinceView = VIEW_REFRESH;
+            jumpToGuide(guest, data, state, at);
             if (silent) {
                 // To the server he falls behind all the time, and is put next
                 // to the guide every few blocks: he flew this step all the same.
@@ -319,6 +305,30 @@ final class TourFollowing {
         plugin.getAfk().noteActive(guest);
         updateView(guide, guest, state);
         return null;
+    }
+
+    /**
+     * Puts the camera of a guest next to his guide, looking the way it looks.
+     *
+     * @param at where the guide is now
+     */
+    void jumpToGuide(Player guest, CameraData data, Guest state, Location at) {
+        Location from = guest.getLocation();
+        Location target = at.clone();
+        target.setYaw(from.getYaw());
+        target.setPitch(from.getPitch());
+        plugin.getMovementGuard().jumpTo(guest, data, target);
+        guest.setVelocity(new Vector());
+        state.resting = true;
+        // Put where the server knows he is: nothing he was sent before
+        // takes him any further.
+        state.sent.clear();
+        // After the jump the client may have to find the guide anew: the
+        // guide's view goes out again the next tick he follows him. Until
+        // then his client may still see through the guide, so the tour
+        // goes on thinking it does - and gives him his own camera back
+        // when it ends.
+        state.sinceView = VIEW_REFRESH;
     }
 
     /**

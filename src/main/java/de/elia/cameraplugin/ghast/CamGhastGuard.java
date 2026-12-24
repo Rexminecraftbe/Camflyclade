@@ -83,9 +83,20 @@ public class CamGhastGuard implements PluginPart {
                     return;
                 }
                 HappyGhast ghast = ghastHeldStill(player);
-                if (ghast != null) {
+                if (ghast == null) {
+                    return;
+                }
+                Player guide = plugin.getTour().followsClosely(player) ? plugin.getTour().guideOf(player) : null;
+                if (guide != null && ghast.getPassengers().contains(guide)) {
+                    // Lifted off, the tour would pull him down again to his
+                    // guide in the saddle, through the reach of the ghast, and
+                    // hold it there for good. The saddle itself is below it.
+                    plugin.getTour().putNextToGuide(player);
+                } else if (guide == null || plugin.getCameraPlayers().contains(guide.getUniqueId())
+                        || !holdsStill(ghast, guide.getLocation())) {
                     liftOff(player, ghast);
                 }
+                // Otherwise his guide stands on it himself and holds it anyway.
             }
         };
         task.runTaskTimer(plugin.getSessionTicker(), player, INTERVAL, INTERVAL);

@@ -14,6 +14,7 @@ import org.bukkit.Chunk;
 import org.bukkit.Color;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
@@ -390,16 +391,46 @@ public final class CameraMode {
      *                       own things
      * @return what he held right after the change, now out of his hands
      */
-    private static ItemStack[] switchGameMode(Player player, ItemStack[] heldForOldMode, GameMode to) {
+    private ItemStack[] switchGameMode(Player player, ItemStack[] heldForOldMode, GameMode to) {
         PlayerInventory inventory = player.getInventory();
         if (heldForOldMode != null) {
             inventory.setContents(heldForOldMode);
         }
+        FlightAside flight = new FlightAside(player);
+        if (!plugin.isShuttingDown()) {
+            Bukkit.getScheduler().runTask(plugin, flight::take);
+        }
         player.setGameMode(to);
+        if (!plugin.isShuttingDown()) {
+            Bukkit.getScheduler().runTask(plugin, flight::giveBack);
+        }
         ItemStack[] held = inventory.getContents();
         inventory.clear();
         player.updateInventory();
         return held;
+    }
+
+    /**
+     * Has a player whose camera came home from another world stay in his own
+     * game mode, with his own flight. A plugin for several worlds gives
+     * whoever comes into one the game mode of that world, a tick after he
+     * came: Multiverse-Core does, out of the box. But he never left - his body
+     * stood there the whole time.
+     */
+    private void keepOwnGameMode(Player player, CameraData data) {
+        World world = player.getWorld();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!player.isOnline() || player.isDead() || cameraPlayers.contains(player.getUniqueId())
+                    || !player.getWorld().equals(world)) {
+                return;
+            }
+            if (player.getGameMode() != data.getOriginalGameMode()
+                    || player.getAllowFlight() != data.getOriginalAllowFlight()) {
+                player.setGameMode(data.getOriginalGameMode());
+                player.setAllowFlight(data.getOriginalAllowFlight());
+                player.setFlying(data.getOriginalFlying());
+            }
+        }, 2L);
     }
 
     public void exitCameraMode(Player player, EndReason reason) {
@@ -491,6 +522,16 @@ public final class CameraMode {
         plugin.getResume().remember(player, cameraData, seenFrom, lastLook);
         // Before the teleport to the body as well, which is no part of the flight.
         plugin.getTrail().stopFor(player, seenFrom, following);
+
+        // The flight of the camera goes first: whatever looks at him on his way
+        // home, or as his game mode changes, would take it for his own. A
+        // plugin that lets players fly on a plot notes it down for the moment
+        // he leaves that plot, and one that has a flying player fly on in his
+        // new game mode would have him hover there. His own comes back with
+        // his things, further down.
+        player.setFlying(false);
+        player.setAllowFlight(false);
+        boolean homeThroughWorlds = toBody && !player.getWorld().equals(body.getWorld());
 
         // The name comes off before the teleport: while it sits on the
         // player as a passenger, Spigot turns the teleport down.
@@ -636,6 +677,9 @@ public final class CameraMode {
         plugin.getStats().record(player, cameraData);
         plugin.getCamLog().ended(player, cameraData, reason, seenFrom);
         if (!plugin.isShuttingDown()) {
+            if (homeThroughWorlds) {
+                keepOwnGameMode(player, cameraData);
+            }
             plugin.getTimeLimit().startCooldown(player, reason);
         }
         // One write for all three, the battery left over, the flight counted

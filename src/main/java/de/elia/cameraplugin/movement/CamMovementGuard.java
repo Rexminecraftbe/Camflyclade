@@ -29,6 +29,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -72,6 +73,14 @@ public final class CamMovementGuard implements Listener, PluginPart {
      */
     private static final int WARNING_SECONDS = 5;
 
+    /**
+     * How far from where it came a step sent elsewhere by another plugin may
+     * end and still count as turned back, in blocks, see
+     * {@link #onStepTurnedBack}. The middle of the block it came from is at
+     * most one and a quarter away.
+     */
+    private static final double TURNED_BACK = 2.0;
+
     private final CameraPlugin plugin;
     private final CamSettings settings;
     private final Messages messages;
@@ -85,6 +94,18 @@ public final class CamMovementGuard implements Listener, PluginPart {
     private final Map<UUID, Long> mediumMessageCooldown = new HashMap<>();
     /** The task of {@link #holdFlight()}, while it runs. */
     private BukkitTask flightTask;
+    /** The step a camera player is taking right now, or {@code null}, see {@link #onStepTurnedBack}. */
+    private Step step;
+
+    /**
+     * A step of a camera, as its client sent it.
+     *
+     * @param player whose camera it is
+     * @param from   where it came from
+     * @param to     where it went
+     */
+    private record Step(UUID player, Location from, Location to) {
+    }
 
     public CamMovementGuard(CameraPlugin plugin) {
         this.plugin = plugin;
@@ -130,14 +151,67 @@ public final class CamMovementGuard implements Listener, PluginPart {
             // The step is deliberately not cancelled here: a cancelled step
             // puts the player back where he came from once this returns, and
             // that is out there - it would undo the teleport that just brought
-            // him in. The step is sent to the spot he belongs at instead.
+            // him in. The server drops a step by itself when its player was
+            // teleported meanwhile. Sent to the spot he belongs at, it would
+            // take him there once more, as a trip by a plugin.
             warnDistanceLimit(player, "portal-return-distance", data, event.getFrom());
-            event.setTo(bringBack(player, data));
+            if (!bringBack(player, data)) {
+                event.setCancelled(true);
+            }
             ClientFrost.resend(player);
             return;
         }
         event.setCancelled(true);
         warnDistanceLimit(player, "distance-limit", data, to);
+    }
+
+    /** Notes where the step of a camera goes, before anybody changes it, see {@link #onStepTurnedBack}. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onStep(PlayerMoveEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        Location to = event.getTo();
+        step = to == null || !cameraPlayers.contains(id) ? null : new Step(id, event.getFrom().clone(), to.clone());
+    }
+
+    /**
+     * Stops a step of a camera that another plugin turned back.
+     *
+     * <p>A region its player may not enter stops him that way: WorldGuard,
+     * with {@code entry: deny}, sends the step to the middle of the block he
+     * comes from instead of calling it off. The server carries that out as a
+     * teleport by a plugin, and one of those ends camera mode: he stood at the
+     * edge of the region with all his things, up in the air where his camera
+     * had been, his body gone. It is no trip, though, only a step that did not
+     * happen - so it is called off, and the camera stays where it was, as at a
+     * border of camera mode's own. A step sent further away than
+     * {@value #TURNED_BACK} blocks is a trip and stays one. A plugin that
+     * teleports him back itself is taken care of by {@link #turnsStepBack}.</p>
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onStepTurnedBack(PlayerMoveEvent event) {
+        if (turnsStepBack(event.getPlayer(), event.getTo())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * Whether going there only undoes the step the camera of this player is
+     * taking right now: PlotSquared teleports whoever may not enter a plot
+     * back in the middle of his step, instead of sending the step elsewhere.
+     */
+    public boolean turnsStepBack(Player player, Location to) {
+        return step != null && step.player().equals(player.getUniqueId()) && turnedBack(step.from(), step.to(), to);
+    }
+
+    /**
+     * Whether a step was sent back to where it came from.
+     *
+     * @param sent where it went, as the client of the player had it
+     * @param to   where it goes now
+     */
+    static boolean turnedBack(Location from, Location sent, Location to) {
+        return to != null && !to.equals(sent) && Objects.equals(from.getWorld(), to.getWorld())
+                && from.distanceSquared(to) <= TURNED_BACK * TURNED_BACK;
     }
 
     /**
@@ -149,6 +223,7 @@ public final class CamMovementGuard implements Listener, PluginPart {
      */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onStoppedStep(PlayerMoveEvent event) {
+        step = null;
         if (event.isCancelled() && cameraPlayers.contains(event.getPlayer().getUniqueId())) {
             ClientFrost.resend(event.getPlayer());
         }
@@ -329,6 +404,8 @@ public final class CamMovementGuard implements Listener, PluginPart {
             event.setRespawnLocation(home(data));
             data.setPortalAnchor(null);
             data.setPortalEntry(null);
+            // Back at his body, no spot shows him its time any more.
+            plugin.getSpots().dropLook(player);
             warnPortalShut(player, PortalKind.END, area);
             return;
         }
@@ -481,16 +558,17 @@ public final class CamMovementGuard implements Listener, PluginPart {
      * from again. Without a portal to go back to it is the body, which is always
      * there.</p>
      *
-     * @return the spot he was put down at
+     * @return whether the server carried the teleport out
      */
-    private Location bringBack(Player player, CameraData data) {
+    private boolean bringBack(Player player, CameraData data) {
         Location entry = data.getPortalEntry();
         Location target = returnTarget(data, entry);
-        if (putDown(player, data, target) && target != entry) {
+        boolean moved = putDown(player, data, target);
+        if (moved && target != entry) {
             // Back at his body, no spot shows him its time any more.
             plugin.getSpots().dropLook(player);
         }
-        return target;
+        return moved;
     }
 
     /**
