@@ -72,7 +72,7 @@ rechnen damit.
 | `BanTimeTest`        | Die Zeiten von `/cam ban` (`BanTime`): was als Zeit gilt und was schon zum Grund gehört, die Einheiten, die Obergrenze von hundert Jahren, und welcher Text sagt, wie sich ein Bann geändert hat. Dazu wann ein `BanList.Ban` noch gilt. |
 | `SpotTest`           | Erlaubte Namen eines Spots (auch Emoji), wonach er gefunden wird, Punkt, Prozent und Gleichheitszeichen im Pfad der YAML-Datei, und dass ein Spot samt Zeit, Wetter, Nachtsicht und Icon aus der Datei so zurückkommt, wie er hineinging - auch mit Namen wie `1e3`, `true` oder `null`. Ein Name, den der Client in einem Befehl abwiese, verliert diese Zeichen, und passt ein Befehl nicht in den Chat, bekommt er keinen Knopf. |
 | `ShareTest`          | Für wen ein geteilter Spot gilt: öffentlich, angeboten, angenommen, nie für den Besitzer; Likes bleiben, solange er privat ist. |
-| `SharedSpotsTest`    | Ein geteilter Spot, den sein Besitzer zurücknimmt, während im Menü eines anderen noch sein Knopf steht: Er gilt nicht mehr, und ein Klick darauf scheitert nicht und lässt die anderen Spots des Besitzers stehen. Heißt der Besitzer inzwischen anders, gilt sein neuer Name für alle seine geteilten Spots. |
+| `SharedSpotsTest`    | Ein geteilter Spot, den sein Besitzer zurücknimmt, während im Menü eines anderen noch sein Knopf steht: Er gilt nicht mehr, und ein Klick darauf scheitert nicht und lässt die anderen Spots des Besitzers stehen. Heißt der Besitzer inzwischen anders, gilt sein neuer Name für alle seine geteilten Spots, auch wenn er nur wieder hereinkommt. |
 | `MapAddressTest`     | `web-map.link`: der Name der Welt so geschrieben, wie er in einer Adresse stehen darf, und keine Adresse, wo keine herauskommt. |
 | `LastSeenTest`       | Zwei Spieler, die denselben Namen hatten: Gemeint ist der, der zuletzt da war, Groß- und Kleinschreibung egal. Wer hereinkommt, ist danach nur unter seinem neuen Namen bekannt. |
 | `BeforeDifficultyTest` | Ein fester Schaden kommt an, wie er dasteht: Der Server rechnet den Treffer eines Mobs auf `easy` und `hard` um, und das Plugin gibt ihm den Wert, der danach stimmt. Die Rüstung leidet für den Schaden, den der Server daraus macht, und nur der Treffer eines Mobs wird umgerechnet, nicht der eines Spielers. |
@@ -93,6 +93,7 @@ rechnen damit.
 | `CamRidersTest`      | Wer beim Start von einem Spieler absteigt, auf dem er sitzt: jeder Spieler, auch über einem Sitz eines Plugins oder in einem Turm; die Schrift eines Plugins bleibt. |
 | `TurnedBackStepTest` | Welchen Schritt der Kamera ein anderes Plugin nur zurückgeschickt hat - in die Mitte des Blocks, aus dem sie kam, wie WorldGuard - und welcher eine Reise ist: weit weg, in eine andere Welt oder unverändert. |
 | `FlightAsideTest`    | Der Flug eines Spielers, beiseitegelegt, während andere Plugins nach einem Wechsel des Spielmodus nachsehen: dazwischen sieht ihn keiner, danach ist er wieder da; der des Kreativmodus bleibt, und wer ihn nicht hat, bekommt keinen. |
+| `FlownFromBodyTest`  | Wie weit die Kamera für die Statistik vom Körper weggeflogen ist: Ein Sprung zählt nichts dazu, und der Rückflug von dort zieht nichts ab. |
 | `OwnStateTest`       | Mit welchem Spielmodus und Flug ein Spieler aus dem Cam-Modus kommt, wenn ihn ein Teleport fortträgt: Was ihm eine Region gab, bleibt dort, auch wenn nur seine Kamera sie verließ oder betrat, was sie der Kamera gab oder nahm, betrifft ihn nicht, am Ziel in einer Region gilt deren Modus und danach wieder seiner, und ein abgesagter Teleport lässt die Kamera, wie sie war - auch für das Plugin, dem die Region gehört. |
 | `CamInventoryLockTest` | Ein Werfer zieht der Kamera, ihrem Körper und dessen Trefferfläche keine Rüstung an, jedem anderen schon. |
 | `OreSettingsTest`    | `hide-ores.max-y`: eine Höhe, oder `false` für jede Höhe - auch ein `off` ohne Anführungszeichen, das YAML als `false` liest. |
@@ -2349,7 +2350,9 @@ Entladung ruft bei Gewitter einen Blitz auf den Spieler, und ein Streitkolben
 mit Windstoß wirft den Schläger hoch, ohne Fallschaden danach · `/effect clear`
 auf den Spieler macht seine Kamera nicht sichtbar, und die endlose
 Unsichtbarkeit eines Vanish-Plugins kommt danach nicht zurück · was er bei
-`xp-type: points` behält, zählt nicht als neu verdient · ein Schlag der
+`xp-type: points` behält, zählt nicht als neu verdient · fliegt die Kamera
+in ein Portal ins Ende, das für sie zu ist, bleibt auf der Plattform dort, was darauf
+steht · ein Schlag der
 Kamera weckt keinen schlafenden Dorfbewohner und lässt am Herz eines Knarzes kein
 Harz wachsen · mit Feuerschutz brennt der Spieler nach einem Schlag mit Verbrennung
 auf den Körper kürzer oder gar nicht, auch wenn der im Feuer steht · ein Amboss auf

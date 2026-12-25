@@ -323,6 +323,7 @@ public final class CameraPlugin extends JavaPlugin {
                 menu,
                 tour,
                 tour.guestEvents(),
+                sharedSpots,
                 guestbook,
                 webMap,
                 oreHider,

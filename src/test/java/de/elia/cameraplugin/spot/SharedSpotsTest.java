@@ -7,11 +7,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -92,5 +94,22 @@ class SharedSpotsTest {
         shared.share(owner, "Robin", tower, friend, "Sam");
         assertEquals(List.of("Robin", "Robin"),
                 shared.of(owner).stream().map(Share::getOwnerName).toList());
+    }
+
+    /** He need not share anything again: it is enough that he is back. */
+    @Test
+    void anOwnerWhoComesBackUnderAnotherNameIsFoundByIt() {
+        List<String> changes = new ArrayList<>();
+        shared.share(owner, "Alex", tower, null, null);
+        shared.onChange(() -> changes.add("map"));
+
+        shared.renamed(owner, "Alex");
+        shared.renamed(friend, "Sam");
+        assertTrue(changes.isEmpty());
+
+        shared.renamed(owner, "Kim");
+        assertEquals(List.of("map"), changes);
+        assertNotNull(shared.findPublic("Kim:tower"));
+        assertNull(shared.findPublic("Alex:tower"));
     }
 }

@@ -7,6 +7,9 @@ import de.elia.cameraplugin.storage.StorageMode;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
@@ -40,7 +43,7 @@ import java.util.logging.Level;
  * change and read at the start and with {@code /cam reload}; or in memory
  * only, until a restart, like the spots themselves.</p>
  */
-public final class SharedSpots implements PluginPart {
+public final class SharedSpots implements Listener, PluginPart {
 
     /** The folder of everything the plugin keeps per player, inside the folder of the plugin. */
     private static final String PLAYER_FOLDER = "playerdata";
@@ -302,6 +305,20 @@ public final class SharedSpots implements PluginPart {
         }
         named(owner, ownerName);
         share.setSpot(spot);
+        save();
+    }
+
+    /** An owner is back, and may have another name since: what he shares goes by it. */
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        renamed(event.getPlayer().getUniqueId(), event.getPlayer().getName());
+    }
+
+    void renamed(UUID owner, String ownerName) {
+        if (of(owner).stream().allMatch(share -> share.getOwnerName().equals(ownerName))) {
+            return;
+        }
+        named(owner, ownerName);
         save();
     }
 

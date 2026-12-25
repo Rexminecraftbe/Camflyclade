@@ -343,19 +343,8 @@ public final class CamMovementGuard implements Listener, PluginPart {
             // those, only the distance to the body does.
             return;
         }
-        PortalRules portalRules = settings.getPortalRules();
-        boolean open = portalRules.letsThrough(kind);
-        String area = null;
-        if (open) {
-            // The world behind the portal is known before the trip. A
-            // forbidden biome or structure only after it - so what counts here
-            // is what an earlier trip turned up.
-            area = forbiddenPortalWorld(event.getTo());
-            if (area == null) {
-                area = portalRules.forbiddenAreaBehind(event.getFrom(),
-                        this::forbiddenCamArea);
-            }
-        }
+        boolean open = settings.getPortalRules().letsThrough(kind);
+        String area = open ? forbiddenBehind(event.getFrom(), event.getTo()) : null;
         if (!open || area != null) {
             event.setCancelled(true);
             player.setPortalCooldown(PORTAL_COOLDOWN_TICKS);
@@ -366,6 +355,34 @@ public final class CamMovementGuard implements Listener, PluginPart {
         // looked at from the next tick on.
         Location entry = event.getFrom().clone();
         Bukkit.getScheduler().runTask(plugin, () -> afterPortal(player, entry));
+    }
+
+    /**
+     * What {@code cam-area} says against a trip through a portal that is open,
+     * by the name of the area, or {@code null}. The world behind the portal is
+     * known before the trip. A forbidden biome or structure only after it - so
+     * what counts here is what an earlier trip turned up.
+     */
+    private String forbiddenBehind(Location from, Location to) {
+        String area = forbiddenPortalWorld(to);
+        return area != null ? area
+                : settings.getPortalRules().forbiddenAreaBehind(from, this::forbiddenCamArea);
+    }
+
+    /**
+     * The obsidian platform in the End, which the server builds anew for
+     * whoever steps into the portal there, and only then asks with
+     * {@link #onCameraPortal}: whatever stood on it was broken by a camera
+     * that was not let through.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEndPlatform(PortalCreateEvent event) {
+        if (event.getReason() == PortalCreateEvent.CreateReason.END_PLATFORM
+                && event.getEntity() instanceof Player player && cameraPlayers.contains(player.getUniqueId())
+                && (!settings.getPortalRules().letsThrough(PortalKind.END)
+                || forbiddenBehind(player.getLocation(), new Location(event.getWorld(), 0.0, 0.0, 0.0)) != null)) {
+            event.setCancelled(true);
+        }
     }
 
     /**

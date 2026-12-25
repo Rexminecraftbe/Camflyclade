@@ -7203,7 +7203,8 @@ def statistik_checks(env, bot):
     """
     def zahl(zeilen, muster):
         for z in zeilen:
-            m = re.search(muster, z)
+            # Ab tausend steht ein Komma darin.
+            m = re.search(muster, re.sub(r"(?<=\d),(?=\d)", "", z))
             if m:
                 return int(m.group(1))
         return 0
@@ -7366,6 +7367,20 @@ def statistik_checks(env, bot):
                 FIND.test("statistics: der weiteste Abstand zum Koerper zaehlt nur Geflogenes - den Sprung zum "
                           "Punkt zehn hoeher nicht, die vier Bloecke von dort weiter hoch schon",
                           1 <= weitest <= 7, zeige(z))
+            # Von dort zurueck zum Koerper und noch einmal hinaus: Der Weg
+            # zurueck zog vom Sprung ab, und die Zahl blieb unter null.
+            befehl(bot, "/cam stats reset")
+            if FIND.test("Statistik auf null, Cam-Modus fuer den Weg zurueck vom Punkt an", cam_on(bot), ""):
+                befehl(bot, "/cam spot Statistik")
+                time.sleep(0.5)
+                bot.call("fly", wait=30, dy=-9, timeout=15000)
+                bot.call("fly", wait=30, dy=8, timeout=15000)
+                time.sleep(1.0)
+                cam_off(bot)
+                z = befehl(bot, "/cam stats")
+                weitest = zahl(z, r"Farthest from the body: (\d+) blocks")
+                FIND.test("statistics: springt er weg, fliegt zurueck und wieder hinaus, zaehlt der weiteste Abstand "
+                          "das Hinausfliegen ganz", 5 <= weitest <= 11, zeige(z))
         spots_loeschen(bot, "Statistik")
         set_option(env, "max-distance-mode", "fixed")
 
@@ -10846,6 +10861,23 @@ def teilen_checks(env, bot):
                   gesagt(zeilen, r"Sharing spots is switched off") and not gesagt(dort, r"Shared with you"),
                   f"{zeige(zeilen)} / {zeige(dort)}")
         set_option(env, "sharing", "true", "viewpoints")
+
+        # Er kommt unter einem anderen Namen wieder: In der Datei steht dafuer
+        # der alte, den es auf diesem Server nie gab.
+        def umbenannt():
+            datei = env.server / "plugins" / "CamFly" / "playerdata" / "shared-spots.yml"
+            text, n = re.subn(rf"(?m)^(\s+name:) {BOT_NAME}$", r"\1 FrueherAnders", datei.read_text(encoding="utf-8"))
+            datei.write_text(text, encoding="utf-8")
+            console(env, "cam reload", pause=1.5)
+            alte.append(n)
+            alte.append(gesagt(befehl(zuschauer, "/cam spot list"), r"- FrueherAnders:Haus: "))
+
+        alte = []
+        da = neu_anmelden(bot, umbenannt)
+        dort = befehl(zuschauer, "/cam spot list")
+        FIND.test("Kommt der Besitzer unter einem anderen Namen wieder, heissen seine oeffentlichen Punkte danach",
+                  da and alte == [1, True] and gesagt(dort, rf"- {label}: ") and not gesagt(dort, r"FrueherAnders")
+                  and "FrueherAnders" not in geteilte_datei(env), f"{alte} / {zeige(dort)}")
 
         befehl(bot, "/cam spot delete Haus")
         dort = befehl(zuschauer, f"/cam spot {label}")
@@ -25674,6 +25706,11 @@ def ende_ausgang_checks(env, bot):
     zurueck an den Koerper, mit Meldung. Ist beides erlaubt, kommt sie in der
     Overworld heraus, und der Cam-Modus laeuft weiter - beim ersten Mal ueber
     den Abspann, beim zweiten ohne ihn.
+
+    Zum Portal ins Ende: Der Server baut dort die Plattform neu, ehe er nach
+    der Reise fragt, und raeumt weg, was darauf steht. Fuer eine Kamera, die
+    nicht durch darf, laesst er sie - ob das Portal zu ist oder das Ende
+    verboten.
     """
     ex, ey, ez = 600, 70, 600
 
@@ -25721,7 +25758,40 @@ def ende_ausgang_checks(env, bot):
     heim = bot.server_pos()
     if heim is None:
         return
+    px, py, pz = _floor(heim[0]) + 5, BODEN_Y + 1, _floor(heim[2])
+
+    def gold_auf_der_plattform():
+        """Die Kamera fliegt in der Overworld in ein Portal ins Ende. Gibt
+        zurueck: (steht der Goldblock auf der Plattform noch, ist sie im Ende,
+        was im Chat stand) - oder None."""
+        console(env, "execute in minecraft:the_end run setblock 100 49 0 minecraft:gold_block", pause=0.3)
+        if not cam_on(bot):
+            return None
+        since = bot.mark()
+        bot.chat(f"/tp @s {px + 0.5} {py} {pz + 0.5}")
+        time.sleep(4.0)
+        drueben = im_ende()
+        steht = block_is(bot, "minecraft:the_end", "100 49 0", "minecraft:gold_block")
+        cam_off(bot)
+        return steht, drueben, zeilen_seit(bot, since)
+
     try:
+        console(env, "execute in minecraft:the_end run forceload add 100 0", pause=1.0)
+        console(env, f"setblock {px} {py} {pz} minecraft:end_portal", pause=0.5)
+        for offen, erlaubt, was in (("false", "true", "portals.end: false"), ("true", "false", "Ende verboten"),
+                                    ("true", "true", "")):
+            set_options(env, [("end", erlaubt, "cam-area"), ("end", offen, "portals")])
+            lauf = gold_auf_der_plattform()
+            if was:
+                FIND.test(f"{was} - die Kamera kommt nicht ins Ende, und auf der Plattform dort bleibt, was darauf steht",
+                          lauf is not None and lauf[0] and not lauf[1]
+                          and gesagt(lauf[2], r"You can't use .+ portals in cam mode|Cam mode is not allowed in"), str(lauf))
+            else:
+                FIND.test("Gegenprobe: darf sie durch, ist die Plattform fuer sie neu gebaut",
+                          lauf is not None and not lauf[0] and lauf[1], str(lauf))
+        console(env, f"setblock {px} {py} {pz} minecraft:air", pause=0.3)
+        hinstellen(bot, heim[0], heim[1], heim[2])
+
         console(env, f"execute in minecraft:the_end run forceload add {ex} {ez}", pause=2.0)
         console(env, f"execute in minecraft:the_end run fill {ex - 2} {ey} {ez - 2} {ex + 6} {ey} {ez + 2} "
                      f"minecraft:end_stone", pause=0.5)
@@ -25757,7 +25827,9 @@ def ende_ausgang_checks(env, bot):
                           ("end", "false", "cam-area")])
         console(env, f"execute in minecraft:the_end run fill {ex - 2} {ey} {ez - 2} {ex + 6} {ey + 1} {ez + 2} "
                      f"minecraft:air", pause=0.5)
+        console(env, "execute in minecraft:the_end run setblock 100 49 0 minecraft:air", pause=0.2)
         console(env, "execute in minecraft:the_end run forceload remove all", pause=0.5)
+        console(env, f"setblock {px} {py} {pz} minecraft:air", pause=0.2)
 
 
 def fremde_plugins_checks(env, bot):
@@ -29377,11 +29449,11 @@ def step_tests(env):
 DAUER_VORGABE = {
     "hunger": 17, "heilung": 33, "effekte_beim_start": 15, "meldungen": 23, "sprache": 23,
     "auslieferung": 15, "liste": 21, "aktionsleiste": 34, "tempo": 32, "nachtsicht": 32, "toene": 28, "taste": 32,
-    "protokoll": 26, "akku": 46, "kosten": 28, "statistik": 34, "alte_absturzdatei": 10,
+    "protokoll": 26, "akku": 46, "kosten": 28, "statistik": 143, "alte_absturzdatei": 10,
     "zurueck": 23, "endwarnung": 48, "alarm": 49, "knoepfe": 38, "stopp": 41, "bann": 93,
     "welten": 18, "strukturen": 40, "angriff": 62, "afk": 56, "herzen_am_namen": 34, "herzen": 36, "wartezeit": 46, "akku_speicher": 35,
     "startverzoegerung": 44, "flugspur": 58, "vorschlaege": 10, "aussichtspunkte": 103, "foto": 84,
-    "zeit_wetter": 46, "nachtsicht_wahl": 66, "naehe": 60, "einstellungen": 89, "teilen": 92,
+    "zeit_wetter": 46, "nachtsicht_wahl": 66, "naehe": 60, "einstellungen": 89, "teilen": 100,
     "fuehrung": 199, "fuehrung_ohne_cam": 148, "herzen_folgen": 60, "gaestebuch": 178, "weiter": 34,
     "weiter_himmel": 45, "alle_einladen": 70, "fuehrung_himmel": 80, "ausspaehen": 65,
     "menue": 163, "menue_live": 95, "bedrock": 90, "spotreiter": 125, "spotmoderation": 130, "spotoptionen": 150,
@@ -29397,7 +29469,7 @@ DAUER_VORGABE = {
     "feuerhieb": 44, "modusinventar": 99, "spawnen": 114, "fortschritt": 72, "fundsachen": 46,
     "zerschlagen": 107, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
     "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 110, "fuehrung_kette": 41, "umgebung": 23,
-    "ende_ausgang": 60, "folgen_grenzen": 75, "friedliche_mobs": 150, "treffer_genau": 150, "menue_fenster": 100,
+    "ende_ausgang": 107, "folgen_grenzen": 75, "friedliche_mobs": 150, "treffer_genau": 150, "menue_fenster": 100,
     "welt_weg": 25, "folgen_ghast": 105, "folgen_boot": 60, "fremde_plugins": 170, "kamera_ziel": 45, "leader_blick": 60, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129, "plugin_aus": 5,
 }
 

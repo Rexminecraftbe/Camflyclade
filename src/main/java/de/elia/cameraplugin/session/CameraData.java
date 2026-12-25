@@ -185,14 +185,20 @@ public class CameraData {
      *
      * <p>A jump in between adds nothing: far off, only what it flies on from
      * there counts; back close to the body, what it flew out before is
-     * gone.</p>
+     * gone. And flown back from far off it is nothing, not less: what it
+     * flies out on the other side counts from the first block.</p>
      *
      * <p>On a tour of {@code /cam follow} the steps of a guest are those of
      * the way the guide takes him along, noted by the tour.</p>
      */
     public void noteStep(double before, double after) {
-        flownFromBody = Math.min(after, flownFromBody + after - before);
+        flownFromBody = flownFromBody(flownFromBody, before, after);
         farthestFlownFromBody = Math.max(farthestFlownFromBody, flownFromBody);
+    }
+
+    /** What {@link #flownFromBody} is after a step, see {@link #noteStep}. */
+    static double flownFromBody(double flown, double before, double after) {
+        return Math.max(0.0, Math.min(after, flown + after - before));
     }
 
     /**
