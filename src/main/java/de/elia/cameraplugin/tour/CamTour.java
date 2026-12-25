@@ -426,7 +426,14 @@ public final class CamTour implements Listener, PluginPart {
      */
     public Location viewOf(Player player) {
         Player through = seenThrough(player);
-        return placeOf(through != null && through.getWorld().equals(player.getWorld()) ? through : player);
+        return saddles.cameraAt(through != null && through.getWorld().equals(player.getWorld()) ? through : player);
+    }
+
+    /** The eyes this player sees through right now: his own or those of a guide, see {@link #seenThrough}. */
+    public Location eyesOf(Player player) {
+        Player through = seenThrough(player);
+        Player sees = through != null ? through : player;
+        return placeOf(sees).add(0.0, sees.getEyeHeight(), 0.0);
     }
 
     /** His guests, in the order they joined. */
@@ -533,7 +540,7 @@ public final class CamTour implements Listener, PluginPart {
      * {@link de.elia.cameraplugin.ghast.CamGhastGuard}.
      */
     Location besides(Player guide) {
-        Location at = placeOf(guide);
+        Location at = saddles.cameraAt(guide);
         return guide.getVehicle() instanceof HappyGhast ? at.subtract(0.0, BELOW_ON_GHAST, 0.0) : at;
     }
 
@@ -599,9 +606,9 @@ public final class CamTour implements Listener, PluginPart {
      * How far a player out of camera mode stands from the guide's camera, in
      * blocks; endlessly far in another world.
      */
-    static double distanceOutside(Player guide, Player other) {
-        Location a = guide.getLocation();
-        Location b = other.getLocation();
+    double distanceOutside(Player guide, Player other) {
+        Location a = placeOf(guide);
+        Location b = placeOf(other);
         return a.getWorld() != null && a.getWorld().equals(b.getWorld()) ? a.distance(b) : Double.MAX_VALUE;
     }
 
@@ -639,8 +646,8 @@ public final class CamTour implements Listener, PluginPart {
 
     /** Whether the cameras of the two are within {@code follow.radius} of each other. */
     boolean near(Player guide, Player other) {
-        Location a = guide.getLocation();
-        Location b = other.getLocation();
+        Location a = placeOf(guide);
+        Location b = placeOf(other);
         double radius = settings.follow().radius();
         return a.getWorld() != null && a.getWorld().equals(b.getWorld()) && a.distanceSquared(b) <= radius * radius;
     }

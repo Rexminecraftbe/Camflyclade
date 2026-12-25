@@ -238,8 +238,7 @@ public final class CamNightVision implements PluginPart {
      */
     private boolean isDark(Player player) {
         // Through the eyes of a guide his camera is there, see CamTour#seenThrough.
-        Player through = plugin.getTour().seenThrough(player);
-        int light = (through != null ? through : player).getEyeLocation().getBlock().getLightLevel();
+        int light = plugin.getTour().eyesOf(player).getBlock().getLightLevel();
         int limit = settings.getNightVisionLightLevel();
         return light <= (given.contains(player.getUniqueId()) ? limit + MARGIN : limit);
     }

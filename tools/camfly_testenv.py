@@ -16000,7 +16000,7 @@ def funk_checks(env, bot):
                 cam_off(zuschauer)
                 zuschauer.stop()
             set_options(env, [("delay", "5", "cam-safety"), ("out-of-reach-seconds", "5", "follow"),
-                              ("invite-cooldown-seconds", "60", "follow")])
+                              ("invite-cooldown-seconds", "0", "follow")])
             cam_off(bot)
             luft()
             set_options(env, [("max-distance-mode", "fixed"), ("max-distance", "100.0"),
@@ -26112,7 +26112,106 @@ def folgen_ghast_checks(env, bot):
         console(env, f"fill {_floor(x) + 4} {BODEN_Y} {_floor(z) - 2} {_floor(x) + 8} {BODEN_Y} {_floor(z) + 2} "
                      "minecraft:grass_block", pause=0.3)
         console(env, f"gamemode survival {BOT_NAME}", pause=0.3)
-        set_options(env, [("invite-cooldown-seconds", "60", "follow"), ("allow-lava-flight", "true", "camera-mode")])
+        set_options(env, [("invite-cooldown-seconds", "0", "follow"), ("allow-lava-flight", "true", "camera-mode")])
+        cam_off(bot)
+        hinstellen(bot, *heim)
+
+
+def folgen_boot_checks(env, bot):
+    """Ein Gast, dessen Leader in einem Boot auf Eis sitzt.
+
+    Ein Boot traegt seinen Fahrer 0,41 Bloecke unter der eigenen Hoehe: Auf
+    Eis sitzt er fuer den Server im Eis. Dorthin kam auch die Kamera des
+    Gastes, und ein Spot, den er sich durch die Augen des Leaders merkte, lag
+    im Eis - jeder Sprung dorthin wurde abgewiesen, weil dort etwas gebaut
+    worden sei. Beides ist hier auf Hoehe des Boots, ob es steht oder faehrt.
+    """
+    if not FIND.test("Cam-Modus ist vor dem Test des Gastes am Boot aus", cam_off(bot), ""):
+        return
+    heim = bot.server_pos()
+    if heim is None:
+        return
+    x, y, z = _floor(heim[0]) + 0.5, BODEN_Y + 1, _floor(heim[2]) + 0.5
+    boot = f"@e[type=minecraft:oak_boat,tag={INTERACT_TAG},limit=1]"
+    eis = f"{_floor(x) + 3} {BODEN_Y} {_floor(z) - 8} {_floor(x) + 9} {BODEN_Y} {_floor(z) + 8}"
+    zuschauer = BotClient(env, name=ZUSCHAUER_NAME)
+
+    def hoehe(wer):
+        """Wie hoch jemand ueber dem Eis ist."""
+        dort = bot.call("server_pos", selector=wer).get("pos")
+        return None if dort is None else round(dort[1] - y, 2)
+
+    try:
+        console(env, f"kill @e[type=minecraft:oak_boat,tag={INTERACT_TAG}]", pause=0.3)
+        set_options(env, [("invite-cooldown-seconds", "0", "follow"), ("delay", "0", "cam-safety")])
+        console(env, f"fill {eis} minecraft:blue_ice", pause=0.3)
+        hinstellen(bot, x, y, z)
+        zuschauer.start()
+        if not FIND.test("Zweiter Spieler fuer den Gast am Boot kommt herein",
+                         zuschauer.call("wait_spawn", wait=90, timeout=75000).get("spawned"), ""):
+            return
+        time.sleep(1.5)
+        cam_off(zuschauer)
+        console(env, f"tp {ZUSCHAUER_NAME} {x} {y} {z + 3}", pause=0.5)
+        console(env, f'summon minecraft:oak_boat {x + 6} {y} {z} {{Tags:["{INTERACT_TAG}"]}}', pause=0.7)
+        console(env, f"ride {BOT_NAME} mount {boot}", pause=1.0)
+        unten = hoehe(BOT_NAME)
+        befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
+        dort = befehl(zuschauer, f"/cam follow accept {BOT_NAME}", warten=3.0)
+        gast = hoehe(ZUSCHAUER_NAME)
+        if not FIND.test("Der Gast folgt dem Bot, der in einem Boot auf Eis sitzt, fuer den Server im Eis",
+                         gesagt(dort, rf"You follow {BOT_NAME} now") and unten is not None and unten < -0.3,
+                         f"Bot {unten}, {zeige(dort)}"):
+            return
+        FIND.test("Die Kamera des Gastes kommt neben seinem Leader im Boot auf dem Eis an, nicht darin",
+                  gast is not None and -0.05 < gast < 1.0, f"Gast {gast}")
+        zeilen = []
+        for _ in range(2):
+            zeilen = befehl(zuschauer, "/cam follow view", warten=1.5)
+            if gesagt(zeilen, "View while following: the leader's"):
+                break
+        seit = zuschauer.mark()
+        zuschauer.chat("/cam spot set Boot1")
+        time.sleep(1.0)
+        wo = bot.call("server_pos", selector=boot).get("pos")
+        gefahren = None
+        if wo is not None:
+            bot.call("lenken", von=wo, schritt=[0.0, 0.0, 0.06], ticks=60)
+            time.sleep(1.0)
+            for nr in range(2, 5):
+                zuschauer.chat(f"/cam spot set Boot{nr}")
+                time.sleep(0.33)
+            time.sleep(1.5)
+            hin = bot.call("server_pos", selector=boot).get("pos")
+            gefahren = None if hin is None else round(hin[2] - wo[2], 2)
+        gemerkt = zeige(zeilen_seit(zuschauer, seit))
+        spots = {f"Boot{nr}": f"Boot{nr} saved" in gemerkt for nr in range(1, 5)}
+        befehl(zuschauer, "/cam follow leave", warten=1.0)
+        hoehen = []
+        antworten = []
+        for name in spots:
+            # Von oben her: Abgewiesen, bliebe die Kamera dort.
+            console(env, f"tp {ZUSCHAUER_NAME} {x} {y + 6} {z + 3}", pause=0.1)
+            if not im_cam_modus(bot, ZUSCHAUER_NAME):
+                zuschauer.chat("/cam")
+                time.sleep(1.0)
+            antworten += befehl(zuschauer, f"/cam spot {name}", warten=0.8)
+            hoehen.append(hoehe(ZUSCHAUER_NAME))
+            befehl(zuschauer, f"/cam spot delete {name}", warten=0.2)
+        FIND.test("Ein Spot, den sich der Gast durch die Augen seines Leaders im Boot merkt, ist auf dem Eis: Der Sprung "
+                  "dorthin geht, das Boot steht oder faehrt", gesagt(zeilen, "View while following: the leader's")
+                  and gefahren is not None and gefahren > 1.5 and len(spots) == 4 and all(spots.values())
+                  and not gesagt(antworten, "Something was built")
+                  and all(hoch is not None and -0.05 < hoch < 0.3 for hoch in hoehen),
+                  f"{gefahren} gefahren, {spots}, {hoehen}, {zeige(antworten)}")
+    finally:
+        befehl(zuschauer, "/cam follow leave", warten=0.5)
+        cam_off(zuschauer)
+        zuschauer.stop()
+        bot.chat(f"/ride {BOT_NAME} dismount")
+        console(env, f"kill @e[type=minecraft:oak_boat,tag={INTERACT_TAG}]", pause=0.3)
+        console(env, f"fill {eis} minecraft:grass_block", pause=0.3)
+        set_options(env, [("invite-cooldown-seconds", "0", "follow"), ("delay", "5", "cam-safety")])
         cam_off(bot)
         hinstellen(bot, *heim)
 
@@ -26268,7 +26367,7 @@ def folgen_grenzen_checks(env, bot):
             console(env, f"fillbiome {biom} minecraft:plains", pause=0.5)
             set_options(env, [("seconds", "0", "start-delay"), ("seconds", "0", "afk"), ("end", "false", "afk"),
                               ("warning-seconds", "60", "afk"), ("delay", "5", "cam-safety"),
-                              ("out-of-reach-seconds", "5", "follow"), ("invite-cooldown-seconds", "60", "follow")])
+                              ("out-of-reach-seconds", "5", "follow"), ("invite-cooldown-seconds", "0", "follow")])
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Test der Grenzen beim Folgen: {exc}")
@@ -27389,7 +27488,7 @@ def leader_blick_checks(env, bot):
                 befehl(gast, f"/cam spot delete {name}", warten=0.5)
             gast.stop()
         cam_off(bot)
-        set_options(env, [("delay", "5", "cam-safety"), ("invite-cooldown-seconds", "60", "follow")])
+        set_options(env, [("delay", "5", "cam-safety"), ("invite-cooldown-seconds", "0", "follow")])
         hinstellen(bot, heim[0], heim[1], heim[2])
 
 
@@ -28732,6 +28831,7 @@ ABSCHNITTE = [
     Abschnitt("folgen_grenzen", folgen_grenzen_checks,
               "tour/CamTour tour/TourFollowing tour/TourInvitations afk area start/StartDelay"),
     Abschnitt("folgen_ghast", folgen_ghast_checks, "ghast tour/TourFollowing tour/CamTour"),
+    Abschnitt("folgen_boot", folgen_boot_checks, "tour/CamTour tour/Saddles tour/TourFollowing spot/JumpCheck"),
     Abschnitt("fremde_plugins", fremde_plugins_checks,
               "session/CameraMode session/FlightAside movement/CamMovementGuard teleport/CamTeleportGuard"),
     Abschnitt("friedliche_mobs", friedliche_mobs_checks, "mob/MobTargeting"),
@@ -29119,7 +29219,7 @@ DAUER_VORGABE = {
     "zerschlagen": 82, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
     "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 110, "fuehrung_kette": 41, "umgebung": 23,
     "ende_ausgang": 60, "folgen_grenzen": 75, "friedliche_mobs": 150, "treffer_genau": 129, "menue_fenster": 32,
-    "welt_weg": 25, "folgen_ghast": 105, "fremde_plugins": 170, "kamera_ziel": 45, "leader_blick": 60, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129, "plugin_aus": 5,
+    "welt_weg": 25, "folgen_ghast": 105, "folgen_boot": 35, "fremde_plugins": 170, "kamera_ziel": 45, "leader_blick": 60, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129, "plugin_aus": 5,
 }
 
 # So lange braucht ein Server, bis sein erster Abschnitt anfaengt: starten,

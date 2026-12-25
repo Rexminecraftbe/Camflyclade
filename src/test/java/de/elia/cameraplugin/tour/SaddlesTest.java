@@ -85,6 +85,23 @@ class SaddlesTest {
     }
 
     @Test
+    void aCameraIsNotPutBelowWhatCarriesHim() {
+        // On ice: the boat stands on it, he sits in it.
+        at = feet.clone().add(0.0, -0.4125, 0.2);
+        assertPlace(10.0, 63.5875, 10.2);
+        assertEquals(64.0, saddles.cameraAt(player).getY(), 1.0E-6);
+        steerTo(12.0, 70.0, 10.0, 0.0f);
+        assertPlace(12.0, 69.5875, 10.2);
+        assertEquals(70.0, saddles.cameraAt(player).getY(), 1.0E-6);
+        assertEquals(10.2, saddles.cameraAt(player).getZ(), 1.0E-6);
+        // On an animal it is where he sits.
+        at = feet.clone().add(0.0, 3.3, 0.0);
+        assertEquals(73.3, saddles.cameraAt(player).getY(), 1.0E-6);
+        animal = null;
+        assertEquals(73.3, saddles.cameraAt(player).getY(), 1.0E-6);
+    }
+
+    @Test
     void onFootHeIsWhereHeStands() {
         animal = null;
         assertPlace(10.0, 64.0, 10.0);

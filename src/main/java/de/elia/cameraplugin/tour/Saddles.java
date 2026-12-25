@@ -56,6 +56,21 @@ final class Saddles {
         return at.add(saddle.place().clone().rotateAroundY(-turn));
     }
 
+    /**
+     * Where a camera goes that is to see what this player sees: where he is,
+     * but not below what carries him. A boat seats him lower than it floats,
+     * and a minecart lower than it rolls: on ice, on land or on rails he sits
+     * in the ground, where no camera may be put.
+     */
+    Location cameraAt(Player player) {
+        Location at = placeOf(player);
+        Entity carrier = player.getVehicle();
+        if (carrier != null) {
+            at.setY(Math.max(at.getY(), carrier.getLocation().getY()));
+        }
+        return at;
+    }
+
     /** Forgets a player who left the server. */
     void forget(UUID playerId) {
         saddles.remove(playerId);

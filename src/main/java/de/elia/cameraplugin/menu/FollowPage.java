@@ -136,7 +136,7 @@ final class FollowPage {
                         : wait > 0L ? "menu-tour-candidate-wait-lore"
                         : plugin.isInCameraMode(other) ? "menu-tour-candidate-lore"
                         : "menu-tour-candidate-outside-lore";
-                long blocks = Math.round(player.getLocation().distance(other.getLocation()));
+                long blocks = Math.round(tour.placeOf(player).distance(tour.placeOf(other)));
                 String lore = menu.text(player, key).replace("{blocks}", String.valueOf(blocks))
                         .replace("{max}", String.valueOf(settings.follow().maxGuests()))
                         .replace("{expires}", String.valueOf(holds)).replace("{seconds}", String.valueOf(wait));

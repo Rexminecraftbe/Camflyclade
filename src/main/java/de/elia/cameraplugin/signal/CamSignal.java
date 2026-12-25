@@ -253,8 +253,7 @@ public final class CamSignal implements PluginPart {
      */
     private double measure(Player player, CameraData data) {
         // Through the eyes of a guide his camera is there, see CamTour#seenThrough.
-        Player through = plugin.getTour().seenThrough(player);
-        Location eyes = (through != null ? through : player).getEyeLocation();
+        Location eyes = plugin.getTour().eyesOf(player);
         Location anchor = plugin.getMovementGuard().distanceAnchor(data, eyes);
         if (anchor == null) {
             return 0.0;

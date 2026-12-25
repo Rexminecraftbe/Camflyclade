@@ -104,7 +104,7 @@ rechnen damit.
 | `MirrorDamageSettingsTest` | `custom-damage-hearts` und `custom-armor-damage` unter `custom`: eine 0 wird gemeldet und auf 0.1 und 1 gehoben - nur in einer Datei von vor dem siebten Aufräumen, die der Updater nicht ändern konnte, heißt sie weiter „kein Schaden“. |
 | `MenuSettingsTest`   | `menu.access` und `menu.admin-access`: Ohne `/cam menu` (`access: command`) gilt `admin-access: menu` als `command`, mit einem Hinweis - `both` bleibt ohne einen. Dazu die Plätze der ersten Seite: von links `back`, `resume`, `spots`, `follow`; ein ausgelassener Platz neben den alten Plätzen der vier (auch neben `tour` von früher) ist sein alter, neben den neuen sein neuer, beides ohne Hinweis; ein Knopf auf einem besetzten Platz kommt mit Hinweis auf seinen eigenen. |
 | `TourFollowingTest`  | Wie schnell die Kamera eines Gastes dem Leiter nachgeschickt wird: sein Schritt und ein Teil des Abstands, im Blick des Leiters nur der Schritt, und nie schneller als die Grenze. Mit dem schnellsten Leiter hält sie mit, und zwei seiner Schritte auf einmal sind kein Sprung. |
-| `SaddlesTest`        | Wo ein Leiter ist, der ein Tier lenkt: im Sattel, in dem er zuletzt zu sehen war, mit dem Tier gedreht, und nicht an dessen Füßen, wohin ihn der Server mit jedem Schritt setzt; nie darin gesehen, sitzt er dicht unter dem Rücken. |
+| `SaddlesTest`        | Wo ein Leiter ist, der ein Tier lenkt: im Sattel, in dem er zuletzt zu sehen war, mit dem Tier gedreht, und nicht an dessen Füßen, wohin ihn der Server mit jedem Schritt setzt; nie darin gesehen, sitzt er dicht unter dem Rücken. Eine Kamera kommt nie unter die Füße dessen, was ihn trägt: Ein Boot auf Eis setzt ihn ins Eis. |
 | `TourTrailTest`      | Der Weg, dem die Kameras der Gäste beim Folgen zwei Ticks hinter dem Leiter nachfliegen (`TourTrail`): verlorene, doppelte und gesprungene Schritte, Anhalten, ein Weltwechsel. |
 | `EssentialsBackTest` | Der Ort, an den `/back` von EssentialsX führt (`teleport/EssentialsBack`), per Name gelesen und gesetzt: mit einem Plugin, das die drei Methoden hat, ohne eins und mit einem anderen, das sie nicht hat - dann still. Dazu der Flug, den es sich vor einem Teleport in eine andere Welt merkt: der des Spielers, nicht der seiner Kamera. |
 | `MobTargetingTest`   | Wann für einen Ertrunkenen Tag ist (`mob/MobTargeting`): bei klarem Himmel, im Regen und bei Gewitter, an den Grenzen der Zeit, in der niemand schlafen könnte. Dazu, zu wem eine Erfahrungskugel neben einer Kamera fliegt: zum nächsten Spieler dahinter, nicht zu einer anderen Kamera, einem Zuschauer, einem Toten oder zu weit weg. |
@@ -2335,7 +2335,9 @@ Region, in die der Ghast sinkt, ist sein Leader außer Reichweite, statt dass er
 dort stehen bleibt · lenkt der Leader einen Happy Ghast selbst, steht sein Name
 über seinem Kopf und die Kamera des Followers über dem Rücken, nicht im Bauch des
 Tiers, ein Spot, den sich der Follower dabei merkt, ist im Sattel, und auch mit den
-Füßen des Tiers in Lava kann er einladen · mit
+Füßen des Tiers in Lava kann er einladen · sitzt der Leader in einem Boot auf Eis,
+für den Server also im Eis, kommt die Kamera des Followers darüber an, und ein
+Spot, den er sich dabei merkt, lässt sich anfliegen, das Boot steht oder fährt · mit
 `night-vision: dark` zählt im Blick des Leaders das Licht bei ihm · ein getränkter Pfeil auf den Körper bringt ein Achtel
 der Zeit des Tranks, der Feuerball einer Lohe zündet den Spieler an, ein
 Treffer kommt auch an, während die Kamera im Ende ist, `damage-counts-armor:

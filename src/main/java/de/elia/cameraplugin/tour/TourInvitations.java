@@ -149,7 +149,7 @@ final class TourInvitations {
             return;
         }
         if (inCam ? !tours.near(guide, other)
-                : CamTour.distanceOutside(guide, other) > settings.follow().startDistance()) {
+                : tours.distanceOutside(guide, other) > settings.follow().startDistance()) {
             messages.sendConfiguredMessage(guide, "tour-too-far", "{player}", other.getName());
             return;
         }
@@ -394,7 +394,7 @@ final class TourInvitations {
             messages.sendConfiguredMessage(guest, "tour-not-in-cam");
             return;
         }
-        double distance = CamTour.distanceOutside(guide, guest);
+        double distance = tours.distanceOutside(guide, guest);
         if (distance != Double.MAX_VALUE && distance > reach) {
             messages.sendConfiguredMessage(guest, "tour-start-too-far", "{player}", guide.getName(),
                     "{blocks}", String.valueOf(CamSpots.blocksTooFar(distance, reach)));
