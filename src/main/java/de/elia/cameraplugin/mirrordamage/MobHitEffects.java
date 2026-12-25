@@ -97,10 +97,7 @@ final class MobHitEffects {
             // of them hit as zombies do, a husk with its hunger on top.
             float local = LocalDifficulty.effective(zombie.getLocation());
             if (zombie.getFireTicks() > 0 && ThreadLocalRandom.current().nextFloat() < local * ZOMBIE_FIRE_CHANCE) {
-                int ticks = 2 * (int) local * 20;
-                if (ticks > 0) {
-                    victim.setFireTicks(Math.max(victim.getFireTicks(), ticks));
-                }
+                DamageMirror.ignite(victim, 2 * (int) local * 20);
             }
             if (zombie instanceof Husk) {
                 give(victim, PotionEffectType.HUNGER, HUSK_HUNGER_TICKS * (int) local, 0);

@@ -14,6 +14,9 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TNTPrimed;
 import org.bukkit.entity.Vehicle;
+import org.bukkit.event.Cancellable;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventException;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -28,6 +31,7 @@ import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
+import org.bukkit.event.player.PlayerEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -37,6 +41,7 @@ import org.bukkit.event.vehicle.VehicleDestroyEvent;
 import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.util.BoundingBox;
 
+import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +64,11 @@ public final class CamInteractionGuard implements Listener {
      * again, in milliseconds: one click fires two events at once.
      */
     private static final long LOCK_NOTE_MILLIS = 500L;
+
+    /** Paper's event for a swing that is about to land. */
+    private static final String PAPER_SWING = "io.papermc.paper.event.player.PrePlayerAttackEntityEvent";
+    /** What the swing lands on, on Paper's event. */
+    private static final String PAPER_TARGET = "getAttacked";
 
     private final CameraPlugin plugin;
     private final Messages messages;
@@ -288,6 +298,39 @@ public final class CamInteractionGuard implements Listener {
             event.setCancelled(true);
             lockedOnTour(attacker);
         }
+    }
+
+    /**
+     * Turns a swing of the camera away before it lands, where the server
+     * announces it - Paper does, Spigot does not.
+     *
+     * <p>Much of what a hit does is done by the time its damage is asked
+     * about, see {@link #onPlayerAttack}: it woke whoever slept, called the
+     * silverfish out of the stones around and had a wither break the blocks
+     * around him. And a creaking never asks: its heart grew resin with every
+     * swing. A swing at a body goes on to there, it may end camera mode.</p>
+     */
+    public void register() {
+        Class<? extends Event> swing;
+        Method target;
+        try {
+            swing = Class.forName(PAPER_SWING).asSubclass(Event.class);
+            target = swing.getMethod(PAPER_TARGET);
+        } catch (ClassNotFoundException | NoSuchMethodException | ClassCastException ex) {
+            return;
+        }
+        plugin.getServer().getPluginManager().registerEvent(swing, this, EventPriority.LOWEST, (listener, event) -> {
+            if (!swing.isInstance(event) || !isCameraPlayer(((PlayerEvent) event).getPlayer())) {
+                return;
+            }
+            try {
+                if (cameraPlayers.getBodyOrHitboxOwner((Entity) target.invoke(event)) == null) {
+                    ((Cancellable) event).setCancelled(true);
+                }
+            } catch (ReflectiveOperationException ex) {
+                throw new EventException(ex);
+            }
+        }, plugin, true);
     }
 
     /**

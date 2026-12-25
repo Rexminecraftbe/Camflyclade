@@ -510,7 +510,7 @@ public final class DamageMirror implements Listener {
                 handOut(owner, pushed, push.standstill(owner), push);
             }
             owner.setNoDamageTicks(20);
-            owner.setLastDamage(rawDamage);
+            owner.setLastDamage(dealt(rawDamage, source, owner.getWorld().getDifficulty()));
             plugin.getStartChecks().recordHitTaken(ownerId);
             if (attacker != null) {
                 CamPotionGuard.passOnArrowEffects(attacker, owner,
@@ -676,23 +676,45 @@ public final class DamageMirror implements Listener {
         };
     }
 
+    /**
+     * What a hit on the body would deal a player before his armour: the server
+     * fits the hit of a mob to the difficulty before it goes on.
+     */
+    static double dealt(double rawDamage, org.bukkit.damage.DamageSource source, Difficulty difficulty) {
+        return source != null && source.scalesWithDifficulty() ? afterDifficulty(rawDamage, difficulty) : rawDamage;
+    }
+
     /** The fire a hit with Fire Aspect, a burning arrow or the fireball of a blaze sets the player on. */
     private static void setOnFire(Player owner, Entity attacker) {
         if (attacker instanceof LivingEntity living) {
             ItemStack weapon = living.getEquipment().getItemInMainHand();
             int fireLevel = weapon.getEnchantmentLevel(Enchantment.FIRE_ASPECT);
             if (fireLevel > 0) {
-                int ticks = Math.max(owner.getFireTicks(), fireLevel * 80);
-                owner.setFireTicks(ticks);
+                ignite(owner, fireLevel * 80);
             }
         } else if (attacker instanceof AbstractArrow arr) {
             if (arr.getFireTicks() > 0) {
-                int ticks = Math.max(owner.getFireTicks(), 100);
-                owner.setFireTicks(ticks);
+                ignite(owner, 100);
             }
         } else if (attacker instanceof SmallFireball) {
-            owner.setFireTicks(Math.max(owner.getFireTicks(), 100));
+            ignite(owner, 100);
         }
+    }
+
+    /**
+     * Sets a player on fire for so many ticks as the server does: Fire
+     * Protection has it out sooner, or keeps it from burning at all.
+     */
+    static void ignite(Player player, int ticks) {
+        AttributeInstance burningTime = player.getAttribute(Attribute.BURNING_TIME);
+        int burns = burningTicks(ticks, burningTime == null ? 1.0 : burningTime.getValue());
+        if (burns > player.getFireTicks()) {
+            player.setFireTicks(burns);
+        }
+    }
+
+    static int burningTicks(int ticks, double burningTime) {
+        return (int) Math.ceil(ticks * burningTime);
     }
 
     /** The lightning a trident with Channeling calls down on whom it hits, in a thunderstorm under the open sky. */
@@ -813,9 +835,8 @@ public final class DamageMirror implements Listener {
     private int wearArmor(Player owner, ItemStack[] armor, double rawDamage,
                           org.bukkit.damage.DamageSource source) {
         return switch (settings.mirrorDamage().armorDamageMode()) {
-            // The server fits the hit of a mob to the difficulty before it reaches the armour.
-            case MIRROR -> ArmorWear.wearMirrored(owner, armor, source != null && source.scalesWithDifficulty()
-                    ? afterDifficulty(rawDamage, owner.getWorld().getDifficulty()) : rawDamage, source);
+            case MIRROR -> ArmorWear.wearMirrored(owner, armor,
+                    dealt(rawDamage, source, owner.getWorld().getDifficulty()), source);
             case CUSTOM -> ArmorWear.wearFixed(owner, armor, settings.mirrorDamage().customArmorDamage(), source);
             case OFF -> 0;
         };

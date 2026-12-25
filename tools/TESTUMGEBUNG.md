@@ -75,7 +75,8 @@ rechnen damit.
 | `SharedSpotsTest`    | Ein geteilter Spot, den sein Besitzer zurücknimmt, während im Menü eines anderen noch sein Knopf steht: Er gilt nicht mehr, und ein Klick darauf scheitert nicht und lässt die anderen Spots des Besitzers stehen. Heißt der Besitzer inzwischen anders, gilt sein neuer Name für alle seine geteilten Spots. |
 | `MapAddressTest`     | `web-map.link`: der Name der Welt so geschrieben, wie er in einer Adresse stehen darf, und keine Adresse, wo keine herauskommt. |
 | `LastSeenTest`       | Zwei Spieler, die denselben Namen hatten: Gemeint ist der, der zuletzt da war, Groß- und Kleinschreibung egal. Wer hereinkommt, ist danach nur unter seinem neuen Namen bekannt. |
-| `BeforeDifficultyTest` | Ein fester Schaden kommt an, wie er dasteht: Der Server rechnet den Treffer eines Mobs auf `easy` und `hard` um, und das Plugin gibt ihm den Wert, der danach stimmt. Die Rüstung leidet für den Schaden, den der Server daraus macht. |
+| `BeforeDifficultyTest` | Ein fester Schaden kommt an, wie er dasteht: Der Server rechnet den Treffer eines Mobs auf `easy` und `hard` um, und das Plugin gibt ihm den Wert, der danach stimmt. Die Rüstung leidet für den Schaden, den der Server daraus macht, und nur der Treffer eines Mobs wird umgerechnet, nicht der eines Spielers. |
+| `BurningTimeTest`    | Wie lange ein Treffer auf den Körper den Spieler anzündet: mit Feuerschutz kürzer oder gar nicht, wie im Spiel. |
 | `AttackerAftermathTest` | Wie hoch ein Streitkolben mit Windstoß den wirft, der einen Körper damit trifft, je Stufe wie im Spiel. |
 | `XpPointsTest`       | Die Erfahrung nach einem Start, der Punkte kostet: Stufe, Balken und Summe passen zu den Punkten, genau an einer Stufe steht sie da, und nichts wird als neu verdient ausgeteilt. |
 | `CamPotionGuardTest` | Was ein getränkter Pfeil und ein Splash-Trank auf den Körper beim Spieler bewirken: die Zeit eines Effekts mit dem Anteil des Treffers, mindestens ein Tick, wie viel ein Heiltrank nah und weiter weg heilt, und welcher Effekt ohne Ende ist. |
@@ -104,7 +105,7 @@ rechnen damit.
 | `MirrorDamageSettingsTest` | `custom-damage-hearts` und `custom-armor-damage` unter `custom`: eine 0 wird gemeldet und auf 0.1 und 1 gehoben - nur in einer Datei von vor dem siebten Aufräumen, die der Updater nicht ändern konnte, heißt sie weiter „kein Schaden“. |
 | `MenuSettingsTest`   | `menu.access` und `menu.admin-access`: Ohne `/cam menu` (`access: command`) gilt `admin-access: menu` als `command`, mit einem Hinweis - `both` bleibt ohne einen. Dazu die Plätze der ersten Seite: von links `back`, `resume`, `spots`, `follow`; ein ausgelassener Platz neben den alten Plätzen der vier (auch neben `tour` von früher) ist sein alter, neben den neuen sein neuer, beides ohne Hinweis; ein Knopf auf einem besetzten Platz kommt mit Hinweis auf seinen eigenen. |
 | `TourFollowingTest`  | Wie schnell die Kamera eines Gastes dem Leiter nachgeschickt wird: sein Schritt und ein Teil des Abstands, im Blick des Leiters nur der Schritt, und nie schneller als die Grenze. Mit dem schnellsten Leiter hält sie mit, und zwei seiner Schritte auf einmal sind kein Sprung. |
-| `SaddlesTest`        | Wo ein Leiter ist, der ein Tier lenkt: im Sattel, in dem er zuletzt zu sehen war, mit dem Tier gedreht, und nicht an dessen Füßen, wohin ihn der Server mit jedem Schritt setzt; nie darin gesehen, sitzt er dicht unter dem Rücken. Eine Kamera kommt nie unter die Füße dessen, was ihn trägt: Ein Boot auf Eis setzt ihn ins Eis. |
+| `SaddlesTest`        | Wo ein Leiter ist, der ein Tier lenkt: im Sattel, in dem er zuletzt zu sehen war, mit dem Tier gedreht, und nicht an dessen Füßen, wohin ihn der Server mit jedem Schritt setzt; nie darin gesehen, sitzt er dicht unter dem Rücken. Eine Kamera kommt nie unter die Füße dessen, was ihn trägt: Ein Boot auf Eis setzt ihn ins Eis. Steckt der Sitz eines Plugins selbst im Boden, geht sie bis zum nächsten freien halben Block hoch. |
 | `TourTrailTest`      | Der Weg, dem die Kameras der Gäste beim Folgen zwei Ticks hinter dem Leiter nachfliegen (`TourTrail`): verlorene, doppelte und gesprungene Schritte, Anhalten, ein Weltwechsel. |
 | `EssentialsBackTest` | Der Ort, an den `/back` von EssentialsX führt (`teleport/EssentialsBack`), per Name gelesen und gesetzt: mit einem Plugin, das die drei Methoden hat, ohne eins und mit einem anderen, das sie nicht hat - dann still. Dazu der Flug, den es sich vor einem Teleport in eine andere Welt merkt: der des Spielers, nicht der seiner Kamera. |
 | `MobTargetingTest`   | Wann für einen Ertrunkenen Tag ist (`mob/MobTargeting`): bei klarem Himmel, im Regen und bei Gewitter, an den Grenzen der Zeit, in der niemand schlafen könnte. Dazu, zu wem eine Erfahrungskugel neben einer Kamera fliegt: zum nächsten Spieler dahinter, nicht zu einer anderen Kamera, einem Zuschauer, einem Toten oder zu weit weg. |
@@ -2337,7 +2338,8 @@ dort stehen bleibt · lenkt der Leader einen Happy Ghast selbst, steht sein Name
 Tiers, ein Spot, den sich der Follower dabei merkt, ist im Sattel, und auch mit den
 Füßen des Tiers in Lava kann er einladen · sitzt der Leader in einem Boot auf Eis,
 für den Server also im Eis, kommt die Kamera des Followers darüber an, und ein
-Spot, den er sich dabei merkt, lässt sich anfliegen, das Boot steht oder fährt · mit
+Spot, den er sich dabei merkt, lässt sich anfliegen, das Boot steht oder fährt,
+ebenso, wenn er mit einem Plugin auf dem Boden sitzt · mit
 `night-vision: dark` zählt im Blick des Leaders das Licht bei ihm · ein getränkter Pfeil auf den Körper bringt ein Achtel
 der Zeit des Tranks, der Feuerball einer Lohe zündet den Spieler an, ein
 Treffer kommt auch an, während die Kamera im Ende ist, `damage-counts-armor:
@@ -2347,7 +2349,14 @@ Entladung ruft bei Gewitter einen Blitz auf den Spieler, und ein Streitkolben
 mit Windstoß wirft den Schläger hoch, ohne Fallschaden danach · `/effect clear`
 auf den Spieler macht seine Kamera nicht sichtbar, und die endlose
 Unsichtbarkeit eines Vanish-Plugins kommt danach nicht zurück · was er bei
-`xp-type: points` behält, zählt nicht als neu verdient · ein Doppelklick
+`xp-type: points` behält, zählt nicht als neu verdient · ein Schlag der
+Kamera weckt keinen schlafenden Dorfbewohner und lässt am Herz eines Knarzes kein
+Harz wachsen · mit Feuerschutz brennt der Spieler nach einem Schlag mit Verbrennung
+auf den Körper kürzer oder gar nicht, auch wenn der im Feuer steht · ein Amboss auf
+den Körper kostet den Brustpanzer ohne Helm mehr als mit einem, und mit
+`damage-mode: false` geht auf `hard` auch der Hieb eines zweiten Mobs gleich danach
+nicht durch · eine Frage des Menüs im Chat sagt nach einer Minute, dass sie nicht mehr
+gilt · ein Doppelklick
 im Menü drückt den Knopf kein drittes Mal, schaltet jemand die Spots aus, geht
 die offene Seite der Spots zur Hauptseite zurück, die der Optionen löscht
 keinen mehr, wer gerade nach dem Namen eines neuen gefragt ist, erfährt es, und geht das Plugin im laufenden

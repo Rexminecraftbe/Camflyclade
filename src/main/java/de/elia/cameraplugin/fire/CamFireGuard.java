@@ -106,17 +106,13 @@ public class CamFireGuard implements Listener, PluginPart {
         tasks.put(player.getUniqueId(), task);
     }
 
-    /**
-     * Stops the protection for the given player. Returns true if the player is
-     * currently standing in fire when the guard is removed.
-     */
-    public boolean stopFor(Player player) {
+    /** Stops the protection for the given player. */
+    public void stopFor(Player player) {
         UUID id = player.getUniqueId();
         SessionTask task = tasks.remove(id);
         if (task != null) task.cancel();
         restoreAllHidden(player);
         hiddenMap.remove(id);
-        return isPlayerInFire(player);
     }
 
     @Override
@@ -225,15 +221,6 @@ public class CamFireGuard implements Listener, PluginPart {
         if (b.getWorld().equals(p.getWorld())) {
             p.sendBlockChange(b.getLocation(), b.getBlockData());
         }
-    }
-
-    private boolean isPlayerInFire(Player p) {
-        Location loc = p.getLocation();
-        World w = loc.getWorld();
-        if (w == null) return false;
-        if (isFire(loc.getBlock().getType())) return true;
-        Block head = w.getBlockAt(loc.getBlockX(), loc.getBlockY() + 1, loc.getBlockZ());
-        return isFire(head.getType());
     }
 
     /** Whether the block is fire, the normal kind or the blue one. */

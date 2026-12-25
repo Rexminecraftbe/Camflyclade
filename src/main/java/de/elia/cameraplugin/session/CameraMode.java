@@ -553,9 +553,7 @@ public final class CameraMode {
         plugin.getParticles().stopCameraParticles(player);
         plugin.getSightGlow().stopSightGlow(player);
         plugin.getActionBar().showActionBarOffMessage(player);
-        // Asked where he stands: at his body - or, carried off by a
-        // teleport, at the camera, whose fire he never stood in.
-        boolean standingInFire = plugin.getFireGuard().stopFor(player) && toBody;
+        plugin.getFireGuard().stopFor(player);
         plugin.getGhastGuard().stopFor(player);
         plugin.getSulfurCubeGuard().stopFor(player);
         // After the teleport to the body: the wall may have stood in another
@@ -593,8 +591,10 @@ public final class CameraMode {
         plugin.getSignal().stopFor(player);
 
         // Burning when camera mode began, he burns on: the fire is paused like
-        // his effects, and camera mode is no way to put it out.
-        player.setFireTicks(Math.max(cameraData.getFireTicksAtStart(), standingInFire ? 160 : 0));
+        // his effects, and camera mode is no way to put it out. Fire his body
+        // stands in sets him on fire by itself, for as long as his armour
+        // leaves it.
+        player.setFireTicks(cameraData.getFireTicksAtStart());
         // With the hearts they stood for: absorption would come back full.
         double withGear = PausedEffects.healthWithGear(player, cameraData.getHealthAtStart());
         PausedEffects.giveBack(player, pausedEffects, cameraData.getHealthAtStart(),

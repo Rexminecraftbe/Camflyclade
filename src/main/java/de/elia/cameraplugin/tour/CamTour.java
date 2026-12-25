@@ -10,6 +10,7 @@ import de.elia.cameraplugin.movement.FlightMedium;
 import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.ClientFrost;
+import de.elia.cameraplugin.spot.JumpCheck;
 import de.elia.cameraplugin.visibility.VisibilityMode;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -178,7 +179,7 @@ public final class CamTour implements Listener, PluginPart {
     private final TourInvitations invites;
     /** Takes the cameras of the guests along after their guides, every tick. */
     private final TourFollowing following;
-    private final Saddles saddles = new Saddles();
+    private final Saddles saddles = new Saddles(JumpCheck::blocked);
     /** What guests and guides do with the guide's items, see {@link #guestEvents()}. */
     private final TourGuestEvents guestEvents;
 

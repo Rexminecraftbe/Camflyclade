@@ -1,7 +1,10 @@
 package de.elia.cameraplugin.mirrordamage;
 
 import org.bukkit.Difficulty;
+import org.bukkit.damage.DamageSource;
 import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Proxy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -42,5 +45,26 @@ class BeforeDifficultyTest {
                         DELTA, damage + " on " + difficulty);
             }
         }
+    }
+
+    /** A hit whose damage goes by the difficulty, that of a mob, or not, that of a player. */
+    private static DamageSource source(boolean scales) {
+        return (DamageSource) Proxy.newProxyInstance(BeforeDifficultyTest.class.getClassLoader(),
+                new Class<?>[]{DamageSource.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("scalesWithDifficulty")) {
+                        return scales;
+                    }
+                    throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
+    @Test
+    void onlyTheHitOfAMobIsFittedToTheDifficulty() {
+        // A zombie at hard: the pause after it has to know of 4.5, or the
+        // next one gets through with what it deals above 3.
+        assertEquals(4.5, DamageMirror.dealt(3.0, source(true), Difficulty.HARD), DELTA);
+        assertEquals(2.5, DamageMirror.dealt(3.0, source(true), Difficulty.EASY), DELTA);
+        assertEquals(3.0, DamageMirror.dealt(3.0, source(false), Difficulty.HARD), DELTA);
+        assertEquals(3.0, DamageMirror.dealt(3.0, null, Difficulty.HARD), DELTA);
     }
 }

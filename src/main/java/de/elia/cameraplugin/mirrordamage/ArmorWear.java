@@ -71,9 +71,11 @@ public final class ArmorWear {
         }
         DamageType type = source == null ? null : source.getDamageType();
         double forArmor = damage;
-        if (type != null && DamageTypeTags.DAMAGES_HELMET.isTagged(type)) {
+        if (type != null && DamageTypeTags.DAMAGES_HELMET.isTagged(type) && HELMET < armor.length
+                && armor[HELMET] != null && !armor[HELMET].getType().isAir()) {
             // A falling anvil first lands on the helmet alone, and only what is
-            // left of it, a quarter less, reaches the rest of the armour.
+            // left of it, a quarter less, reaches the rest of the armour. With
+            // nothing on his head all of it does.
             hurtPieces(owner, armor, HELMET_ONLY, pointsFor(damage), type);
             forArmor = damage * 0.75;
         }

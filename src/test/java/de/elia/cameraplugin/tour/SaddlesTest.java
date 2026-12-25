@@ -29,7 +29,9 @@ class SaddlesTest {
                 default -> throw new UnsupportedOperationException(method.getName());
             });
 
-    private final Saddles saddles = new Saddles();
+    /** Up to where the ground goes he sits in, as high as the player may be stuck in it. */
+    private double ground = -100.0;
+    private final Saddles saddles = new Saddles((stuck, where) -> where.getY() < ground);
 
     private Entity animal() {
         UUID id = UUID.randomUUID();
@@ -99,6 +101,25 @@ class SaddlesTest {
         assertEquals(73.3, saddles.cameraAt(player).getY(), 1.0E-6);
         animal = null;
         assertEquals(73.3, saddles.cameraAt(player).getY(), 1.0E-6);
+    }
+
+    @Test
+    void outOfTheGroundAChairOfAPluginIsIn() {
+        // A cloud half a block under the top of the block he seems to sit on.
+        feet = new Location(null, 10.0, 63.5, 10.0, 0.0f, 0.0f);
+        at = feet.clone().add(0.0, -0.1, 0.0);
+        ground = 64.0;
+        assertEquals(64.0, saddles.cameraAt(player).getY(), 1.0E-6);
+        // On a stair, an armour stand far below, the step behind him up to 64.
+        feet = new Location(null, 10.0, 61.0, 10.0, 0.0f, 0.0f);
+        at = feet.clone().add(0.0, 1.9, 0.0);
+        assertEquals(64.0, saddles.cameraAt(player).getY(), 1.0E-6);
+        // No way out: where he is.
+        ground = 70.0;
+        assertEquals(62.9, saddles.cameraAt(player).getY(), 1.0E-6);
+        // Nor is he moved on foot.
+        animal = null;
+        assertEquals(62.9, saddles.cameraAt(player).getY(), 1.0E-6);
     }
 
     @Test

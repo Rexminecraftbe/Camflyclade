@@ -22,8 +22,8 @@ import java.util.function.Consumer;
  */
 final class MenuQuestions {
 
-    /** How long the menu waits for an answer in the chat, in milliseconds. */
-    static final long ANSWER_WAIT = 60_000L;
+    /** How long the menu waits for an answer in the chat, in ticks. */
+    static final long ANSWER_WAIT = 1200L;
 
     /** The word that calls off an answer in the chat. */
     static final String CANCEL = "cancel";
@@ -31,15 +31,15 @@ final class MenuQuestions {
     private final CamMenu menu;
     private final CameraPlugin plugin;
     private final Messages messages;
-    /** Who is asked for something in the chat, until when and what to do with it. Read from the chat thread. */
+    /** Who is asked for something in the chat and what to do with it. Read from the chat thread. */
     private final Map<UUID, Question> questions = new ConcurrentHashMap<>();
 
     /**
-     * A question in the chat: until when the answer counts, what it does - on
-     * the main thread -, and what calling it off does besides saying so,
-     * {@code null} for nothing.
+     * A question in the chat: what the answer does - on the main thread -,
+     * and what calling it off does besides saying so, {@code null} for
+     * nothing.
      */
-    record Question(long until, Consumer<String> answer, Runnable cancelled) {
+    record Question(Consumer<String> answer, Runnable cancelled) {
     }
 
     MenuQuestions(CamMenu menu) {
@@ -80,11 +80,20 @@ final class MenuQuestions {
         askInChat(player, key, answer, cancelled, fills);
     }
 
-    /** {@link #ask} in the chat: the next line he writes is the answer, or {@code cancel}. */
+    /**
+     * {@link #ask} in the chat: the next line he writes is the answer, or
+     * {@code cancel}. After {@link #ANSWER_WAIT} it is no answer any more,
+     * and he hears so: everybody would read what he writes then.
+     */
     void askInChat(Player player, String key, Consumer<String> answer, Runnable cancelled,
                            String... fills) {
-        questions.put(player.getUniqueId(), new Question(System.currentTimeMillis() + ANSWER_WAIT, answer,
-                cancelled));
+        Question question = new Question(answer, cancelled);
+        questions.put(player.getUniqueId(), question);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (questions.remove(player.getUniqueId(), question)) {
+                messages.sendConfiguredMessage(player, "menu-answer-cancelled");
+            }
+        }, ANSWER_WAIT);
         String[] all = Arrays.copyOf(fills, fills.length + 2);
         all[fills.length] = "{cancel}";
         all[fills.length + 1] = CANCEL;
@@ -100,7 +109,7 @@ final class MenuQuestions {
     void onChat(AsyncPlayerChatEvent event) {
         Player player = event.getPlayer();
         Question question = questions.remove(player.getUniqueId());
-        if (question == null || question.until() < System.currentTimeMillis()) {
+        if (question == null) {
             return;
         }
         event.setCancelled(true);

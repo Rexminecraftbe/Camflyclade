@@ -23111,6 +23111,10 @@ def feuerhieb_checks(env, bot):
     einem Spieler gar nichts tut. Das Hilfsplugin schlaegt mit einem Ruestungsstaender,
     der ein Schwert mit Verbrennung haelt (testfeuerhieb), und spielt den
     God-Mode (testgottmodus).
+
+    Mit Feuerschutz brennt er wie im Spiel kuerzer oder gar nicht: 15 Prozent
+    je Stufe und Teil. Das Plugin gab ihm immer die volle Zeit, auch wenn der
+    Cam-Modus endete, waehrend sein Koerper im Feuer stand.
     """
     if not FIND.test("Cam-Modus ist vor dem Test der Verbrennung aus", cam_off(bot), ""):
         return
@@ -23151,8 +23155,35 @@ def feuerhieb_checks(env, bot):
         feuer = schlag()
         FIND.test("Lehnt ein Plugin den weitergegebenen Treffer ab, brennt er auch nicht",
                   feuer is not None and feuer <= 0, f"Fire {feuer}")
+        console(env, "testgottmodus aus", pause=0.3)
+        loeschen()
+        for teile, brennt in ((("chest",), True), (("chest", "legs"), False)):
+            for teil, ding in (("chest", "diamond_chestplate"), ("legs", "diamond_leggings")):
+                womit = f"minecraft:{ding}[enchantments={{fire_protection:4}}]" if teil in teile else "minecraft:air"
+                console(env, f"item replace entity {BOT_NAME} armor.{teil} with {womit}", pause=0.2)
+            time.sleep(0.5)
+            feuer = schlag()
+            # Verbrennung des Hilfsplugins: hoechstens 160 Ticks, zwei
+            # Sekunden sind schon um. Mit einem Teil bleiben vier Zehntel.
+            FIND.test(f"Mit Feuerschutz IV auf {len(teile)} Teil(en) brennt er nach dem Schlag "
+                      + ("kuerzer" if brennt else "gar nicht"),
+                      feuer is not None and (0 < feuer <= 64 if brennt else feuer <= 0), f"Fire {feuer}")
+            loeschen()
+        # Sein Koerper steht im Feuer, und er beendet den Cam-Modus.
+        hinstellen(bot, x, y, z)
+        if FIND.test("/cam startet fuer den Koerper im Feuer", cam_on(bot), ""):
+            console(env, f"tp {BOT_NAME} {x} {y + 4} {z + 3}", pause=0.3)
+            console(env, f"setblock {_floor(x)} {y} {_floor(z)} minecraft:fire", pause=0.2)
+            cam_off(bot)
+            console(env, f"tp {BOT_NAME} {x + 3} {y} {z}", pause=0.3)
+            feuer = bot.server_data("Fire")
+            FIND.test("Endet der Cam-Modus im Feuer, brennt er mit vollem Feuerschutz daneben nicht weiter",
+                      feuer is not None and feuer <= 0, f"Fire {feuer}")
     finally:
         console(env, "testgottmodus aus", pause=0.3)
+        console(env, f"setblock {_floor(x)} {y} {_floor(z)} minecraft:air", pause=0.2)
+        for teil in ("chest", "legs"):
+            console(env, f"item replace entity {BOT_NAME} armor.{teil} with minecraft:air", pause=0.2)
         console(env, "difficulty peaceful", pause=0.3)
         set_option(env, "delay", "5", "cam-safety")
         console(env, "kill @e[tag=camflyfeuerhieb]", pause=0.3)
@@ -23746,6 +23777,10 @@ def zerschlagen_checks(env, bot):
     niemand abgehalten hat, und daran, ob Rahmen und Bild noch haengen. Ein
     Boot braucht mehrere schnelle Schlaege, ehe es zerbricht; dass der erste
     ankommt, reicht hier.
+
+    Manches tut ein Schlag schon, bevor der Server nach dem Schaden fragt: Er
+    weckt, wer schlaeft, hier einen Dorfbewohner im Bett. Der Knarz fragt gar
+    nicht, und an seinem Herz waechst Harz.
     """
     if not FIND.test("Cam-Modus ist vor dem Test des Zerschlagens aus", cam_off(bot), ""):
         return
@@ -23808,8 +23843,70 @@ def zerschlagen_checks(env, bot):
         console(env, f"setblock {bx + 2} {y} {bz} minecraft:air", pause=0.3)
         return durch
 
+    def geweckt():
+        """Ob ein Schlag den Dorfbewohner im Bett weckt, None ohne einen, der
+        schlaeft."""
+        wer = f"@e[type=minecraft:villager,tag={INTERACT_TAG},limit=1]"
+        console(env, f"kill {wer}", pause=0.3)
+        console(env, f"setblock {bx} {y} {bz + 3} minecraft:red_bed[part=head,facing=south]", pause=0.2)
+        console(env, f"summon minecraft:villager {x} {y + 0.6} {z + 3} {{NoAI:1b,Silent:1b,"
+                     f"sleeping_pos:[I;{bx},{y},{bz + 3}],{marke}}}", pause=0.8)
+        hinstellen(bot, x, y, z)
+        schlaeft = f"/execute if data entity {wer} sleeping_pos run say {{marke}}"
+        if not server_says(bot, schlaeft):
+            return None
+        traf = bot.call("attack_entity", wait=20, radius=1.5, at=[x, y + 0.6, z + 3]).get("done")
+        time.sleep(0.5)
+        return not server_says(bot, schlaeft) if traf else None
+
+    def harz():
+        """Ob an einem Knarzherz Harz waechst, wenn sein Knarz geschlagen
+        wird, None ohne einen Knarz."""
+        kx, kz = bx, bz + 5
+        wer = f"@e[type=minecraft:creaking,x={kx},y={y},z={kz},distance=..34,limit=1]"
+        console(env, f"fill {kx} {y} {kz} {kx} {y + 2} {kz} minecraft:pale_oak_log", pause=0.2)
+        console(env, f"setblock {kx} {y + 1} {kz} minecraft:creaking_heart[axis=y,natural=true,"
+                     "creaking_heart_state=awake]", pause=0.2)
+        ende = time.time() + 20.0
+        while time.time() < ende and not server_says(bot, f"/execute if entity {wer} run say {{marke}}"):
+            time.sleep(0.5)
+        # Still, wo er steht: Er wird angesehen, sobald der Bot sich umdreht.
+        wo = bot.call("server_pos", selector=wer).get("pos")
+        if wo is None:
+            return None
+        console(env, f"tp {BOT_NAME} {wo[0]} {wo[1]} {wo[2] - 2}", pause=0.5)
+        wo = bot.call("server_pos", selector=wer).get("pos") or wo
+        traf = bot.call("attack_entity", wait=20, radius=1.5, at=wo).get("done")
+        time.sleep(0.7)
+        gewachsen = False
+        for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)):
+            for hoch in range(3):
+                gewachsen |= server_says(bot, f"/execute if block {kx + dx} {y + hoch} {kz + dz} "
+                                              "minecraft:resin_clump run say {marke}")
+        console(env, f"fill {kx - 1} {y} {kz - 1} {kx + 1} {y + 3} {kz + 1} minecraft:air", pause=0.5)
+        return gewachsen if traf else None
+
     try:
         console(env, "testmelder an", pause=0.3)
+        hinstellen(bot, x, y, z)
+        ohne = geweckt()
+        FIND.test("Gegenprobe: ohne Cam-Modus weckt sein Schlag einen Dorfbewohner", ohne is True, str(ohne))
+        if FIND.test("/cam startet fuer den Schlag auf einen Schlafenden", cam_on(bot), ""):
+            drin = geweckt()
+            FIND.test("Der Schlag der Kamera weckt niemanden", drin is False, str(drin))
+        cam_off(bot)
+        console(env, f"setblock {bx} {y} {bz + 3} minecraft:air", pause=0.2)
+        # Ein Knarz kommt nur nachts und nicht auf peaceful.
+        console(env, "difficulty easy", pause=0.2)
+        console(env, "time set midnight", pause=0.2)
+        ohne = harz()
+        FIND.test("Gegenprobe: ohne Cam-Modus laesst sein Schlag auf den Knarz Harz wachsen", ohne is True, str(ohne))
+        if FIND.test("/cam startet fuer den Schlag auf den Knarz", cam_on(bot), ""):
+            drin = harz()
+            FIND.test("Der Schlag der Kamera auf den Knarz laesst kein Harz wachsen", drin is False, str(drin))
+        cam_off(bot)
+        console(env, "time set day", pause=0.2)
+        console(env, "difficulty peaceful", pause=0.3)
         hinstellen(bot, x, y, z)
         ohne = klick()
         if FIND.test("/cam startet fuer den Klick auf einen Block", cam_on(bot), ""):
@@ -23837,9 +23934,12 @@ def zerschlagen_checks(env, bot):
                           else "zerschlagen" if not noch else "ein Schlag kam durch" if durch else "")
     finally:
         console(env, "testmelder aus", pause=0.3)
+        console(env, "time set day", pause=0.2)
+        console(env, "difficulty peaceful", pause=0.2)
         set_option(env, "gamemode", "adventure", "camera-mode")
         cam_off(bot)
         console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+        console(env, f"fill {bx - 1} {y} {bz + 3} {bx + 1} {y + 3} {bz + 6} minecraft:air", pause=0.2)
         console(env, f"execute positioned {x} {y} {z} run kill @e[type=minecraft:item,distance=..10]", pause=0.3)
         console(env, f"setblock {bx + 3} {BODEN_Y + 1} {bz - 3} minecraft:air", pause=0.2)
         console(env, f"setblock {bx - 3} {BODEN_Y + 2} {bz - 4} minecraft:air", pause=0.2)
@@ -26125,6 +26225,10 @@ def folgen_boot_checks(env, bot):
     Gastes, und ein Spot, den er sich durch die Augen des Leaders merkte, lag
     im Eis - jeder Sprung dorthin wurde abgewiesen, weil dort etwas gebaut
     worden sei. Beides ist hier auf Hoehe des Boots, ob es steht oder faehrt.
+
+    Ein Plugin zum Hinsetzen (/sit) setzt ihn auf etwas Unsichtbares, das
+    selbst im Boden steckt, hier auf eine Effektwolke einen halben Block
+    darin: Auch dann kommen Kamera und Spot auf den Boden.
     """
     if not FIND.test("Cam-Modus ist vor dem Test des Gastes am Boot aus", cam_off(bot), ""):
         return
@@ -26204,11 +26308,39 @@ def folgen_boot_checks(env, bot):
                   and not gesagt(antworten, "Something was built")
                   and all(hoch is not None and -0.05 < hoch < 0.3 for hoch in hoehen),
                   f"{gefahren} gefahren, {spots}, {hoehen}, {zeige(antworten)}")
+
+        # Hingesetzt, auf dem Boden neben dem Eis.
+        cam_off(zuschauer)
+        bot.chat(f"/ride {BOT_NAME} dismount")
+        time.sleep(0.5)
+        console(env, f"kill {boot}", pause=0.3)
+        hinstellen(bot, x, y, z)
+        console(env, f"tp {ZUSCHAUER_NAME} {x} {y} {z + 3}", pause=0.5)
+        console(env, f"summon minecraft:area_effect_cloud {x} {y - 0.5} {z} "
+                     f'{{Radius:0.5f,Duration:100000,WaitTime:100000,Tags:["{INTERACT_TAG}"]}}', pause=0.7)
+        console(env, f"ride {BOT_NAME} mount @e[type=minecraft:area_effect_cloud,tag={INTERACT_TAG},limit=1]", pause=1.0)
+        unten = hoehe(BOT_NAME)
+        befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
+        dort = befehl(zuschauer, f"/cam follow accept {BOT_NAME}", warten=3.0)
+        gast = hoehe(ZUSCHAUER_NAME)
+        gemerkt = befehl(zuschauer, "/cam spot set Sitz", warten=1.5)
+        befehl(zuschauer, "/cam follow leave", warten=1.0)
+        console(env, f"tp {ZUSCHAUER_NAME} {x} {y + 6} {z + 3}", pause=0.3)
+        antworten = befehl(zuschauer, "/cam spot Sitz", warten=1.0)
+        hoch = hoehe(ZUSCHAUER_NAME)
+        befehl(zuschauer, "/cam spot delete Sitz", warten=0.2)
+        FIND.test("Sitzt der Leader mit einem Plugin auf dem Boden, fuer den Server darin, kommen die Kamera des Gastes "
+                  "und ein Spot aus seiner Sicht auf den Boden",
+                  gesagt(dort, rf"You follow {BOT_NAME} now") and unten is not None and unten < -0.3
+                  and gast is not None and -0.05 < gast < 1.0 and gesagt(gemerkt, "Sitz saved")
+                  and not gesagt(antworten, "Something was built") and hoch is not None and -0.05 < hoch < 0.3,
+                  f"Bot {unten}, Gast {gast}, {zeige(gemerkt)}, Spot {hoch}, {zeige(antworten)}")
     finally:
         befehl(zuschauer, "/cam follow leave", warten=0.5)
         cam_off(zuschauer)
         zuschauer.stop()
         bot.chat(f"/ride {BOT_NAME} dismount")
+        console(env, f"kill @e[type=minecraft:area_effect_cloud,tag={INTERACT_TAG}]", pause=0.2)
         console(env, f"kill @e[type=minecraft:oak_boat,tag={INTERACT_TAG}]", pause=0.3)
         console(env, f"fill {eis} minecraft:grass_block", pause=0.3)
         set_options(env, [("invite-cooldown-seconds", "0", "follow"), ("delay", "5", "cam-safety")])
@@ -26721,6 +26853,21 @@ def treffer_genau_checks(env, bot):
                 console(env, "kill @e[tag=camflymobhieb]", pause=0.3)
             console(env, f"clear {BOT_NAME}", pause=0.3)
 
+        # Ein Amboss trifft den Helm, und nur dann kommt ein Viertel weniger
+        # beim Rest an: von 40 Punkten 7 statt 10.
+        console(env, "difficulty normal", pause=0.3)
+        for helm, soll in ((False, 10), (True, 7)):
+            console(env, f"item replace entity {BOT_NAME} armor.chest with minecraft:diamond_chestplate", pause=0.3)
+            if helm:
+                console(env, f"item replace entity {BOT_NAME} armor.head with minecraft:diamond_helmet", pause=0.3)
+            if FIND.test(f"/cam startet fuer den Amboss {'mit' if helm else 'ohne'} Helm", bereit(), ""):
+                console(env, f"{koerper} damage @s 40 minecraft:falling_anvil", pause=0.3)
+                verloren()
+                leid = bot.server_data(brust)
+                FIND.test(f"Ein Amboss auf den Koerper {'mit' if helm else 'ohne'} Helm: Der Brustpanzer leidet um {soll}, "
+                          "wie ohne Cam-Modus", leid == soll, f"Schaden am Brustpanzer: {leid}")
+            console(env, f"clear {BOT_NAME}", pause=0.3)
+
         console(env, f"item replace entity {BOT_NAME} armor.chest with minecraft:diamond_chestplate", pause=0.3)
         if FIND.test("/cam startet fuer den Treffer im God-Mode", bereit(), ""):
             console(env, "testgottmodus an", pause=0.3)
@@ -26782,6 +26929,21 @@ def treffer_genau_checks(env, bot):
                 weg = verloren()
                 FIND.test(f"damage-mode: {modus} - ein Pfeil des Schadens kostet {soll / 2} Herzen und nicht mehr",
                           fast(weg, soll), f"verloren: {weg}")
+        # Der zweite Hieb kommt in die Pause nach dem ersten: Der Server
+        # vergleicht ihn mit dem, was der erste auf hard gewesen waere, 4,5.
+        console(env, "difficulty hard", pause=0.3)
+        if FIND.test("/cam startet fuer zwei Hiebe auf hard", bereit(), ""):
+            console(env, f"summon minecraft:husk {x + 2} {y} {z} {{NoAI:1b,Silent:1b,Tags:[\"camflymobhieb\"]}}",
+                    pause=0.3)
+            console(env, f"{koerper} damage @s 3 minecraft:mob_attack by @e[tag=camflymobhieb,limit=1]", pause=0.25)
+            console(env, f"damage {BOT_NAME} 3 minecraft:mob_attack by @e[tag=camflymobhieb,limit=1]", pause=0.3)
+            weg = verloren()
+            FIND.test("damage-mode: false - auch der Hieb des zweiten Mobs gleich danach kostet auf hard nichts",
+                      fast(weg, 0.0), f"verloren: {weg}")
+            console(env, f"damage {BOT_NAME} 3 minecraft:mob_attack by @e[tag=camflymobhieb,limit=1]", pause=0.3)
+            weg = verloren()
+            FIND.test("Gegenprobe: ohne diese Pause kostet derselbe Hieb viereinhalb Punkte", fast(weg, 4.5),
+                      f"verloren: {weg}")
     finally:
         console(env, "testgottmodus aus", pause=0.2)
         cam_off(bot)
@@ -26811,6 +26973,10 @@ def menue_fenster_checks(env, bot):
     zeigt das Fenster die Hauptseite - vorher liess sich weiter springen -,
     und die Seite der Optionen, die stehen bleibt, loescht keinen mehr. Wer
     da gerade nach dem Namen eines neuen gefragt ist, erfaehrt es auch.
+
+    Antwortet er eine Minute lang nicht, sagt ihm das Plugin, dass die Frage
+    nicht mehr gilt: Sie lief sonst still ab, und was er dann schrieb, der
+    Grund einer Sperre etwa, lasen alle.
     """
     def fenster():
         return bot.call("window_slots", wait=10)
@@ -26889,6 +27055,18 @@ def menue_fenster_checks(env, bot):
             set_option(env, "enabled", "true", "viewpoints")
             FIND.test("Sind die Spots aus, ehe er den Namen des neuen schreibt, erfaehrt er es",
                       gefragt and gesagt(zeilen, r"/cam spot is switched off"), zeige(zeilen))
+            befehl(bot, "/cam menu", warten=1.5)
+            bot.call("click_window", wait=15, slot=11, button=0, mode=0)
+            time.sleep(1.0)
+            seit = bot.mark()
+            bot.call("click_window", wait=15, slot=int(neu), button=0, mode=0)
+            time.sleep(55.0)
+            davor = zeilen_seit(bot, seit)
+            time.sleep(8.0)
+            zeilen = zeilen_seit(bot, seit)
+            FIND.test("Antwortet er eine Minute lang nicht, sagt ihm das Plugin, dass die Frage nicht mehr gilt",
+                      gesagt(davor, r"Type the spot name in chat") and not gesagt(davor, r"Cancelled")
+                      and gesagt(zeilen, r"Cancelled"), zeige(zeilen))
     finally:
         bot.call("close_window", wait=10)
         set_option(env, "enabled", "true", "viewpoints")
@@ -29215,11 +29393,11 @@ DAUER_VORGABE = {
     "tippfehler": 11, "brand": 18, "tod": 18, "koerpersperre": 24, "treffer_unterwegs": 11,
     "grenze": 140, "portale": 318, "fuehrung_nether": 82, "unbewacht": 177, "liegengeblieben": 40,
     "teleport": 175, "rueckweg": 40, "befehle_im_cam": 30, "koerper_weg": 37, "effekt_weg": 13,
-    "feuerhieb": 23, "modusinventar": 99, "spawnen": 114, "fortschritt": 72, "fundsachen": 46,
-    "zerschlagen": 82, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
+    "feuerhieb": 50, "modusinventar": 99, "spawnen": 114, "fortschritt": 72, "fundsachen": 46,
+    "zerschlagen": 130, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
     "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 110, "fuehrung_kette": 41, "umgebung": 23,
-    "ende_ausgang": 60, "folgen_grenzen": 75, "friedliche_mobs": 150, "treffer_genau": 129, "menue_fenster": 32,
-    "welt_weg": 25, "folgen_ghast": 105, "folgen_boot": 35, "fremde_plugins": 170, "kamera_ziel": 45, "leader_blick": 60, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129, "plugin_aus": 5,
+    "ende_ausgang": 60, "folgen_grenzen": 75, "friedliche_mobs": 150, "treffer_genau": 150, "menue_fenster": 100,
+    "welt_weg": 25, "folgen_ghast": 105, "folgen_boot": 60, "fremde_plugins": 170, "kamera_ziel": 45, "leader_blick": 60, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129, "plugin_aus": 5,
 }
 
 # So lange braucht ein Server, bis sein erster Abschnitt anfaengt: starten,

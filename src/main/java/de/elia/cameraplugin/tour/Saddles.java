@@ -8,6 +8,7 @@ import org.bukkit.util.Vector;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiPredicate;
 
 /**
  * Where players sit who steer what they ride.
@@ -28,11 +29,20 @@ final class Saddles {
     /** How deep a player sits in what carries him, in blocks. */
     static final double RIDER_SINKS = 0.6;
 
+    /** How many half blocks a chair may be in the ground, that of a stair with the step behind it. */
+    private static final int CHAIR_HALVES = 3;
+
     /** The place of a rider on his animal, seen from its feet while it looks south. */
     private record Saddle(UUID animal, Vector place) {
     }
 
     private final Map<UUID, Saddle> saddles = new HashMap<>();
+    /** Whether a player would be stuck in a block at a spot. */
+    private final BiPredicate<Player, Location> blocked;
+
+    Saddles(BiPredicate<Player, Location> blocked) {
+        this.blocked = blocked;
+    }
 
     /** Where this player is, in the saddle of what he steers. */
     Location placeOf(Player player) {
@@ -60,13 +70,22 @@ final class Saddles {
      * Where a camera goes that is to see what this player sees: where he is,
      * but not below what carries him. A boat seats him lower than it floats,
      * and a minecart lower than it rolls: on ice, on land or on rails he sits
-     * in the ground, where no camera may be put.
+     * in the ground, where no camera may be put. On a chair of a plugin what
+     * carries him is in the ground itself, so out of there it goes up to the
+     * next half block that is free.
      */
     Location cameraAt(Player player) {
         Location at = placeOf(player);
         Entity carrier = player.getVehicle();
         if (carrier != null) {
             at.setY(Math.max(at.getY(), carrier.getLocation().getY()));
+            Location up = at.clone();
+            for (int halves = 0; halves <= CHAIR_HALVES; halves++) {
+                if (!blocked.test(player, up)) {
+                    return up;
+                }
+                up.setY((Math.floor(at.getY() * 2.0) + halves + 1) / 2.0);
+            }
         }
         return at;
     }

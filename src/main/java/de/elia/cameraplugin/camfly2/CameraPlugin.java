@@ -288,9 +288,10 @@ public final class CameraPlugin extends JavaPlugin {
         PluginManager pluginManager = this.getServer().getPluginManager();
         SwingStrength swingStrength = new SwingStrength(this, cameraPlayers);
         damageMirror = new DamageMirror(this, swingStrength);
+        CamInteractionGuard interactionGuard = new CamInteractionGuard(this);
         List<Listener> listeners = List.of(
                 damageMirror,
-                new CamInteractionGuard(this),
+                interactionGuard,
                 exitClickGuard,
                 mobTargeting,
                 new CamRegenGuard(cameraPlayers),
@@ -334,6 +335,7 @@ public final class CameraPlugin extends JavaPlugin {
         // These register themselves: what they hook into depends on the
         // server.
         new CamKnockbackGuard(this, cameraPlayers).register();
+        interactionGuard.register();
         swingStrength.register();
         damageMirror.watchBursts();
         teleportGuard.watchEssentials();
