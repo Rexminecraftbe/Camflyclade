@@ -71,7 +71,6 @@ message-settings:
   cam-command-blocked: true
   cam-effect-start: actionbar
   cam-falling-start: actionbar
-  cam-ghast-start: actionbar
   cam-lava-start: actionbar
   cam-list-body: true
   cam-list-camera: true

@@ -20679,7 +20679,7 @@ def reiten_checks(env, bot):
                   oben is not None and abs(oben[1] - BODEN_Y - 5) < 0.1 and bot.server_data("OnGround") == 1, str(oben))
         since = bot.mark()
         bot.chat("/cam")
-        hit = bot.expect("can't start cam mode on a happy ghast", since, 3000)
+        hit = bot.expect("can't start cam mode while riding", since, 3000)
         lief = spielmodus_ist(bot, "adventure")
         FIND.test("Auf dem Ruecken eines Happy Ghasts startet /cam nicht, und er hoert, warum", bool(hit) and not lief,
                   "Cam-Modus laeuft" if lief else

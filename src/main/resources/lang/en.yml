@@ -118,7 +118,6 @@ messages:
   cam-command-blocked: "&cYou can't use /{command} in cam mode."
   cam-effect-start: "&cYou can't start cam mode with {effect}."
   cam-falling-start: "&cYou can't start cam mode while falling."
-  cam-ghast-start: "&cYou can't start cam mode on a happy ghast."
   cam-lava-start: "&cYou can't start cam mode in lava."
   cam-list-body: "&a[Body]"
   cam-list-body-hover: "&7Teleport to {player}'s body"

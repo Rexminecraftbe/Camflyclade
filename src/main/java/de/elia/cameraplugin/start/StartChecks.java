@@ -344,32 +344,17 @@ public final class StartChecks implements Listener {
      * {@link de.elia.cameraplugin.interaction.CamInteractionGuard}, and camera
      * mode does not take him off by itself. Started on a mount, the invisible
      * camera would stay on it and ride it about, his body put down in the
-     * saddle.</p>
+     * saddle. Nor may he stand on the back of a happy ghast: that does not
+     * carry the body he would leave there, see {@link CamGhastGuard#carries}.</p>
      *
      * @return whether the player may start; if not, the player has been told
      *         why
      */
     public boolean checkCamVehicle(Player player) {
-        if (!player.isInsideVehicle()) {
+        if (!player.isInsideVehicle() && !CamGhastGuard.carries(player)) {
             return true;
         }
         messages.sendMessage(player, "cam-vehicle-start");
-        return false;
-    }
-
-    /**
-     * Checks whether something else than a happy ghast carries the player: it
-     * does not carry the body he would leave on its back, see
-     * {@link CamGhastGuard#carries}.
-     *
-     * @return whether the player may start; if not, the player has been told
-     *         why
-     */
-    public boolean checkCamGhast(Player player) {
-        if (!CamGhastGuard.carries(player)) {
-            return true;
-        }
-        messages.sendMessage(player, "cam-ghast-start");
         return false;
     }
 
