@@ -2,6 +2,7 @@ package de.elia.cameraplugin.start;
 
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.config.Messages;
+import de.elia.cameraplugin.ghast.CamGhastGuard;
 import de.elia.cameraplugin.movement.FlightMedium;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.timelimit.CamTimeLimit;
@@ -353,6 +354,22 @@ public final class StartChecks implements Listener {
             return true;
         }
         messages.sendMessage(player, "cam-vehicle-start");
+        return false;
+    }
+
+    /**
+     * Checks whether something else than a happy ghast carries the player: it
+     * does not carry the body he would leave on its back, see
+     * {@link CamGhastGuard#carries}.
+     *
+     * @return whether the player may start; if not, the player has been told
+     *         why
+     */
+    public boolean checkCamGhast(Player player) {
+        if (!CamGhastGuard.carries(player)) {
+            return true;
+        }
+        messages.sendMessage(player, "cam-ghast-start");
         return false;
     }
 

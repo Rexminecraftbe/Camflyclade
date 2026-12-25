@@ -334,6 +334,9 @@ public final class CameraMode {
         plugin.getSulfurCubeGuard().startFor(player);
         plugin.getInventoryGuard().startFor(player);
         plugin.getBorderWall().startFor(player);
+        // Before the movement check: ending camera mode, it puts him back where
+        // the armour stand is.
+        plugin.getBodyWatch().keepStandOnHitbox(player, body, hitbox);
         // The entity taking the hits is the mannequin for both body types, so the
         // movement check always runs on it. Both calls look at the sensitivity
         // level and only one of them does anything.

@@ -22,6 +22,9 @@ import org.bukkit.util.Vector;
  */
 public final class BodyWatch {
 
+    /** How close together two spots count as the same, in blocks squared. */
+    private static final double SAME_SPOT_SQUARED = 1.0E-6;
+
     private final CameraPlugin plugin;
     private final CamSettings settings;
     private final CameraPlayers cameraPlayers;
@@ -91,6 +94,40 @@ public final class BodyWatch {
                 }
             }
         }.runTaskTimer(plugin.getSessionTicker(), player, 20L, 1L);
+    }
+
+    /**
+     * Keeps the armour stand of the armorstand body where the mannequin in it
+     * is, whatever moves that one.
+     *
+     * <p>The stand has no gravity of its own: it is narrower than a player.
+     * At the very edge of a block, where he and the mannequin still stand, it
+     * would fall down alone - and he comes back where it is.</p>
+     *
+     * @param hitbox the mannequin in the armour stand, {@code null} when the body is one itself
+     */
+    public void keepStandOnHitbox(Player player, LivingEntity body, Mannequin hitbox) {
+        if (hitbox == null || settings.body().movementSensitivity().isFixed()) {
+            return;
+        }
+        new SessionTask() {
+            @Override
+            public void run() {
+                if (!cameraPlayers.contains(player.getUniqueId()) || !player.isOnline() || body.isDead()
+                        || hitbox.isDead()) {
+                    this.cancel();
+                    return;
+                }
+                Location stand = body.getLocation();
+                Location target = hitbox.getLocation();
+                // In another world the movement check ends camera mode.
+                if (stand.getWorld().equals(target.getWorld()) && stand.distanceSquared(target) > SAME_SPOT_SQUARED) {
+                    target.setYaw(stand.getYaw());
+                    target.setPitch(stand.getPitch());
+                    body.teleport(target);
+                }
+            }
+        }.runTaskTimer(plugin.getSessionTicker(), player, 1L, 1L);
     }
 
     /**

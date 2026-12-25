@@ -213,7 +213,9 @@ public final class BodySpawner implements Listener {
                 : spawnArmorStandBody(player, location, originalArmor);
 
         body.getPersistentDataContainer().set(bodyKey, PersistentDataType.INTEGER, 1);
-        body.setGravity(useBodyGravity());
+        // The armour stand goes along with the mannequin in it instead of
+        // falling by itself, see BodyWatch#keepStandOnHitbox.
+        body.setGravity(useBodyGravity() && usesMannequinBody());
         body.setCanPickupItems(false);
         body.setInvulnerable(false);
         AttributeInstance maxHealth = body.getAttribute(Attribute.MAX_HEALTH);

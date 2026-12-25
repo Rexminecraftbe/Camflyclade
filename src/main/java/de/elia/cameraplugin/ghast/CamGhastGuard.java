@@ -4,12 +4,14 @@ import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.camfly2.PluginPart;
 import de.elia.cameraplugin.session.SessionTask;
 import de.elia.cameraplugin.spot.JumpCheck;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.HappyGhast;
 import org.bukkit.entity.Player;
 import org.bukkit.util.BoundingBox;
+import org.bukkit.util.Vector;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -62,6 +64,8 @@ public class CamGhastGuard implements PluginPart {
     private static final double BELOW_REACH_OF_GUEST = 0.2;
     /** Put between camera and reach, so a tick of drift does not undo the lift. */
     private static final double CLEARANCE = 0.5;
+    /** How far off the height of its back whoever stands on it may be, in blocks. */
+    private static final double ON_BACK = 0.1;
     /** The box around the camera that is searched for ghasts, in blocks. */
     private static final double SEARCH = 8.0;
     /**
@@ -155,6 +159,50 @@ public class CamGhastGuard implements PluginPart {
             }
         }
         return highest;
+    }
+
+    /**
+     * Whether only the back of a happy ghast carries this player, no block.
+     *
+     * <p>A happy ghast is solid while it stops, and it stops for a player
+     * alone: his body put down there would sink into it as soon as the camera
+     * is gone, and he after it, back in the middle of the ghast.</p>
+     */
+    @SuppressWarnings("deprecation")
+    public static boolean carries(Player player) {
+        // As the client says it, like the fall at the start of camera mode.
+        if (!player.isOnGround()) {
+            return false;
+        }
+        BoundingBox standing = player.getBoundingBox();
+        for (Entity entity : player.getNearbyEntities(1.0, 1.0, 1.0)) {
+            if (entity instanceof HappyGhast ghast && ghast.isAdult() && isOnBack(ghast.getBoundingBox(), standing)) {
+                return !standsOnBlock(player.getWorld(), standing);
+            }
+        }
+        return false;
+    }
+
+    /** Whether whoever has this box stands on the back of the ghast. */
+    static boolean isOnBack(BoundingBox ghast, BoundingBox standing) {
+        return Math.abs(standing.getMinY() - ghast.getMaxY()) <= ON_BACK
+                && standing.getMaxX() > ghast.getMinX() && standing.getMinX() < ghast.getMaxX()
+                && standing.getMaxZ() > ghast.getMinZ() && standing.getMinZ() < ghast.getMaxZ();
+    }
+
+    /** Whether a block is right below a corner of this box, or below its middle. */
+    private static boolean standsOnBlock(World world, BoundingBox standing) {
+        double y = standing.getMinY() + ON_BACK;
+        double[][] spots = {{standing.getCenterX(), standing.getCenterZ()},
+                {standing.getMinX(), standing.getMinZ()}, {standing.getMinX(), standing.getMaxZ()},
+                {standing.getMaxX(), standing.getMinZ()}, {standing.getMaxX(), standing.getMaxZ()}};
+        for (double[] spot : spots) {
+            if (world.rayTraceBlocks(new Location(world, spot[0], y, spot[1]), new Vector(0, -1, 0), 2 * ON_BACK,
+                    FluidCollisionMode.NEVER, true) != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Whether a camera at this spot keeps that ghast from flying on. */

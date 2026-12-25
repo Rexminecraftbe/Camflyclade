@@ -4461,6 +4461,14 @@ async function handle(cmd) {
       };
       return { pos: where() };
     }
+    case 'stehen': {
+      // Steht still, wo er ist, und sagt dem Server, dass er steht: auf
+      // etwas, das mineflayer nicht als fest kennt. on: false faellt wieder.
+      bot.physicsEnabled = cmd.on === false;
+      bot.entity.velocity.set(0, 0, 0);
+      bot.entity.onGround = cmd.on !== false;
+      return {};
+    }
     case 'lenken': {
       // Lenkt das Tier, auf dem er sitzt, wie ein echter Client: In jedem
       // Tick schickt er, wo es jetzt ist. 'von' ist, wo es steht, 'schritt'
@@ -18002,6 +18010,11 @@ def schieben_checks(env, bot):
     nach dem Start - eine Sekunde lang sieht die Bewegungspruefung des
     Plugins noch gar nicht hin, und was den Koerper bis dahin verschiebt,
     faellt ihr nicht auf.
+
+    Zuletzt steht der Bot am aeussersten Rand eines Blocks, fuenf Bloecke
+    ueber dem Boden, wo ihn und das Mannequin gerade noch etwas traegt: Der
+    schmalere Ruestungsstaender fiel dort allein hinunter, und sein
+    Sturzschaden beendete den Cam-Modus unten am Boden.
     """
     if not FIND.test("Cam-Modus ist vor dem Schiebetest aus", cam_off(bot), ""):
         return
@@ -18039,10 +18052,28 @@ def schieben_checks(env, bot):
         probe(1, False)
         set_option(env, "movement-sensitivity", "pushable")
         probe(2, typ == "mannequin")
+        set_option(env, "movement-sensitivity", "normal")
+
+        console(env, f"setblock {_floor(x)} {y + 4} {_floor(z)} minecraft:stone", pause=0.5)
+        hinstellen(bot, _floor(x) + 1.28, y + 5, z)
+        if FIND.test("/cam startet am aeussersten Rand eines Blocks", cam_on(bot), ""):
+            time.sleep(2.5)
+            koerper = bot.call("server_pos", selector=f"@e[type=minecraft:{'armor_stand' if typ == 'armorstand' else typ}"
+                                                      f",x={x},y={y},z={z},distance=..8,limit=1]").get("pos")
+            laeuft = spielmodus_ist(bot, "adventure")
+            FIND.test("Am aeussersten Rand eines Blocks bleibt der Koerper oben, und der Cam-Modus laeuft weiter",
+                      laeuft and koerper is not None and abs(koerper[1] - y - 5) < 0.1,
+                      f"Koerper {koerper}, Cam-Modus {laeuft}")
+            cam_off(bot)
+            ort = bot.server_pos()
+            FIND.test("... und danach steht der Bot wieder dort oben", ort is not None and abs(ort[1] - y - 5) < 0.1,
+                      str(ort))
     finally:
         try:
+            cam_off(bot)
             console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
             set_option(env, "movement-sensitivity", "normal")
+            console(env, f"setblock {_floor(x)} {y + 4} {_floor(z)} minecraft:air", pause=0.3)
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Schiebetest: {exc}")
@@ -20600,8 +20631,16 @@ def reiten_checks(env, bot):
 
     Auf einer Lore wird /cam abgelehnt, mit der Meldung dazu; abgestiegen
     startet er wieder.
+
+    Auch auf dem Ruecken eines Happy Ghasts nicht: Fest ist er nur, solange
+    ein Spieler auf ihm steht. Der Koerper versank nach einer halben Sekunde
+    in ihm, der Cam-Modus endete, und der Spieler fiel hinterher. Liegt unter
+    ihm auch ein Block, startet er.
     """
     if not FIND.test("Cam-Modus ist vor dem Test des Reitens aus", cam_off(bot), ""):
+        return
+    heim = bot.server_pos()
+    if heim is None:
         return
     lore = "@e[type=minecraft:minecart,tag=camfly_reiten,limit=1]"
     try:
@@ -20624,11 +20663,39 @@ def reiten_checks(env, bot):
             cam_off(bot)
         console(env, f"ride {BOT_NAME} dismount", pause=1.5)
         FIND.test("Abgestiegen startet /cam wieder", cam_on(bot), "")
+        cam_off(bot)
+
+        gx, gz = _floor(heim[0]) + 6, _floor(heim[2])
+        console(env, f"summon minecraft:happy_ghast {gx + 0.5} {BODEN_Y + 1} {gz + 0.5} {{NoAI:1b,NoGravity:1b,"
+                     f'Silent:1b,Invulnerable:1b,Tags:["camfly_reiten"]}}', pause=1.0)
+        hinstellen(bot, gx + 0.5, BODEN_Y + 5, gz + 0.5)
+        bot.call("stehen")
+        # Der Bot faellt, bis er steht: noch einmal hinauf.
+        hinstellen(bot, gx + 0.5, BODEN_Y + 5, gz + 0.5)
+        bot.call("stehen")
+        time.sleep(0.5)
+        oben = bot.server_pos()
+        FIND.test("Der Bot steht fuer den Test auf einem Happy Ghast",
+                  oben is not None and abs(oben[1] - BODEN_Y - 5) < 0.1 and bot.server_data("OnGround") == 1, str(oben))
+        since = bot.mark()
+        bot.chat("/cam")
+        hit = bot.expect("can't start cam mode on a happy ghast", since, 3000)
+        lief = spielmodus_ist(bot, "adventure")
+        FIND.test("Auf dem Ruecken eines Happy Ghasts startet /cam nicht, und er hoert, warum", bool(hit) and not lief,
+                  "Cam-Modus laeuft" if lief else
+                  strip_colors(hit["text"]) if hit else "keine Ablehnung im Chat")
+        if lief:
+            cam_off(bot)
+        console(env, f"setblock {gx} {BODEN_Y + 4} {gz} minecraft:stone", pause=0.5)
+        FIND.test("Traegt ihn dort auch ein Block, startet /cam", cam_on(bot), "")
     finally:
         if spielmodus_ist(bot, "adventure"):
             cam_off(bot)
         console(env, f"ride {BOT_NAME} dismount", pause=0.5)
-        console(env, f"kill {lore}", pause=0.5)
+        bot.call("stehen", on=False)
+        console(env, "kill @e[tag=camfly_reiten]", pause=0.5)
+        console(env, f"setblock {_floor(heim[0]) + 6} {BODEN_Y + 4} {_floor(heim[2])} minecraft:air", pause=0.3)
+        hinstellen(bot, heim[0], heim[1], heim[2])
 
 
 def bett_checks(env, bot):
@@ -29552,9 +29619,9 @@ DAUER_VORGABE = {
     "tourmoderation": 99,
     "spot_nur_im_cam": 28, "spot_ansicht": 91, "webkarte": 106, "webkarte_spieler": 90, "erze": 75, "erze_antixray": 35, "anstupsen": 81,
     "funk": 125, "traenke": 58, "treffergrund": 77, "anfassen": 79, "sulfur_cube": 59,
-    "ruestung": 10, "rueckstoss": 610, "rueckstoss_mob": 183, "schieben": 45, "waerter_ziel": 80,
+    "ruestung": 10, "rueckstoss": 610, "rueckstoss_mob": 183, "schieben": 58, "waerter_ziel": 80,
     "uebergabe": 89, "blick": 56, "name": 87, "spielername": 152, "spielmodus": 145, "medium": 204,
-    "fall": 19, "zustand": 19, "kriechen": 76, "kamerakopf": 12, "reiten": 13, "bett": 13, "flug_genommen": 12,
+    "fall": 19, "zustand": 19, "kriechen": 76, "kamerakopf": 12, "reiten": 26, "bett": 13, "flug_genommen": 12,
     "tippfehler": 11, "brand": 18, "tod": 18, "koerpersperre": 24, "treffer_unterwegs": 11,
     "grenze": 140, "portale": 318, "fuehrung_nether": 82, "unbewacht": 177, "liegengeblieben": 40,
     "teleport": 175, "rueckweg": 40, "befehle_im_cam": 30, "koerper_weg": 37, "effekt_weg": 13,

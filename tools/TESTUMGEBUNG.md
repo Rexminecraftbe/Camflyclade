@@ -91,6 +91,7 @@ rechnen damit.
 | `NameDisplayTest`    | Die Farbe der Namen über Körper und Kamera: der Farbcode vorn im Text, ohne einen gelb (Körper) oder die Standardfarbe der Kamera (die des Umrisses, ohne Umriss weiß), die Zeilen der Follower in der Farbe von `player.name-format`, und ein `color`, das eine ältere Datei noch hat, geht vor. |
 | `ChunksAroundTest`   | In welchen Chunks ein Erz neben einem Block liegen kann: mitten im Chunk nur der eigene, am Rand der daneben, in der Ecke auch der schräg gegenüber. |
 | `CamRidersTest`      | Wer beim Start von einem Spieler absteigt, auf dem er sitzt: jeder Spieler, auch über einem Sitz eines Plugins oder in einem Turm; die Schrift eines Plugins bleibt. |
+| `GhastBackTest`      | Wer auf dem Rücken eines Happy Ghasts steht (`ghast/CamGhastGuard`): mitten darauf und am Rand mit der Mitte schon über der Luft; nicht, wer daneben, darunter, in ihm oder einen Block darüber ist. |
 | `TurnedBackStepTest` | Welchen Schritt der Kamera ein anderes Plugin nur zurückgeschickt hat - in die Mitte des Blocks, aus dem sie kam, wie WorldGuard - und welcher eine Reise ist: weit weg, in eine andere Welt oder unverändert. |
 | `FlightAsideTest`    | Der Flug eines Spielers, beiseitegelegt, während andere Plugins nach einem Wechsel des Spielmodus nachsehen: dazwischen sieht ihn keiner, danach ist er wieder da; der des Kreativmodus bleibt, und wer ihn nicht hat, bekommt keinen. |
 | `FlownFromBodyTest`  | Wie weit die Kamera für die Statistik vom Körper weggeflogen ist: Ein Sprung zählt nichts dazu, und der Rückflug von dort zieht nichts ab. |
@@ -1878,7 +1879,9 @@ Pfeil, TNT, Windkugel, Sprintschlag und Speerstich auch mit
 `damage-mode: false` · die Tränke, die Meldungen zu einem Treffer und jede
 Probe zum Rückstoß mit Körpertyp `armorstand` und mit `mannequin` · auf
 `movement-sensitivity: normal` schiebt ein Mob den Körper nicht, auf `pushable` bei
-`mannequin` schon und beendet damit den Cam-Modus, bei `armorstand` nicht · ein Wärter greift
+`mannequin` schon und beendet damit den Cam-Modus, bei `armorstand` nicht · am
+äußersten Rand eines Blocks bleibt der Körper oben, auch der schmalere
+Rüstungsständer · ein Wärter greift
 den Körper mit `mob-target: vanilla` an und mit `false` nicht, auch wenn ihn der
 Kamera-Spieler reizt · ein Eisengolem, der beim Start hinter dem Spieler her
 ist, geht mit `mob-target: vanilla` auf den Körper los, und er wie ein
@@ -1960,7 +1963,8 @@ auf, weder als Glas noch als Barriere (der Bot schreibt dafür jeden Block mit,
 den der Client dort bekommt) · mit `push-back` bleibt die Lava Lava, und wer hineinfällt, wird
 zurückgesetzt · mitten im Fall startet `/cam` nicht, auch nicht mit Sanftem
 Fall hoch in der Luft, und die Ablehnung sagt warum · Gegenprobe: so hoch wie
-ein Sprung über dem Boden geht es · im Bett startet `/cam` nicht, und die
+ein Sprung über dem Boden geht es · auf dem Rücken eines Happy Ghasts startet
+`/cam` nicht, liegt dort auch ein Block, schon · im Bett startet `/cam` nicht, und die
 Ablehnung sagt warum; aufgestanden geht es · nimmt `/gamemode` dem
 Kamera-Spieler das Fliegen, darf er gleich wieder fliegen und fliegt, und nach
 dem Ende darf er es so wie vor dem Start · das Mannequin atmet und friert mit der
