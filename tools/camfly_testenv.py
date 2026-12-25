@@ -10208,6 +10208,9 @@ def foto_checks(env, bot):
         set_option(env, "player-visibility", "cam", "appearance")
         if FIND.test("Der zweite Spieler ist mit player-visibility: cam im Cam-Modus",
                      zuschauer_cam_an(env, zuschauer, sein_koerper[0], y, z), ""):
+            # Weg vom Koerper: Der steht sonst genau dort, wo sieht_spieler nach ihm sucht.
+            zuschauer.call("fly", wait=30, dy=4, timeout=15000)
+            time.sleep(1.0)
             FIND.test("player-visibility: cam - die Admin-Seite zum Stoppen und Bannen nennt ihn, obwohl der Bot ihn "
                       "nicht sieht", not sieht_spieler(bot, ZUSCHAUER_NAME) and auf_der_adminseite(), zeige(texte()))
             bot.call("close_window", wait=10)
