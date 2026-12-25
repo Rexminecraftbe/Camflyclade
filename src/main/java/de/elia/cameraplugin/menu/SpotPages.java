@@ -474,7 +474,7 @@ final class SpotPages {
         }
         Spot target = spot;
         Share share = spots.shareOf(player, spot);
-        Map<UUID, String> people = sharePeople(player);
+        Map<UUID, String> people = sharePeople(plugin, player);
         if (share != null) {
             for (Map.Entry<UUID, String> entry : share.getPlayers().entrySet()) {
                 people.putIfAbsent(entry.getKey(), entry.getValue());
@@ -532,7 +532,7 @@ final class SpotPages {
         } else if (sort.equals("near")) {
             Map<UUID, Double> far = new HashMap<>();
             for (Map.Entry<UUID, String> entry : ordered) {
-                far.put(entry.getKey(), distance(player, Bukkit.getPlayer(entry.getKey())));
+                far.put(entry.getKey(), distance(plugin, player, Bukkit.getPlayer(entry.getKey())));
             }
             ordered.sort(Comparator.comparingDouble(entry -> far.get(entry.getKey())));
         }

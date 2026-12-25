@@ -2087,7 +2087,8 @@ Action-Bar, und sie fliegt danach weiter · mit `back-command.enabled: false`
 sagt `/cam back`, dass es aus ist, und die Kamera bleibt, wo sie ist, ohne
 Cam-Modus, dass er keinen hat · `end-warning` warnt beim Zeitlimit bei 10 und
 5 Sekunden Rest mit Ton und Zeile, danach endet der Cam-Modus, mit
-`seconds: []` ohne Warnung · der Akku warnt bei 10 Sekunden · `body-alarm`
+`seconds: []` ohne Warnung, und seine Bossbar hat ihren Text, sobald sie da ist · der
+Akku warnt bei 10 Sekunden · `body-alarm`
 warnt mit `mob-target: vanilla` vor dem Zombie, der auf den Körper losgeht,
 bevor er trifft, mit Ton · mit `mob-target: false` kein Alarm · ein Spieler
 nahe am Körper löst voreingestellt keinen aus (`player-radius: 0`), mit
@@ -2155,8 +2156,10 @@ da · voreingestellt ist `photo-mode` an und hat nur noch `enabled` - was er
 ausblendet, wählt jeder selbst, ohne Wahl alles ·
 `/cam photo` nimmt dem Bot den zweiten Spieler und den eigenen Körper mit Namen
 aus dem Bild, der zweite Spieler sieht den Körper weiter, und sein Anstupsen
-kommt trotzdem an · ein neuer Kamera-Spieler und sein Körper bleiben
-unsichtbar · ein zweites `/cam photo` und das Ende des Cam-Modus zeigen alles
+kommt trotzdem an · die Seite zum Teilen eines Punkts, die
+Tab-Vervollständigung dazu und die Admin-Seite zum Stoppen und Bannen nennen
+ihn weiter, die Admin-Seite auch mit `player-visibility: cam` · ein neuer
+Kamera-Spieler und sein Körper bleiben unsichtbar · ein zweites `/cam photo` und das Ende des Cam-Modus zeigen alles
 wieder, und wer im Foto-Modus geht und wiederkommt, ist wieder zu sehen ·
 `/cam photo mobs` im laufenden Foto-Modus zeigt die Schweine sofort wieder,
 noch einmal blendet sie sofort aus · hat der Bot `players` abgewählt (auch ohne
@@ -2194,7 +2197,8 @@ Ab- und Anmelden, mit `false` wieder mit `flight-speed.start` · mit `time:
 true` und `weather: true` beginnt der nächste Flug mit dem Sonnenuntergang
 und dem Regen von vorher, `reset` nimmt beides zurück, voreingestellt endet
 beides mit dem Cam-Modus · voreingestellt sind `viewpoints.sharing` und
-`visitor-camera` an · `/cam spot share` teilt einen Punkt mit dem zweiten
+`visitor-camera` an · `/cam spot set` gibt dem Punkt das erste Symbol von
+`viewpoints.icons` · `/cam spot share` teilt einen Punkt mit dem zweiten
 Spieler, der es mit einem Knopf auf `/cam visit` erfährt, ihn in `/cam spot
 list` und in der Tab-Vervollständigung findet, und er steht in
 `playerdata/shared-spots.yml` · zweihundert Blöcke weg springt `/cam spot
@@ -2423,7 +2427,8 @@ endet, ist das kein Fall des Spielers, und was seine Rüstung ihm an Herzen gibt
 hat er danach noch - ein Treffer auf den Körper trifft ihn mit allen · stirbt er
 fern vom Körper, zeigt der Bergungskompass zum Körper · ein Punkt, der gelöscht
 wird, während die Seite zum Teilen offen ist, wird dort nicht wieder
-öffentlich · läuft eine angenommene Einladung ab, während der Gast auf den Start
+öffentlich · laden zwei Spieler einander ein und nehmen beide an, erfährt der, der
+dabei Leader wurde, warum er nicht folgt · läuft eine angenommene Einladung ab, während der Gast auf den Start
 wartet, folgt er trotzdem · bekommt eine Welt erst später eine Karte, kommen die
 Nadeln darauf · wartet `/tpa` von EssentialsX, und das Ziel geht, steht kein
 Fehler im Log ·

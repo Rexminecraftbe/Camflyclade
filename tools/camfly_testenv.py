@@ -7856,11 +7856,21 @@ def endwarnung_checks(env, bot):
     beim Start voll ist, laedt er dafuer 100 Sekunden in der Sekunde: Was er
     haelt, rechnet das Plugin beim Start aus der Zeit seit dem letzten Flug
     aus, und im Flug laedt er nicht.
+
+    Die Bossbar des Zeitlimits sagt vom ersten Augenblick an, wie lange er
+    noch hat: Sie stand eine Sekunde lang leer da.
     """
     try:
         cam_off(bot)
         set_options(env, [("flight-limit", "time-limit"), ("duration-seconds", "13", "time-limit"),
                           ("seconds", "[10, 5]", "end-warning")])
+        bot.chat("/cam")
+        ende, titel = time.time() + 5.0, []
+        while time.time() < ende and not titel:
+            _, titel = bossbar_suche(bot, r"Cam mode ends in")
+        FIND.test("Die Bossbar des Zeitlimits hat ihren Text, sobald sie da ist",
+                  len(titel) == 1 and re.search(r"Cam mode ends in 1[23]", titel[0]) is not None, str(titel))
+        cam_off(bot)
         seit = toene_marke(bot)
         since = bot.mark()
         if not FIND.test("Cam-Modus mit Zeitlimit fuer die Warnung gestartet", cam_on(bot), ""):
@@ -9946,6 +9956,11 @@ def foto_checks(env, bot):
     Schwein im Bild, ohne items der Stein und die Kugel. Die Kugel liegt
     weiter als 8 Bloecke von jedem Spieler weg, sonst floege sie zu ihm.
 
+    Aus dem Bild ist der zweite Spieler, nicht vom Server: Die Seite zum
+    Teilen eines Aussichtspunkts, die Tab-Vervollstaendigung dazu und die
+    Admin-Seite zum Stoppen und Bannen nennen ihn im Foto-Modus weiter, die
+    Admin-Seite auch, wenn player-visibility: cam ihn versteckt.
+
     Wo ein Koerper steht, zaehlt der Test an den Entitaeten um seine Stelle:
     Ruestungsstaender, Mannequin und Name. Den zweiten Spieler sucht er dort,
     wo der Server ihn hat. Nach Art und Name wird nicht gesucht, mineflayer
@@ -10026,6 +10041,29 @@ def foto_checks(env, bot):
     def zuschauer_hin():
         console(env, f"tp {ZUSCHAUER_NAME} {sein_koerper[0]} {y} {z} 90 0", pause=1.0)
 
+    def klick(slot, button=0):
+        if slot is not None:
+            bot.call("click_window", wait=15, slot=int(slot), button=button, mode=0)
+            time.sleep(1.5)
+
+    def plaetze():
+        """Was auf den Plaetzen des offenen Fensters steht, ohne das eigene Inventar."""
+        slots = bot.call("window_slots", wait=10).get("slots", {})
+        return {int(slot): item_text(item) for slot, item in slots.items() if int(slot) < 54}
+
+    def platz_mit(text):
+        return next((slot for slot, dort in sorted(plaetze().items()) if text in dort.split("\n")[0]), None)
+
+    def texte():
+        return [dort.split("\n")[0] for dort in plaetze().values()]
+
+    def auf_der_adminseite():
+        """Ob der zweite Spieler auf der Seite steht, auf der man Spieler stoppt und bannt."""
+        befehl(bot, "/cam menu", warten=1.0)
+        klick(23)
+        klick(12)
+        return platz_mit(ZUSCHAUER_NAME) is not None
+
     def bot_kamera():
         """Den Bot am Platz in den Cam-Modus bringen und ueber den Koerper fliegen lassen."""
         hinstellen(bot, x, y, z)
@@ -10078,6 +10116,21 @@ def foto_checks(env, bot):
         FIND.test("photo-mode: der zweite Spieler sieht den Koerper weiter",
                   koerper_bei(zuschauer, koerper) >= 2, str(koerper_bei(zuschauer, koerper)))
         FIND.test("photo-mode: der Cam-Modus laeuft weiter", spielmodus_ist(bot, "adventure"), "")
+        # Aus dem Bild ist er, nicht vom Server: Beim Teilen und auf der
+        # Admin-Seite steht er weiter in den Listen.
+        befehl(bot, "/cam spot set Fotopunkt")
+        tabs = tab("/cam spot share Fotopunkt ")
+        FIND.test("photo-mode: Tab nach /cam spot share Fotopunkt nennt den zweiten Spieler", ZUSCHAUER_NAME in tabs,
+                  str(tabs))
+        befehl(bot, "/cam menu", warten=1.0)
+        klick(11)
+        klick(platz_mit("Fotopunkt"), button=1)
+        klick(platz_mit("Share"))
+        FIND.test("photo-mode: auf der Seite zum Teilen steht der zweite Spieler", platz_mit(ZUSCHAUER_NAME) is not None,
+                  zeige(texte()))
+        FIND.test("photo-mode: auf der Admin-Seite zum Stoppen und Bannen auch", auf_der_adminseite(), zeige(texte()))
+        bot.call("close_window", wait=10)
+        spots_loeschen(bot, "Fotopunkt")
         FIND.test("mobs, items: Schwein, Stein und Erfahrungskugel sind fuer den Bot nicht mehr da",
                   sieht_nichts_bei(bot, schwein, stein, kugel), "")
         FIND.test("mobs, items: der zweite Spieler sieht Schwein, Stein und Erfahrungskugel weiter",
@@ -10142,6 +10195,18 @@ def foto_checks(env, bot):
         FIND.test("Wer waehrend des Foto-Modus geht und danach wiederkommt, ist wieder zu sehen",
                   bool(da) and sieht_spieler(bot, ZUSCHAUER_NAME), "")
 
+        # Ohne Cam-Modus sieht der Bot mit player-visibility: cam gerade die
+        # nicht, um die es auf der Seite geht.
+        set_option(env, "player-visibility", "cam", "appearance")
+        if FIND.test("Der zweite Spieler ist mit player-visibility: cam im Cam-Modus",
+                     zuschauer_cam_an(env, zuschauer, sein_koerper[0], y, z), ""):
+            FIND.test("player-visibility: cam - die Admin-Seite zum Stoppen und Bannen nennt ihn, obwohl der Bot ihn "
+                      "nicht sieht", not sieht_spieler(bot, ZUSCHAUER_NAME) and auf_der_adminseite(), zeige(texte()))
+            bot.call("close_window", wait=10)
+        cam_off(zuschauer)
+        set_option(env, "player-visibility", "true", "appearance")
+        zuschauer_hin()
+
         zeilen = waehle("players")
         FIND.test("/cam photo players ohne Cam-Modus: \"Photo mode shows players\"",
                   gesagt(zeilen, r"Photo mode shows players\."), zeige(zeilen))
@@ -10205,6 +10270,8 @@ def foto_checks(env, bot):
             # Wieder alles gewaehlt, wie die anderen Abschnitte es erwarten.
             for art in sorted(abgewaehlt):
                 waehle(art)
+            set_option(env, "player-visibility", "true", "appearance")
+            spots_loeschen(bot, "Fotopunkt")
             console(env, "kill @e[tag=camfly_foto]", pause=0.5)
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
@@ -10727,6 +10794,9 @@ def teilen_checks(env, bot):
         bot.chat(f"/tp {BOT_NAME} {punkt[0]} {y} {z} -90 0")
         time.sleep(1.0)
         befehl(bot, "/cam spot set Haus")
+        text = spot_datei_des_bots(env)
+        FIND.test("/cam spot set gibt dem Punkt das erste Symbol von viewpoints.icons, wie das Menue",
+                  re.search(r"(?m)^    icon:\s*filled_map\s*$", text) is not None, text[-300:])
         hinstellen(bot, x, y, z)
 
         seit = zuschauer.mark()
@@ -25113,6 +25183,10 @@ def fuehrung_kette_checks(env, bot):
 
     Danach teleportiert ein Plugin den dritten zum Bot. Die Kamera des Gastes
     steht genau dort, und der dritte kam an dessen Koerper heraus.
+
+    Zuletzt laden der Bot und der zweite einander ein, und beide nehmen an,
+    mit start-delay kurz hintereinander: Der Bot folgt dem zweiten, und der
+    erfaehrt nach seinem Start, warum er dem Bot nicht folgt.
     """
     heim = bot.server_pos()
     if heim is None:
@@ -25165,7 +25239,25 @@ def fuehrung_kette_checks(env, bot):
         FIND.test("Wer zum Leader teleportiert wird, kommt bei ihm an und nicht am Koerper des Gastes, und der "
                   "Gast folgt weiter", wo is not None and hier is not None and math.dist(wo, hier) < 1.5
                   and im_cam_modus(bot, ZUSCHAUER_NAME), f"{wo}, Bot bei {hier}")
+        befehl(bot, "/cam follow end")
+        cam_off(zuschauer)
+        set_option(env, "seconds", "3", "start-delay")
+        hinstellen(bot, x, y, z)
+        console(env, f"tp {ZUSCHAUER_NAME} {x - 4} {y} {z}", pause=0.5)
+        befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
+        befehl(zuschauer, f"/cam follow invite {BOT_NAME}")
+        seit, dort_seit = bot.mark(), zuschauer.mark()
+        bot.chat(f"/cam follow accept {ZUSCHAUER_NAME}")
+        time.sleep(1.2)
+        zuschauer.chat(f"/cam follow accept {BOT_NAME}")
+        time.sleep(5.0)
+        hier, dort = zeilen_seit(bot, seit), zeilen_seit(zuschauer, dort_seit)
+        FIND.test("Wird er waehrend der Wartezeit auf seinen Start selbst Leader, erfaehrt er danach, warum er "
+                  "niemandem folgt",
+                  gesagt(hier, rf"You follow {ZUSCHAUER_NAME} now") and im_cam_modus(bot, ZUSCHAUER_NAME)
+                  and gesagt(dort, r"You already lead or follow"), f"{zeige(hier)} / {zeige(dort)}")
     finally:
+        set_option(env, "seconds", "0", "start-delay")
         befehl(bot, "/cam follow end")
         cam_off(bot)
         cam_off(zuschauer)
@@ -29452,7 +29544,7 @@ DAUER_VORGABE = {
     "protokoll": 26, "akku": 46, "kosten": 28, "statistik": 143, "alte_absturzdatei": 10,
     "zurueck": 23, "endwarnung": 48, "alarm": 49, "knoepfe": 38, "stopp": 41, "bann": 93,
     "welten": 18, "strukturen": 40, "angriff": 62, "afk": 56, "herzen_am_namen": 34, "herzen": 36, "wartezeit": 46, "akku_speicher": 35,
-    "startverzoegerung": 44, "flugspur": 58, "vorschlaege": 10, "aussichtspunkte": 103, "foto": 84,
+    "startverzoegerung": 44, "flugspur": 58, "vorschlaege": 10, "aussichtspunkte": 103, "foto": 106,
     "zeit_wetter": 46, "nachtsicht_wahl": 66, "naehe": 60, "einstellungen": 89, "teilen": 100,
     "fuehrung": 199, "fuehrung_ohne_cam": 148, "herzen_folgen": 60, "gaestebuch": 178, "weiter": 34,
     "weiter_himmel": 45, "alle_einladen": 70, "fuehrung_himmel": 80, "ausspaehen": 65,
@@ -29468,7 +29560,7 @@ DAUER_VORGABE = {
     "teleport": 175, "rueckweg": 40, "befehle_im_cam": 30, "koerper_weg": 37, "effekt_weg": 13,
     "feuerhieb": 44, "modusinventar": 99, "spawnen": 114, "fortschritt": 72, "fundsachen": 46,
     "zerschlagen": 107, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
-    "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 110, "fuehrung_kette": 41, "umgebung": 23,
+    "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 110, "fuehrung_kette": 55, "umgebung": 23,
     "ende_ausgang": 107, "folgen_grenzen": 75, "friedliche_mobs": 150, "treffer_genau": 150, "menue_fenster": 100,
     "welt_weg": 25, "folgen_ghast": 105, "folgen_boot": 60, "fremde_plugins": 170, "kamera_ziel": 45, "leader_blick": 60, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129, "plugin_aus": 5,
 }

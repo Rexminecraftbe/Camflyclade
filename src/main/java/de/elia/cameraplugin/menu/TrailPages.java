@@ -73,7 +73,7 @@ final class TrailPages {
             // As in the other lists of players: whoever is as far stays by name.
             Map<UUID, Double> far = new HashMap<>();
             for (CamTrail.Recorded each : recorded) {
-                far.put(each.id(), distance(player, Bukkit.getPlayer(each.id())));
+                far.put(each.id(), distance(plugin, player, Bukkit.getPlayer(each.id())));
             }
             recorded.sort(Comparator.comparingDouble(each -> far.get(each.id())));
         }

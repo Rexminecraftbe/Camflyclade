@@ -298,7 +298,7 @@ public final class CamSpots implements PluginPart {
         if (!maySetHere(player)) {
             return null;
         }
-        return save(player, typed, plugin.getTour().viewOf(player), lookOf(player), null);
+        return save(player, typed, plugin.getTour().viewOf(player), lookOf(player), firstIcon());
     }
 
     /**
@@ -531,7 +531,7 @@ public final class CamSpots implements PluginPart {
         return known;
     }
 
-    /** The icon a new spot of the menu starts with: the first of {@link #icons}, or {@code null} for none. */
+    /** The icon a new spot starts with: the first of {@link #icons}, or {@code null} for none. */
     public String firstIcon() {
         List<String> known = icons();
         return known.isEmpty() ? null : known.get(0);

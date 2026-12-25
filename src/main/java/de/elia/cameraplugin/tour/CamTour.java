@@ -659,7 +659,7 @@ public final class CamTour implements Listener, PluginPart {
      * mode does not see a camera player under
      * {@code player-visibility: cam}, which is camera mode as well.
      */
-    boolean seen(Player guide, Player other) {
+    public boolean seen(Player guide, Player other) {
         return guide.canSee(other) || plugin.getPhotoMode().hides(guide, other)
                 || plugin.getScoutGuard().hides(guide, other)
                 || settings.cameraMode().visibilityMode() == VisibilityMode.CAM

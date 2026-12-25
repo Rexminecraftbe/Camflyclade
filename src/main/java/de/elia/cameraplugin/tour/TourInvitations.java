@@ -407,6 +407,10 @@ final class TourInvitations {
         }
         plugin.getStarter().startThen(guest, () -> {
             if (!tours.free(guest)) {
+                // Somebody joined him while his start still waited.
+                if (tours.busy(guest)) {
+                    messages.sendConfiguredMessage(guest, "tour-busy");
+                }
                 return;
             }
             Map<UUID, Long> own = invitations.get(guest.getUniqueId());

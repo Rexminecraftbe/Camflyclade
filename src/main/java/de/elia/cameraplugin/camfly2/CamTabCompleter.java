@@ -189,7 +189,7 @@ public class CamTabCompleter implements TabCompleter {
                 } else {
                     List<String> names = new ArrayList<>(startingWith(partial.toLowerCase(Locale.ROOT), "all"));
                     for (Player other : Bukkit.getOnlinePlayers()) {
-                        if (!other.equals(own) && own.canSee(other)) {
+                        if (!other.equals(own) && plugin.getPhotoMode().sees(own, other)) {
                             names.add(other.getName());
                         }
                     }

@@ -59,7 +59,7 @@ final class FollowAdminPages {
             return;
         }
         Map<UUID, String> people = new LinkedHashMap<>();
-        for (Player other : onlineSorted(player)) {
+        for (Player other : onlineSorted(plugin, player)) {
             people.put(other.getUniqueId(), other.getName());
         }
         for (Map.Entry<UUID, TourBans.Ban> entry : moderation.restricted().entrySet()) {

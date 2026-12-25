@@ -1,5 +1,6 @@
 package de.elia.cameraplugin.menu;
 
+import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.spot.Share;
 import de.elia.cameraplugin.spot.Spot;
 import org.bukkit.Bukkit;
@@ -111,13 +112,16 @@ final class MenuSorts {
         return share.getOwner() + "/" + share.getSpot().key();
     }
 
-    /** Whom he may share a spot with on its page: every other player online he can see, by name. */
-    static Map<UUID, String> sharePeople(Player player) {
+    /**
+     * Whom he may share a spot with on its page: every other player online he
+     * can see, by name - whom photo mode takes out of his picture as well.
+     */
+    static Map<UUID, String> sharePeople(CameraPlugin plugin, Player player) {
         Map<UUID, String> people = new LinkedHashMap<>();
         List<Player> online = new ArrayList<>(Bukkit.getOnlinePlayers());
         online.sort((a, b) -> a.getName().compareToIgnoreCase(b.getName()));
         for (Player other : online) {
-            if (!other.equals(player) && player.canSee(other)) {
+            if (!other.equals(player) && plugin.getPhotoMode().sees(player, other)) {
                 people.put(other.getUniqueId(), other.getName());
             }
         }
@@ -147,9 +151,9 @@ final class MenuSorts {
      *
      * @param other the other player, {@code null} while he is offline
      */
-    static double distance(Player viewer, Player other) {
+    static double distance(CameraPlugin plugin, Player viewer, Player other) {
         if (other == null || !other.getWorld().equals(viewer.getWorld())
-                || !other.equals(viewer) && !viewer.canSee(other)) {
+                || !other.equals(viewer) && !plugin.getPhotoMode().sees(viewer, other)) {
             return Double.MAX_VALUE;
         }
         return other.getLocation().distanceSquared(viewer.getLocation());
@@ -195,11 +199,16 @@ final class MenuSorts {
         return dx * dx + dy * dy + dz * dz;
     }
 
-    /** The players online he can see, by name, for the admin pages. */
-    static List<Player> onlineSorted(Player viewer) {
+    /**
+     * The players online he can see but for camera mode, by name, for the
+     * admin pages: a player it hides from him - for
+     * {@code player-visibility: cam}, say - is still one to be managed, see
+     * {@link de.elia.cameraplugin.tour.CamTour#seen}.
+     */
+    static List<Player> onlineSorted(CameraPlugin plugin, Player viewer) {
         List<Player> online = new ArrayList<>();
         for (Player other : Bukkit.getOnlinePlayers()) {
-            if (other.equals(viewer) || viewer.canSee(other)) {
+            if (other.equals(viewer) || plugin.getTour().seen(viewer, other)) {
                 online.add(other);
             }
         }

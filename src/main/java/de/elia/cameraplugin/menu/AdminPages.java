@@ -203,7 +203,7 @@ final class AdminPages {
      * counted as well; whoever never flew, or only while the statistics were
      * switched off, comes last. The nearest first, whoever is online in his
      * world comes first, the closest to him at the top, see
-     * {@link MenuSorts#distance(Player, Player)}; the others after them by name.
+     * {@link MenuSorts#distance(CameraPlugin, Player, Player)}; the others after them by name.
      */
     <T> void sortPlayers(Player admin, List<T> list, Function<T, String> name, Function<T, UUID> id) {
         list.sort(Comparator.comparing(name, String.CASE_INSENSITIVE_ORDER));
@@ -211,7 +211,7 @@ final class AdminPages {
             // Sorting is stable: whoever is as far - offline, in another world - stays by name.
             Map<UUID, Double> far = new HashMap<>();
             for (T entry : list) {
-                far.put(id.apply(entry), distance(admin, Bukkit.getPlayer(id.apply(entry))));
+                far.put(id.apply(entry), distance(plugin, admin, Bukkit.getPlayer(id.apply(entry))));
             }
             list.sort(Comparator.comparingDouble((T entry) -> far.get(id.apply(entry))));
             return;
@@ -259,7 +259,7 @@ final class AdminPages {
             openAdmin(player);
             return;
         }
-        List<Player> online = onlineSorted(player);
+        List<Player> online = onlineSorted(plugin, player);
         sortPlayers(player, online, Player::getName, Player::getUniqueId);
         Page page = menu.page(player, LIST, messages.getMessage("menu-admin-stats-title"));
         boolean resets = settings.statistics().enabled() && plugin.getStats().mayResetOthers(player);
@@ -306,7 +306,7 @@ final class AdminPages {
         }
         CamBan ban = plugin.getBan();
         Map<UUID, String> people = new LinkedHashMap<>();
-        for (Player other : onlineSorted(player)) {
+        for (Player other : onlineSorted(plugin, player)) {
             people.put(other.getUniqueId(), other.getName());
         }
         if (ban.mayUse(player)) {

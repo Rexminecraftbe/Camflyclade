@@ -221,7 +221,7 @@ final class NewSpotPages {
             return;
         }
         SpotModeration moderation = plugin.getSpotModeration();
-        Map<UUID, String> people = sharePeople(player);
+        Map<UUID, String> people = sharePeople(plugin, player);
         for (Map.Entry<UUID, String> entry : draft.invited.entrySet()) {
             people.putIfAbsent(entry.getKey(), entry.getValue());
         }

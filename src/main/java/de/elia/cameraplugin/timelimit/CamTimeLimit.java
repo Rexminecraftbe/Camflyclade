@@ -131,13 +131,13 @@ public final class CamTimeLimit implements PluginPart {
         stopWatching(player.getUniqueId());
         if (!settings.timeLimit().enabled()) return;
         cancelTimeLimit(player);
+        long total = settings.timeLimit().durationSeconds();
         BossBar bar = null;
         if (settings.timeLimit().showsBossbar()) {
-            bar = Bukkit.createBossBar("", settings.timeLimit().bossbarColor(), settings.timeLimit().bossbarStyle());
+            bar = Bukkit.createBossBar(timeLeft(total), settings.timeLimit().bossbarColor(), settings.timeLimit().bossbarStyle());
             bar.addPlayer(player);
             bossBars.put(player.getUniqueId(), bar);
         }
-        long total = settings.timeLimit().durationSeconds();
         BossBar finalBar = bar;
         SessionTask task = new SessionTask() {
             long remaining = total;
@@ -153,12 +153,7 @@ public final class CamTimeLimit implements PluginPart {
                 plugin.getEndWarning().check(player, before, remaining, "end-warning-time-limit");
                 if (finalBar != null) {
                     finalBar.setProgress(Math.max(0.0, remaining / (double) total));
-                    if (messages.isMessageEnabled("bossbar-text")) {
-                        // %time% as a language file from before has it.
-                        String time = formatDuration(remaining);
-                        finalBar.setTitle(messages.getMessage("bossbar-text").replace("{time}", time)
-                                .replace("%time%", time));
-                    }
+                    finalBar.setTitle(timeLeft(remaining));
                 }
                 if (remaining <= 0) {
                     cancel();
@@ -170,6 +165,16 @@ public final class CamTimeLimit implements PluginPart {
         };
         task.runTaskTimer(plugin.getSessionTicker(), player, 20L, 20L);
         timeLimitTasks.put(player.getUniqueId(), task);
+    }
+
+    /** What the bossbar says with so many seconds left. */
+    private String timeLeft(long seconds) {
+        if (!messages.isMessageEnabled("bossbar-text")) {
+            return "";
+        }
+        // %time% as a language file from before has it.
+        String time = formatDuration(seconds);
+        return messages.getMessage("bossbar-text").replace("{time}", time).replace("%time%", time);
     }
 
     public void cancelTimeLimit(Player player) {
