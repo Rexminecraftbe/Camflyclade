@@ -18127,6 +18127,9 @@ def uebergabe_checks(env, bot):
         time.sleep(UEBERGABE_FRUEH)
         laeuft = spielmodus_ist(bot, "adventure")
         noch_beim_spieler = laeuft and server_says(bot, zielt_auf_spieler)
+        # Der Schlag faellt auch zwischen den beiden Fragen.
+        laeuft = laeuft and spielmodus_ist(bot, "adventure")
+        noch_beim_spieler = noch_beim_spieler and laeuft
         if laeuft:
             bot.call("fly", wait=30, dy=RUECKSTOSS_HOEHE, timeout=15000)
         ende = time.time() + UEBERGABE_WARTEN
