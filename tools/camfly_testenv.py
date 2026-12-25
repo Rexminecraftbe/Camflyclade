@@ -23169,7 +23169,8 @@ def feuerhieb_checks(env, bot):
                       + ("kuerzer" if brennt else "gar nicht"),
                       feuer is not None and (0 < feuer <= 64 if brennt else feuer <= 0), f"Fire {feuer}")
             loeschen()
-        # Sein Koerper steht im Feuer, und er beendet den Cam-Modus.
+        # Sein Koerper steht im Feuer, und er beendet den Cam-Modus. Ein paar
+        # Ticks bringt ihm das Feuer auch mit Feuerschutz, solange er darin ist.
         hinstellen(bot, x, y, z)
         if FIND.test("/cam startet fuer den Koerper im Feuer", cam_on(bot), ""):
             console(env, f"tp {BOT_NAME} {x} {y + 4} {z + 3}", pause=0.3)
@@ -23177,8 +23178,8 @@ def feuerhieb_checks(env, bot):
             cam_off(bot)
             console(env, f"tp {BOT_NAME} {x + 3} {y} {z}", pause=0.3)
             feuer = bot.server_data("Fire")
-            FIND.test("Endet der Cam-Modus im Feuer, brennt er mit vollem Feuerschutz daneben nicht weiter",
-                      feuer is not None and feuer <= 0, f"Fire {feuer}")
+            FIND.test("Endet der Cam-Modus im Feuer, brennt er mit vollem Feuerschutz daneben keine acht Sekunden",
+                      feuer is not None and feuer < 80, f"Fire {feuer}")
     finally:
         console(env, "testgottmodus aus", pause=0.3)
         console(env, f"setblock {_floor(x)} {y} {_floor(z)} minecraft:air", pause=0.2)
@@ -23844,47 +23845,43 @@ def zerschlagen_checks(env, bot):
         return durch
 
     def geweckt():
-        """Ob ein Schlag den Dorfbewohner im Bett weckt, None ohne einen, der
-        schlaeft."""
+        """Ob ein Schlag den Dorfbewohner im Bett weckt. Statt einer Antwort
+        steht da, was fehlt, wenn es keine gibt."""
         wer = f"@e[type=minecraft:villager,tag={INTERACT_TAG},limit=1]"
         console(env, f"kill {wer}", pause=0.3)
-        console(env, f"setblock {bx} {y} {bz + 3} minecraft:red_bed[part=head,facing=south]", pause=0.2)
-        console(env, f"summon minecraft:villager {x} {y + 0.6} {z + 3} {{NoAI:1b,Silent:1b,"
-                     f"sleeping_pos:[I;{bx},{y},{bz + 3}],{marke}}}", pause=0.8)
+        console(env, f"setblock {bx} {y} {bz + 2} minecraft:red_bed[part=head,facing=south]", pause=0.2)
+        console(env, f"summon minecraft:villager {x} {y + 0.7} {z + 2} {{NoAI:1b,Silent:1b,{marke}}}", pause=0.5)
+        # Erst jetzt: Mit sleeping_pos schon im summon steht er gleich wieder auf.
+        console(env, f"data merge entity {wer} {{sleeping_pos:[I;{bx},{y},{bz + 2}]}}", pause=0.8)
         hinstellen(bot, x, y, z)
         schlaeft = f"/execute if data entity {wer} sleeping_pos run say {{marke}}"
         if not server_says(bot, schlaeft):
-            return None
-        traf = bot.call("attack_entity", wait=20, radius=1.5, at=[x, y + 0.6, z + 3]).get("done")
+            return "er schlief gar nicht"
+        schlag = bot.call("attack_entity", wait=20, radius=1.5, at=[x, y + 0.7, z + 2])
         time.sleep(0.5)
-        return not server_says(bot, schlaeft) if traf else None
+        return not server_says(bot, schlaeft) if schlag.get("done") else str(schlag)
 
-    def harz():
+    def harz(nummer):
         """Ob an einem Knarzherz Harz waechst, wenn sein Knarz geschlagen
-        wird, None ohne einen Knarz."""
-        kx, kz = bx, bz + 5
-        wer = f"@e[type=minecraft:creaking,x={kx},y={y},z={kz},distance=..34,limit=1]"
+        wird. Von selbst kaeme er mit spawn_mobs false nicht: Herz und Knarz
+        nennen einander in ihren Daten."""
+        kx, kz = bx, bz + 6
+        wer = f"@e[type=minecraft:creaking,tag={INTERACT_TAG},limit=1]"
         console(env, f"fill {kx} {y} {kz} {kx} {y + 2} {kz} minecraft:pale_oak_log", pause=0.2)
         console(env, f"setblock {kx} {y + 1} {kz} minecraft:creaking_heart[axis=y,natural=true,"
-                     "creaking_heart_state=awake]", pause=0.2)
-        ende = time.time() + 20.0
-        while time.time() < ende and not server_says(bot, f"/execute if entity {wer} run say {{marke}}"):
-            time.sleep(0.5)
-        # Still, wo er steht: Er wird angesehen, sobald der Bot sich umdreht.
-        wo = bot.call("server_pos", selector=wer).get("pos")
-        if wo is None:
-            return None
-        console(env, f"tp {BOT_NAME} {wo[0]} {wo[1]} {wo[2] - 2}", pause=0.5)
-        wo = bot.call("server_pos", selector=wer).get("pos") or wo
-        traf = bot.call("attack_entity", wait=20, radius=1.5, at=wo).get("done")
+                     f"creaking_heart_state=awake]{{creaking:[I;7,7,7,{nummer}]}}", pause=0.05)
+        console(env, f"summon minecraft:creaking {x} {y} {z + 2} {{NoAI:1b,Silent:1b,UUID:[I;7,7,7,{nummer}],"
+                     f"home_pos:[I;{kx},{y + 1},{kz}],{marke}}}", pause=0.8)
+        hinstellen(bot, x, y, z)
+        schlag = bot.call("attack_entity", wait=20, radius=1.5, at=[x, y, z + 2])
         time.sleep(0.7)
-        gewachsen = False
-        for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)):
-            for hoch in range(3):
-                gewachsen |= server_says(bot, f"/execute if block {kx + dx} {y + hoch} {kz + dz} "
-                                              "minecraft:resin_clump run say {marke}")
+        da = server_says(bot, f"/execute if entity {wer} run say {{marke}}")
+        stellen = [(dx, hoch, dz) for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)) for hoch in range(3)] + [(0, 3, 0)]
+        gewachsen = any([server_says(bot, f"/execute if block {kx + dx} {y + hoch} {kz + dz} minecraft:resin_clump "
+                                          "run say {marke}") for dx, hoch, dz in stellen])
+        console(env, f"kill {wer}", pause=0.2)
         console(env, f"fill {kx - 1} {y} {kz - 1} {kx + 1} {y + 3} {kz + 1} minecraft:air", pause=0.5)
-        return gewachsen if traf else None
+        return gewachsen if da and schlag.get("done") else f"Knarz da: {da}, {schlag}"
 
     try:
         console(env, "testmelder an", pause=0.3)
@@ -23895,14 +23892,15 @@ def zerschlagen_checks(env, bot):
             drin = geweckt()
             FIND.test("Der Schlag der Kamera weckt niemanden", drin is False, str(drin))
         cam_off(bot)
-        console(env, f"setblock {bx} {y} {bz + 3} minecraft:air", pause=0.2)
-        # Ein Knarz kommt nur nachts und nicht auf peaceful.
+        console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.2)
+        console(env, f"setblock {bx} {y} {bz + 2} minecraft:air", pause=0.2)
+        # Einen Knarz gibt es nur nachts und nicht auf peaceful.
         console(env, "difficulty easy", pause=0.2)
         console(env, "time set midnight", pause=0.2)
-        ohne = harz()
+        ohne = harz(1)
         FIND.test("Gegenprobe: ohne Cam-Modus laesst sein Schlag auf den Knarz Harz wachsen", ohne is True, str(ohne))
         if FIND.test("/cam startet fuer den Schlag auf den Knarz", cam_on(bot), ""):
-            drin = harz()
+            drin = harz(2)
             FIND.test("Der Schlag der Kamera auf den Knarz laesst kein Harz wachsen", drin is False, str(drin))
         cam_off(bot)
         console(env, "time set day", pause=0.2)
@@ -23939,7 +23937,7 @@ def zerschlagen_checks(env, bot):
         set_option(env, "gamemode", "adventure", "camera-mode")
         cam_off(bot)
         console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
-        console(env, f"fill {bx - 1} {y} {bz + 3} {bx + 1} {y + 3} {bz + 6} minecraft:air", pause=0.2)
+        console(env, f"fill {bx - 1} {y} {bz + 2} {bx + 1} {y + 3} {bz + 7} minecraft:air", pause=0.2)
         console(env, f"execute positioned {x} {y} {z} run kill @e[type=minecraft:item,distance=..10]", pause=0.3)
         console(env, f"setblock {bx + 3} {BODEN_Y + 1} {bz - 3} minecraft:air", pause=0.2)
         console(env, f"setblock {bx - 3} {BODEN_Y + 2} {bz - 4} minecraft:air", pause=0.2)
@@ -29393,8 +29391,8 @@ DAUER_VORGABE = {
     "tippfehler": 11, "brand": 18, "tod": 18, "koerpersperre": 24, "treffer_unterwegs": 11,
     "grenze": 140, "portale": 318, "fuehrung_nether": 82, "unbewacht": 177, "liegengeblieben": 40,
     "teleport": 175, "rueckweg": 40, "befehle_im_cam": 30, "koerper_weg": 37, "effekt_weg": 13,
-    "feuerhieb": 50, "modusinventar": 99, "spawnen": 114, "fortschritt": 72, "fundsachen": 46,
-    "zerschlagen": 130, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
+    "feuerhieb": 44, "modusinventar": 99, "spawnen": 114, "fortschritt": 72, "fundsachen": 46,
+    "zerschlagen": 107, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
     "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 110, "fuehrung_kette": 41, "umgebung": 23,
     "ende_ausgang": 60, "folgen_grenzen": 75, "friedliche_mobs": 150, "treffer_genau": 150, "menue_fenster": 100,
     "welt_weg": 25, "folgen_ghast": 105, "folgen_boot": 60, "fremde_plugins": 170, "kamera_ziel": 45, "leader_blick": 60, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129, "plugin_aus": 5,
