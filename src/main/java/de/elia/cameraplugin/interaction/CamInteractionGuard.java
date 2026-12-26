@@ -39,6 +39,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.vehicle.VehicleDamageEvent;
 import org.bukkit.event.vehicle.VehicleDestroyEvent;
 import org.bukkit.event.vehicle.VehicleEnterEvent;
+import org.bukkit.event.vehicle.VehicleEntityCollisionEvent;
 import org.bukkit.util.BoundingBox;
 
 import java.lang.reflect.Method;
@@ -213,6 +214,18 @@ public final class CamInteractionGuard implements Listener {
         }
         if (camera) {
             event.setBuildable(true);
+        }
+    }
+
+    /**
+     * Nor in the way of a minecart, which would stop dead at the camera as at
+     * a wall, whoever rides in it: the server asks here whether it does. That
+     * nobody pushes the camera, its team sees to.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onVehicleCollision(VehicleEntityCollisionEvent event) {
+        if (event.getEntity() instanceof Player player && cameraPlayers.contains(player.getUniqueId())) {
+            event.setCancelled(true);
         }
     }
 

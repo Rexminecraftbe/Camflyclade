@@ -1,5 +1,6 @@
 package de.elia.cameraplugin.session;
 
+import de.elia.cameraplugin.mob.WardenWarning;
 import org.bukkit.Chunk;
 import org.bukkit.Color;
 import org.bukkit.GameMode;
@@ -104,6 +105,8 @@ public class CameraData {
     /** How long he would still have burnt when camera mode started, in ticks. */
     private int fireTicksAtStart;
     private int portalCooldownAtStart;
+    /** The warnings of the warden he had when camera mode started, or {@code null}, see {@link WardenWarning}. */
+    private WardenWarning wardenWarningAtStart;
     private Location backSpotAtStart;
     private ItemStack[] heldForMode;
     private float flySpeedAtStart = 0.1f;
@@ -245,6 +248,8 @@ public class CameraData {
      * back, as the game starts that time anew each tick; the camera flies out
      * of it and lets it run out.
      */
+    public WardenWarning getWardenWarningAtStart() { return wardenWarningAtStart; }
+    public void setWardenWarningAtStart(WardenWarning warning) { this.wardenWarningAtStart = warning; }
     public int getPortalCooldownAtStart() { return portalCooldownAtStart; }
     public void setPortalCooldownAtStart(int ticks) { this.portalCooldownAtStart = Math.max(0, ticks); }
 

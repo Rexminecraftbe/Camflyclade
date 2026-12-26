@@ -3,6 +3,7 @@ package de.elia.cameraplugin.crash;
 import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.log.ConsoleLog;
+import de.elia.cameraplugin.mob.WardenWarning;
 import de.elia.cameraplugin.progress.CamProgressGuard;
 import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.FlightAside;
@@ -140,6 +141,9 @@ public final class CamCrashGuard implements Listener {
         // Paused like the effects, see CameraMode.
         file.set("fire-ticks", data.getFireTicksAtStart());
         file.set("portal-cooldown", data.getPortalCooldownAtStart());
+        if (data.getWardenWarningAtStart() != null) {
+            file.set("warden-warning", data.getWardenWarningAtStart().values());
+        }
         file.set("game-mode", data.getOriginalGameMode().name());
         file.set("allow-flight", data.getOriginalAllowFlight());
         file.set("flying", data.getOriginalFlying());
@@ -326,6 +330,10 @@ public final class CamCrashGuard implements Listener {
         player.setFireTicks(Math.max(0, file.getInt("fire-ticks", 0)));
         // Nor the portal he still stood in, see CameraData.
         player.setPortalCooldown(Math.max(player.getPortalCooldown(), file.getInt("portal-cooldown", 0)));
+        WardenWarning warning = WardenWarning.of(file.getIntegerList("warden-warning"));
+        if (warning != null) {
+            warning.giveTo(player);
+        }
         player.setFallDistance(0.0f);
         // What the camera moved before the crash, set back. A file from
         // before the statistics were kept has none.

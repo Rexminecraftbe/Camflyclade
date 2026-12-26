@@ -111,6 +111,7 @@ rechnen damit.
 | `TourTrailTest`      | Der Weg, dem die Kameras der Gäste beim Folgen zwei Ticks hinter dem Leiter nachfliegen (`TourTrail`): verlorene, doppelte und gesprungene Schritte, Anhalten, ein Weltwechsel. |
 | `EssentialsBackTest` | Der Ort, an den `/back` von EssentialsX führt (`teleport/EssentialsBack`), per Name gelesen und gesetzt: mit einem Plugin, das die drei Methoden hat, ohne eins und mit einem anderen, das sie nicht hat - dann still. Dazu der Flug, den es sich vor einem Teleport in eine andere Welt merkt: der des Spielers, nicht der seiner Kamera. |
 | `MobTargetingTest`   | Wann für einen Ertrunkenen Tag ist (`mob/MobTargeting`): bei klarem Himmel, im Regen und bei Gewitter, an den Grenzen der Zeit, in der niemand schlafen könnte. Dazu, zu wem eine Erfahrungskugel neben einer Kamera fliegt: zum nächsten Spieler dahinter, nicht zu einer anderen Kamera, einem Zuschauer, einem Toten oder zu weit weg. |
+| `WardenWarningTest`  | Die Warnstufe des Wärters, die im Cam-Modus ruht: Sie lässt wie sonst alle zehn Minuten um eins nach und kommt aus der Absturzdatei zurück. |
 
 Ohne Server kennt ein `Material` seine Eigenschaften nicht: `isBlock()` oder
 `isOccluding()` brauchen die Register des Servers und werfen sonst. Was davon
@@ -2422,7 +2423,9 @@ kein `friendlyFire` hat, läuft der Cam-Modus nach einem Schlag auf den Körper
 weiter, ebenso nach dem eigenen TNT, und der Wolf eines Schützen lässt den
 Körper in Ruhe, ein Streitkolben
 neben der Kamera stößt sie nicht weg, und wo sie schwebt, lässt sich ein Block
-setzen, auch ein Zaun · was ein Gast im Blick des
+setzen, auch ein Zaun, und eine Lore fährt durch sie hindurch · wie oft ihn
+Sculk-Kreischer vor dem Wärter gewarnt haben, ruht im Cam-Modus und ist danach
+wieder das Eigene · was ein Gast im Blick des
 Leaders speichert, ein Punkt wie die Stelle für `/cam resume`, liegt und schaut
 dort, wo der Leader es tat, wer von der Führung weg zu einem Punkt springt,
 schaut danach auch dorthin, steht der Leader still, zieht der Server den Gast

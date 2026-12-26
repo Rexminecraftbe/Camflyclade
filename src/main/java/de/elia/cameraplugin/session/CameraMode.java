@@ -5,6 +5,7 @@ import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.config.CamSettings;
 import de.elia.cameraplugin.display.GlowMode;
 import de.elia.cameraplugin.interaction.CamInteractionGuard;
+import de.elia.cameraplugin.mob.WardenWarning;
 import de.elia.cameraplugin.progress.CamProgressGuard;
 import de.elia.cameraplugin.scoreboard.NoCollisionTeam;
 import de.elia.cameraplugin.spot.SpotLook;
@@ -264,6 +265,7 @@ public final class CameraMode {
         cameraData.setHeartsAtStart(health, absorption);
         cameraData.setFireTicksAtStart(fireTicks);
         cameraData.setPortalCooldownAtStart(player.getPortalCooldown());
+        cameraData.setWardenWarningAtStart(WardenWarning.takeFrom(player));
         cameraData.setBackSpotAtStart(plugin.getEssentialsBack().spotOf(player));
         // Before the flight speed of camera mode is set, further down.
         cameraData.setFlySpeedAtStart(player.getFlySpeed());
@@ -627,6 +629,10 @@ public final class CameraMode {
         LivingEntity standIn = cameraData.getDamageTarget();
         player.setRemainingAir(standIn.getRemainingAir());
         ClientFrost.resend(player, standIn.getFreezeTicks());
+        WardenWarning warning = cameraData.getWardenWarningAtStart();
+        if (warning != null) {
+            warning.after((System.currentTimeMillis() - cameraData.getStartedAt()) / 50L).giveTo(player);
+        }
         // After every teleport of the end: what the camera moved is put back.
         plugin.getProgressGuard().stopFor(player, cameraData);
 

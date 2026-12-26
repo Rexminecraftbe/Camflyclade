@@ -1161,6 +1161,7 @@ def stop_server(env, quiet=False):
 #                                  Plugin fuer mehrere Welten es mit einer tut, in der keiner ist;
 #                                  mit speichern steht danach auf der Platte, was in ihr war
 #   testpapagei <spieler>        - setzt ihm einen zahmen Papagei auf die Schulter
+#   testwarnstufe <spieler> <stufe> - so oft haben ihn Sculk-Kreischer schon vor dem Waerter gewarnt
 #   testvanish <spieler> an|aus  - setzt ihm die Metadaten vanished, wie Vanish-Plugins es tun
 #   testwiederzeigen <spieler> <fuer> - verbirgt ihn vor dem anderen (hidePlayer) und zeigt ihn
 #                                  fuenf Ticks spaeter wieder, wie ein Vanish-Plugin: Dessen
@@ -1654,6 +1655,15 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String name = command.getName().toLowerCase(java.util.Locale.ROOT);
+        if (name.equals("testwarnstufe")) {
+            Player wer = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
+            if (wer == null) {
+                return false;
+            }
+            wer.setWardenWarningLevel(Integer.parseInt(args[1]));
+            sender.sendMessage("testwarnstufe: " + wer.getWardenWarningLevel());
+            return true;
+        }
         if (name.equals("testvanish")) {
             Player wer = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
             if (wer == null) {
@@ -2303,6 +2313,8 @@ commands:
   testsperrzone:
     permission: camflytest.plugintp
   testmobhieb:
+    permission: camflytest.plugintp
+  testwarnstufe:
     permission: camflytest.plugintp
   testvanish:
     permission: camflytest.plugintp
@@ -20886,7 +20898,15 @@ def brand_checks(env, bot):
     weiter. Die Feuerresistenz haelt den Schaden ab - sonst sperrte
     cam-safety den Start ohnehin -, abgeschaltet ist cam-safety trotzdem: Hier
     soll allein das Feuer entscheiden.
+
+    Ebenso ruht, wie oft ihn Sculk-Kreischer schon vor dem Waerter gewarnt
+    haben: Ein Kreischer nimmt die hoechste Stufe aller Spieler in der Naehe
+    und gibt sie allen. Die Kamera brachte einem Freund so ihre eigene mit und
+    nahm seine mit nach Hause.
     """
+    def warnstufe():
+        return bot.server_data("warden_spawn_tracker.warning_level")
+
     if not FIND.test("Cam-Modus ist vor dem Test des Brennens aus", cam_off(bot), ""):
         return
     heim = bot.server_pos()
@@ -20920,8 +20940,21 @@ def brand_checks(env, bot):
             nachher = bot.server_data("Fire")
             FIND.test("Nach dem Cam-Modus brennt er weiter, das Feuer hat nur geruht",
                       nachher is not None and nachher > 20, f"vorher {vorher}, nachher {nachher}")
+
+        hinstellen(bot, x + 3.5, y, z + 0.5)
+        console(env, f"testwarnstufe {BOT_NAME} 3", pause=0.5)
+        vorher = warnstufe()
+        if FIND.test("/cam startet fuer den Test der Warnstufe", cam_on(bot), ""):
+            im_flug = warnstufe()
+            # Wie der Kreischer eines Freundes neben der Kamera.
+            console(env, f"testwarnstufe {BOT_NAME} 1", pause=0.5)
+            cam_off(bot)
+            nachher = warnstufe()
+            FIND.test("Die Warnstufe des Waerters ruht im Cam-Modus, danach ist sie wieder die eigene",
+                      (vorher, im_flug, nachher) == (3, 0, 3), f"{vorher} -> {im_flug} -> {nachher}")
     finally:
         cam_off(bot)
+        console(env, f"testwarnstufe {BOT_NAME} 0", pause=0.3)
         # Geloescht: Wasser an seinen Fuessen, gleich wieder weg.
         console(env, f"setblock {x} {y} {z} minecraft:water", pause=1.0)
         console(env, f"setblock {x} {y} {z} minecraft:air", pause=0.5)
@@ -25085,7 +25118,8 @@ def schlaeger_checks(env, bot):
     Koerper her.
     Ein Streitkolben, der neben der Kamera ein Schwein trifft, stoesst sie
     nicht weg, und wo sie schwebt, laesst sich ein Block setzen - auch ein
-    Zaun, der anderthalb Bloecke hoch im Weg ist.
+    Zaun, der anderthalb Bloecke hoch im Weg ist -, und eine Lore faehrt durch
+    sie hindurch.
     """
     heim = bot.server_pos()
     if heim is None:
@@ -25287,6 +25321,21 @@ def schlaeger_checks(env, bot):
             FIND.test("Schwebt die Kamera im halben Block darueber, laesst sich auch ein Zaun setzen",
                       block_is(bot, "minecraft:overworld", f"{bx} {y} {bz}", "minecraft:oak_fence"), "")
             console(env, f"setblock {bx} {y} {bz} minecraft:air", pause=0.3)
+
+            # Eine Lore, die ueber angetriebene Schienen auf die Kamera zufaehrt.
+            waffe("minecraft:stone")
+            strecke = f"{bx - 5} {{}} {bz} {bx + 6} {{}} {bz}"
+            console(env, f"fill {strecke.format(y - 1, y - 1)} minecraft:redstone_block", pause=0.3)
+            console(env, f"fill {strecke.format(y, y)} minecraft:powered_rail[shape=east_west,powered=true]", pause=0.5)
+            hinstellen(bot, x, y + 0.1, z)
+            console(env, f'summon minecraft:minecart {x + 5} {y} {z} {{Tags:["{INTERACT_TAG}"],Motion:[-0.4,0.0,0.0]}}',
+                    pause=3.0)
+            lore = bot.call("server_pos", selector=f"@e[type=minecraft:minecart,tag={INTERACT_TAG},limit=1]").get("pos")
+            FIND.test("Eine Lore faehrt durch die Kamera hindurch", lore is not None and lore[0] < x - 1.5,
+                      f"Kamera {bot.server_pos()}, Lore {lore}")
+            console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+            console(env, f"fill {strecke.format(y, y)} minecraft:air", pause=0.3)
+            console(env, f"fill {strecke.format(y - 1, y - 1)} minecraft:grass_block", pause=0.3)
     finally:
         console(env, "gamerule pvp true", pause=0.3)
         cam_off(bot)
