@@ -7,6 +7,7 @@ import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.SessionTask;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.metadata.MetadataValue;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
@@ -17,6 +18,9 @@ import java.util.UUID;
  */
 public final class CamVisibility {
 
+    /** The metadata vanish plugins put on whom they hide, which the web maps read as well. */
+    private static final String VANISHED = "vanished";
+
     private final CameraPlugin plugin;
     private final CamSettings settings;
     private final CameraPlayers cameraPlayers;
@@ -25,6 +29,16 @@ public final class CamVisibility {
         this.plugin = plugin;
         this.settings = settings;
         this.cameraPlayers = cameraPlayers;
+    }
+
+    /** Whether a vanish plugin hides the player: as the metadata such plugins put on him say. */
+    public static boolean vanished(Player player) {
+        for (MetadataValue value : player.getMetadata(VANISHED)) {
+            if (value.asBoolean()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

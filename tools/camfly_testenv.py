@@ -1161,6 +1161,7 @@ def stop_server(env, quiet=False):
 #                                  Plugin fuer mehrere Welten es mit einer tut, in der keiner ist;
 #                                  mit speichern steht danach auf der Platte, was in ihr war
 #   testpapagei <spieler>        - setzt ihm einen zahmen Papagei auf die Schulter
+#   testvanish <spieler> an|aus  - setzt ihm die Metadaten vanished, wie Vanish-Plugins es tun
 #   testwiederzeigen <spieler> <fuer> - verbirgt ihn vor dem anderen (hidePlayer) und zeigt ihn
 #                                  fuenf Ticks spaeter wieder, wie ein Vanish-Plugin: Dessen
 #                                  Client lernt ihn neu kennen, mit allem in einem Buendel
@@ -1653,6 +1654,15 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String name = command.getName().toLowerCase(java.util.Locale.ROOT);
+        if (name.equals("testvanish")) {
+            Player wer = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
+            if (wer == null) {
+                return false;
+            }
+            wer.setMetadata("vanished", new org.bukkit.metadata.FixedMetadataValue(this, args[1].equals("an")));
+            sender.sendMessage("testvanish: " + args[1]);
+            return true;
+        }
         if (name.equals("testwiederzeigen")) {
             Player wer = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
             Player fuer = args.length == 2 ? Bukkit.getPlayerExact(args[1]) : null;
@@ -2293,6 +2303,8 @@ commands:
   testsperrzone:
     permission: camflytest.plugintp
   testmobhieb:
+    permission: camflytest.plugintp
+  testvanish:
     permission: camflytest.plugintp
   testwiederzeigen:
     permission: camflytest.plugintp
@@ -9967,7 +9979,8 @@ def foto_checks(env, bot):
     Aus dem Bild ist der zweite Spieler, nicht vom Server: Die Seite zum
     Teilen eines Aussichtspunkts, die Tab-Vervollstaendigung dazu und die
     Admin-Seite zum Stoppen und Bannen nennen ihn im Foto-Modus weiter, die
-    Admin-Seite auch, wenn player-visibility: cam ihn versteckt.
+    Admin-Seite auch, wenn player-visibility: cam ihn versteckt. /cam follow
+    invite schlaegt ihn dort vor, ausser ein Vanish-Plugin versteckt ihn.
 
     Wo ein Koerper steht, zaehlt der Test an den Entitaeten um seine Stelle:
     Ruestungsstaender, Mannequin und Name. Den zweiten Spieler sucht er dort,
@@ -10214,6 +10227,13 @@ def foto_checks(env, bot):
             FIND.test("player-visibility: cam - die Admin-Seite zum Stoppen und Bannen nennt ihn, obwohl der Bot ihn "
                       "nicht sieht", not sieht_spieler(bot, ZUSCHAUER_NAME) and auf_der_adminseite(), zeige(texte()))
             bot.call("close_window", wait=10)
+            vorher = tab("/cam follow invite ")
+            console(env, f"testvanish {ZUSCHAUER_NAME} an", pause=0.5)
+            versteckt = tab("/cam follow invite ")
+            console(env, f"testvanish {ZUSCHAUER_NAME} aus", pause=0.5)
+            FIND.test("player-visibility: cam - /cam follow invite schlaegt ihn vor, aber nicht, wenn ein "
+                      "Vanish-Plugin ihn versteckt", ZUSCHAUER_NAME in vorher and ZUSCHAUER_NAME not in versteckt,
+                      f"{vorher} / {versteckt}")
         cam_off(zuschauer)
         set_option(env, "player-visibility", "true", "appearance")
         zuschauer_hin()
@@ -13129,7 +13149,8 @@ def ausspaeh_checks(env, bot):
     durch die Kamera, er hat kein op; der Bot steht zehn Bloecke daneben.
     Voreingestellt sieht er ihn. Mit enabled: true und radius: 6 nicht mehr,
     drei Bloecke daneben wieder. Fliegt seine Kamera nah an den Bot heran,
-    sieht er ihn mit measured-from: body trotzdem nicht, mit camera schon.
+    sieht er ihn mit measured-from: body trotzdem nicht, mit camera schon;
+    ebenso nennt ihn /cam follow invite nur, wenn er ihn sieht.
     Der Koerper des Bots im Cam-Modus, zehn Bloecke weit, ist fuer ihn
     ebenso weg. Nach dem Cam-Modus sieht er wieder alles. Der Bot hat op und
     damit camplugin.antiscout.bypass: er sieht den zweiten Spieler auch
@@ -13148,6 +13169,9 @@ def ausspaeh_checks(env, bot):
 
     def zuschauer_pos():
         return bot.call("server_pos", selector=ZUSCHAUER_NAME).get("pos")
+
+    def einladbar():
+        return zuschauer.call("tab", text="/cam follow invite ").get("matches", [])
 
     if not FIND.test("Cam-Modus ist vor dem Test des Ausspaehens aus", cam_off(bot), ""):
         return
@@ -13188,6 +13212,10 @@ def ausspaeh_checks(env, bot):
         time.sleep(1.5)
         FIND.test("measured-from: body - auch mit der Kamera daneben sieht er den Bot nicht",
                   not sieht_bei(zuschauer, bot.server_pos()), str(zuschauer_pos()))
+        namen = einladbar()
+        dort = befehl(zuschauer, f"/cam follow invite {BOT_NAME}")
+        FIND.test("Dann nennt ihn auch /cam follow invite nicht, und einladen kann er ihn nicht",
+                  BOT_NAME not in namen and gesagt(dort, rf"{BOT_NAME} is too far away"), f"{namen} / {zeige(dort)}")
 
         set_option(env, "measured-from", "camera", "anti-scouting")
         zuschauer_cam_an(env, zuschauer, x, y, z)
@@ -13196,6 +13224,8 @@ def ausspaeh_checks(env, bot):
         time.sleep(1.5)
         FIND.test("measured-from: camera - mit der Kamera daneben sieht er ihn",
                   sieht_bei(zuschauer, bot.server_pos()), str(zuschauer_pos()))
+        namen = einladbar()
+        FIND.test("Dann schlaegt /cam follow invite ihn auch vor", BOT_NAME in namen, str(namen))
         set_option(env, "measured-from", "body", "anti-scouting")
 
         hinstellen(bot, *weit)

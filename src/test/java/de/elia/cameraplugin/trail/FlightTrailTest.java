@@ -10,9 +10,12 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * {@link FlightTrail}: where the line of a flight goes on and where it breaks
@@ -106,6 +109,19 @@ class FlightTrailTest {
 
         assertEquals(2, trail.pieces().size());
         assertEquals(5.0, trail.distanceFlown(), 1e-6);
+    }
+
+    @Test
+    void lineFromAFileLiesInTheWorldOfItsIdOrItsName() {
+        // Made anew under its name, a world has another id.
+        assertTrue(fromFile("world", UUID.randomUUID()).isIn(WORLD));
+        assertTrue(fromFile("world", null).isIn(WORLD));
+        assertTrue(fromFile("renamed", WORLD_ID).isIn(WORLD));
+        assertFalse(fromFile("world_nether", UUID.randomUUID()).isIn(WORLD));
+    }
+
+    private static FlightTrail.Piece fromFile(String world, UUID id) {
+        return FlightTrail.piecesOf(List.of(new TrailFile.Line(world, id, new double[]{0.0, 64.0, 0.0}))).get(0);
     }
 
     @Test

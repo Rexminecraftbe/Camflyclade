@@ -81,7 +81,7 @@ rechnen damit.
 | `XpPointsTest`       | Die Erfahrung nach einem Start, der Punkte kostet: Stufe, Balken und Summe passen zu den Punkten, genau an einer Stufe steht sie da, und nichts wird als neu verdient ausgeteilt. |
 | `CamPotionGuardTest` | Was ein getränkter Pfeil und ein Splash-Trank auf den Körper beim Spieler bewirken: die Zeit eines Effekts mit dem Anteil des Treffers, mindestens ein Tick, wie viel ein Heiltrank nah und weiter weg heilt, und welcher Effekt ohne Ende ist. |
 | `CamBorderWallTest`  | Die Glasblöcke am Rand der Reichweite: Jeder wird jedes zehnte Mal, wenn er an der Reihe ist, noch einmal geschickt, gleich wie viele Runden dazwischenliegen. |
-| `FlightTrailTest`    | Die Flugspur eines Followers: Schritte, die das Netz ungleich liefert, ergeben eine Linie, auch bis zum Ende kurz vor dem letzten Schritt, und nur ein Sprung fängt ein neues Stück an. |
+| `FlightTrailTest`    | Die Flugspur eines Followers: Schritte, die das Netz ungleich liefert, ergeben eine Linie, auch bis zum Ende kurz vor dem letzten Schritt, und nur ein Sprung fängt ein neues Stück an. Eine Linie aus einer Datei liegt auch in der Welt, die unter ihrem Namen neu erzeugt wurde. |
 | `CamTrailTest`       | Wie dicht die Linien der Flugspuren gezeichnet werden: ein kurzer Flug mit einem Punkt je halben Block, viele lange zusammen mit höchstens 2000. |
 | `PlayerFileTest`     | Die Datei eines Spielers unter `playerdata/stats` (`PlayerFile`): alles kommt so zurück, wie es hineinging, Dateien älterer Versionen, Zahlen unter 0, unsinnige Einstellungen und Text, der kein YAML ist. Was der Foto-Modus ausblendet, auch „nichts“, und ein Wort, das keine Art nennt, fällt weg. |
 | `CameraHeadTest`     | `camera-head.texture` (`CameraHead`): die Adresse von textures.minecraft.net (http oder https, Groß- und Kleinschreibung egal), nur die Zahl am Ende oder der Base64-„Value“ werden zur selben Adresse; andere Seiten, Pfade und Texte werden abgewiesen. Jede Textur hat ein eigenes Profil, die voreingestellte das von immer. |
@@ -2162,7 +2162,8 @@ ausblendet, wählt jeder selbst, ohne Wahl alles ·
 aus dem Bild, der zweite Spieler sieht den Körper weiter, und sein Anstupsen
 kommt trotzdem an · die Seite zum Teilen eines Punkts, die
 Tab-Vervollständigung dazu und die Admin-Seite zum Stoppen und Bannen nennen
-ihn weiter, die Admin-Seite auch mit `player-visibility: cam` · ein neuer
+ihn weiter, die Admin-Seite auch mit `player-visibility: cam` · dort schlägt
+`/cam follow invite` ihn vor, aber nicht, solange ein Vanish-Plugin ihn versteckt · ein neuer
 Kamera-Spieler und sein Körper bleiben unsichtbar · ein zweites `/cam photo` und das Ende des Cam-Modus zeigen alles
 wieder, und wer im Foto-Modus geht und wiederkommt, ist wieder zu sehen ·
 `/cam photo mobs` im laufenden Foto-Modus zeigt die Schweine sofort wieder,
@@ -2226,7 +2227,8 @@ an, und ein Flug von dann ist nach dem Reload noch da · voreingestellt ist `ant
 32.0` und `measured-from: body` · eingeschaltet mit `radius: 6` sieht der
 zweite Spieler im Cam-Modus den Bot zehn Blöcke weit nicht, drei Blöcke
 daneben schon, mit der Kamera neben dem Bot unter `body` nicht und unter
-`camera` schon · den Körper des Bots im Cam-Modus zehn Blöcke weit sieht er
+`camera` schon, und genauso schlägt `/cam follow invite` ihn vor oder nicht ·
+den Körper des Bots im Cam-Modus zehn Blöcke weit sieht er
 nicht, nach dem Cam-Modus wieder · der Bot mit op und damit
 `camplugin.antiscout.bypass` sieht ihn trotzdem · voreingestellt steht
 `menu.access: menu` da (der Testserver stellt für alle anderen Abschnitte `both`

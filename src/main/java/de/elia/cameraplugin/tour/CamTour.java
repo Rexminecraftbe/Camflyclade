@@ -11,6 +11,7 @@ import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.ClientFrost;
 import de.elia.cameraplugin.spot.JumpCheck;
+import de.elia.cameraplugin.visibility.CamVisibility;
 import de.elia.cameraplugin.visibility.VisibilityMode;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -569,8 +570,9 @@ public final class CamTour implements Listener, PluginPart {
      * Whom he could invite now, by name: players in camera mode whose camera
      * is within {@code follow.radius} of his, and players out of camera mode
      * within {@code follow.start-distance} of it - on no tour, and able to
-     * follow him from where they are. Nobody while he follows a tour himself
-     * or cannot lead one, see {@link #canLead}.
+     * follow him from where they are. Not those {@link #scoutedOut}, and
+     * nobody while he follows a tour himself or cannot lead one, see
+     * {@link #canLead}.
      */
     public List<Player> candidates(Player guide) {
         List<Player> found = new ArrayList<>();
@@ -580,7 +582,7 @@ public final class CamTour implements Listener, PluginPart {
         Tour tour = tours.get(guide.getUniqueId());
         for (Player other : Bukkit.getOnlinePlayers()) {
             if (!other.equals(guide) && (tour == null || !tour.guests.containsKey(other.getUniqueId()))
-                    && seen(guide, other) && mayJoin(guide, other)) {
+                    && seen(guide, other) && !scoutedOut(guide, other) && mayJoin(guide, other)) {
                 found.add(other);
             }
         }
@@ -660,10 +662,20 @@ public final class CamTour implements Listener, PluginPart {
      * {@code player-visibility: cam}, which is camera mode as well.
      */
     public boolean seen(Player guide, Player other) {
-        return guide.canSee(other) || plugin.getPhotoMode().hides(guide, other)
-                || plugin.getScoutGuard().hides(guide, other)
+        return guide.canSee(other) || !CamVisibility.vanished(other)
+                && (plugin.getPhotoMode().hides(guide, other) || plugin.getScoutGuard().hides(guide, other)
                 || settings.cameraMode().visibilityMode() == VisibilityMode.CAM
-                && cameraPlayers.contains(other.getUniqueId()) && !cameraPlayers.contains(guide.getUniqueId());
+                && cameraPlayers.contains(other.getUniqueId()) && !cameraPlayers.contains(guide.getUniqueId()));
+    }
+
+    /**
+     * Whether {@code anti-scouting} keeps a player out of camera mode from
+     * the guide: naming him, and how far he is from the camera, would tell
+     * where he really is. In camera mode it is only the camera of the other
+     * one that is close.
+     */
+    boolean scoutedOut(Player guide, Player other) {
+        return !cameraPlayers.contains(other.getUniqueId()) && plugin.getScoutGuard().outOfSight(guide, other);
     }
 
     /**

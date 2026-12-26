@@ -98,6 +98,17 @@ public final class CamScoutGuard implements Listener, PluginPart {
         return hidden != null && hidden.players.contains(other.getUniqueId());
     }
 
+    /**
+     * Whether this player is too far away for the viewer to see him - also
+     * while photo mode keeps the players out of the picture instead. Nothing
+     * may tell the viewer then that he is there, or how far away.
+     */
+    public boolean outOfSight(Player viewer, Player other) {
+        CameraData data = cameraPlayers.get(viewer.getUniqueId());
+        return data != null && active.containsKey(viewer.getUniqueId())
+                && far(center(viewer, data), other.getLocation(), settings.getAntiScoutingRadius());
+    }
+
     /** One look round for everybody it runs for. */
     private void refreshAll() {
         for (UUID id : new ArrayList<>(active.keySet())) {

@@ -67,10 +67,13 @@ final class FlightTrail {
             this.size = coords.length / 3;
         }
 
-        /** Whether it lies in this world: by its id, or by its name where the file had no id. */
+        /**
+         * Whether it lies in this world: by its id, or by its name, like the
+         * start of the flight - a world made anew under the same name has
+         * another id.
+         */
         boolean isIn(World world) {
-            return world != null && (worldId != null ? world.getUID().equals(worldId)
-                    : world.getName().equals(worldName));
+            return world != null && (world.getUID().equals(worldId) || world.getName().equals(worldName));
         }
 
         String worldName() {

@@ -12,6 +12,7 @@ import de.elia.cameraplugin.spot.CamSpots;
 import de.elia.cameraplugin.spot.Share;
 import de.elia.cameraplugin.spot.Spot;
 import de.elia.cameraplugin.spot.SpotBans;
+import de.elia.cameraplugin.visibility.CamVisibility;
 import de.elia.cameraplugin.visibility.VisibilityMode;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -23,7 +24,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.server.PluginDisableEvent;
 import org.bukkit.event.server.PluginEnableEvent;
-import org.bukkit.metadata.MetadataValue;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -113,9 +113,6 @@ public final class CamWebMap implements Listener {
     private static final String BLUEMAP = "BlueMap";
     private static final String DYNMAP = "dynmap";
     private static final String SQUAREMAP = "squaremap";
-
-    /** The metadata vanish plugins put on whom they hide, which the maps read as well. */
-    private static final String VANISHED = "vanished";
 
     private final CameraPlugin plugin;
     private final CamSettings settings;
@@ -484,7 +481,7 @@ public final class CamWebMap implements Listener {
      * maps are not handed something new in every round.</p>
      */
     private MapPin pinOf(Player player, CameraData data, CamPlayerPins where) {
-        if (hiddenBefore(data) || vanished(player)) {
+        if (hiddenBefore(data) || CamVisibility.vanished(player)) {
             return null;
         }
         Location at;
@@ -541,16 +538,6 @@ public final class CamWebMap implements Listener {
         }
         for (PotionEffect effect : data.getPausedEffects()) {
             if (PotionEffectType.INVISIBILITY.equals(effect.getType())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Whether a vanish plugin hides the player: the metadata they put on whom they hide, which the maps read as well. */
-    private static boolean vanished(Player player) {
-        for (MetadataValue value : player.getMetadata(VANISHED)) {
-            if (value.asBoolean()) {
                 return true;
             }
         }

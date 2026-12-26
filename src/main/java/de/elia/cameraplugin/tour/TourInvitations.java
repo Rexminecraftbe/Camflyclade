@@ -149,7 +149,8 @@ final class TourInvitations {
             return;
         }
         if (inCam ? !tours.near(guide, other)
-                : tours.distanceOutside(guide, other) > settings.follow().startDistance()) {
+                : tours.scoutedOut(guide, other)
+                || tours.distanceOutside(guide, other) > settings.follow().startDistance()) {
             messages.sendConfiguredMessage(guide, "tour-too-far", "{player}", other.getName());
             return;
         }
