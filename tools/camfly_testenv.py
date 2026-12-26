@@ -1661,6 +1661,8 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
                 return false;
             }
             wer.setWardenWarningLevel(Integer.parseInt(args[1]));
+            // Sonst baut das Spiel die Stufe womoeglich mitten in der Probe ab.
+            wer.setWardenTimeSinceLastWarning(0);
             sender.sendMessage("testwarnstufe: " + wer.getWardenWarningLevel());
             return true;
         }
