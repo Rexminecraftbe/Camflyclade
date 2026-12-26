@@ -237,14 +237,29 @@ public final class BodySpawner implements Listener {
         if (!settings.body().visible()) {
             hideMannequin(mannequin);
             mannequin.setSilent(true);
-        } else if (!MannequinSkin.apply(mannequin, player)) {
-            log.log(Level.WARNING, "The skin of " + player.getName()
-                    + " could not be put on the mannequin, it uses the default skin.");
+        } else {
+            if (!MannequinSkin.apply(mannequin, player)) {
+                log.log(Level.WARNING, "The skin of " + player.getName()
+                        + " could not be put on the mannequin, it uses the default skin.");
+            }
+            keepAwake(mannequin);
         }
         applyMovementSensitivity(mannequin);
         hideMannequinDescription(mannequin);
         layDownWhereLow(mannequin, player);
         return mannequin;
+    }
+
+    /**
+     * Paper lets an entity rest once no player is near it
+     * ({@code entity-activation-range}), and a resting one does not fall when
+     * the ground under it goes: the body stood in the air, and camera mode
+     * went on. One with an effect never rests, as the invisible mannequin
+     * shows with its own - this one does nothing to it and nobody sees it.
+     */
+    private static void keepAwake(Mannequin mannequin) {
+        mannequin.addPotionEffect(new PotionEffect(PotionEffectType.UNLUCK, PotionEffect.INFINITE_DURATION, 0,
+                false, false));
     }
 
     /**

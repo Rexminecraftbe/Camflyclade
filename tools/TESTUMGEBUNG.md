@@ -1881,7 +1881,9 @@ Probe zum Rückstoß mit Körpertyp `armorstand` und mit `mannequin` · auf
 `movement-sensitivity: normal` schiebt ein Mob den Körper nicht, auf `pushable` bei
 `mannequin` schon und beendet damit den Cam-Modus, bei `armorstand` nicht · am
 äußersten Rand eines Blocks bleibt der Körper oben, auch der schmalere
-Rüstungsständer · ein Wärter greift
+Rüstungsständer · verschwindet der Block unter dem Körper, fällt er auch,
+während die Kamera dreißig Blöcke weg ist und Paper Entitäten dort ruhen
+lässt · ein Wärter greift
 den Körper mit `mob-target: vanilla` an und mit `false` nicht, auch wenn ihn der
 Kamera-Spieler reizt · ein Eisengolem, der beim Start hinter dem Spieler her
 ist, geht mit `mob-target: vanilla` auf den Körper los, und er wie ein

@@ -18014,6 +18014,10 @@ def rueckstoss_mob_checks(env, bot):
 # und schon ein Zwanzigstel Block beendet den Cam-Modus.
 SCHIEBEN_WARTEN = 2.0
 
+# Wie lange der Koerper allein steht, ehe der Block unter ihm verschwindet, in
+# Sekunden. In ihren ersten zehn laesst Paper keine Entitaet ruhen.
+SCHIEBEN_RUHE = 12.0
+
 # Wie weit oestlich der Mitte des Koerpers das Schwein steht, in Bloecken.
 # Genau in der Mitte haette sein Stoss keine Richtung, und das Spiel stiesse
 # gar nicht.
@@ -18049,10 +18053,14 @@ def schieben_checks(env, bot):
     Plugins noch gar nicht hin, und was den Koerper bis dahin verschiebt,
     faellt ihr nicht auf.
 
-    Zuletzt steht der Bot am aeussersten Rand eines Blocks, fuenf Bloecke
+    Danach steht der Bot am aeussersten Rand eines Blocks, fuenf Bloecke
     ueber dem Boden, wo ihn und das Mannequin gerade noch etwas traegt: Der
     schmalere Ruestungsstaender fiel dort allein hinunter, und sein
     Sturzschaden beendete den Cam-Modus unten am Boden.
+
+    Zuletzt verschwindet der Block unter dem Koerper, waehrend die Kamera
+    dreissig Bloecke entfernt ist: Paper laesst Entitaeten ruhen, bei denen
+    kein Spieler ist, und das sichtbare Mannequin blieb in der Luft stehen.
     """
     if not FIND.test("Cam-Modus ist vor dem Schiebetest aus", cam_off(bot), ""):
         return
@@ -18106,12 +18114,28 @@ def schieben_checks(env, bot):
             ort = bot.server_pos()
             FIND.test("... und danach steht der Bot wieder dort oben", ort is not None and abs(ort[1] - y - 5) < 0.1,
                       str(ort))
+
+        console(env, f"setblock {_floor(x)} {y} {_floor(z)} minecraft:stone", pause=0.5)
+        hinstellen(bot, x, y + 1, z)
+        if FIND.test("/cam startet auf einem Block, der gleich verschwindet", cam_on(bot), ""):
+            bot.call("fly", wait=30, dy=8, timeout=15000)
+            bot.call("fly", wait=30, dx=30, timeout=20000)
+            time.sleep(SCHIEBEN_RUHE)
+            fern = bot.server_pos()
+            lief = spielmodus_ist(bot, "adventure")
+            console(env, f"setblock {_floor(x)} {y} {_floor(z)} minecraft:air", pause=3.0)
+            laeuft = spielmodus_ist(bot, "adventure")
+            FIND.test("Verschwindet der Block unter dem Koerper, faellt er auch, wenn niemand in der Naehe ist, "
+                      "und beendet den Cam-Modus",
+                      lief and not laeuft and fern is not None and fern[0] - x > 20,
+                      f"Kamera {fern}, Cam-Modus vorher {lief}, danach {laeuft}")
     finally:
         try:
             cam_off(bot)
             console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
             set_option(env, "movement-sensitivity", "normal")
             console(env, f"setblock {_floor(x)} {y + 4} {_floor(z)} minecraft:air", pause=0.3)
+            console(env, f"setblock {_floor(x)} {y} {_floor(z)} minecraft:air", pause=0.3)
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Schiebetest: {exc}")
@@ -29657,7 +29681,7 @@ DAUER_VORGABE = {
     "tourmoderation": 99,
     "spot_nur_im_cam": 28, "spot_ansicht": 91, "webkarte": 106, "webkarte_spieler": 90, "erze": 75, "erze_antixray": 35, "anstupsen": 81,
     "funk": 125, "traenke": 58, "treffergrund": 77, "anfassen": 79, "sulfur_cube": 59,
-    "ruestung": 10, "rueckstoss": 610, "rueckstoss_mob": 183, "schieben": 58, "waerter_ziel": 80,
+    "ruestung": 10, "rueckstoss": 610, "rueckstoss_mob": 183, "schieben": 78, "waerter_ziel": 80,
     "uebergabe": 89, "blick": 56, "name": 87, "spielername": 152, "spielmodus": 145, "medium": 204,
     "fall": 19, "zustand": 19, "kriechen": 76, "kamerakopf": 12, "reiten": 26, "bett": 13, "flug_genommen": 12,
     "tippfehler": 11, "brand": 18, "tod": 18, "koerpersperre": 24, "treffer_unterwegs": 11,
