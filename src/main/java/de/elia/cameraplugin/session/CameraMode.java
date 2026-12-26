@@ -335,6 +335,7 @@ public final class CameraMode {
         plugin.getGhastGuard().startFor(player);
         plugin.getSulfurCubeGuard().startFor(player);
         plugin.getInventoryGuard().startFor(player);
+        WardenWarning.keepOff(plugin, player, cameraData);
         plugin.getBorderWall().startFor(player);
         // Before the movement check: ending camera mode, it puts him back where
         // the armour stand is.

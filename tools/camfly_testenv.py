@@ -20906,7 +20906,7 @@ def brand_checks(env, bot):
     Ebenso ruht, wie oft ihn Sculk-Kreischer schon vor dem Waerter gewarnt
     haben: Ein Kreischer nimmt die hoechste Stufe aller Spieler in der Naehe
     und gibt sie allen. Die Kamera brachte einem Freund so ihre eigene mit und
-    nahm seine mit nach Hause.
+    nahm seine mit nach Hause - oder zum naechsten Freund.
     """
     def warnstufe():
         return bot.server_data("warden_spawn_tracker.warning_level")
@@ -20951,11 +20951,14 @@ def brand_checks(env, bot):
         if FIND.test("/cam startet fuer den Test der Warnstufe", cam_on(bot), ""):
             im_flug = warnstufe()
             # Wie der Kreischer eines Freundes neben der Kamera.
-            console(env, f"testwarnstufe {BOT_NAME} 1", pause=0.5)
+            console(env, f"testwarnstufe {BOT_NAME} 1", pause=1.5)
+            gleich = warnstufe()
+            console(env, f"testwarnstufe {BOT_NAME} 2", pause=0.2)
             cam_off(bot)
             nachher = warnstufe()
             FIND.test("Die Warnstufe des Waerters ruht im Cam-Modus, danach ist sie wieder die eigene",
                       (vorher, im_flug, nachher) == (3, 0, 3), f"{vorher} -> {im_flug} -> {nachher}")
+            FIND.test("Die Kamera traegt die Warnstufe von einem Spieler nicht zum naechsten", gleich == 0, str(gleich))
     finally:
         cam_off(bot)
         console(env, f"testwarnstufe {BOT_NAME} 0", pause=0.3)

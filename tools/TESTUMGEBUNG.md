@@ -111,6 +111,7 @@ rechnen damit.
 | `TourTrailTest`      | Der Weg, dem die Kameras der Gäste beim Folgen zwei Ticks hinter dem Leiter nachfliegen (`TourTrail`): verlorene, doppelte und gesprungene Schritte, Anhalten, ein Weltwechsel. |
 | `EssentialsBackTest` | Der Ort, an den `/back` von EssentialsX führt (`teleport/EssentialsBack`), per Name gelesen und gesetzt: mit einem Plugin, das die drei Methoden hat, ohne eins und mit einem anderen, das sie nicht hat - dann still. Dazu der Flug, den es sich vor einem Teleport in eine andere Welt merkt: der des Spielers, nicht der seiner Kamera. |
 | `MobTargetingTest`   | Wann für einen Ertrunkenen Tag ist (`mob/MobTargeting`): bei klarem Himmel, im Regen und bei Gewitter, an den Grenzen der Zeit, in der niemand schlafen könnte. Dazu, zu wem eine Erfahrungskugel neben einer Kamera fliegt: zum nächsten Spieler dahinter, nicht zu einer anderen Kamera, einem Zuschauer, einem Toten oder zu weit weg. |
+| `PortalRulesTest`    | Ein Portal mit verbotener Gegenseite geht wieder auf, wenn drüben ein neues entsteht, bei dem die Reise nun herauskommen könnte: bis 256 Blöcke vom alten, weiter weg nicht. |
 | `WardenWarningTest`  | Die Warnstufe des Wärters, die im Cam-Modus ruht: Sie lässt wie sonst alle zehn Minuten um eins nach und kommt aus der Absturzdatei zurück. |
 
 Ohne Server kennt ein `Material` seine Eigenschaften nicht: `isBlock()` oder

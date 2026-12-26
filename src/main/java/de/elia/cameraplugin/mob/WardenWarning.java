@@ -1,5 +1,8 @@
 package de.elia.cameraplugin.mob;
 
+import de.elia.cameraplugin.camfly2.CameraPlugin;
+import de.elia.cameraplugin.session.CameraData;
+import de.elia.cameraplugin.session.SessionTask;
 import org.bukkit.entity.Player;
 
 import java.lang.reflect.Method;
@@ -25,6 +28,8 @@ public record WardenWarning(int level, int sinceLast, int cooldown) {
 
     /** After how many ticks without a warning one of them wears off. */
     private static final int WEARS_OFF_AFTER = 12_000;
+
+    private static final long KEEP_OFF_INTERVAL = 20L;
 
     private static final WardenWarning NONE = new WardenWarning(0, 0, 0);
 
@@ -59,6 +64,27 @@ public record WardenWarning(int level, int sinceLast, int cooldown) {
         } catch (ReflectiveOperationException ex) {
             return null;
         }
+    }
+
+    /**
+     * Takes off him what the camera is warned with next to somebody, once a
+     * second while his camera mode runs: it would carry the warnings of one
+     * player on to the next.
+     */
+    public static void keepOff(CameraPlugin plugin, Player player, CameraData data) {
+        if (!AVAILABLE) {
+            return;
+        }
+        new SessionTask() {
+            @Override
+            public void run() {
+                if (!player.isOnline() || plugin.getCameraPlayers().get(player.getUniqueId()) != data) {
+                    cancel();
+                    return;
+                }
+                NONE.giveTo(player);
+            }
+        }.runTaskTimer(plugin.getSessionTicker(), player, KEEP_OFF_INTERVAL, KEEP_OFF_INTERVAL);
     }
 
     /** Puts it onto him in place of what the camera was warned with. */

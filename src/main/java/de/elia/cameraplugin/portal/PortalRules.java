@@ -55,10 +55,12 @@ public final class PortalRules {
 
     /**
      * How close a newly built portal has to be to the far side of a remembered
-     * one to let that entry go, in blocks: the radius the server looks for an
-     * existing portal in.
+     * one to let that entry go, in blocks: twice the radius the server looks
+     * for an existing portal in. It looks around the spot the trip leads to,
+     * the portal it came out at is up to one radius to one side of that, and
+     * the new one may be as far to the other.
      */
-    private static final int FORGET_RADIUS = 128;
+    private static final int FORGET_RADIUS = 256;
 
     /**
      * How far around the spot a trip came out at a portal block is looked for,
@@ -302,8 +304,7 @@ public final class PortalRules {
     /**
      * Whether one of these blocks stands within {@link #FORGET_RADIUS} of the
      * far side, measured the way the server measures its search for a
-     * portal: a square around the spot the trip lands at, height left out of
-     * it.
+     * portal: in a square, height left out of it.
      */
     private boolean reaches(Collection<BlockState> blocks, Arrival arrival) {
         int x = (int) Math.floor(arrival.x());
