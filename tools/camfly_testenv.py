@@ -4431,12 +4431,12 @@ async function handle(cmd) {
         const v = packet.velocity;
         bot.entity.velocity.set(v.x, v.y, v.z);
         log.velocity.push({ t: Date.now() - start, v: [v.x, v.y, v.z], pos: where(),
-                            tick: log.path.length });
+                            tick: log.path.length, boden: bot.entity.onGround });
       };
       const onExplosion = (packet) => {
         const k = packet.playerKnockback;
         log.explosion.push({ t: Date.now() - start, knockback: k ? [k.x, k.y, k.z] : null,
-                             tick: log.path.length });
+                             tick: log.path.length, boden: bot.entity.onGround });
       };
       const onTeleport = () => {
         log.teleport.push({ t: Date.now() - start, pos: where(), schritt: log.path.length });
@@ -17535,10 +17535,13 @@ def rueckstoss_lauf(env, bot, ziel, cam, treffen):
         anfang = versetzt and versetzt["pos"]
         pfad = pfad[versetzt["schritt"]:] if versetzt else []
         # Der Stoss kam im selben Tick des Bots an wie das Versetzen, obwohl
-        # der Server einen Tick dazwischen liess: Er stand noch nicht am
-        # Boden und rutscht ohne dessen Halt weiter.
-        stoesse = [p["tick"] for p in log["velocity"] + log["explosion"] if p.get("v") or p.get("knockback")]
-        zu_frueh = versetzt is not None and bool(stoesse) and min(stoesse) <= versetzt["schritt"]
+        # der Server einen Tick dazwischen liess, oder bevor der Bot dort
+        # aufkam: Er stand noch nicht am Boden und rutscht ohne dessen Halt
+        # weiter.
+        stoesse = sorted((p["tick"], p["t"], p["boden"]) for p in log["velocity"] + log["explosion"]
+                         if p.get("v") or p.get("knockback"))
+        zu_frueh = versetzt is not None and bool(stoesse) and (stoesse[0][0] <= versetzt["schritt"]
+                                                               or not stoesse[0][2])
     return {"weg": [ende[0] - x, ende[1] - y, ende[2] - z],
             "erste": erste or explosion, "beendet": beendet, "zu_frueh": zu_frueh,
             "anfang": None if anfang is None else [anfang[0] - x, anfang[1] - y, anfang[2] - z],
@@ -17593,7 +17596,8 @@ def rueckstoss_im_takt(ohne, mit, nochmal):
     selben Takt. Kam im Cam-Modus ein Paket mehr oder weniger an, laeuft
     nichts nach: Das ist ein Stoss zu viel oder zu wenig. Ebenso noch
     einmal laeuft sie, wenn der Bot woanders liegt und der Stoss ihn im
-    selben Tick erreichte wie das Versetzen an den Koerper (zu_frueh) -
+    selben Tick erreichte wie das Versetzen an den Koerper oder ehe er dort
+    am Boden stand (zu_frueh) -
     liesse das Plugin die Zeit dazwischen weg, waere es bei jedem Nachlauf so.
 
     `ohne` sind die Laeufe ohne Cam-Modus und bekommen jeden Nachlauf ohne
@@ -17663,7 +17667,8 @@ def rueckstoss_vergleich(name, ohne, mit, wie="auf den Koerper", gegenprobe=True
         erklaerung += (f"; Anfang ohne {_zahlen(o['anfang'])}, mit {_zahlen(m['anfang'])}; "
                        f"hoechster Punkt ohne {o['hoehe']:.4f}, mit {m['hoehe']:.4f}; "
                        f"Pakete mit Geschwindigkeit ohne {o['pakete']}, mit {m['pakete']}; "
-                       f"Takt ohne {o['takt']}, mit {m['takt']}")
+                       f"Takt ohne {o['takt']}, mit {m['takt']}; beim Stoss noch in der Luft: "
+                       f"{'ja' if m.get('zu_frueh') else 'nein'}")
     FIND.test(f"{name} {wie} stoesst den Spieler wie ohne Cam-Modus", daneben is None, erklaerung)
 
 
