@@ -18114,7 +18114,11 @@ def schieben_checks(env, bot):
 
         console(env, f"setblock {_floor(x)} {y + 4} {_floor(z)} minecraft:stone", pause=0.5)
         hinstellen(bot, _floor(x) + 1.28, y + 5, z)
-        if FIND.test("/cam startet am aeussersten Rand eines Blocks", cam_on(bot), ""):
+        # Bis er selbst meldet, dass er steht: Unter seiner Mitte ist Luft, und
+        # ohne die Meldung hielte ihn der Start fuer fallend.
+        time.sleep(1.0)
+        seit = bot.mark()
+        if FIND.test("/cam startet am aeussersten Rand eines Blocks", cam_on(bot), zeige(zeilen_seit(bot, seit))):
             time.sleep(2.5)
             koerper = bot.call("server_pos", selector=f"@e[type=minecraft:{'armor_stand' if typ == 'armorstand' else typ}"
                                                       f",x={x},y={y},z={z},distance=..8,limit=1]").get("pos")
@@ -25328,6 +25332,8 @@ def schlaeger_checks(env, bot):
             console(env, f"fill {strecke.format(y - 1, y - 1)} minecraft:redstone_block", pause=0.3)
             console(env, f"fill {strecke.format(y, y)} minecraft:powered_rail[shape=east_west,powered=true]", pause=0.5)
             hinstellen(bot, x, y + 0.1, z)
+            # Der zweite Spieler stand nach dem Bauen selbst auf der Strecke.
+            console(env, f"tp {ZUSCHAUER_NAME} {x} {y} {z + 4} 180 40", pause=0.5)
             console(env, f'summon minecraft:minecart {x + 5} {y} {z} {{Tags:["{INTERACT_TAG}"],Motion:[-0.4,0.0,0.0]}}',
                     pause=3.0)
             lore = bot.call("server_pos", selector=f"@e[type=minecraft:minecart,tag={INTERACT_TAG},limit=1]").get("pos")
