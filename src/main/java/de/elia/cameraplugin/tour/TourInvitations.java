@@ -343,6 +343,11 @@ final class TourInvitations {
      * follows him from now on.
      */
     void accept(Player guest, Player guide, String name) {
+        if (!guest.hasPermission("camplugin.use")) {
+            // The command asks for it before it gets here, the window of Bedrock does not.
+            messages.sendConfiguredMessage(guest, "no-permission");
+            return;
+        }
         if (!tours.isEnabled()) {
             messages.sendConfiguredMessage(guest, "tour-off");
             return;

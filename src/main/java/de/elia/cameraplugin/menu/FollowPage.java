@@ -6,6 +6,7 @@ import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.tour.CamTour;
 import de.elia.cameraplugin.tour.TourBans;
 import de.elia.cameraplugin.tour.TourModeration;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
@@ -13,6 +14,7 @@ import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 import static de.elia.cameraplugin.menu.CamMenu.*;
@@ -85,17 +87,20 @@ final class FollowPage {
         Page page = menu.page(player, LIST, messages.getMessage("menu-tour-title"));
         for (Player inviter : tour.invitationsOf(player)) {
             String name = inviter.getName();
+            UUID id = inviter.getUniqueId();
+            // Asked for by his id on the click: a window of Bedrock stands
+            // for as long as he likes, and the other may have left since.
             Consumer<ClickType> action = click -> {
                 if (click.isRightClick()) {
                     menu.later(() -> {
-                        tour.decline(player, inviter, name);
+                        tour.decline(player, Bukkit.getPlayer(id), name);
                         openTour(player, pageNumber);
                     });
                 } else if (click.isLeftClick()) {
-                    menu.act(player, () -> tour.accept(player, inviter, name));
+                    menu.act(player, () -> tour.accept(player, Bukkit.getPlayer(id), name));
                 }
             };
-            entries.add(new Row("invitation/" + inviter.getUniqueId(), slot -> {
+            entries.add(new Row("invitation/" + id, slot -> {
                 menu.put(page, slot, shine(head(inviter,
                         messages.getMessage("menu-tour-invitation").replace("{player}", name),
                         lines(menu.text(player, "menu-tour-invitation-lore").replace("{player}", name))), true), action);
@@ -113,10 +118,11 @@ final class FollowPage {
         List<Player> guests = tour.guestsOf(player);
         for (Player guest : guests) {
             String name = guest.getName();
-            entries.add(new Row(guest.getUniqueId(), slot -> menu.put(page, slot, head(guest,
+            UUID id = guest.getUniqueId();
+            entries.add(new Row(id, slot -> menu.put(page, slot, head(guest,
                     messages.getMessage("menu-tour-guest").replace("{player}", name),
                     lines(menu.text(player, "menu-tour-guest-lore"))), click -> menu.later(() -> {
-                        tour.kick(player, guest, name);
+                        tour.kick(player, Bukkit.getPlayer(id), name);
                         openTour(player, pageNumber);
                     }))));
         }
@@ -126,6 +132,7 @@ final class FollowPage {
             boolean full = tour.isFull(player);
             for (Player other : tour.candidates(player)) {
                 String name = other.getName();
+                UUID id = other.getUniqueId();
                 TourModeration.Hold kept = moderation.hold(other, TourBans.What.JOIN);
                 long holds = tour.invitationLeft(player, other);
                 long wait = tour.inviteWait(player, other);
@@ -140,10 +147,10 @@ final class FollowPage {
                 String lore = menu.text(player, key).replace("{blocks}", String.valueOf(blocks))
                         .replace("{max}", String.valueOf(settings.follow().maxGuests()))
                         .replace("{expires}", String.valueOf(holds)).replace("{seconds}", String.valueOf(wait));
-                entries.add(new Row(other.getUniqueId(), slot -> menu.put(page, slot, head(other,
+                entries.add(new Row(id, slot -> menu.put(page, slot, head(other,
                         messages.getMessage("menu-tour-candidate").replace("{player}", name), lines(lore)),
                         click -> menu.later(() -> {
-                            tour.invite(player, other, name);
+                            tour.invite(player, Bukkit.getPlayer(id), name);
                             openTour(player, pageNumber);
                         }))));
             }

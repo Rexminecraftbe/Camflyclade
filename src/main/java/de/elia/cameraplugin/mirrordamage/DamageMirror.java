@@ -614,6 +614,13 @@ public final class DamageMirror implements Listener {
         // wither of a wither skeleton and what else a mob hands out with its
         // hit go the same way.
         if (gotThrough && !owner.isDead()) {
+            if (settings.mirrorDamage().damageMode() == DamageMode.CUSTOM) {
+                // The pause it leaves behind is that of the hit on the body,
+                // as it is with no damage at all, see above: measured against
+                // the few hearts of "custom", the next hit would take the rest.
+                owner.setLastDamage(Math.max(owner.getLastDamage(),
+                        dealt(rawDamage, source, owner.getWorld().getDifficulty())));
+            }
             setOnFire(owner, attacker);
             strikeLightning(owner, attacker);
             MobHitEffects.handOut(owner, attacker, source);

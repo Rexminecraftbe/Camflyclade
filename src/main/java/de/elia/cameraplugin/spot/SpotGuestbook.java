@@ -264,6 +264,8 @@ public final class SpotGuestbook implements Listener, PluginPart {
         Player player = event.getPlayer();
         UUID id = player.getUniqueId();
         if (!news.containsKey(id)) {
+            // Left and back again before the greetings were through, and the news gone meanwhile.
+            joining.remove(id);
             return;
         }
         joining.add(id);

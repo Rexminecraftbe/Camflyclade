@@ -378,7 +378,10 @@ final class SpotSharing {
             plugin.getBedrock().forms().question(other, messages.getMessage("bedrock-form-spot-offer-title"), text,
                     messages.getMessage("bedrock-form-spot-offer-accept"),
                     messages.getMessage("bedrock-form-spot-offer-decline"), yes -> {
-                        if (!settings.spots().sharing()) {
+                        if (!other.hasPermission("camplugin.use")) {
+                            // The command behind the button on Java asks for it as well.
+                            messages.sendConfiguredMessage(other, "no-permission");
+                        } else if (!settings.spots().sharing()) {
                             messages.sendConfiguredMessage(other, "spot-share-off");
                         } else if (yes) {
                             accept(other, share);

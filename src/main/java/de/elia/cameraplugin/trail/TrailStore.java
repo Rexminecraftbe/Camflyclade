@@ -10,6 +10,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -163,11 +164,11 @@ final class TrailStore {
                             unreadable.add(file);
                         }
                     }
-                } catch (IOException ex) {
+                } catch (IOException | DirectoryIteratorException ex) {
                     log.log(Level.WARNING, "The flights of /cam trail in " + own + " could not be listed: " + ex);
                 }
             }
-        } catch (IOException ex) {
+        } catch (IOException | DirectoryIteratorException ex) {
             log.log(Level.WARNING, "The flights of /cam trail could not be listed: " + ex);
         }
         if (!unreadable.isEmpty()) {

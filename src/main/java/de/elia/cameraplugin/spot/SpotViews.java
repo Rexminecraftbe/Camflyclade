@@ -116,8 +116,13 @@ public final class SpotViews implements PluginPart {
             views.remove(owner);
         }
         String prefix = owner + "/" + key + "/";
-        lastCounted.keySet().removeIf(who -> who.startsWith(prefix));
+        lastCounted.keySet().removeIf(who -> isOf(prefix, who));
         save();
+    }
+
+    /** Whether only the player follows after the owner and the spot: a name may have a slash in it as well. */
+    private static boolean isOf(String prefix, String who) {
+        return who.startsWith(prefix) && who.indexOf('/', prefix.length()) < 0;
     }
 
     /**
@@ -131,7 +136,7 @@ public final class SpotViews implements PluginPart {
         String prefix = owner + "/" + key + "/";
         Map<String, Long> waiting = new HashMap<>();
         lastCounted.entrySet().removeIf(entry -> {
-            if (!entry.getKey().startsWith(prefix)) {
+            if (!isOf(prefix, entry.getKey())) {
                 return false;
             }
             waiting.put(owner + "/" + newKey + "/" + entry.getKey().substring(prefix.length()), entry.getValue());

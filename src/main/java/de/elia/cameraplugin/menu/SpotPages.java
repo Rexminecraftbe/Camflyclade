@@ -24,9 +24,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -475,7 +477,12 @@ final class SpotPages {
         Spot target = spot;
         Share share = spots.shareOf(player, spot);
         Map<UUID, String> people = sharePeople(plugin, player);
+        // Who has it or was offered it as the page shows him: whoever turned
+        // it down since is not offered it anew by the click that takes it back.
+        Set<UUID> shownWith = new HashSet<>();
         if (share != null) {
+            shownWith.addAll(share.getPlayers().keySet());
+            shownWith.addAll(share.getPending().keySet());
             for (Map.Entry<UUID, String> entry : share.getPlayers().entrySet()) {
                 people.putIfAbsent(entry.getKey(), entry.getValue());
             }
@@ -488,7 +495,7 @@ final class SpotPages {
                 other -> share == null ? "off" : share.isAcceptedBy(other) ? "on"
                         : share.isOfferedTo(other) ? "offered" : "off",
                 (other, name) -> {
-                    if (share != null && (share.isAcceptedBy(other) || share.isOfferedTo(other))) {
+                    if (shownWith.contains(other)) {
                         spots.unshareWith(player, target, other, name);
                     } else {
                         Player online = Bukkit.getPlayer(other);

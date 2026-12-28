@@ -73,6 +73,7 @@ rechnen damit.
 | `SpotTest`           | Erlaubte Namen eines Spots (auch Emoji), wonach er gefunden wird, Punkt, Prozent und Gleichheitszeichen im Pfad der YAML-Datei, und dass ein Spot samt Zeit, Wetter, Nachtsicht und Icon aus der Datei so zurückkommt, wie er hineinging - auch mit Namen wie `1e3`, `true` oder `null`. Ein Name, den der Client in einem Befehl abwiese, verliert diese Zeichen, und passt ein Befehl nicht in den Chat, bekommt er keinen Knopf. |
 | `ShareTest`          | Für wen ein geteilter Spot gilt: öffentlich, angeboten, angenommen, nie für den Besitzer; Likes bleiben, solange er privat ist. |
 | `SharedSpotsTest`    | Ein geteilter Spot, den sein Besitzer zurücknimmt, während im Menü eines anderen noch sein Knopf steht: Er gilt nicht mehr, und ein Klick darauf scheitert nicht und lässt die anderen Spots des Besitzers stehen. Heißt der Besitzer inzwischen anders, gilt sein neuer Name für alle seine geteilten Spots, auch wenn er nur wieder hereinkommt. |
+| `SpotViewsTest`      | `viewpoints.views-cooldown-minutes`: Wer an einem Spot gerade gezählt hat, wartet dort weiter, auch wenn der Besitzer einen anderen löscht oder umbenennt, dessen Name der Anfang des seinen ist (`house` und `house/2`). |
 | `MapAddressTest`     | `web-map.link`: der Name der Welt so geschrieben, wie er in einer Adresse stehen darf, und keine Adresse, wo keine herauskommt. |
 | `LastSeenTest`       | Zwei Spieler, die denselben Namen hatten: Gemeint ist der, der zuletzt da war, Groß- und Kleinschreibung egal. Wer hereinkommt, ist danach nur unter seinem neuen Namen bekannt. |
 | `BeforeDifficultyTest` | Ein fester Schaden kommt an, wie er dasteht: Der Server rechnet den Treffer eines Mobs auf `easy` und `hard` um, und das Plugin gibt ihm den Wert, der danach stimmt. Die Rüstung leidet für den Schaden, den der Server daraus macht, und nur der Treffer eines Mobs wird umgerechnet, nicht der eines Spielers. |
@@ -171,7 +172,7 @@ Liefen die Tests auf mehreren Servern, hat jeder seine eigene: `server/`,
 | `crosscheck` | Denselben Quelltext noch einmal mit `javac` gegen `paper-api` übersetzen. |
 | `apicheck`   | Jeden Aufruf auf `org/bukkit`, `net/md_5`, `io/papermc` aus `target/classes` gegen `paper-api` auflösen. |
 | `names`      | Die Namenslisten der Sprachdatei gegen die Daten des Spiels prüfen, von 26.2 und 26.4, siehe unten. |
-| `server`     | Paper-Server holen, einrichten, starten, Konsole an eine FIFO hängen. Dazu die Attrappen von BlueMap, Dynmap und squaremap, siehe unten. |
+| `server`     | Paper-Server holen, einrichten, starten, Konsole an eine FIFO hängen. Dazu die Attrappen von BlueMap, Dynmap, squaremap und Floodgate, siehe unten. |
 | `bot`        | `mineflayer` holen, auf Protokoll 26.2 flicken und seine Kollision wie im echten Client rechnen lassen. |
 | `tests`      | Der Bot spielt die Testfälle im laufenden Server durch: die Grundprobe und die Abschnitte, die die Testauswahl wählt. Sind es viele, laufen sie auf mehreren Servern nebeneinander, siehe [Mehrere Server nebeneinander](#mehrere-server-nebeneinander). |
 
@@ -568,6 +569,30 @@ antwortet über Proxys der echten Schnittstellen und wirft bei allem, was sie
 nicht kennt. Geprüft gegen bluemap-api 2.8.2, DynmapCoreAPI 3.8 und
 squaremap-api 1.4.3 - für eine neue Version reicht es, sie in `KARTEN_API`
 einzutragen.
+
+## Die Attrappe von Floodgate
+
+Die Fenster von Bedrock schickt CamFly über Geyser oder Floodgate, und
+mineflayer spielt auf Java. Deshalb steht auf dem Testserver eine Attrappe
+unter dem Namen `floodgate` (`floodgate_attrappe_bauen`). Sie behält das letzte
+Fenster eines Spielers, statt es zu schicken; bauen und auswerten tut es das
+**echte Cumulus**, die Bibliothek von Geyser (`CUMULUS_API`). Von der
+Schnittstelle hat sie nur die drei Methoden, die CamFly ruft, mit den Namen und
+Typen der echten (api 2.2.4).
+
+```bash
+echo "fakefloodgate an CamFlyTester" > ~/camfly-testenv/server/console.fifo
+```
+
+macht ihn zum Bedrock-Spieler, `fakefloodgate aus` keinen mehr. Danach braucht
+CamFly ein `cam reload`: Solange keiner auf Bedrock spielt, gibt es für das
+Plugin kein Floodgate, und die anderen Abschnitte laufen wie auf einem Server
+ohne. `fakefloodgate zeige <Spieler>` schreibt sein Fenster mit `FENSTER` vorne
+ins Log, `fakefloodgate druecke <Spieler> <Text>` drückt den ersten Knopf, der
+so anfängt - in einem Fenster zum Schreiben ist es der Text selbst -, und
+`fakefloodgate zu <Spieler>` macht es zu, ohne zu antworten. Die Antwort geht
+als das JSON hinein, das der Client schickt, und nicht auf dem Thread des
+Servers, wie von Geyser.
 
 ## Fallen, die das Skript schon kennt
 
@@ -1692,14 +1717,16 @@ einzutragen.
   anderen für Admins (`menu.admin-access: menu`). Die Abschnitte tippen sie als
   Befehle, der Testserver startet deshalb mit `both` für beide; nur der Test
   des Menüs stellt sie für sich um.
-* **Bedrock prüft der Abschnitt `bedrock` an einem Java-Bot.** Der Testserver
-  hat weder Geyser noch Floodgate, und mineflayer spielt auf Java. Mit
+* **Bedrock prüft der Abschnitt `bedrock` an einem Java-Bot.** mineflayer
+  spielt auf Java. Mit
   `bedrock.apply-to: all`, das nicht in der mitgelieferten Datei steht und
   das der Test unter `bedrock` einfügt, gelten die Anpassungen auch für ihn - das Menü ist
   dann die Truhe mit der Auswahl, wie auf Bedrock ohne Fenster. Die Fenster
   von Bedrock selbst (Auswahl und Eingabe unter `bedrock.menu: mixed`, das
   ganze Menü unter `forms`, `invitation-forms`) bekommt nur, wen Geyser oder
-  Floodgate kennt; sie prüft der Lauf nicht. Den Punkt vorn im Namen
+  Floodgate kennt; sie prüft der Abschnitt `bedrock_fenster` mit der Attrappe
+  von Floodgate (oben). Wie sie auf einem echten Client aussehen, prüft der Lauf
+  nicht. Den Punkt vorn im Namen
   (`.CamFlyBedrock`) lässt Paper zu, gerade für Floodgate.
 * **Im Menü klickt der Bot nach Plätzen, nicht nach Items.** mineflayer kennt
   die Arten nur aus den Daten von 26.1. Name und Zeilen eines Items liest er
@@ -2288,7 +2315,14 @@ ihn · eine
 leuchtende Kamera hat unter `all` Partikel an ihren vier Kanten - mit
 `glow-particle: outline` Staub in aqua, der Farbe des Umrisses -, unter
 `bedrock` nicht · ein Name mit Punkt vorn gilt als Bedrock-Spieler, mit
-`name-prefix: ""` nicht mehr ·
+`name-prefix: ""` nicht mehr · mit `menu: forms` kommt das Menü auf Bedrock als
+Fenster, ohne Truhe; geht jemand vom Server, während das Fenster zum Folgen
+offen ist, lädt der Druck auf ihn ihn nicht mehr ein, und wer einen angebotenen
+Spot ablehnt, während sein Besitzer das Fenster zum Teilen offen hat, bekommt
+ihn mit „take back“ nicht noch einmal angeboten; umbenennen fragt in einem
+Fenster nach dem Namen; mit `mixed` ist das Menü die Truhe und nur die Auswahl
+ein Fenster; ohne `camplugin.use` lassen sich eine Einladung und ein
+angebotener Spot auch im Fenster nicht annehmen ·
 im Portal aus dem Ende bleibt die Kamera mit `portals.end: false` stehen, mit
 Meldung, kommt mit verbotener Overworld zurück an den Körper und sonst in der
 Overworld heraus, und der Cam-Modus läuft weiter · wer einem Leader folgt, gilt
@@ -2412,8 +2446,11 @@ Pfeil fliegt durch die Kamera hindurch und trifft den Körper hinter ihr, ein
 Werfer zieht weder der Kamera noch dem Körper Rüstung an, und der Körper bleibt
 in einem Netherportal stehen, wie auch der Spieler selbst nach dem Flug in dem,
 durch das er kam, und über einer Schwefelquelle wird der Kamera nicht übel · ein Pfeil des Schadens kostet mit `damage-mode:
-custom` nur, was dort steht, und mit `false` nichts, der Strahl eines Wächters
-drei Herzen, und ein Schneeball stößt niemanden · in einem Gang, einen oder
+custom` nur, was dort steht, und mit `false` nichts, zwei Hiebe eines Mobs
+gleich nacheinander kosten auch dann nur den ersten, der Strahl eines Wächters
+drei Herzen, und ein Schneeball stößt niemanden · wer den Cam-Modus mit einem
+gehaltenen Rechtsklick auf seinen Körper beendet, dreht damit auch den Stein im
+Rahmen dahinter nicht · in einem Gang, einen oder
 anderthalb Blöcke hoch, liegt oder duckt sich der Körper wie der Spieler, statt
 zu ersticken, zurück an ihm erstickt auch der nicht, und das Signal geht von
 seinen Augen dort aus · ein Schlag auf einen

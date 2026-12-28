@@ -1162,6 +1162,7 @@ def stop_server(env, quiet=False):
 #                                  mit speichern steht danach auf der Platte, was in ihr war
 #   testpapagei <spieler>        - setzt ihm einen zahmen Papagei auf die Schulter
 #   testwarnstufe <spieler> <stufe> - so oft haben ihn Sculk-Kreischer schon vor dem Waerter gewarnt
+#   testrecht <spieler> <recht> an|aus - nimmt ihm ein Recht (aus) und gibt es ihm wieder (an)
 #   testvanish <spieler> an|aus  - setzt ihm die Metadaten vanished, wie Vanish-Plugins es tun
 #   testwiederzeigen <spieler> <fuer> - verbirgt ihn vor dem anderen (hidePlayer) und zeigt ihn
 #                                  fuenf Ticks spaeter wieder, wie ein Vanish-Plugin: Dessen
@@ -1666,6 +1667,23 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
             sender.sendMessage("testwarnstufe: " + wer.getWardenWarningLevel());
             return true;
         }
+        if (name.equals("testrecht")) {
+            Player wer = args.length == 3 ? Bukkit.getPlayerExact(args[0]) : null;
+            if (wer == null) {
+                return false;
+            }
+            for (var gabe : wer.getEffectivePermissions()) {
+                if (gabe.getAttachment() != null && gabe.getAttachment().getPlugin() == this
+                        && gabe.getPermission().equalsIgnoreCase(args[1])) {
+                    wer.removeAttachment(gabe.getAttachment());
+                }
+            }
+            if (args[2].equals("aus")) {
+                wer.addAttachment(this, args[1], false);
+            }
+            sender.sendMessage("testrecht: " + args[1] + " " + wer.hasPermission(args[1]));
+            return true;
+        }
         if (name.equals("testvanish")) {
             Player wer = args.length == 2 ? Bukkit.getPlayerExact(args[0]) : null;
             if (wer == null) {
@@ -1787,6 +1805,11 @@ public final class TpaHelfer extends JavaPlugin implements Listener {
                 LivingEntity angreifer = (LivingEntity) welt.spawnEntity(koerper.getLocation().add(1.5, 0.0, 0.0), typ);
                 if (angreifer instanceof Mob m) {
                     m.setAI(false);
+                }
+                if (typ == EntityType.HUSK) {
+                    // Hunger macht er nur mit leerer Hand, und einer von
+                    // hundert kommt mit einer Waffe.
+                    angreifer.getEquipment().setItemInMainHand(null);
                 }
                 // Was der Mob nach einem Treffer tut - Gift, Wither, Hunger,
                 // der Stich einer Biene -, haengt am Erfolg dieses Angriffs.
@@ -2317,6 +2340,8 @@ commands:
   testmobhieb:
     permission: camflytest.plugintp
   testwarnstufe:
+    permission: camflytest.plugintp
+  testrecht:
     permission: camflytest.plugintp
   testvanish:
     permission: camflytest.plugintp
@@ -3518,6 +3543,217 @@ def karten_attrappen_bauen(env, plugins):
         shutil.copy2(jar, plugins / f"Fake{name}.jar")
 
 
+# ---------------------------------------------------------------------------
+# Floodgate zum Testen: die Fenster von Bedrock
+# ---------------------------------------------------------------------------
+
+# Fenster von Bedrock schickt CamFly ueber Geyser oder Floodgate, und mineflayer
+# spielt auf Java. Auf dem Testserver steht deshalb eine Attrappe unter dem
+# Namen floodgate: Sie behaelt das letzte Fenster eines Spielers, statt es zu
+# schicken, und beantwortet es auf Befehl. Die Fenster selbst baut das echte
+# Cumulus, die Bibliothek von Geyser, und es liest auch die Antwort - so, wie
+# sie vom Client kaeme. CamFly ruft die Methoden per Name, siehe BedrockForms:
+# Gaebe es sie dort nicht, kaeme gar kein Fenster an. FloodgateApi hat nur die
+# drei Methoden, die CamFly braucht; ihre Namen und Typen sind die der echten
+# (api 2.2.4).
+#
+# Solange kein Spieler als Bedrock-Spieler gilt, gibt getInstance() null
+# zurueck: Dann merkt CamFly von Floodgate nichts, wie auf einem Server ohne.
+# Nachgesehen wird beim Start und nach einem Reload.
+#
+#   fakefloodgate an <spieler>             - er spielt ab jetzt auf Bedrock
+#   fakefloodgate aus                      - keiner mehr
+#   fakefloodgate zeige <spieler>          - schreibt sein Fenster ins Log
+#   fakefloodgate zu <spieler>             - macht sein Fenster zu, ohne zu antworten
+#   fakefloodgate druecke <spieler> <text> - der erste Knopf, der so anfaengt; in einem Fenster zum
+#                                            Schreiben der Text selbst
+CUMULUS_API = ("org.geysermc.cumulus", "cumulus", "1.1.2", "https://repo.opencollab.dev/main")
+
+FLOODGATE_API_JAVA = r'''
+package org.geysermc.floodgate.api;
+
+import org.geysermc.cumulus.form.Form;
+
+import java.util.UUID;
+
+public interface FloodgateApi {
+    static FloodgateApi getInstance() {
+        return camflytest.FakeFloodgate.api;
+    }
+
+    boolean isFloodgatePlayer(UUID spieler);
+
+    boolean sendForm(UUID spieler, Form fenster);
+}
+'''
+
+FLOODGATE_JAVA = r'''
+package camflytest;
+
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.geysermc.cumulus.form.CustomForm;
+import org.geysermc.cumulus.form.Form;
+import org.geysermc.cumulus.form.ModalForm;
+import org.geysermc.cumulus.form.SimpleForm;
+import org.geysermc.cumulus.form.impl.FormDefinition;
+import org.geysermc.cumulus.form.impl.FormDefinitions;
+import org.geysermc.floodgate.api.FloodgateApi;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+public final class FakeFloodgate extends JavaPlugin implements FloodgateApi {
+    public static volatile FloodgateApi api;
+    private final Set<UUID> bedrock = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Form> fenster = new ConcurrentHashMap<>();
+
+    @Override
+    public boolean isFloodgatePlayer(UUID spieler) {
+        return bedrock.contains(spieler);
+    }
+
+    @Override
+    public boolean sendForm(UUID spieler, Form form) {
+        if (!bedrock.contains(spieler)) {
+            return false;
+        }
+        fenster.put(spieler, form);
+        return true;
+    }
+
+    private static List<String> knoepfe(Form form) {
+        List<String> knoepfe = new ArrayList<>();
+        if (form instanceof SimpleForm einfach) {
+            einfach.buttons().forEach(knopf -> knoepfe.add(knopf.text()));
+        } else if (form instanceof ModalForm frage) {
+            knoepfe.add(frage.button1());
+            knoepfe.add(frage.button2());
+        }
+        return knoepfe;
+    }
+
+    /** Die Antwort, wie der Client sie schickt. */
+    private static String antwort(Form form, String text) {
+        if (form instanceof CustomForm) {
+            return "[\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\"]";
+        }
+        List<String> knoepfe = knoepfe(form);
+        for (int i = 0; i < knoepfe.size(); i++) {
+            if (knoepfe.get(i).startsWith(text)) {
+                return form instanceof ModalForm ? String.valueOf(i == 0) : String.valueOf(i);
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length == 1 && args[0].equals("aus")) {
+            bedrock.clear();
+            fenster.clear();
+            api = null;
+            sender.sendMessage("fakefloodgate: aus");
+            return true;
+        }
+        Player wer = args.length < 2 ? null : Bukkit.getPlayerExact(args[1]);
+        if (wer == null) {
+            return false;
+        }
+        UUID id = wer.getUniqueId();
+        if (args[0].equals("an")) {
+            bedrock.add(id);
+            api = this;
+            sender.sendMessage("fakefloodgate: an fuer " + wer.getName());
+            return true;
+        }
+        Form form = fenster.get(id);
+        if (form == null) {
+            sender.sendMessage("FENSTER keins");
+            return true;
+        }
+        if (args[0].equals("zeige")) {
+            sender.sendMessage("FENSTER titel " + form.title());
+            String text = form instanceof SimpleForm einfach ? einfach.content()
+                    : form instanceof ModalForm frage ? frage.content() : "";
+            sender.sendMessage("FENSTER text " + text.replace("\n", " | "));
+            for (String knopf : knoepfe(form)) {
+                sender.sendMessage("FENSTER knopf " + knopf.replace("\n", " | "));
+            }
+            return true;
+        }
+        boolean zu = args[0].equals("zu");
+        if (!zu && (!args[0].equals("druecke") || args.length < 3)) {
+            return false;
+        }
+        String antwort = zu ? null : antwort(form, String.join(" ", Arrays.copyOfRange(args, 2, args.length)));
+        if (antwort == null && !zu) {
+            sender.sendMessage("FENSTER kein solcher Knopf");
+            return true;
+        }
+        fenster.remove(id);
+        // Vom Client kommt sie auf einem Thread von Geyser, nicht auf dem des Servers.
+        Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+            try {
+                FormDefinition<Form, ?, ?> art = FormDefinitions.instance().definitionFor(form);
+                art.handleFormResponse(form, antwort);
+            } catch (Exception ex) {
+                getLogger().warning("FENSTER Antwort gescheitert: " + ex);
+            }
+        });
+        sender.sendMessage("FENSTER gedrueckt " + antwort);
+        return true;
+    }
+}
+'''
+
+FLOODGATE_YML = f"""\
+name: floodgate
+version: fake
+main: camflytest.FakeFloodgate
+api-version: '{MC_VERSION}'
+commands:
+  fakefloodgate:
+    permission: camflytest.fakefloodgate
+permissions:
+  camflytest.fakefloodgate:
+    default: op
+"""
+
+
+def floodgate_attrappe_bauen(env, plugins):
+    """Die Attrappe von Floodgate bauen und zu den Plugins legen, mit dem
+    echten Cumulus darin. Ohne paper-api oder ohne Cumulus bleibt sie weg; der
+    Abschnitt bedrock_fenster faellt dann mit diesem Hinweis durch."""
+    ziel = plugins / "FakeFloodgate.jar"
+    ziel.unlink(missing_ok=True)
+    if not env.paper_api_jars:
+        Log.warn("Die Attrappe von Floodgate fehlt: ohne paper-api nicht zu bauen")
+        return
+    group, artifact, version, repo = CUMULUS_API
+    name = f"{artifact}-{version}.jar"
+    try:
+        cumulus = download(maven_url(group, artifact, version, repo), env.cache / name, name)
+    except RuntimeError as exc:
+        Log.warn(f"Cumulus, die Fenster von Bedrock, liess sich nicht laden: {exc}")
+        return
+    jar, fehler = hilfsplugin_bauen(env, env.work / env.eigen("floodgate"), "FakeFloodgate",
+                                    FLOODGATE_JAVA, FLOODGATE_YML, dazu=[cumulus],
+                                    weitere={"FloodgateApi": FLOODGATE_API_JAVA})
+    if jar is None:
+        Log.warn(f"Die Attrappe von Floodgate liess sich nicht uebersetzen: {fehler[:400]}")
+        return
+    shutil.copy2(jar, ziel)
+
+
 # Die Grundstellung der Tests: Werte der config.yml, von denen die Abschnitte
 # ausgehen und auf die sie am Ende zurueckstellen, wo das Plugin etwas anderes
 # mitbringt. So prueft jeder Abschnitt dasselbe wie vorher, wenn sich eine
@@ -3550,6 +3786,7 @@ def prepare_server_files(env):
     shutil.copy2(env.plugin_jar, plugins / "CamFly.jar")
     tpa_helfer_bauen(env, plugins)
     karten_attrappen_bauen(env, plugins)
+    floodgate_attrappe_bauen(env, plugins)
 
     # Die Konfiguration kommt aus dem Quellordner. Aus target/classes zu lesen
     # waere eine Falle: Ein Lauf ohne den Schritt build faende dort die
@@ -4652,11 +4889,15 @@ async function handle(cmd) {
       // Block aus der Hand oben auf den bei x y z. Der erste Versuch kommt
       // 'delay' ms nach dem Klick, jeder weitere 'every' ms danach - in
       // Kreativ liegen fuenf Ticks zwischen zwei Bloecken, beim Rechtsklick
-      // vier. Geschrieben wird alles selbst, nach einem harten Blick auf die
+      // vier. Mit 'then' ({at, radius, type}) gehen die Versuche des
+      // Rechtsklicks auf diese zweite Entitaet statt auf den Block.
+      // Geschrieben wird alles selbst, nach einem harten Blick auf die
       // Entitaet, wie bei attack_entity und activate_entity.
       const Vec3 = require('vec3');
       const e = pickEntity(cmd);
       if (!e) return { done: false, reason: 'keine solche Entitaet in der Naehe' };
+      const dann = cmd.then ? pickEntity(cmd.then) : null;
+      if (cmd.then && !dann) return { done: false, reason: 'die zweite Entitaet ist nicht da' };
       const ziel = new Vec3(cmd.x, cmd.y, cmd.z);
       const hoehe = cmd.aim === undefined ? 0.5 : cmd.aim;
       try {
@@ -4681,7 +4922,16 @@ async function handle(cmd) {
         let sequence = cmd.sequence || 1;
         for (let i = 0; i < (cmd.tries || 1); i++) {
           await new Promise((r) => setTimeout(r, i === 0 ? (cmd.delay || 150) : (cmd.every || 250)));
-          if (cmd.right) {
+          if (dann) {
+            bot._client.write('use_entity', {
+              target: dann.id, mouse: 2, sneaking: false, hand: 0,
+              x: 0, y: 0, z: 0, location: new Vec3(0, 0, 0)
+            });
+            bot._client.write('use_entity', {
+              target: dann.id, mouse: 0, sneaking: false, hand: 0,
+              location: new Vec3(0, 0, 0)
+            });
+          } else if (cmd.right) {
             bot._client.write('block_place', {
               location: ziel, direction: 1, hand: 0,
               cursorX: 0.5, cursorY: 1, cursorZ: 0.5,
@@ -14264,6 +14514,177 @@ def menue_live_checks(env, bot):
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Test der lebenden Seiten: {exc}")
+
+
+def bedrock_fenster_checks(env, bot):
+    """Die Fenster von Bedrock, mit der Attrappe von Floodgate und dem echten
+    Cumulus, siehe floodgate_attrappe_bauen: Ein Fenster steht, bis jemand
+    antwortet, und bis dahin kann sich alles geaendert haben.
+
+    Mit bedrock.menu: forms kommt /cam menu als Fenster, keine Truhe geht
+    auf. Auf der Seite der Fuehrung steht der zweite Spieler; geht er vom
+    Server, waehrend sie offen ist, sagt der Druck auf ihn, dass er nicht
+    online ist, statt ihn einzuladen. Der Punkt Fenster ist ihm angeboten;
+    lehnt er ab, waehrend die Seite zum Teilen offen ist, bietet "take back"
+    ihn nicht noch einmal an, sondern sagt, dass er nicht geteilt ist.
+    Umbenennen fragt in einem Fenster nach dem Namen; zugemacht bricht es ab.
+    Mit menu: mixed bleibt /cam menu die Truhe, und erst die Auswahl hinter
+    einem Knopf, hier der Zeit, kommt als Fenster.
+
+    Der zweite Spieler spielt dann auf Bedrock, ohne camplugin.use: Eine
+    Einladung zum Folgen und ein angebotener Punkt kommen bei ihm als Fenster
+    an, annehmen darf er sie nicht - auf Java weist ihn dort der Befehl
+    hinter dem Knopf ab. Mit dem Recht nimmt er an und folgt.
+    """
+    def log_zeilen(text, pause):
+        vorher = len(server_log(env))
+        console(env, text, pause=pause)
+        return [z.split("FENSTER ", 1)[1] for z in strip_colors(server_log(env)[vorher:]).splitlines()
+                if "FENSTER " in z]
+
+    def seite(name):
+        return log_zeilen(f"fakefloodgate zeige {name}", 0.5)
+
+    def druecke(client, name, text, warten=1.0):
+        """Ein Druck auf den Knopf, der so anfaengt: was er dann im Chat liest."""
+        since = client.mark()
+        weg = log_zeilen(f"fakefloodgate druecke {name} {text}", warten)
+        if not any(z.startswith("gedrueckt") for z in weg):
+            return [f"kein Knopf {text}: {zeige(seite(name))}"]
+        return zeilen_seit(client, since)
+
+    def titel(zeilen, anfang):
+        return any(z.startswith(f"titel {anfang}") for z in zeilen)
+
+    def knopf(zeilen, anfang):
+        return any(z.startswith(f"knopf {anfang}") for z in zeilen)
+
+    if not FIND.test("Cam-Modus ist vor dem Test der Fenster von Bedrock aus", cam_off(bot), ""):
+        return
+    heim = bot.server_pos()
+    if heim is None:
+        return
+    x, y, z = _floor(heim[0]) + 0.5, BODEN_Y + 1, _floor(heim[2]) + 0.5
+    zuschauer = BotClient(env, name=ZUSCHAUER_NAME)
+
+    def zuschauer_kommt():
+        zuschauer.start()
+        da = zuschauer.call("wait_spawn", wait=90, timeout=75000).get("spawned")
+        time.sleep(1.5)
+        console(env, f"tp {ZUSCHAUER_NAME} {x + 3} {y} {z}", pause=1.0)
+        return da
+
+    try:
+        if not FIND.test("Zweiter Spieler fuer die Fenster von Bedrock kommt herein", zuschauer_kommt(), ""):
+            return
+        cam_off(zuschauer)
+        spots_loeschen(bot, "Fenster")
+        hinstellen(bot, x, y, z)
+        console(env, f"fakefloodgate an {BOT_NAME}", pause=0.3)
+        # Der Reload dabei sucht Floodgate neu.
+        set_option(env, "menu", "forms", "bedrock")
+
+        befehl(bot, "/cam menu", warten=1.0)
+        f = seite(BOT_NAME)
+        truhe = bot.call("window_slots", wait=10).get("slots")
+        if not FIND.test("bedrock.menu: forms - /cam menu kommt als Fenster von Bedrock, ohne Truhe",
+                         titel(f, "Cam") and knopf(f, "Follow") and not truhe, zeige(f)):
+            return
+
+        druecke(bot, BOT_NAME, "Follow")
+        f = seite(BOT_NAME)
+        if FIND.test("Die Seite zum Folgen zeigt den zweiten Spieler", knopf(f, ZUSCHAUER_NAME), zeige(f)):
+            zuschauer.stop()
+            time.sleep(1.5)
+            liest = druecke(bot, BOT_NAME, ZUSCHAUER_NAME)
+            FIND.test("Geht er, waehrend das Fenster offen ist, wird er nicht eingeladen: Er ist nicht online",
+                      gesagt(liest, rf"{ZUSCHAUER_NAME} is not online") and not gesagt(liest, "Invited"), zeige(liest))
+            zuschauer = BotClient(env, name=ZUSCHAUER_NAME)
+            if not FIND.test("Der zweite Spieler ist wieder da", zuschauer_kommt(), ""):
+                return
+
+        befehl(bot, "/cam spot set Fenster")
+        befehl(bot, f"/cam spot share Fenster {ZUSCHAUER_NAME}")
+        befehl(bot, "/cam menu", warten=1.0)
+        for schritt in ("Spots", "Fenster", "Options", "Share or make public"):
+            druecke(bot, BOT_NAME, schritt)
+        f = seite(BOT_NAME)
+        if FIND.test("Die Seite zum Teilen zeigt, dass der Punkt ihm angeboten ist",
+                     any(ZUSCHAUER_NAME in zeile and "Offered" in zeile for zeile in f), zeige(f)):
+            abgelehnt = befehl(zuschauer, f"/cam spot decline {BOT_NAME}:Fenster", warten=1.0)
+            since = zuschauer.mark()
+            liest = druecke(bot, BOT_NAME, ZUSCHAUER_NAME)
+            neu = zeilen_seit(zuschauer, since)
+            FIND.test("Lehnt er ab, waehrend das Fenster offen ist, bietet \"take back\" ihn nicht noch einmal an",
+                      gesagt(liest, "is not shared with") and not gesagt(liest, "Offered")
+                      and not gesagt(neu, "offers you"),
+                      f"abgelehnt: {zeige(abgelehnt)} / Besitzer: {zeige(liest)} / der andere: {zeige(neu)}")
+
+        def umbenennen():
+            befehl(bot, "/cam menu", warten=1.0)
+            for schritt in ("Spots", "Fenster", "Options", "Rename"):
+                druecke(bot, BOT_NAME, schritt)
+
+        umbenennen()
+        since = bot.mark()
+        console(env, f"fakefloodgate zu {BOT_NAME}", pause=1.0)
+        zu = zeilen_seit(bot, since)
+        umbenennen()
+        liest = druecke(bot, BOT_NAME, 'Fenster "zwei"')
+        FIND.test("Umbenennen fragt in einem Fenster nach dem Namen; zugemacht bricht es ab, getippt gilt er",
+                  gesagt(zu, "^Cancelled") and gesagt(liest, 'Fenster is now called Fenster "zwei"'),
+                  f"zugemacht: {zeige(zu)} / getippt: {zeige(liest)}")
+        umbenennen()
+        druecke(bot, BOT_NAME, "Fenster")
+
+        set_option(env, "menu", "mixed", "bedrock")
+        befehl(bot, "/cam menu", warten=1.0)
+        truhe = bot.call("window_slots", wait=10).get("slots") or {}
+        zeit = next((i for i, item in truhe.items() if item_text(item).startswith("Time of day")), None)
+        if FIND.test("bedrock.menu: mixed - /cam menu ist die Truhe", zeit is not None, f"{len(truhe)} Items"):
+            bot.call("click_window", wait=15, slot=int(zeit), button=0, mode=0)
+            time.sleep(2.0)
+            f = seite(BOT_NAME)
+            since = bot.mark()
+            log_zeilen(f"fakefloodgate druecke {BOT_NAME} noon", 1.5)
+            FIND.test("... und die Zeiten hinter ihrem Knopf kommen als Fenster",
+                      titel(f, "Time of day") and knopf(f, "noon"), f"{zeige(f)} / {zeige(zeilen_seit(bot, since))}")
+            bot.call("close_window", wait=10)
+            befehl(bot, "/cam time reset")
+
+        console(env, f"fakefloodgate an {ZUSCHAUER_NAME}", pause=0.3)
+        console(env, f"testrecht {ZUSCHAUER_NAME} camplugin.use aus", pause=0.3)
+        console(env, "cam reload", pause=2.0)
+        befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
+        f = seite(ZUSCHAUER_NAME)
+        if FIND.test("Die Einladung zum Folgen kommt als Fenster an",
+                     titel(f, "Invitation to follow") and knopf(f, "Follow"), zeige(f)):
+            liest = druecke(zuschauer, ZUSCHAUER_NAME, "Follow", warten=2.0)
+            FIND.test("Ohne camplugin.use fuehrt das Fenster nicht in den Cam-Modus",
+                      gesagt(liest, "You don't have permission") and not gesagt(liest, "[Cc]am mode activated"),
+                      zeige(liest))
+        befehl(bot, f"/cam spot share Fenster {ZUSCHAUER_NAME}")
+        f = seite(ZUSCHAUER_NAME)
+        if FIND.test("Ein angebotener Punkt kommt als Fenster an", titel(f, "Spot offered"), zeige(f)):
+            liest = druecke(zuschauer, ZUSCHAUER_NAME, "Accept")
+            FIND.test("Ohne camplugin.use nimmt er auch den Punkt nicht an",
+                      gesagt(liest, "You don't have permission"), zeige(liest))
+
+        console(env, f"testrecht {ZUSCHAUER_NAME} camplugin.use an", pause=0.3)
+        cam_off(zuschauer)
+        console(env, f"tp {ZUSCHAUER_NAME} {x + 3} {y} {z}", pause=1.0)
+        befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
+        liest = druecke(zuschauer, ZUSCHAUER_NAME, "Follow", warten=2.5)
+        FIND.test("Gegenprobe: mit dem Recht nimmt er im Fenster an, der Cam-Modus startet, und er folgt",
+                  gesagt(liest, "[Cc]am mode activated") and gesagt(liest, rf"[Ff]ollow.*{BOT_NAME}"), zeige(liest))
+        cam_off(zuschauer)
+    finally:
+        console(env, f"testrecht {ZUSCHAUER_NAME} camplugin.use an", pause=0.2)
+        console(env, "fakefloodgate aus", pause=0.3)
+        set_option(env, "menu", "mixed", "bedrock")
+        spots_loeschen(bot, "Fenster")
+        zuschauer.stop()
+        hinstellen(bot, heim[0], heim[1], heim[2])
 
 
 def spotreiter_checks(env, bot):
@@ -24238,6 +24659,9 @@ def nachklick_checks(env, bot):
     liegt: Die Taste ist noch unten. Danach, losgelassen, baut und setzt er wieder wie
     sonst.
 
+    Steht statt des Blocks ein Rahmen mit einem Gegenstand darin vor ihm,
+    dreht der gehaltene Rechtsklick auch den nicht.
+
     Die Gegenprobe macht dasselbe ohne Cam-Modus an einem gewoehnlichen
     Ruestungsstaender. Dort kommen die Versuche durch - sonst hiesse "der
     Block steht noch" nur, dass die Pakete des Bots nichts tun.
@@ -24265,11 +24689,22 @@ def nachklick_checks(env, bot):
         console(env, f"fill {bx - 3} {y} {bz - 2} {bx + 2} {y + 3} {bz + 2} minecraft:air", pause=0.3)
         console(env, f"setblock {hinten} {brett}", pause=0.5)
 
-    def nachklick(rechts=False, versuche=3):
-        """Der Klick auf das, was bei x y z steht, und die Versuche danach."""
+    def rahmen_dazu():
+        """Ein Rahmen mit einem Stein darin, oben auf dem Block dahinter."""
+        console(env, f"summon minecraft:item_frame {bx + 1} {y + 1} {bz} "
+                     f'{{Facing:1b,ItemRotation:0b,Item:{{id:"minecraft:stone",count:1}},Tags:["{INTERACT_TAG}"]}}',
+                pause=1.0)
+
+    def rahmen_steht():
+        return nbt_frage(bot, f"@e[type=minecraft:item_frame,tag={INTERACT_TAG},limit=1]", "{ItemRotation:0b}")
+
+    def nachklick(rechts=False, versuche=3, rahmen=False):
+        """Der Klick auf das, was bei x y z steht, und die Versuche danach -
+        mit rahmen auf den Rahmen statt auf den Block dahinter."""
+        dann = {"then": {"at": [bx + 1.5, y + 1.03, z], "radius": 0.8, "type": "item_frame"}} if rahmen else {}
         antwort = klicken(bot, "click_held", at=[x, y, z], radius=1.0, right=rechts,
                           x=bx + 1, y=y, z=bz, delay=150, every=200 if rechts else 250,
-                          tries=versuche)
+                          tries=versuche, **dann)
         time.sleep(1.0)
         return bool(antwort.get("done"))
 
@@ -24327,6 +24762,32 @@ def nachklick_checks(env, bot):
             FIND.test("Nach dem Loslassen baut er in Kreativ wieder ab", wieder,
                       "" if wieder else "der Block steht noch")
 
+    def rahmen_proben():
+        aufbauen()
+        rahmen_dazu()
+        hinstellen(bot, x - 2, y, z)
+        console(env, f'summon minecraft:armor_stand {x} {y} {z} {{Tags:["{INTERACT_TAG}"]}}', pause=1.0)
+        geklickt = nachklick(rechts=True, versuche=1, rahmen=True)
+        durch = not rahmen_steht()
+        FIND.test("Gegenprobe: ohne Cam-Modus dreht der gehaltene Rechtsklick den Stein im Rahmen", geklickt and durch,
+                  "" if durch else "kam nicht durch - die Probe daneben sagt damit nichts")
+        aufbauen()
+        rahmen_dazu()
+        hinstellen(bot, x, y, z)
+        if not FIND.test("/cam startet fuer den Nachklick auf den Rahmen", cam_on(bot), ""):
+            return
+        bot.call("fly", wait=30, dx=-2, timeout=10000)
+        time.sleep(0.5)
+        geklickt = nachklick(rechts=True, rahmen=True)
+        beendet = spielmodus_ist(bot, "creative")
+        steht = rahmen_steht()
+        FIND.test("Der gehaltene Rechtsklick auf den eigenen Koerper dreht danach den Rahmen dahinter nicht",
+                  geklickt and beendet and steht,
+                  "der Klick ging nicht hinaus" if not geklickt else "der Cam-Modus lief weiter" if not beendet
+                  else "" if steht else "der Stein im Rahmen ist gedreht")
+        if not beendet:
+            cam_off(bot)
+
     try:
         spielmodus_setzen(bot, "creative")
         # Leere Haende fuer den Schlag: Mit einem Schwert baut Kreativ nichts ab.
@@ -24342,6 +24803,7 @@ def nachklick_checks(env, bot):
         bot.call("hotbar", slot=0)
         staender_gegenprobe(rechts=True)
         am_koerper(rechts=True)
+        rahmen_proben()
     finally:
         cam_off(bot)
         console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.2)
@@ -25527,8 +25989,8 @@ def bedrock_checks(env, bot):
     Datei, die das Plugin mitbringt. apply-to steht nicht darin: zum
     Ausprobieren, ohne Eintrag bedrock, wie mirror-damage.debug; die Befehle
     hinter den Knoepfen im Chat (bis chat-commands) sind fest an. Fenster von
-    Bedrock gibt es nur mit Geyser oder Floodgate; die hat der Testserver
-    nicht, und der Bot spielt auf Java. Geprueft wird deshalb mit apply-to:
+    Bedrock gibt es nur mit Geyser oder Floodgate, siehe
+    bedrock_fenster_checks, und der Bot spielt auf Java. Geprueft wird hier mit apply-to:
     all, das der Test unter bedrock einfuegt und unter dem die Anpassungen
     auch fuer ihn gelten - das Menue ist dann die Truhe mit der Auswahl, wie
     auf Bedrock ohne Fenster.
@@ -27064,7 +27526,9 @@ def treffer_genau_checks(env, bot):
     leidet mit damage-armor-mode: mirror dabei so viel wie ohne Cam-Modus,
     und gar nicht, wenn ein God-Mode den Treffer vom Spieler abhaelt.
     Ein Pfeil des Schadens kostet mit damage-mode: custom nur, was dort
-    steht, und mit false nichts. Der Strahl eines Waechters kostet beide
+    steht, und mit false nichts. Zwei Hiebe eines Mobs gleich nacheinander
+    kosten auch mit custom nur den ersten: Die Pause nach einem Treffer ist
+    die des wirklichen Hiebs, nicht die des halben Herzens. Der Strahl eines Waechters kostet beide
     Teile, den Zauber und den Angriff, und ein Schneeball stoesst niemanden.
     Ein Dreizack mit Entladung ruft bei Gewitter einen Blitz auf ihn.
     Auch ein Treffer gleich nach der Rueckkehr aus dem Ende kommt an, und
@@ -27298,6 +27762,13 @@ def treffer_genau_checks(env, bot):
             weg = verloren()
             FIND.test("Gegenprobe: ohne diese Pause kostet derselbe Hieb viereinhalb Punkte", fast(weg, 4.5),
                       f"verloren: {weg}")
+        set_option(env, "damage-mode", "custom", "mirror-damage")
+        if FIND.test("/cam startet fuer zwei Hiebe mit damage-mode: custom", bereit(), ""):
+            console(env, f"{koerper} damage @s 3 minecraft:mob_attack by @e[tag=camflymobhieb,limit=1]", pause=0.25)
+            console(env, f"damage {BOT_NAME} 3 minecraft:mob_attack by @e[tag=camflymobhieb,limit=1]", pause=0.3)
+            weg = verloren()
+            FIND.test("damage-mode: custom - zwei Hiebe gleich nacheinander kosten nur das halbe Herz des ersten",
+                      fast(weg, 1.0), f"verloren: {weg}")
     finally:
         console(env, "testgottmodus aus", pause=0.2)
         cam_off(bot)
@@ -29274,6 +29745,8 @@ ABSCHNITTE = [
               "bedrock menu display/CamActionBar spot/CamSpots spot/SpotList spot/SpotSharing tour/CamTour "
               "tour/TourInvitations tour/TourFollowing "
               "tour/TourGuestEvents list/CamList trail/CamTrail display/ChatColorRgb"),
+    Abschnitt("bedrock_fenster", bedrock_fenster_checks,
+              "bedrock menu tour/TourInvitations spot/SpotSharing spot/SharedSpots"),
     Abschnitt("spotreiter", spotreiter_checks, "menu spot"),
     Abschnitt("spotmoderation", spotmoderation_checks,
               "menu spot/SpotModeration spot/SpotBans spot/CamSpots spot/SpotSharing spot/SpotOwners"),
@@ -29537,13 +30010,22 @@ def step_tests(env):
         console(env, f"execute as {BOT_NAME} at @s unless dimension minecraft:overworld "
                      f"in minecraft:overworld run tp @s ~ {BODEN_Y + 1} ~", pause=1.5)
 
+        # Und eine Wirkung vom letzten Abschnitt, Hunger etwa, sperrte /cam.
+        console(env, f"effect clear {BOT_NAME}")
+
         # --- /cam ohne op: camplugin.use ist Standardrecht ---
         since = bot.mark()
         before_entities = {e["id"] for e in bot.call("entities", radius=6)["entities"]}
         bot.chat("/cam")
         hit = bot.expect("Camera mode activated|Cam mode activated", since, 8000)
+        if not hit and gesagt(zeilen_seit(bot, since), "Too soon after damage"):
+            # ... oder in der Luft: Dann ist er beim Anmelden gefallen, und
+            # nach den acht Sekunden ist cam-safety abgelaufen.
+            bot.chat("/cam")
+            hit = bot.expect("Camera mode activated|Cam mode activated", since, 8000)
         FIND.nebenbei("/cam startet ohne op", bool(hit),
-                      strip_colors(hit["text"]) if hit else "keine Bestaetigung im Chat")
+                      strip_colors(hit["text"]) if hit
+                      else f"keine Bestaetigung im Chat: {zeige(zeilen_seit(bot, since))}")
         time.sleep(1.5)
 
         after = bot.call("entities", radius=6)["entities"]
@@ -29744,7 +30226,7 @@ DAUER_VORGABE = {
     "zeit_wetter": 46, "nachtsicht_wahl": 66, "naehe": 60, "einstellungen": 89, "teilen": 100,
     "fuehrung": 199, "fuehrung_ohne_cam": 148, "herzen_folgen": 60, "gaestebuch": 178, "weiter": 34,
     "weiter_himmel": 45, "alle_einladen": 70, "fuehrung_himmel": 80, "ausspaehen": 65,
-    "menue": 163, "menue_live": 95, "bedrock": 90, "spotreiter": 125, "spotmoderation": 130, "spotoptionen": 150,
+    "menue": 163, "menue_live": 95, "bedrock": 90, "bedrock_fenster": 85, "spotreiter": 125, "spotmoderation": 130, "spotoptionen": 150,
     "tourmoderation": 99,
     "spot_nur_im_cam": 28, "spot_ansicht": 91, "webkarte": 106, "webkarte_spieler": 90, "erze": 75, "erze_antixray": 35, "anstupsen": 81,
     "funk": 125, "traenke": 58, "treffergrund": 77, "anfassen": 79, "sulfur_cube": 59,

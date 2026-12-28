@@ -9,6 +9,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.player.PlayerInteractAtEntityEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
@@ -30,8 +32,9 @@ import java.util.UUID;
  * mode. None of that is meant: the click was for the body.</p>
  *
  * <p>So for a short while after such an end, every click of his on a block -
- * to break it, to dig it, to click it or to set something on it - and every
- * use of the item in his hand is turned away, the way it is in camera mode.
+ * to break it, to dig it, to click it or to set something on it -, every
+ * right click on an entity and every use of the item in his hand is turned
+ * away, the way it is in camera mode.
  * The block he hit comes back on his screen with that. The while is
  * {@link #GUARD_MILLIS} and his ping on top, the time the client
  * takes to learn that camera mode is over: until then it cannot break
@@ -120,6 +123,21 @@ public final class ExitClickGuard implements Listener {
     /** The same for a block set down, see {@link #onBreak}. */
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent event) {
+        turnAway(event.getPlayer(), event);
+    }
+
+    /**
+     * The same for an entity he stands in front of: a held right click turns
+     * the item in a frame, feeds an animal or opens a trade.
+     */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onEntity(PlayerInteractEntityEvent event) {
+        turnAway(event.getPlayer(), event);
+    }
+
+    /** The other event of that click, with handlers of its own: an armour stand asks it. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onEntityAt(PlayerInteractAtEntityEvent event) {
         turnAway(event.getPlayer(), event);
     }
 
