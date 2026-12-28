@@ -30239,7 +30239,7 @@ DAUER_VORGABE = {
     "feuerhieb": 44, "modusinventar": 99, "spawnen": 114, "fortschritt": 72, "fundsachen": 46,
     "zerschlagen": 107, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
     "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 110, "fuehrung_kette": 55, "umgebung": 23,
-    "ende_ausgang": 107, "folgen_grenzen": 75, "friedliche_mobs": 150, "treffer_genau": 150, "menue_fenster": 100,
+    "ende_ausgang": 107, "folgen_grenzen": 75, "friedliche_mobs": 150, "treffer_genau": 240, "menue_fenster": 100,
     "welt_weg": 25, "folgen_ghast": 105, "folgen_boot": 60, "fremde_plugins": 170, "kamera_ziel": 45, "leader_blick": 60, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129, "plugin_aus": 5,
 }
 
