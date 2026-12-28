@@ -29019,10 +29019,17 @@ def erze_checks(env, bot):
                   verborgen == "stone" and leuchtet and sieht(bot, rot) == "stone",
                   f"vorher {verborgen}, leuchtet {leuchtet}, danach {sieht(bot, rot)}")
         console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.5)
+        # Wann der Zufall das Erz trifft, haengt am Takt des Servers: Neben
+        # sechs anderen reichten ihm feste anderthalb Sekunden einmal nicht.
         console(env, "gamerule random_tick_speed 1000", pause=1.5)
+        ende = time.time() + 15.0
+        while True:
+            dunkel = server_says(bot, f"/execute if block {rot[0]} {rot[1]} {rot[2]} "
+                                      f"minecraft:redstone_ore[lit=false] run say {{marke}}")
+            if dunkel or time.time() > ende:
+                break
+            time.sleep(0.5)
         console(env, "gamerule random_tick_speed 3", pause=0.5)
-        dunkel = server_says(bot, f"/execute if block {rot[0]} {rot[1]} {rot[2]} minecraft:redstone_ore[lit=false] "
-                                  f"run say {{marke}}")
         FIND.test("... und auch, wenn es wieder ausgeht", dunkel and sieht(bot, rot) == "stone",
                   f"dunkel {dunkel}, {sieht(bot, rot)}")
         console(env, f"setblock {rot[0]} {rot[1]} {rot[2]} minecraft:stone", pause=0.3)
