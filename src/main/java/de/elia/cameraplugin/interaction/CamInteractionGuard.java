@@ -146,7 +146,9 @@ public final class CamInteractionGuard implements Listener {
                 // body gone it would reach the block behind it.
                 plugin.getExitClickGuard().guard(owner);
             }
-        } else if (owner != null && !cameraPlayers.contains(player.getUniqueId())) {
+        } else if (owner != null && !cameraPlayers.contains(player.getUniqueId())
+                && !plugin.getExitClickGuard().holds(player)) {
+            // Nor with the click that ended his own camera mode, still held.
             plugin.getNudge().nudge(player, owner);
         }
     }

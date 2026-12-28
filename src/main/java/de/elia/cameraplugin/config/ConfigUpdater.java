@@ -111,6 +111,8 @@ public final class ConfigUpdater {
     private final Set<String> dropped = new java.util.HashSet<>();
     /** Every key written into the file anew, also a moved one and a section it needed: the check lets them in. */
     private final Set<String> placed = new java.util.HashSet<>();
+    /** Old and new path of each key that only got a new name, in that order: what comes after it names the key anew. */
+    private final Map<String, String> calledAnew = new LinkedHashMap<>();
     /** Old and new path of each key that moved with its value as it was, for the check. */
     private final Map<String, String> movedAsIs = new LinkedHashMap<>();
     private YamlOutline outline;
@@ -248,6 +250,7 @@ public final class ConfigUpdater {
         String line = lines.get(node.line);
         lines.set(node.line, line.substring(0, node.keyStart) + newKey + line.substring(node.keyEnd));
         renamed.put(path, newPath);
+        calledAnew.put(path, newPath);
         changed = true;
         outline = YamlOutline.of(lines);
     }
@@ -720,7 +723,15 @@ public final class ConfigUpdater {
 
     // ---------------------------------------------------------------- adding
 
-    /** Adds every key below this one of the built-in file that the file lacks, in the order of the built-in file. */
+    /**
+     * Adds every key below this one of the built-in file that the file lacks,
+     * in the order of the built-in file.
+     *
+     * <p>A list the owner took every entry out of is none: Bukkit reads the
+     * key without a value as missing, and the list of the built-in file would
+     * hold again. It gets the {@code []} he means, a section whose keys are
+     * his own the {@code {}}.</p>
+     */
     private void addMissing(YamlOutline.Node model) {
         for (YamlOutline.Node child : model.children) {
             YamlOutline.Node mine = outline.node(child.path);
@@ -730,11 +741,21 @@ public final class ConfigUpdater {
                 if (parent != null && !parent.hasInlineValue() && !parent.holdsList) {
                     insert(child, null, true);
                 }
+            } else if (!mine.hasInlineValue() && !mine.holdsList && mine.children.isEmpty()
+                    && (isList(child) || ownKeys.contains(child.path))) {
+                fillIn(child.path, isList(child) ? "[]" : "{}");
+                placed.add(child.path);
             } else if (!mine.hasInlineValue() && !mine.holdsList && !child.hasInlineValue()
                     && !ownKeys.contains(child.path)) {
                 addMissing(child);
             }
         }
+    }
+
+    /** Whether the built-in file has a list there, on the line of the key or below it. */
+    private boolean isList(YamlOutline.Node model) {
+        return model.holdsList
+                || model.hasInlineValue() && builtIn.lines().get(model.line).startsWith("[", model.valueStart);
     }
 
     /**
@@ -932,17 +953,19 @@ public final class ConfigUpdater {
             if (before.isConfigurationSection(path) || path.equals(VERSION_KEY)) {
                 continue;
             }
-            String moved = movedAsIs.get(path);
+            // A key below a section with a new name moved or went under that one.
+            String now = follow(calledAnew, path);
+            String moved = movedAsIs.get(now);
             if (moved != null) {
                 if (!Objects.equals(before.get(path), after.get(moved))) {
                     return path;
                 }
                 continue;
             }
-            if (under(path, dropped)) {
+            if (under(now, dropped)) {
                 continue;
             }
-            if (!Objects.equals(before.get(path), after.get(newPath(path)))) {
+            if (!Objects.equals(before.get(path), after.get(newPath(now)))) {
                 return path;
             }
         }
@@ -975,6 +998,17 @@ public final class ConfigUpdater {
             }
         }
         return false;
+    }
+
+    /** What a key is called after each of these new names, one after the other. */
+    private static String follow(Map<String, String> names, String path) {
+        String now = path;
+        for (Map.Entry<String, String> name : names.entrySet()) {
+            if (now.equals(name.getKey()) || now.startsWith(name.getKey() + ".")) {
+                now = name.getValue() + now.substring(name.getKey().length());
+            }
+        }
+        return now;
     }
 
     /** Where a key of the old text stands in the new one, renamed or not. */

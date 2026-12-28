@@ -109,6 +109,48 @@ class ConfigUpdaterTest {
     }
 
     @Test
+    void listTheOwnerTookEveryEntryOutOfIsNone() {
+        String builtIn = """
+                # Commands
+                list:
+                  - sethome
+                  - plot claim
+                biomes: [lush_caves]
+                # Items
+                items:
+                  ender_eye: 1
+                section:
+                  key: 1
+                """;
+        String file = """
+                # Commands
+                list:   # none here
+                  #- sethome
+                biomes:
+                # Items
+                items:
+                section:
+                """;
+
+        ConfigUpdater.Result result = ConfigUpdater.update(file, builtIn, Set.of("items"), List.of());
+
+        assertNull(result.failure());
+        // A section whose keys are the plugin's gets them back, as before.
+        assertEquals("""
+                # Commands
+                list: [] # none here
+                  #- sethome
+                biomes: []
+                # Items
+                items: {}
+                section:
+                  key: 1
+                """, result.text());
+        assertEquals(List.of("section.key"), result.added());
+        assertFalse(ConfigUpdater.update(result.text(), builtIn, Set.of("items"), List.of()).changed());
+    }
+
+    @Test
     void nothingIsAddedBelowAKeyThatHasAValueOfItsOwn() {
         String file = BUILT_IN.replace("""
                 first:
@@ -364,6 +406,34 @@ class ConfigUpdaterTest {
         assertEquals(List.of(), result.added());
         assertEquals(List.of(), result.removed());
         assertNull(result.failure());
+    }
+
+    @Test
+    void keysBelowASectionWithANewNameMoveAndGoAsWell() {
+        String builtIn = """
+                follow:
+                  enabled: true
+                  # How many
+                  max-followers: 5
+                """;
+        String file = """
+                tour:
+                  enabled: false
+                  # How many guests
+                  max-guests: 9
+                  # Gone for good
+                  gone: 1
+                """;
+
+        ConfigUpdater.Result result = migrate(file, builtIn, updater -> {
+            updater.rename("tour", "follow");
+            updater.move("follow.max-guests", "follow.max-followers");
+            updater.remove("follow.gone");
+        });
+
+        assertNull(result.failure());
+        assertEquals(builtIn.replace("enabled: true", "enabled: false").replace("followers: 5", "followers: 9"),
+                result.text());
     }
 
     @Test

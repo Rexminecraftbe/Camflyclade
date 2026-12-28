@@ -94,6 +94,12 @@ public final class ExitClickGuard implements Listener {
         heldUntil.put(player.getUniqueId(), System.currentTimeMillis() + GUARD_MILLIS + ping);
     }
 
+    /** Whether a click of the player is still the one that ended camera mode, or one he goes on with. */
+    public boolean holds(Player player) {
+        Long until = heldUntil.get(player.getUniqueId());
+        return until != null && until > System.currentTimeMillis();
+    }
+
     /**
      * Breaking a block in the creative mode, starting to dig one in any
      * other, clicking one and using the item in his hand. A left click into

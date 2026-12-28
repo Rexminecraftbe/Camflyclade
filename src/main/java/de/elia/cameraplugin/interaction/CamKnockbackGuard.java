@@ -11,6 +11,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityEvent;
 import org.bukkit.event.entity.EntityKnockbackByEntityEvent;
+import org.bukkit.event.entity.EntityKnockbackEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.lang.reflect.Method;
@@ -27,6 +28,10 @@ import java.lang.reflect.Method;
  *
  * <p>The other way round it is the mace: slamming down on somebody near the
  * camera, it pushes everybody around without asking about damage.</p>
+ *
+ * <p>An explosion pushes as it does without him: the TNT he lit before he
+ * started hurts whoever stands there, and names him as the one who pushes.
+ * Only the camera itself it does not move.</p>
  *
  * <p>Walking into such a cube pushes it as well, and that push comes without
  * any event; it is held off by
@@ -45,6 +50,9 @@ public final class CamKnockbackGuard {
     private static final String PAPER_EVENT = "io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent";
     /** Who pushed, on Paper's event. */
     private static final String PAPER_PUSHER = "getPushedBy";
+    /** What the push comes from, on Paper's event, and how it names an explosion. */
+    private static final String PAPER_CAUSE = "getCause";
+    private static final String PAPER_EXPLOSION = "EXPLOSION";
 
     private final JavaPlugin plugin;
     private final CameraPlayers cameraPlayers;
@@ -69,9 +77,11 @@ public final class CamKnockbackGuard {
     private boolean registerPaperEvent() {
         Class<? extends Event> pushEvent;
         Method pusher;
+        Method cause;
         try {
             pushEvent = Class.forName(PAPER_EVENT).asSubclass(Event.class);
             pusher = pushEvent.getMethod(PAPER_PUSHER);
+            cause = pushEvent.getMethod(PAPER_CAUSE);
         } catch (ClassNotFoundException | NoSuchMethodException | ClassCastException ex) {
             return false;
         }
@@ -83,7 +93,8 @@ public final class CamKnockbackGuard {
                 return;
             }
             try {
-                turnAway((Cancellable) event, ((EntityEvent) event).getEntity(), (Entity) pusher.invoke(event));
+                turnAway((Cancellable) event, ((EntityEvent) event).getEntity(), (Entity) pusher.invoke(event),
+                        PAPER_EXPLOSION.equals(String.valueOf(cause.invoke(event))));
             } catch (ReflectiveOperationException ex) {
                 throw new EventException(ex);
             }
@@ -91,8 +102,8 @@ public final class CamKnockbackGuard {
         return true;
     }
 
-    private void turnAway(Cancellable push, Entity pushed, Entity pusher) {
-        if (isCamera(pusher) || isCamera(pushed)) {
+    private void turnAway(Cancellable push, Entity pushed, Entity pusher, boolean explosion) {
+        if (isCamera(pushed) || !explosion && isCamera(pusher)) {
             push.setCancelled(true);
         }
     }
@@ -109,7 +120,8 @@ public final class CamKnockbackGuard {
 
         @EventHandler(ignoreCancelled = true)
         public void onKnockback(EntityKnockbackByEntityEvent event) {
-            turnAway(event, event.getEntity(), event.getSourceEntity());
+            turnAway(event, event.getEntity(), event.getSourceEntity(),
+                    event.getCause() == EntityKnockbackEvent.KnockbackCause.EXPLOSION);
         }
     }
 }

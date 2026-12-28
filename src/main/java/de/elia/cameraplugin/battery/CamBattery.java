@@ -367,16 +367,18 @@ public final class CamBattery implements PluginPart {
     }
 
     /**
-     * A player leaves, after his camera mode has ended: with
-     * {@code recharge-offline: false} what he has charged on the server so
-     * far is settled, since the time from now on will not count.
+     * A player leaves, after his camera mode has ended: what he has charged
+     * on the server so far is settled, since with
+     * {@code recharge-offline: false} the time from now on will not count -
+     * and if that is only set while he is away, what he charged before does.
      */
     public void onQuit(Player player) {
         stopCharging(player);
-        if (!settings.battery().enabled() || settings.battery().rechargesOffline()) {
+        if (!settings.battery().enabled()) {
             return;
         }
-        if (stored(player.getUniqueId()) != null) {
+        Stored stored = stored(player.getUniqueId());
+        if (stored != null && stored.charge() < settings.battery().capacity()) {
             long now = System.currentTimeMillis();
             keep(player.getUniqueId(), chargedUntil(player.getUniqueId(), now), now);
         }

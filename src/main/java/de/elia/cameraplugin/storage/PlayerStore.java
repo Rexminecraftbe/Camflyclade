@@ -9,6 +9,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -155,7 +156,7 @@ public final class PlayerStore implements PluginPart {
         if (Files.isDirectory(folder)) {
             try (Stream<Path> list = Files.list(folder)) {
                 list.map(path -> path.toAbsolutePath().normalize()).forEach(files::add);
-            } catch (IOException ex) {
+            } catch (IOException | UncheckedIOException ex) {
                 log.log(Level.WARNING, "The files of the players could not be listed for the spots: " + ex);
                 return found;
             }

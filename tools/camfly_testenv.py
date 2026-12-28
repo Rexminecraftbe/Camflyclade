@@ -907,10 +907,14 @@ def step_names(env):
 # 7. Paper-Testserver
 # ---------------------------------------------------------------------------
 
+# Der Startwert ist fest: Mit einem zufaelligen stand manchmal ein Dorf neben den
+# Testplaetzen, und wer darin wohnt, schob Bot und Koerper weg. Mit diesem ist das
+# naechste ueber 300 Bloecke weit.
 SERVER_PROPERTIES = """\
 online-mode=false
 level-type=flat
 level-name=world
+level-seed=7875594656989900856
 view-distance=2
 simulation-distance=2
 spawn-protection=0
@@ -7268,7 +7272,9 @@ def akku_checks(env, bot):
     abgelehnt und nennt die Zeit, bis es wieder reicht, und /cam stats zeigt
     den leeren Akku. Mit recharge-offline: false laedt er sich nicht, waehrend
     er abgemeldet ist, und /cam stats player sagt das auch. Mit 1 pro Sekunde
-    reicht es nach ein paar Sekunden wieder, und ist er voll, verschwindet die Bossbar. Mit
+    reicht es nach ein paar Sekunden wieder, und ist er voll, verschwindet die Bossbar.
+    Voll bleibt er, wenn der Bot sich dann abmeldet und erst danach recharge-offline: false
+    kommt. Mit
     show-bossbar-charging: false gibt es nach dem Ende keine.
     """
     def loeschen():
@@ -7341,6 +7347,19 @@ def akku_checks(env, bot):
         time.sleep(7)
         da, titel = balken(r"Battery")
         FIND.test("battery: ist er wieder voll, verschwindet die Bossbar", not da, str(titel))
+
+        voll = []
+
+        def umstellen():
+            set_option(env, "recharge-offline", "false", "battery")
+            vorher = len(server_log(env))
+            console(env, f"cam stats player {BOT_NAME}", pause=1.5)
+            voll.append(re.sub(r"\x1b\[[0-9;]*m", "", strip_colors(server_log(env)[vorher:])))
+
+        if FIND.test("Bot meldet sich mit vollem Akku ab und wieder an", neu_anmelden(bot, umstellen), ""):
+            FIND.test("battery: was er online geladen hat, gilt auch, wenn erst danach recharge-offline: false kommt",
+                      "Battery: 5 seconds of 5 seconds" in voll[0], voll[0][-400:])
+        set_option(env, "recharge-offline", "true", "battery")
 
         set_option(env, "show-bossbar-charging", "false", "battery")
         cam_on(bot)
@@ -16190,7 +16209,8 @@ def anstups_checks(env, bot):
     an - beide gehen deshalb in einem Zug hinaus, sonst laege zwischen ihnen
     schon die Zeit der Proben -, einer nach der Wartezeit schon. Mit
     enabled: false kommt nichts, und
-    ein Spieler, der selbst im Cam-Modus ist, stupst auch nicht an.
+    ein Spieler, der selbst im Cam-Modus ist, stupst auch nicht an - auch
+    nicht mit dem gehaltenen Klick, der seinen beendet.
 
     Geklickt wird, was dem Koerper am naechsten steht - beim Koerpertyp
     armorstand der Ruestungsstaender oder das Mannequin darin, beide gehoeren
@@ -16275,6 +16295,18 @@ def anstups_checks(env, bot):
             beim_bot, _ = anstupsen()
             FIND.test("nudge: wer selbst im Cam-Modus ist, stupst nicht an", angestupst(beim_bot) == 0,
                       zeige(beim_bot))
+            # Er beendet ihn mit einem Rechtsklick auf seinen Koerper und
+            # haelt die Taste: Danach steht er vor dem Koerper des Bots.
+            bei_bot, bei_ihm = bot.mark(), zuschauer.mark()
+            geklickt = klicken(zuschauer, "click_held", at=[x + 1.5, y, z], radius=1.0, right=True,
+                               x=_floor(x), y=y, z=_floor(z), delay=150, every=200, tries=3,
+                               then={"at": [x, y, z], "radius": 1.0})
+            time.sleep(1.5)
+            beim_bot, beim_zuschauer = zeilen_seit(bot, bei_bot), zeilen_seit(zuschauer, bei_ihm)
+            FIND.test("nudge: der gehaltene Klick, mit dem jemand seinen Cam-Modus beendet, stupst den Koerper dahinter nicht an",
+                      geklickt.get("done") and gesagt(beim_zuschauer, "[Cc]am mode ended")
+                      and angestupst(beim_bot) == 0 and not gesagt(beim_zuschauer, "You nudged"),
+                      f"{geklickt} / {zeige(beim_bot)} / {zeige(beim_zuschauer)}")
     finally:
         try:
             if zuschauer.proc is not None:
@@ -25590,7 +25622,8 @@ def schlaeger_checks(env, bot):
     Ein Streitkolben, der neben der Kamera ein Schwein trifft, stoesst sie
     nicht weg, und wo sie schwebt, laesst sich ein Block setzen - auch ein
     Zaun, der anderthalb Bloecke hoch im Weg ist -, und eine Lore faehrt durch
-    sie hindurch.
+    sie hindurch. Sein eigenes TNT, vor dem Start gezuendet, stoesst ein
+    Schwein im Cam-Modus genauso weg wie sonst.
     """
     heim = bot.server_pos()
     if heim is None:
@@ -25775,6 +25808,23 @@ def schlaeger_checks(env, bot):
             FIND.test("Ein Streitkolben auf ein Schwein neben der Kamera stoesst sie nicht weg",
                       schlag.get("done") and danach == davor, f"{schlag}, gestossen: {danach - davor}")
             console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+
+            # Sein TNT, vor dem Start gezuendet: Es stoesst, wen es verletzt.
+            # Weit genug vom Koerper weg; das Schwein laeuft nicht selbst.
+            platte = f"{_floor(x) - 5} {_floor(y) - 1} {_floor(z) + 2} {_floor(x) + 5} {_floor(y) - 1} {_floor(z) + 10}"
+            console(env, f"fill {platte} minecraft:obsidian", pause=0.3)
+            bot.call("fly", wait=20, dy=8, timeout=8000)
+            console(env, f'summon minecraft:pig {x} {y} {z + 6} {{Tags:["{INTERACT_TAG}"],Silent:1b,Health:100f,'
+                         f'attributes:[{{id:"minecraft:max_health",base:100}},'
+                         f'{{id:"minecraft:movement_speed",base:0}}]}}', pause=0.5)
+            console(env, f'summon minecraft:tnt {x + 1.5} {y} {z + 6} {{Tags:["{INTERACT_TAG}"],fuse:1,'
+                         f'owner:{uuid_als_nbt(offline_uuid(BOT_NAME))}}}', pause=1.5)
+            schwein = bot.call("server_pos", selector=f"@e[type=minecraft:pig,tag={INTERACT_TAG},limit=1]").get("pos")
+            FIND.test("Das eigene TNT stoesst ein Schwein auch weg, waehrend er im Cam-Modus ist",
+                      spielmodus_ist(bot, "adventure") and schwein is not None and schwein[0] < x - 1.0,
+                      f"von {x}, {z + 6} nach {schwein}")
+            console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+            console(env, f"fill {platte} minecraft:grass_block", pause=0.3)
 
             waffe("minecraft:stone")
             bx, bz = _floor(x), _floor(z)
@@ -27779,6 +27829,9 @@ def treffer_genau_checks(env, bot):
         console(env, "difficulty peaceful", pause=0.3)
         console(env, "gamerule natural_health_regeneration true", pause=0.3)
         console(env, f"clear {BOT_NAME}", pause=0.3)
+        # Der Hieb des Husks macht hungrig, und damit startet /cam nicht: Der
+        # naechste Abschnitt faende sonst vierzehn Sekunden lang keinen Start.
+        console(env, f"effect clear {BOT_NAME}", pause=0.3)
         console(env, f"effect give {BOT_NAME} minecraft:instant_health 1 5", pause=0.3)
         set_options(env, [("delay", "5", "cam-safety"), ("max-distance-mode", "fixed"),
                           ("damage-counts-armor", "true", "mirror-damage"),

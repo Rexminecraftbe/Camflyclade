@@ -296,6 +296,35 @@ class BundledFilesTest {
         assertEquals(text, result.text());
     }
 
+    /** The config file as the jar had it last with /cam tour, whose section and sounds got new names with /cam follow. */
+    private static final String BEFORE_FOLLOW = "config-before-follow.yml";
+
+    @Test
+    void fileFromTheTimeOfTourKeepsWhatItsOwnerSet() {
+        String old = BuiltIn.text(BEFORE_FOLLOW)
+                .replace("  max-guests: 5\n", "  max-guests: 9\n")
+                .replace("  guide-view: true\n", "  guide-view: false\n")
+                .replace("  tour-invite:\n    enabled: true\n", "  tour-invite:\n    enabled: false\n");
+        YamlConfiguration before = BuiltIn.yaml(old);
+        assertEquals(9, before.getInt("tour.max-guests"));
+        assertFalse(before.getBoolean("tour.guide-view", true));
+        assertFalse(before.getBoolean("sounds.tour-invite.enabled", true));
+
+        ConfigUpdater.Result result = ConfigUpdater.update(old, BuiltIn.config(),
+                CamSettings.UNLISTED_KEYS, ConfigMigrations.CONFIG);
+
+        assertNull(result.failure());
+        YamlConfiguration after = BuiltIn.yaml(result.text());
+        assertEquals(9, after.getInt("follow.max-followers"));
+        assertFalse(after.getBoolean("follow.leader-view", true));
+        assertFalse(after.contains("tour"));
+        assertFalse(after.contains("sounds.tour-invite"));
+        assertFalse(after.contains("follow.max-guests"));
+        // Run again, nothing is left to do.
+        assertFalse(ConfigUpdater.update(result.text(), BuiltIn.config(), CamSettings.UNLISTED_KEYS,
+                ConfigMigrations.CONFIG).changed());
+    }
+
     /** The config file as the jar had it before it was tidied up: what every server has until its first start with this one. */
     private static final String BEFORE_TIDY_UP = "config-before-tidy-up.yml";
 
