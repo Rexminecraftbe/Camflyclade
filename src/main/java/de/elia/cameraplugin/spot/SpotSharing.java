@@ -320,6 +320,9 @@ final class SpotSharing {
             messages.sendConfiguredMessage(player, "spot-public-unknown", "{spot}", shown(spot));
             return;
         }
+        if (!plugin.getSpotModeration().checkLook(player, SpotBans.Kind.PUBLIC)) {
+            return;
+        }
         boolean likes = shared.toggleLike(share, player.getUniqueId());
         messages.sendConfiguredMessage(player, likes ? "spot-liked" : "spot-unliked", "{spot}", shown(share),
                 "{likes}", String.valueOf(share.likes()));

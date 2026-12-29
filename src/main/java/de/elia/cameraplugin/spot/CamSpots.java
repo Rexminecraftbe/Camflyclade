@@ -195,7 +195,9 @@ public final class CamSpots implements PluginPart {
 
     /** {@code Owner:spot} of every spot he may use, for the tab completion. */
     public List<String> sharedLabels(Player player) {
-        return labels(sharedWith(player));
+        List<Share> usable = new ArrayList<>(sharedWith(player));
+        usable.removeIf(share -> !plugin.getSpotModeration().mayLook(player, share));
+        return labels(usable);
     }
 
     /** {@code Owner:spot} of what was offered to him, for the tab completion of {@code accept}. */
@@ -213,6 +215,9 @@ public final class CamSpots implements PluginPart {
     /** {@code Owner:spot} of the public spots of others, for the tab completion of {@code like}. */
     public List<String> likeableLabels(Player player) {
         List<String> labels = new ArrayList<>();
+        if (plugin.getSpotModeration().lookHold(player, SpotBans.Kind.PUBLIC) != null) {
+            return labels;
+        }
         for (Share share : publicSpots()) {
             if (!share.getOwner().equals(player.getUniqueId())) {
                 labels.add(share.label());

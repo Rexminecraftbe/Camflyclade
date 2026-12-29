@@ -1,5 +1,6 @@
 package de.elia.cameraplugin.config;
 
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -109,13 +110,17 @@ class ConfigUpdaterTest {
     }
 
     @Test
-    void listTheOwnerTookEveryEntryOutOfIsNone() {
+    void listTheOwnerTookEveryEntryOutOfIsReadAsNone() {
         String builtIn = """
-                # Commands
-                list:
-                  - sethome
-                  - plot claim
+                commands:
+                  mode: blacklist
+                  # Commands
+                  list:
+                    - sethome
+                    - plot claim
                 biomes: [lush_caves]
+                icons:
+                  - map
                 # Items
                 items:
                   ender_eye: 1
@@ -123,31 +128,31 @@ class ConfigUpdaterTest {
                   key: 1
                 """;
         String file = """
-                # Commands
-                list:   # none here
-                  #- sethome
+                commands:
+                  mode: blacklist
+                  # Commands
+                  list:   # none here
+                    #- sethome
+                    #- plot claim
                 biomes:
+                icons:
+                  - filled_map
                 # Items
                 items:
                 section:
+                  key: 1
                 """;
 
-        ConfigUpdater.Result result = ConfigUpdater.update(file, builtIn, Set.of("items"), List.of());
+        YamlConfiguration read = BuiltIn.yaml(file);
+        assertFalse(read.contains("commands.list"));
+        ConfigUpdater.readEmptied(read, file, builtIn, Set.of("items"));
 
-        assertNull(result.failure());
-        // A section whose keys are the plugin's gets them back, as before.
-        assertEquals("""
-                # Commands
-                list: [] # none here
-                  #- sethome
-                biomes: []
-                # Items
-                items: {}
-                section:
-                  key: 1
-                """, result.text());
-        assertEquals(List.of("section.key"), result.added());
-        assertFalse(ConfigUpdater.update(result.text(), builtIn, Set.of("items"), List.of()).changed());
+        assertEquals(List.of(), read.get("commands.list"));
+        assertEquals(List.of(), read.get("biomes"));
+        assertTrue(read.isConfigurationSection("items"));
+        assertEquals(List.of("filled_map"), read.get("icons"));
+        // The file stays as he wrote it: behind a [] the entries could not come back.
+        assertFalse(ConfigUpdater.update(file, builtIn, Set.of("items"), List.of()).changed());
     }
 
     @Test

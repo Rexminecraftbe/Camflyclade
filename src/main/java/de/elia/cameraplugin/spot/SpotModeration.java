@@ -136,11 +136,32 @@ public final class SpotModeration implements PluginPart {
     }
 
     /**
+     * Whether he may look at this kind of spots at all, for the list in the
+     * chat, which the page of the menu shows none of either. If not, he has
+     * been told for how long still and why.
+     */
+    boolean checkLook(Player player, SpotBans.Kind kind) {
+        return checkLook(player, List.of(kind));
+    }
+
+    /**
      * Whether he may look at a spot of another - jump to it: by
      * any of the ways he has it, as it is shared with him or as it is
      * public. If not, he has been told for how long still and why.
      */
     public boolean checkLook(Player player, Share share) {
+        List<SpotBans.Kind> ways = waysTo(player, share);
+        return ways.isEmpty() || checkLook(player, ways);
+    }
+
+    /** Whether he may look at a spot of another, as {@link #checkLook(Player, Share)} asks it, without a word to him. */
+    boolean mayLook(Player player, Share share) {
+        List<SpotBans.Kind> ways = waysTo(player, share);
+        return ways.isEmpty() || ways.stream().anyMatch(kind -> lookHold(player, kind) == null);
+    }
+
+    /** The ways he has a spot of another: shared with him by name, public, or both. */
+    private static List<SpotBans.Kind> waysTo(Player player, Share share) {
         List<SpotBans.Kind> ways = new ArrayList<>();
         if (share.isAcceptedBy(player.getUniqueId())) {
             ways.add(SpotBans.Kind.SHARED);
@@ -148,7 +169,7 @@ public final class SpotModeration implements PluginPart {
         if (share.isEveryone()) {
             ways.add(SpotBans.Kind.PUBLIC);
         }
-        return ways.isEmpty() || checkLook(player, ways);
+        return ways;
     }
 
     private boolean checkLook(Player player, List<SpotBans.Kind> ways) {

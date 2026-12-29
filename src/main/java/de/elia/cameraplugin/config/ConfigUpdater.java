@@ -214,6 +214,46 @@ public final class ConfigUpdater {
                 Collections.unmodifiableList(updater.removed), Map.of(), failure);
     }
 
+    /**
+     * Reads a list the owner took every entry out of as an empty one, and a
+     * section whose keys are his own as an empty section: Bukkit reads a key
+     * without a value as missing, and what the built-in file has there would
+     * hold again. Only in what was read, not in the file: written behind the
+     * key, a {@code []} would break the file once he takes the {@code #} off
+     * an entry below it again.
+     *
+     * @param read        what was read of the file, given the empty ones
+     * @param text        the file
+     * @param builtInText the same file as the jar has it
+     * @param ownKeys     sections whose keys the file chooses itself
+     */
+    static void readEmptied(YamlConfiguration read, String text, String builtInText, Set<String> ownKeys) {
+        YamlOutline outline = YamlOutline.of(Text.of(text).lines);
+        if (!outline.isReliable()) {
+            return;
+        }
+        List<String> model = Text.of(builtInText).lines;
+        readEmptied(read, outline, YamlOutline.of(model).root(), model, ownKeys);
+    }
+
+    private static void readEmptied(YamlConfiguration read, YamlOutline outline, YamlOutline.Node model,
+                                    List<String> modelLines, Set<String> ownKeys) {
+        for (YamlOutline.Node child : model.children) {
+            YamlOutline.Node mine = outline.node(child.path);
+            if (mine == null || mine.hasInlineValue() || mine.holdsList) {
+                continue;
+            }
+            if (!mine.children.isEmpty()) {
+                readEmptied(read, outline, child, modelLines, ownKeys);
+            } else if (ownKeys.contains(child.path)) {
+                read.createSection(child.path);
+            } else if (child.holdsList
+                    || child.hasInlineValue() && modelLines.get(child.line).startsWith("[", child.valueStart)) {
+                read.set(child.path, List.of());
+            }
+        }
+    }
+
     // ------------------------------------------------------------ migrations
 
     /**
@@ -723,15 +763,7 @@ public final class ConfigUpdater {
 
     // ---------------------------------------------------------------- adding
 
-    /**
-     * Adds every key below this one of the built-in file that the file lacks,
-     * in the order of the built-in file.
-     *
-     * <p>A list the owner took every entry out of is none: Bukkit reads the
-     * key without a value as missing, and the list of the built-in file would
-     * hold again. It gets the {@code []} he means, a section whose keys are
-     * his own the {@code {}}.</p>
-     */
+    /** Adds every key below this one of the built-in file that the file lacks, in the order of the built-in file. */
     private void addMissing(YamlOutline.Node model) {
         for (YamlOutline.Node child : model.children) {
             YamlOutline.Node mine = outline.node(child.path);
@@ -741,21 +773,11 @@ public final class ConfigUpdater {
                 if (parent != null && !parent.hasInlineValue() && !parent.holdsList) {
                     insert(child, null, true);
                 }
-            } else if (!mine.hasInlineValue() && !mine.holdsList && mine.children.isEmpty()
-                    && (isList(child) || ownKeys.contains(child.path))) {
-                fillIn(child.path, isList(child) ? "[]" : "{}");
-                placed.add(child.path);
             } else if (!mine.hasInlineValue() && !mine.holdsList && !child.hasInlineValue()
                     && !ownKeys.contains(child.path)) {
                 addMissing(child);
             }
         }
-    }
-
-    /** Whether the built-in file has a list there, on the line of the key or below it. */
-    private boolean isList(YamlOutline.Node model) {
-        return model.holdsList
-                || model.hasInlineValue() && builtIn.lines().get(model.line).startsWith("[", model.valueStart);
     }
 
     /**

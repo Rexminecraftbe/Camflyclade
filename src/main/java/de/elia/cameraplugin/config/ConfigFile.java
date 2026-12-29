@@ -395,8 +395,19 @@ public final class ConfigFile {
                 takeSwitchesOut(english ? languagePath : null, switchesFrom, initiator);
             }
         }
-        YamlConfiguration loaded = ConfigParts.merge(files);
         Map<String, String> builtIn = builtInConfig();
+        if (builtIn != null) {
+            // Each file on its own: which of two that hold a section counts, the merging decides.
+            for (String name : ConfigParts.files()) {
+                YamlConfiguration file = files.get(name);
+                String text = file == null ? null : lenientText(name);
+                if (text != null) {
+                    ConfigUpdater.readEmptied(file, text, ConfigParts.builtInWhole(builtIn),
+                            CamSettings.UNLISTED_KEYS);
+                }
+            }
+        }
+        YamlConfiguration loaded = ConfigParts.merge(files);
         if (builtIn != null) {
             YamlConfiguration defaults = ConfigParts.parse(ConfigParts.builtInWhole(builtIn));
             if (defaults != null) {

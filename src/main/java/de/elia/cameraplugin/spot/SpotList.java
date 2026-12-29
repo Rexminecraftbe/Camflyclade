@@ -43,13 +43,16 @@ final class SpotList {
      * delete it there: deleting takes one key more than a click, so that a
      * slip of the mouse loses nothing. Below them what others share with him
      * by name, the public spots of others, and what is offered to him, with
-     * the buttons that go there, like, accept and turn down.
+     * the buttons that go there, like, accept and turn down. A kind of spots
+     * a restriction keeps him from looking at stays out, as in the menu, and
+     * he is told so instead.
      */
     void show(Player player) {
+        SpotModeration moderation = plugin.getSpotModeration();
         Map<String, Spot> own = spots.spotsOf(player);
         if (own.isEmpty()) {
             messages.sendConfiguredMessage(player, "spot-list-empty");
-        } else {
+        } else if (moderation.checkLook(player)) {
             messages.sendConfiguredMessage(player, settings.spots().limited() ? "spot-list-header"
                     : "spot-list-header-unlimited", "{count}", String.valueOf(own.size()),
                     "{max}", String.valueOf(settings.spots().max()));
@@ -59,16 +62,23 @@ final class SpotList {
                 }
             }
         }
-        listShares(player, spots.accepted(player), "spot-list-shared-header", "spot-list-shared-entry", false);
+        List<Share> accepted = spots.accepted(player);
+        List<Share> offers = spots.offers(player);
+        boolean shared = accepted.isEmpty() && offers.isEmpty()
+                || moderation.checkLook(player, SpotBans.Kind.SHARED);
+        if (shared) {
+            listShares(player, accepted, "spot-list-shared-header", "spot-list-shared-entry", false);
+        }
         List<Share> others = new ArrayList<>();
         for (Share share : spots.publicSpots()) {
             if (!share.getOwner().equals(player.getUniqueId())) {
                 others.add(share);
             }
         }
-        listShares(player, others, "spot-list-public-header", "spot-list-public-entry", true);
-        List<Share> offers = spots.offers(player);
-        if (offers.isEmpty()) {
+        if (others.isEmpty() || moderation.checkLook(player, SpotBans.Kind.PUBLIC)) {
+            listShares(player, others, "spot-list-public-header", "spot-list-public-entry", true);
+        }
+        if (offers.isEmpty() || !shared) {
             return;
         }
         messages.sendConfiguredMessage(player, "spot-list-offers-header", "{count}", String.valueOf(offers.size()));

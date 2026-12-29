@@ -15347,6 +15347,14 @@ def spotmoderation_checks(env, bot):
                   and not im_cam_modus(bot, ZUSCHAUER_NAME), zeige(zeilen))
         zeilen = befehl(zuschauer, f"/cam spot share ModB {BOT_NAME}")
         FIND.test("Teilen darf er weiter", gesagt(zeilen, rf"offered|{BOT_NAME}"), zeige(zeilen))
+        zeilen = befehl(zuschauer, "/cam spot list")
+        FIND.test("Eingeschraenkt: /cam spot list nennt keinen oeffentlichen Punkt anderer, seine eigenen weiter",
+                  gesagt(zeilen, r"You may not jump to public spots permanently") and gesagt(zeilen, r"ModC")
+                  and not gesagt(zeilen, r"AdmPub"), zeige(zeilen))
+        zeilen = befehl(zuschauer, f"/cam spot like {BOT_NAME}:AdmPub")
+        FIND.test("Eingeschraenkt: keinen oeffentlichen Punkt liken",
+                  gesagt(zeilen, r"You may not jump to public spots permanently")
+                  and not gesagt(zeilen, r"[Ll]iked?"), zeige(zeilen))
 
         befehl(zuschauer, "/cam menu", warten=1.0)
         klick(zuschauer, 11)
@@ -15374,6 +15382,9 @@ def spotmoderation_checks(env, bot):
         FIND.test("Der Milcheimer hebt sie auf: er erfaehrt es und darf wieder speichern",
                   gesagt(dort, rf"{BOT_NAME} lifted your spot restriction")
                   and gesagt(zeilen, r"Spot ModD saved"), f"{zeige(dort)} / {zeige(zeilen)}")
+        zeilen = befehl(zuschauer, "/cam spot list")
+        FIND.test("Gegenprobe: ohne die Einschraenkung nennt /cam spot list den oeffentlichen Punkt",
+                  gesagt(zeilen, r"AdmPub"), zeige(zeilen))
 
         # Alle auf einmal: unten in der Mitte der Liste der Spieler.
         befehl(bot, "/cam menu", warten=1.0)
@@ -23688,6 +23699,24 @@ def befehle_im_cam_checks(env, bot):
         cam_off(bot)
         zeilen = befehl(bot, "/me winkt")
         FIND.test("Ausserhalb des Cam-Modus geht /me wieder", gesagt(zeilen, r"winkt"), zeige(zeilen))
+
+        # Alle Eintraege auskommentiert: Die Liste ist leer. Sie galt sonst
+        # still wieder als die voreingestellte, und mit einem [] dahinter ginge
+        # die Datei kaputt, sobald jemand ein # wieder wegnimmt.
+        (konfig_ordner(env) / "config.yml").write_text(
+            re.sub(r"(?ms)^  list:\n(?:    - [^\n]*\n)+",
+                   lambda m: m.group(0).replace("    - ", "    #- "), vorher), encoding="utf-8")
+        neu_laden(env)
+        cam_on(bot)
+        hinstellen(bot, x + 8, y + 4, z)
+        zeilen = befehl(bot, "/spawnpoint")
+        FIND.test("Mit auskommentierten Eintraegen in cam-commands.list geht jeder Befehl, auch /spawnpoint, und die Datei "
+                  "bleibt, wie sie ist",
+                  "    #- sethome\n" in ausgeliefert(env) and re.search(r"(?m)^  list:\s*$", ausgeliefert(env)) is not None
+                  and gesagt(zeilen, gesetzt), zeige(zeilen))
+        cam_off(bot)
+        (konfig_ordner(env) / "config.yml").write_text(vorher, encoding="utf-8")
+        neu_laden(env)
 
         # mode: all von frueher schreibt /cam reload als blacklist mit leerer Liste um.
         set_option(env, "mode", "all", "cam-commands")
