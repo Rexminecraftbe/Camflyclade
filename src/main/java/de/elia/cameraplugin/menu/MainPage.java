@@ -244,7 +244,7 @@ final class MainPage {
      */
     void spotsButton(Player player, Page page) {
         List<String> lore = new ArrayList<>(lines(messages.getMessage("menu-spots-lore")));
-        int offers = plugin.getSpots().offers(player).size();
+        int offers = plugin.getSpots().openOffers(player).size();
         if (offers > 0) {
             lore.addAll(lines(messages.getMessage("menu-spots-offers").replace("{count}", String.valueOf(offers))));
         }

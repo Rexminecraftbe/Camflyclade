@@ -179,6 +179,14 @@ public final class CamSpots implements PluginPart {
         return settings.spots().sharing() ? shared.offeredTo(player.getUniqueId()) : List.of();
     }
 
+    /**
+     * The offers he can take: none while a restriction keeps him from the
+     * shared spots, whose page shows him none either. They wait until it ends.
+     */
+    public List<Share> openOffers(Player player) {
+        return plugin.getSpotModeration().lookHold(player, SpotBans.Kind.SHARED) == null ? offers(player) : List.of();
+    }
+
     /** What others share with him by name and he accepted, for the page of the shared spots. */
     public List<Share> accepted(Player player) {
         return settings.spots().sharing() ? shared.acceptedBy(player.getUniqueId()) : List.of();
@@ -202,7 +210,7 @@ public final class CamSpots implements PluginPart {
 
     /** {@code Owner:spot} of what was offered to him, for the tab completion of {@code accept}. */
     public List<String> offerLabels(Player player) {
-        return labels(offers(player));
+        return labels(openOffers(player));
     }
 
     /** {@code Owner:spot} of what he may decline: the offers and what he accepted. */

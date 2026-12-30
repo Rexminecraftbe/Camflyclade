@@ -386,6 +386,47 @@ class ConfigReaderTest {
         assertEquals(List.of("config-unknown-key a.typo={value}", "config-unknown-key extra={value}"), notes(reader));
     }
 
+    /** {@code hide-ores: false}: every setting below it stayed at its default, without a word. */
+    @Test
+    void valueWhereASectionBelongsIsReported() {
+        YamlConfiguration config = BuiltIn.yaml("""
+                afk: 300
+                cam-area:
+                  dimensions: [overworld]
+                  worlds:
+                many: false
+                own: 5
+                """);
+        config.setDefaults(BuiltIn.yaml("""
+                afk:
+                  seconds: 0
+                  end:
+                    after: 1
+                cam-area:
+                  dimensions:
+                    nether: true
+                  worlds:
+                    a: 1
+                many:
+                  a: 1
+                  b: 2
+                  c: 3
+                  d: 4
+                own:
+                  x: 1
+                """));
+        ConfigReader reader = new ConfigReader(config);
+
+        reader.warnUnknownKeys(Set.of("own"));
+
+        assertEquals(List.of("config-unknown-value afk=300", "config-unknown-value cam-area.dimensions=[overworld]",
+                "config-unknown-value many=false"), notes(reader));
+        assertEquals("afk: 300, allowed {seconds: ..., end: ...}, so {seconds: 0, end: ...}",
+                reader.getWarnings().getFirst().format("{path}: {value}, allowed {allowed}, so {used}"));
+        assertEquals("allowed {a: ..., b: ..., c: ..., ...}, so {a: 1, b: 2, c: 3, ...}",
+                reader.getWarnings().getLast().format("allowed {allowed}, so {used}"));
+    }
+
     @Test
     void withoutTheBuiltInFileNoKeyIsUnknown() {
         ConfigReader reader = reader("anything: 1\n");

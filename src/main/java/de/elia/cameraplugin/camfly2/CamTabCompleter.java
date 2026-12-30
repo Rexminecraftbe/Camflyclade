@@ -146,7 +146,7 @@ public class CamTabCompleter implements TabCompleter {
                     startingWith(spotWord, "set", "delete", "list"));
             if (sharing) {
                 words.addAll(startingWith(spotWord, "share", "unshare"));
-                if (!spots.offers(own).isEmpty()) {
+                if (!spots.openOffers(own).isEmpty()) {
                     words.addAll(startingWith(spotWord, "accept"));
                 }
                 if (!spots.declinableLabels(own).isEmpty()) {

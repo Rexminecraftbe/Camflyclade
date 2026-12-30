@@ -44,6 +44,8 @@ public final class ConfigReader {
     private static final String UNKNOWN_VALUE = "config-unknown-value";
     private static final String UNKNOWN_ENTRY = "config-unknown-entry";
     private static final String UNKNOWN_KEY = "config-unknown-key";
+    /** How many settings of a section a note about a value in its place names. */
+    private static final int SHOWN_OF_A_SECTION = 3;
     private static final String ENTRY_IN_BOTH_LISTS = "config-entry-in-both-lists";
     private static final String SLOT_TAKEN = "config-slot-taken";
     private static final String MENU_OFF = "config-menu-off";
@@ -508,7 +510,9 @@ public final class ConfigReader {
      * Bukkit leaves such a key alone without a word, so a misspelt name, or
      * one indented into the wrong section, would quietly leave its setting at
      * the default - and so would a setting that has been renamed or dropped
-     * since the file was written.
+     * since the file was written. The same goes for a value or a list where
+     * the plugin knows a section, as in {@code afk: 300}: every setting below
+     * it would stay at its default.
      *
      * <p>Known are the keys of the config file built into the jar, which are
      * the defaults of the file, and {@code unlisted}. An unknown section is one
@@ -534,10 +538,30 @@ public final class ConfigReader {
             }
             if (!known.contains(path)) {
                 warnings.add(ConfigIssue.of(UNKNOWN_KEY).with("path", path));
-            } else if (known.isConfigurationSection(path) && section.isConfigurationSection(key)) {
-                warnUnknownKeys(section.getConfigurationSection(key), path + ".", known, unlisted);
+            } else if (known.isConfigurationSection(path)) {
+                if (section.isConfigurationSection(key)) {
+                    warnUnknownKeys(section.getConfigurationSection(key), path + ".", known, unlisted);
+                } else {
+                    warnNoSection(path, section.get(key), known.getConfigurationSection(path));
+                }
             }
         }
+    }
+
+    /** Adds a note for a value where a section belongs, with the first settings of that section as an example. */
+    private void warnNoSection(String path, Object value, ConfigurationSection known) {
+        List<String> allowed = new ArrayList<>();
+        List<String> used = new ArrayList<>();
+        for (String key : known.getKeys(false)) {
+            if (allowed.size() == SHOWN_OF_A_SECTION) {
+                allowed.add("...");
+                used.add("...");
+                break;
+            }
+            allowed.add(key + ": ...");
+            used.add(key + ": " + (known.isConfigurationSection(key) ? "..." : known.get(key)));
+        }
+        warnUnknownValue(path, value, "{" + String.join(", ", allowed) + "}", "{" + String.join(", ", used) + "}");
     }
 
     // ------------------------------------------------------------------- notes

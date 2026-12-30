@@ -236,7 +236,7 @@ final class SpotPages {
      */
     void putTab(Player player, Page page, SpotTab open, SpotTab tab) {
         List<String> lore = new ArrayList<>(lines(messages.getMessage("menu-spots-tab-" + tab.key + "-lore")));
-        int offers = tab == SpotTab.SHARED ? plugin.getSpots().offers(player).size() : 0;
+        int offers = tab == SpotTab.SHARED ? plugin.getSpots().openOffers(player).size() : 0;
         if (offers > 0) {
             lore.addAll(lines(messages.getMessage("menu-spots-offers").replace("{count}", String.valueOf(offers))));
         }

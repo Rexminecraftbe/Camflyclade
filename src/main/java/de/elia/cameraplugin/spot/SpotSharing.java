@@ -239,6 +239,9 @@ final class SpotSharing {
             messages.sendConfiguredMessage(player, "spot-offer-unknown", "{spot}", shown(offered));
             return;
         }
+        if (!plugin.getSpotModeration().checkLook(player, SpotBans.Kind.SHARED)) {
+            return;
+        }
         shared.accept(share, player.getUniqueId(), player.getName());
         messages.sendConfiguredMessage(player, "spot-accepted", "{spot}", shown(share));
         Player owner = Bukkit.getPlayer(share.getOwner());

@@ -13511,6 +13511,24 @@ def ausspaeh_checks(env, bot):
         FIND.test("Dann schlaegt /cam follow invite ihn auch vor", BOT_NAME in namen, str(namen))
         set_option(env, "measured-from", "body", "anti-scouting")
 
+        # Wen anti-scouting schon verbarg, als der Foto-Modus begann: Kommt er
+        # an den Koerper, stupst er ihn an wie jeder andere.
+        hinstellen(bot, *weit)
+        zuschauer_cam_an(env, zuschauer, x, y, z)
+        zuschauer.call("fly", wait=30, dy=5, timeout=10000)
+        time.sleep(1.0)
+        befehl(zuschauer, "/cam photo")
+        hinstellen(bot, x + 1.5, y, z)
+        time.sleep(1.5)
+        seit = zuschauer.mark()
+        geklickt = klicken(bot, "activate_entity", at=[x, y, z], radius=1.0)
+        time.sleep(1.5)
+        dort = zeilen_seit(zuschauer, seit)
+        FIND.test("Im Foto-Modus stupst ihn auch der an, der vorher ausserhalb von radius war",
+                  gesagt(dort, rf"{BOT_NAME} nudged your body!") and not sieht_bei(zuschauer, bot.server_pos()),
+                  f"{geklickt} / {zeige(dort)}")
+        cam_off(zuschauer)
+
         hinstellen(bot, *weit)
         if FIND.test("Der Bot ist zehn Bloecke weiter im Cam-Modus", cam_on(bot), ""):
             bot.call("fly", wait=30, dy=4, timeout=15000)
@@ -15386,6 +15404,41 @@ def spotmoderation_checks(env, bot):
         FIND.test("Gegenprobe: ohne die Einschraenkung nennt /cam spot list den oeffentlichen Punkt",
                   gesagt(zeilen, r"AdmPub"), zeige(zeilen))
 
+        # Ein Angebot wartet, und geteilte Punkte sind ihm ganz gesperrt.
+        befehl(bot, f"/cam spot share AdmPub {ZUSCHAUER_NAME}", warten=0.8)
+        befehl(zuschauer, "/cam menu", warten=1.0)
+        offen = item_text(fenster(zuschauer).get("slots", {}).get("11"))
+        zuschauer.call("close_window", wait=10)
+        seine_punkte()
+        klick(bot, 49)
+        klick(bot, 15)
+        klick(bot, 15)
+        geteilt = stufe(fenster(bot), 15)
+        klick(bot, 31)
+        bot.call("close_window", wait=10)
+        befehl(zuschauer, "/cam menu", warten=1.0)
+        knopf = item_text(fenster(zuschauer).get("slots", {}).get("11"))
+        klick(zuschauer, 11)
+        f = fenster(zuschauer)
+        reiter = " / ".join(item_text(f.get("slots", {}).get(str(slot))) for slot in range(45, 54))
+        zuschauer.call("close_window", wait=10)
+        FIND.test("Der Knopf der Punkte zaehlt es solange nicht und oeffnet die privaten, nicht den gesperrten Reiter",
+                  "New offers: 1" in offen and "New offers" not in knopf and "New offers" not in reiter
+                  and platz(f, "ModC") is not None, f"{offen} / {knopf} / {reiter} / {texte(f)}")
+        zeilen = befehl(zuschauer, f"/cam spot accept {BOT_NAME}:AdmPub")
+        FIND.test("Geteilte ganz gesperrt: ein Angebot nimmt er nicht an",
+                  "» nothing shared at all" in geteilt
+                  and gesagt(zeilen, r"You may not jump to shared spots permanently")
+                  and not gesagt(zeilen, r"[Aa]ccepted"), f"{geteilt} / {zeige(zeilen)}")
+        seine_punkte()
+        klick(bot, 49)
+        klick(bot, 35)
+        bot.call("close_window", wait=10)
+        zeilen = befehl(zuschauer, f"/cam spot accept {BOT_NAME}:AdmPub")
+        FIND.test("Gegenprobe: ohne die Einschraenkung nimmt er das Angebot an",
+                  gesagt(zeilen, r"AdmPub") and not gesagt(zeilen, r"may not"), zeige(zeilen))
+        befehl(zuschauer, f"/cam spot decline {BOT_NAME}:AdmPub", warten=0.8)
+
         # Alle auf einmal: unten in der Mitte der Liste der Spieler.
         befehl(bot, "/cam menu", warten=1.0)
         klick(bot, 23)
@@ -17071,6 +17124,17 @@ def language_checks(env, bot):
                   "messages.camera-on" not in neu, "")
         FIND.test("mirror-damage.debug gilt nicht als unbekannt",
                   "mirror-damage.debug" not in neu, "")
+
+        # Ein Wert, wo ein Abschnitt hingehoert: Alles darunter blieb still
+        # bei der Voreinstellung, hier also jede Dimension erlaubt.
+        config.write_text(re.sub(r"(?m)^  dimensions:\n(?:    .*\n)+", "  dimensions: [overworld]\n", config_vorher,
+                                 count=1), encoding="utf-8")
+        vorher = len(server_log(env))
+        console(env, "cam reload", pause=2)
+        neu = strip_colors(server_log(env)[vorher:])
+        FIND.test("Eine Liste, wo ein Abschnitt hingehoert (cam-area.dimensions: [overworld]), wird gemeldet",
+                  "Unknown value for cam-area.dimensions: '[overworld]'. Allowed: {overworld: ..., nether: ..., end: ...}. "
+                  "Using {overworld: true, nether: true, end: true} instead." in neu, neu.strip()[-400:])
     finally:
         # Der Reload holt ihn auch aus dem Cam-Modus, falls eine Probe
         # mittendrin abgebrochen ist.
