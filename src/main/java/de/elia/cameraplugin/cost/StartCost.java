@@ -102,7 +102,7 @@ public final class StartCost implements PluginPart {
         if (money > 0.0) {
             cost.add(economy.format(money));
             if (!economy.has(player, money)) {
-                missing.add(economy.format(money));
+                missing.add(economy.format(economy.lacking(player, money)));
             }
         }
         if (cost.isEmpty()) {

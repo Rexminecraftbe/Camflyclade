@@ -13031,6 +13031,21 @@ def alle_einladen_checks(env, bot):
         FIND.test("max-followers: 1 - die Fuehrung ist voll, /cam follow invite all sagt das",
                   gesagt(zeilen, r"Follower limit reached \(1\)"), zeige(zeilen))
         cam_off(zuschauer)
+
+        # Der Bot laedt ein und folgt dann selbst dem dritten: Im Cam-Modus
+        # ist er dabei immer noch.
+        set_options(env, [("max-followers", "5", "follow"), ("lead-without-cam", "false", "follow")])
+        cam_on(bot)
+        befehl(dritter, "/cam", warten=2.0)
+        befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
+        befehl(dritter, f"/cam follow invite {BOT_NAME}")
+        hier = befehl(bot, f"/cam follow accept {DRITTER_NAME}", warten=2.0)
+        zeilen = befehl(zuschauer, f"/cam follow accept {BOT_NAME}", warten=2.0)
+        FIND.test("Wer einlud und jetzt selbst jemandem folgt, kann niemanden fuehren - er ist aber noch im Cam-Modus",
+                  gesagt(hier, rf"You follow {DRITTER_NAME} now")
+                  and gesagt(zeilen, rf"{BOT_NAME} can't lead anybody right now")
+                  and not gesagt(zeilen, r"no longer in cam mode"), f"{zeige(hier)} / {zeige(zeilen)}")
+        cam_off(zuschauer)
     finally:
         try:
             for client in (zuschauer, dritter):
@@ -13039,7 +13054,8 @@ def alle_einladen_checks(env, bot):
                     client.stop()
             bot.call("close_window", wait=10)
             cam_off(bot)
-            set_options(env, [("max-followers", "5", "follow"), ("invite-cooldown-seconds", "0", "follow")])
+            set_options(env, [("max-followers", "5", "follow"), ("invite-cooldown-seconds", "0", "follow"),
+                              ("lead-without-cam", "true", "follow")])
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Test des Einladens aller: {exc}")
@@ -13527,6 +13543,18 @@ def ausspaeh_checks(env, bot):
         FIND.test("Im Foto-Modus stupst ihn auch der an, der vorher ausserhalb von radius war",
                   gesagt(dort, rf"{BOT_NAME} nudged your body!") and not sieht_bei(zuschauer, bot.server_pos()),
                   f"{geklickt} / {zeige(dort)}")
+        # Und umgekehrt: Wen der Foto-Modus ausblendete und wer dann weggeht,
+        # von dem erfaehrt er so wenig wie ohne Foto-Modus.
+        befehl(zuschauer, "/cam spot set Nah")
+        befehl(zuschauer, "/cam photo", warten=1.5)
+        befehl(zuschauer, "/cam photo")
+        teilbar = zuschauer.call("tab", text="/cam spot share Nah ").get("matches", [])
+        hinstellen(bot, *weit)
+        time.sleep(1.0)
+        fern = zuschauer.call("tab", text="/cam spot share Nah ").get("matches", [])
+        FIND.test("Wer im Foto-Modus aus radius weggeht, wird nicht mehr vorgeschlagen, wie ohne ihn",
+                  BOT_NAME in teilbar and "all" in fern and BOT_NAME not in fern, f"{teilbar} / {fern}")
+        spots_loeschen(zuschauer, "Nah")
         cam_off(zuschauer)
 
         hinstellen(bot, *weit)
@@ -14260,7 +14288,22 @@ def menue_checks(env, bot):
         foto = befehl(bot, "/cam photo")
         FIND.test("access: menu - was in config.yml aus ist, heisst aus, statt aufs Menue zu verweisen",
                   gesagt(foto, r"That is switched off") and not gesagt(foto, r"Use /cam menu"), zeige(foto))
-        set_option(env, "enabled", "true", "photo-mode")
+        # Ebenso, was nur zum Teil aus ist - und was noch geht, heisst nicht aus:
+        # Ohne die Statistik zeigt /cam stats weiter den Akku.
+        set_options(env, [("enabled", "true", "photo-mode"), ("sharing", "false", "viewpoints"),
+                          ("leader-view", "false", "follow"), ("enabled", "false", "statistics"),
+                          ("flight-limit", "battery"), ("admin-access", "menu", "menu")])
+        aus = [befehl(bot, zeile, warten=0.8) for zeile in
+               ("/cam spot share Haus all", "/cam follow view", "/cam stats reset")]
+        an = [befehl(bot, zeile, warten=0.8) for zeile in ("/cam spot list", "/cam stats player Niemand")]
+        FIND.test("access: menu - auch Teilen, die Sicht des Leaders und das Zuruecksetzen heissen aus, wenn nur sie aus "
+                  "sind; Spots und der Akku anderer verweisen aufs Menue",
+                  all(gesagt(a, r"That is switched off") for a in aus)
+                  and all(gesagt(a, r"Use /cam menu for that") for a in an),
+                  f"{[zeige(a) for a in aus]} / {[zeige(a) for a in an]}")
+        set_options(env, [("sharing", "true", "viewpoints"), ("leader-view", "true", "follow"),
+                          ("enabled", "true", "statistics"), ("flight-limit", "false"),
+                          ("admin-access", "both", "menu")])
         set_option(env, "access", "command", "menu")
         zeilen = befehl(bot, "/cam menu")
         spots = befehl(bot, "/cam spot list")
@@ -15991,6 +16034,10 @@ def tourmoderation_checks(env, bot):
         client.call("close_window", wait=10)
         return f
 
+    def vorschlaege():
+        """Was /cam follow dem zweiten Spieler vorschlaegt, und wen beim Einladen."""
+        return [zuschauer.call("tab", text=text).get("matches", []) for text in ("/cam follow ", "/cam follow invite ")]
+
     if not FIND.test("Cam-Modus ist vor dem Test der Fuehrungs-Moderation aus", cam_off(bot), ""):
         return
     heim = bot.server_pos()
@@ -16077,6 +16124,7 @@ def tourmoderation_checks(env, bot):
                   gesagt(dort, rf"{BOT_NAME} changed your follow restriction: no leading permanently")
                   and gesagt(zeilen, r"You may not lead permanently")
                   and "You may not lead" in mitte, f"{zeige(dort)} / {zeige(zeilen)} / {mitte}")
+        gesperrt = vorschlaege()
         seine_seite()
         seit = zuschauer.mark()
         klick(bot, 35)
@@ -16084,6 +16132,10 @@ def tourmoderation_checks(env, bot):
         bot.call("close_window", wait=10)
         FIND.test("Der Milcheimer hebt sie auf", gesagt(dort, rf"{BOT_NAME} lifted your follow restriction"),
                   zeige(dort))
+        frei = vorschlaege()
+        FIND.test("Wer nicht fuehren darf, dem schlaegt /cam follow niemanden zum Einladen vor - danach wieder",
+                  "invite" not in gesperrt[0] and BOT_NAME not in gesperrt[1]
+                  and "invite" in frei[0] and BOT_NAME in frei[1], f"{gesperrt} / {frei}")
 
         liste()
         klick(bot, 49)
@@ -16139,6 +16191,18 @@ def tourmoderation_checks(env, bot):
                   gesagt(dort, rf"{BOT_NAME} switched following back on") and "Following is on" in alle
                   and gesagt(zeilen, rf"Invited {ZUSCHAUER_NAME}"),
                   f"{zeige(dort)} / {alle} / {zeige(zeilen)}")
+
+        # Voreingestellt gibt es die Befehle der Admins nur im Menue. Wer kein
+        # Admin ist, faende dort keinen Knopf.
+        set_option(env, "admin-access", "menu", "menu")
+        antworten = [befehl(zuschauer, zeile, warten=0.8) for zeile in
+                     ("/cam list", f"/cam ban {BOT_NAME}", f"/cam stop {BOT_NAME}", f"/cam stats player {BOT_NAME}")]
+        admin = befehl(bot, f"/cam ban {ZUSCHAUER_NAME}")
+        FIND.test("admin-access: menu - wer kein Admin ist, hoert, dass er es nicht darf, nur der Admin wird ins "
+                  "Menue geschickt",
+                  all(gesagt(a, r"You don't have permission") and not gesagt(a, r"Use /cam menu") for a in antworten)
+                  and gesagt(admin, r"Use /cam menu for that"),
+                  f"{[zeige(a) for a in antworten]} / {zeige(admin)}")
     finally:
         try:
             bot.call("close_window", wait=10)
@@ -16146,6 +16210,7 @@ def tourmoderation_checks(env, bot):
                 cam_off(zuschauer)
                 zuschauer.stop()
             cam_off(bot)
+            set_option(env, "admin-access", "both", "menu")
             einschraenkungen_weg(env, "tour-bans.yml")
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Test der Fuehrungs-Moderation: {exc}")
@@ -18946,9 +19011,10 @@ BLICK_KUH = "BlickKuh"
 BLICK_HAENDLER = "BlickHaendler"
 
 
-def blick_runde(bot, dauer=BLICK_DAUER):
+def blick_runde(bot, dauer=BLICK_DAUER, bis_beide=False):
     """Wer von den Mobs der Probe in `dauer` Sekunden mindestens einmal steil
     nach oben sieht. Gibt die Namen zurueck, mit denen sie gesprochen haben.
+    Mit `bis_beide` endet sie, sobald beide Arten es getan haben.
 
     Jeder Mob, dessen Kopf gerade steiler als BLICK_NACH_OBEN steht, sagt die
     Marke der Runde; im Chat steht davor sein Name.
@@ -18965,6 +19031,8 @@ def blick_runde(bot, dauer=BLICK_DAUER):
             text = strip_colors(m["text"])
             if marke in text:
                 gesehen.update(n for n in (BLICK_KUH, BLICK_HAENDLER) if n in text)
+        if bis_beide and len(gesehen) == 2:
+            break
     return gesehen
 
 
@@ -19030,7 +19098,10 @@ def blick_checks(env, bot):
         Kuh und Haendler hinaufsehen sollen."""
         if not FIND.test(f"Der Bot schwebt fuer den Blicktest an seiner Stelle ({name})", schweben(wo), ""):
             return
-        gesehen = blick_runde(bot)
+        # Ob ein Mob gerade hinsieht, wuerfelt das Spiel: Sollen sie, dauert es
+        # so lange, bis sie es getan haben - in acht Sekunden tat es jedes
+        # hundertste Mal keine der drei Kuehe.
+        gesehen = blick_runde(bot, 3 * BLICK_DAUER, bis_beide=True) if erwartet else blick_runde(bot)
         for art, wer in (("eine Kuh", BLICK_KUH), ("der Haendler", BLICK_HAENDLER)):
             FIND.test(f"{name}: {art} sieht {'hin' if erwartet else 'nicht hin'}",
                       (wer in gesehen) == erwartet,
@@ -24500,13 +24571,25 @@ def kugeln_checks(env, bot):
                       not liegt("camfly_kugel_daneben"), "")
             console(env, "difficulty easy", pause=0.3)
             console(env, f"tp {ZUSCHAUER_NAME} {x + 10} {y} {z} 90 0", pause=0.7)
+            # Ein Vanish-Plugin sagt nur Mobs ab, die ihn selbst waehlen: Von
+            # der Kamera weitergereicht verriete ihn der Mob.
+            console(env, f"testvanish {ZUSCHAUER_NAME} an", pause=0.5)
             console(env, f'summon minecraft:husk {x + 2} {y} {z} {{Tags:["{marke}"],PersistenceRequired:1b,Silent:1b,'
                          f'IsBaby:0b,attributes:[{{id:"minecraft:movement_speed",base:0.0d}}]}}', pause=0.3)
-            nimmt_ihn, ende = False, time.time() + 8.0
-            while time.time() < ende and not nimmt_ihn:
-                nimmt_ihn = server_says(bot, f"/execute as @e[type=minecraft:husk,tag={marke},limit=1] on target "
-                                             f"if entity @s[name={ZUSCHAUER_NAME}] run say {{marke}}")
-                time.sleep(0.3)
+
+            def husk_nimmt_ihn(sekunden):
+                ende = time.time() + sekunden
+                while time.time() < ende:
+                    if server_says(bot, f"/execute as @e[type=minecraft:husk,tag={marke},limit=1] on target "
+                                        f"if entity @s[name={ZUSCHAUER_NAME}] run say {{marke}}"):
+                        return True
+                    time.sleep(0.3)
+                return False
+
+            FIND.test("Wen ein Vanish-Plugin versteckt, dem reicht die Kamera den Mob nicht weiter",
+                      not husk_nimmt_ihn(5.0), "")
+            console(env, f"testvanish {ZUSCHAUER_NAME} aus", pause=0.3)
+            nimmt_ihn = husk_nimmt_ihn(8.0)
             FIND.test("Eine Kamera dicht neben einem Mob schirmt den Spieler dahinter nicht ab: er geht auf ihn los",
                       nimmt_ihn, "")
             # Ein Piglin laesst los, wen er nicht als Naechsten findet - und
@@ -24555,6 +24638,7 @@ def kugeln_checks(env, bot):
     finally:
         try:
             if zuschauer.proc is not None:
+                console(env, f"testvanish {ZUSCHAUER_NAME} aus", pause=0.2)
                 zuschauer.stop()
             cam_off(bot)
             if sichtbarkeit_geaendert:
@@ -28776,6 +28860,13 @@ def spot_ansicht_checks(env, bot):
     def nachtsicht():
         return nbt_frage(bot, "@s", NACHTSICHT)
 
+    def im_menue():
+        """Der Knopf der Nachtsicht (17) im Menue des Bots."""
+        befehl(bot, "/cam menu", warten=1.0)
+        text = item_text(bot.call("window_slots", wait=10).get("slots", {}).get("17"))
+        bot.call("close_window", wait=10)
+        return text
+
     if not FIND.test("Cam-Modus ist vor dem Test der Ansicht eines Spots aus", cam_off(bot), ""):
         return
     heim = bot.server_pos()
@@ -28827,7 +28918,12 @@ def spot_ansicht_checks(env, bot):
         FIND.test("/cam spot list sagt hinter dem Spot, was er zeigt",
                   gesagt(zeilen, r"- Abend: .*\[sunset, rain, night vision always\]")
                   and not gesagt(zeilen, r"- Zufuss: .*\(world\) \[(?!Go\])"), zeige(zeilen))
+        am_spot = im_menue()
         befehl(bot, "/cam back", warten=2.5)
+        danach = im_menue()
+        FIND.test("Das Menue zeigt am Spot dessen Nachtsicht an, danach wieder die Voreinstellung",
+                  "» always" in am_spot and "» server default" not in am_spot and "» server default" in danach,
+                  f"{am_spot} / {danach}")
         FIND.test("/cam back: wieder die eigene Zeit, kein Regen, keine Nachtsicht",
                   zeit(bot) == 1000 and regen(bot) == 0 and not nachtsicht(),
                   f"{zeit(bot)} / {regen(bot)} / {nachtsicht()}")

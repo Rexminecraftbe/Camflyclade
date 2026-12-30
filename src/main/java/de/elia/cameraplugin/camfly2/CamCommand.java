@@ -170,7 +170,8 @@ public class CamCommand implements CommandExecutor {
      * Whether a player may use this command as a command, after
      * {@code menu.access} for what the menu offers him and
      * {@code menu.admin-access} for what it offers admins. If not, he is told
-     * that it goes through {@code /cam menu}, or that it is switched off.
+     * that it goes through {@code /cam menu}, that it is switched off, or
+     * that he has no right to it.
      */
     private boolean commandAllowed(Player player, String[] args) {
         if (args.length == 0) {
@@ -188,10 +189,26 @@ public class CamCommand implements CommandExecutor {
         if (access.allowsCommands() || fromOutsideTheMenu(args)) {
             return true;
         }
-        // Only the menu goes. What the config file switches off is not in the
-        // menu either: sent there, he would look for a button that is not there.
-        messages.sendConfiguredMessage(player, switchedOff(args) ? "menu-features-off" : "menu-only");
+        // Only the menu goes. What the config file switches off, or what only
+        // admins may do, is not in the menu either: sent there, he would look
+        // for a button that is not there.
+        messages.sendConfiguredMessage(player, switchedOff(args) ? "menu-features-off"
+                : isAdminCommand(args) && !hasRight(player, args) ? "no-permission" : "menu-only");
         return false;
+    }
+
+    /** Whether he has the right one of the commands for admins asks for, see {@link #isAdminCommand}. */
+    private boolean hasRight(Player player, String[] args) {
+        return switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "list" -> camList.mayUse(player);
+            case "tp" -> plugin.getListTeleport().mayUse(player);
+            case "stop" -> plugin.getStop().mayUse(player);
+            case "ban", "unban", "banlist" -> plugin.getBan().mayUse(player);
+            case "trail" -> plugin.getTrail().mayUse(player);
+            case "stats" -> args[1].equalsIgnoreCase("reset") ? plugin.getStats().mayResetOthers(player)
+                    : plugin.getStats().mayViewOthers(player);
+            default -> true;
+        };
     }
 
     /**
@@ -216,16 +233,20 @@ public class CamCommand implements CommandExecutor {
      */
     private boolean switchedOff(String[] args) {
         CamSettings settings = plugin.getSettings();
+        String what = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
         return switch (args[0].toLowerCase(Locale.ROOT)) {
             case "back" -> !settings.isBackCommandEnabled();
             case "resume" -> !settings.resume().enabled();
-            case "spot" -> !settings.spots().enabled();
-            case "follow", "tour" -> !settings.follow().enabled();
+            case "spot" -> !settings.spots().enabled()
+                    || !settings.spots().sharing() && Set.of("share", "unshare", "like").contains(what);
+            case "follow", "tour" -> !settings.follow().enabled()
+                    || what.equals("view") && !plugin.getTour().viewWorks();
             case "photo" -> !settings.photo().enabled();
             case "time" -> !settings.isCamTimeEnabled();
             case "weather" -> !settings.isCamWeatherEnabled();
             case "nightvision" -> !settings.isNightVisionPlayerChoice();
-            case "stats" -> isAdminCommand(args) ? !settings.statistics().enabled()
+            // The battery is shown without the statistics, but there is nothing to reset then.
+            case "stats" -> what.equals("reset") ? !settings.statistics().enabled()
                     : !plugin.getStats().showsAnything();
             case "trail" -> !settings.trail().enabled();
             default -> false;

@@ -307,13 +307,13 @@ public final class CamPhotoMode implements Listener, PluginPart {
      * whatever asks about it on behalf of camera mode: who nudges the body,
      * who comes close to it. Photo mode only takes the player out of the
      * picture, not out of the game. One a vanish plugin hides by now stays
-     * unseen, and so does one too far away for anti-scouting - which shows
-     * nobody again who came closer, as long as photo mode runs.
+     * unseen, and so does one too far away for anti-scouting - which neither
+     * hides nor shows anybody who went or came as long as photo mode runs.
      */
     public boolean sees(Player viewer, Player other) {
         CamScoutGuard scout = plugin.getScoutGuard();
-        return viewer.canSee(other) || !CamVisibility.vanished(other) && (hides(viewer, other)
-                || hidesPlayersFrom(viewer) && scout.hides(viewer, other) && !scout.outOfSight(viewer, other));
+        return viewer.canSee(other) || !CamVisibility.vanished(other) && !scout.outOfSight(viewer, other)
+                && (hides(viewer, other) || hidesPlayersFrom(viewer) && scout.hides(viewer, other));
     }
 
     /** Hides the body of a camera player who has just started from everybody photo mode runs for. */

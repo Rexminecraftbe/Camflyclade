@@ -362,8 +362,7 @@ final class TourInvitations {
         }
         if (!tours.canLead(guide) || tours.follows(guide.getUniqueId())) {
             invitations.get(guest.getUniqueId()).remove(guide.getUniqueId());
-            messages.sendConfiguredMessage(guest, settings.follow().leadWithoutCam() ? "tour-guide-cannot-lead"
-                    : "tour-guide-gone", "{player}", guide.getName());
+            tellCannotLead(guest, guide);
             return;
         }
         if (tours.isFull(guide)) {
@@ -421,8 +420,7 @@ final class TourInvitations {
             }
             Map<UUID, Long> own = invitations.get(guest.getUniqueId());
             if (!guide.isOnline() || !tours.canLead(guide) || tours.follows(guide.getUniqueId())) {
-                messages.sendConfiguredMessage(guest, settings.follow().leadWithoutCam() ? "tour-guide-cannot-lead"
-                        : "tour-guide-gone", "{player}", guide.getName());
+                tellCannotLead(guest, guide);
             } else if (own == null || !own.containsKey(guide.getUniqueId())) {
                 messages.sendConfiguredMessage(guest, "tour-no-invitation", "{player}", guide.getName());
             } else {
@@ -431,6 +429,16 @@ final class TourInvitations {
                 tours.join(guest, guide);
             }
         });
+    }
+
+    /**
+     * Tells a guest that the one who invited him leads nobody any more: out
+     * of camera mode, where only that lets him lead - or on a tour himself,
+     * for which he is in camera mode all the same.
+     */
+    private void tellCannotLead(Player guest, Player guide) {
+        messages.sendConfiguredMessage(guest, settings.follow().leadWithoutCam() || tours.follows(guide.getUniqueId())
+                ? "tour-guide-cannot-lead" : "tour-guide-gone", "{player}", guide.getName());
     }
 
     /** Turns an invitation down; the guide hears about it. */

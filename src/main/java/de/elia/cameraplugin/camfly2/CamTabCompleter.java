@@ -12,6 +12,7 @@ import de.elia.cameraplugin.spot.CamSpots;
 import de.elia.cameraplugin.stats.CamStats;
 import de.elia.cameraplugin.stop.CamStop;
 import de.elia.cameraplugin.tour.CamTour;
+import de.elia.cameraplugin.tour.TourBans;
 import de.elia.cameraplugin.trail.CamTrail;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -199,6 +200,8 @@ public class CamTabCompleter implements TabCompleter {
             return words;
         }
         CamTour tour = plugin.getTour();
+        // One kept from leading invites nobody, whoever is near him.
+        boolean leads = own != null && plugin.getTourModeration().may(own, TourBans.What.LEAD);
         if (args.length == 2 && CamCommand.isFollowWord(args[0]) && own != null && tour.isEnabled()) {
             List<String> words = new ArrayList<>();
             if (tour.viewWorks()) {
@@ -207,7 +210,7 @@ public class CamTabCompleter implements TabCompleter {
             if (tour.guideOf(own) != null) {
                 words.add("leave");
             } else {
-                if (!tour.candidates(own).isEmpty()) {
+                if (leads && !tour.candidates(own).isEmpty()) {
                     words.add("invite");
                 }
                 if (!tour.invitationsOf(own).isEmpty()) {
@@ -221,7 +224,7 @@ public class CamTabCompleter implements TabCompleter {
         }
         if (args.length == 3 && CamCommand.isFollowWord(args[0]) && own != null && tour.isEnabled()) {
             List<Player> whom = switch (args[1].toLowerCase(Locale.ROOT)) {
-                case "invite" -> tour.candidates(own);
+                case "invite" -> leads ? tour.candidates(own) : List.of();
                 case "accept", "decline" -> tour.invitationsOf(own);
                 case "kick" -> tour.guestsOf(own);
                 default -> List.of();

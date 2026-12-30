@@ -355,9 +355,14 @@ public final class CamNightVision implements PluginPart {
         }
     }
 
-    /** Whether he picked a mode of his own, which the menu marks; otherwise the one of the file holds. */
+    /**
+     * Whether the menu marks {@link #ownModeFor} as one of its own: he picked
+     * it, or it is the one of the spot his camera was put down at. Otherwise
+     * the one of the file holds.
+     */
     public boolean hasOwnMode(Player player) {
-        return settings.isNightVisionPlayerChoice() && preferences.nightVision(player) != null;
+        return settings.isNightVisionPlayerChoice() && (preferences.nightVision(player) != null
+                || !guideStandsIn(player) && spotModes.containsKey(player.getUniqueId()));
     }
 
     /** The words of {@code /cam nightvision} that come after it, for the tab completion. */

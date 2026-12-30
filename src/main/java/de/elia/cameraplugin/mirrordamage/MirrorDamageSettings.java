@@ -23,6 +23,8 @@ public final class MirrorDamageSettings {
      * for the same reason as {@link #MIN_CUSTOM_HEARTS}.
      */
     public static final int MIN_CUSTOM_ARMOR_DAMAGE = 1;
+    /** The most of them: far more than any armour has, and Unbreaking rolls for each point. */
+    public static final int MAX_CUSTOM_ARMOR_DAMAGE = 10_000;
 
     /** Hearts per hit in the damage mode "custom". */
     public static final String HEARTS = "mirror-damage.custom-damage-hearts";
@@ -85,7 +87,7 @@ public final class MirrorDamageSettings {
                 armorDamageMode = ArmorDamageMode.OFF;
             }
         } else {
-            customArmorDamage = config.getInt(ARMOR_DAMAGE, 1, MIN_CUSTOM_ARMOR_DAMAGE);
+            customArmorDamage = config.getInt(ARMOR_DAMAGE, 1, MIN_CUSTOM_ARMOR_DAMAGE, MAX_CUSTOM_ARMOR_DAMAGE);
         }
     }
 

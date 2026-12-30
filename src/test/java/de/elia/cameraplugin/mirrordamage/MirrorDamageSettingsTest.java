@@ -56,4 +56,15 @@ class MirrorDamageSettingsTest {
         assertEquals(ArmorDamageMode.MIRROR, damage.armorDamageMode());
         assertTrue(reader.getWarnings().isEmpty());
     }
+
+    /** "Breaks at once": each point is rolled for with Unbreaking, a billion of them would stop the server. */
+    @Test
+    void customArmorDamageHasAnEnd() throws InvalidConfigurationException {
+        ConfigReader reader = reader("config-version: 4\nmirror-damage:\n  damage-armor-mode: custom\n"
+                + "  custom-armor-damage: 999999999\n");
+        MirrorDamageSettings damage = new MirrorDamageSettings(reader);
+
+        assertEquals(MirrorDamageSettings.MAX_CUSTOM_ARMOR_DAMAGE, damage.customArmorDamage());
+        assertEquals("config-too-large", reader.getWarnings().getFirst().getMessageKey());
+    }
 }

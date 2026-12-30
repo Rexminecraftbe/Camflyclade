@@ -8,6 +8,7 @@ import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.SessionTask;
 import de.elia.cameraplugin.session.SessionTicker;
+import de.elia.cameraplugin.visibility.CamVisibility;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.GameRule;
@@ -685,7 +686,9 @@ public final class MobTargeting implements Listener {
      * no more, a camera close to a zombie would keep it off everybody who
      * stands further away from it than the camera, for as long as it hovers
      * there - and in a mob farm the orbs off the player beside it. Whoever is
-     * nearer than the camera, the game has passed over by its own rules.</p>
+     * nearer than the camera, the game has passed over by its own rules. One
+     * a vanish plugin hides is nobody's target: it has seen only the camera
+     * picked, and is not asked again.</p>
      */
     Player nextNearest(Entity seeker, Player camera) {
         if (!camera.getWorld().equals(seeker.getWorld())) {
@@ -699,6 +702,7 @@ public final class MobTargeting implements Listener {
             double distance = eyes.distanceSquared(player.getLocation());
             if (distance >= cameraAt && distance < nearest && !player.isDead()
                     && player.getGameMode() != GameMode.SPECTATOR && !cameraPlayers.contains(player.getUniqueId())
+                    && !CamVisibility.vanished(player)
                     && (seeker instanceof Mob mob ? wouldAttack(mob, player)
                     : seeker instanceof ExperienceOrb && distance < ORB_REACH * ORB_REACH)) {
                 nearest = distance;

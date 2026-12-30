@@ -7,11 +7,14 @@ import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ExperienceOrb;
 import org.bukkit.entity.Player;
+import org.bukkit.metadata.MetadataValue;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,9 +28,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class MobTargetingTest {
 
+    /** The metadata a vanish plugin puts on whom it hides. */
+    private static final MetadataValue TRUE = (MetadataValue) Proxy.newProxyInstance(
+            MobTargetingTest.class.getClassLoader(), new Class<?>[]{MetadataValue.class}, (proxy, method, args) -> true);
+
     private final CameraPlayers cameras = new CameraPlayers();
     private final MobTargeting targeting = new MobTargeting(null, null, null, cameras, null);
     private final List<Player> players = new ArrayList<>();
+    /** Whom a vanish plugin hides. */
+    private final Set<UUID> vanished = new HashSet<>();
     private final World world = (World) Proxy.newProxyInstance(MobTargetingTest.class.getClassLoader(),
             new Class<?>[]{World.class}, (proxy, method, args) -> switch (method.getName()) {
                 case "getPlayers" -> players;
@@ -46,6 +55,7 @@ class MobTargetingTest {
                     case "getUniqueId" -> id;
                     case "getGameMode" -> mode;
                     case "isDead" -> dead;
+                    case "getMetadata" -> vanished.contains(id) ? List.of(TRUE) : List.of();
                     case "equals" -> proxy == args[0];
                     case "hashCode" -> id.hashCode();
                     case "toString" -> "player at " + x;
@@ -84,6 +94,16 @@ class MobTargetingTest {
         player(4, GameMode.SPECTATOR, false);
         player(5, GameMode.SURVIVAL, true);
         assertNull(nextFor(camera));
+    }
+
+    /** The vanish plugin turns down whoever picks him - and has seen only the camera picked. */
+    @Test
+    void norToOneAVanishPluginHides() {
+        Player camera = camera(2);
+        vanished.add(player(4, GameMode.SURVIVAL, false).getUniqueId());
+        assertNull(nextFor(camera));
+        Player next = player(5, GameMode.SURVIVAL, false);
+        assertSame(next, nextFor(camera));
     }
 
     @Test
