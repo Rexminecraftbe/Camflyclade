@@ -8,8 +8,10 @@ import org.bukkit.block.Block;
 import org.bukkit.block.data.Waterlogged;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -66,6 +68,9 @@ public enum FlightMedium {
      * skims along.
      */
     private static final double TOUCH_MARGIN = 1.0E-3;
+
+    /** How many spots of one step are looked at at most, enough for the fastest camera. */
+    private static final int MAX_SPOTS = 8;
 
     private final String flightMessage;
     private final String startMessage;
@@ -125,6 +130,9 @@ public enum FlightMedium {
      * the water ran over it or a command put it there: it may move about in
      * the blocks it is in and out of them, just not into a further one.</p>
      *
+     * <p>What lies between the two counts as well: a fast camera is past a
+     * curtain of lava one block thick within a single step.</p>
+     *
      * @param from where the step starts, or {@code null} when every block
      *             counts, as it does at the start of camera mode
      * @return what was found, in the order lava, water, powder snow, or
@@ -142,8 +150,34 @@ public enum FlightMedium {
         if (closed.isEmpty() || world == null) {
             return null;
         }
-        BodySpan target = BodySpan.of(player, to);
-        BodySpan already = from != null && world.equals(from.getWorld()) ? BodySpan.of(player, from) : null;
+        if (from == null || !world.equals(from.getWorld())) {
+            return reachedInto(BodySpan.of(player, to), null, world, closed);
+        }
+        BodySpan already = BodySpan.of(player, from);
+        for (Location spot : spotsOf(from, to)) {
+            FlightMedium medium = reachedInto(BodySpan.of(player, spot), already, world, closed);
+            if (medium != null) {
+                return medium;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The spots of a step to look at, a block apart at most - no block fits
+     * between two of them, as wide as the player is - and {@code to} the last.
+     */
+    static List<Location> spotsOf(Location from, Location to) {
+        int count = (int) Math.clamp(Math.ceil(from.distance(to)), 1, MAX_SPOTS);
+        List<Location> spots = new ArrayList<>(count);
+        for (int i = 1; i < count; i++) {
+            spots.add(from.clone().add(to.clone().subtract(from).multiply((double) i / count)));
+        }
+        spots.add(to);
+        return spots;
+    }
+
+    private static FlightMedium reachedInto(BodySpan target, BodySpan already, World world, Set<FlightMedium> closed) {
         for (int x = target.minX(); x <= target.maxX(); x++) {
             for (int y = target.minY(); y <= target.maxY(); y++) {
                 for (int z = target.minZ(); z <= target.maxZ(); z++) {

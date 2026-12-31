@@ -211,7 +211,9 @@ public final class NoEffectNotes {
         // The link is a button of /cam spot list, which only the menu has then.
         when(is("menu.access", "menu"), "web-map.link");
         when(off("follow.enabled"), "follow");
-        when(off("follow.lead-without-cam"), "follow.leader-name");
+        // Mirrored is only a leader who is not in camera mode.
+        when(off("follow.lead-without-cam"), "follow.leader-name", "follow.mirror-item-details",
+                "follow.mirror-experience");
         when(off("follow.mirror-hands").and(off("follow.mirror-effects")), "follow.mirror-item-details");
 
         when(off("hide-ores.enabled"), "hide-ores");

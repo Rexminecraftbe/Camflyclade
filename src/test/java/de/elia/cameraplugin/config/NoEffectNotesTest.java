@@ -194,6 +194,16 @@ class NoEffectNotesTest {
     }
 
     @Test
+    void nothingIsMirroredWithoutALeaderOutsideCameraMode() {
+        assertEquals(List.of("config-no-effect-many follow.leader-name: above, follow.mirror-item-details: true, "
+                        + "follow.mirror-experience: true | follow.lead-without-cam: false"),
+                notes("follow.lead-without-cam", false, "follow.leader-name", "above", "follow.mirror-item-details", true,
+                        "follow.mirror-experience", true));
+        assertEquals(List.of(), notes("follow.lead-without-cam", true, "follow.mirror-experience", true));
+        assertEquals(List.of(), notes("follow.lead-without-cam", false, "follow.mirror-hands", false));
+    }
+
+    @Test
     void settingWithAWarningIsLeftToIt() {
         YamlConfiguration config = config("afk.seconds", 300, "afk.warning-seconds", 30, "afk.end", "yes");
 

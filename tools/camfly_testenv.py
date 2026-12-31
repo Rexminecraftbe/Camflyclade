@@ -20757,6 +20757,23 @@ def medium_checks(env, bot):
                       gesehen == "lava" and fall.get("forced", 0) > 0
                       and gelandet is not None and gelandet[1] >= oben - 0.01,
                       f"Lava -> {gesehen}, {gelandet}, {fall.get('forced')}x zurueckgesetzt")
+
+        # Ein Vorhang, einen Block dick, und zwei Bloecke je Schritt: davor
+        # und dahinter beruehrt die Kamera ihn nicht. Pulverschnee, der fliesst
+        # nicht. Ohne Fliegen steht der Bot daneben auf dem Boden.
+        x, y, z = _floor(heim[0]) + 0.5, _floor(heim[1]) + 5, _floor(heim[2]) + 0.5
+        vorhang = f"{_floor(x) + 5} {y - 3} {_floor(z) - 4} {_floor(x) + 5} {y + 4} {_floor(z) + 4}"
+        hinstellen(bot, *heim)
+        if FIND.test("border-mode: push-back - /cam startet fuer den Vorhang aus Pulverschnee", cam_on(bot), ""):
+            console(env, f"fill {vorhang} minecraft:powder_snow replace minecraft:air", pause=0.5)
+            hinstellen(bot, x, y, z)
+            bot.call("fly", wait=20, x=x + 12, y=y, z=z, step=2, timeout=3000)
+            time.sleep(0.5)
+            wo = bot.server_pos()
+            FIND.test("allow-powder-snow-flight: false - auch eine schnelle Kamera ist nicht in einem Schritt "
+                      "durch einen Vorhang hindurch", wo is not None and x + 1 < wo[0] < x + 4.8, f"{wo}, Start bei {x}")
+            console(env, f"fill {vorhang} minecraft:air replace minecraft:powder_snow", pause=0.3)
+            cam_off(bot)
         set_option(env, "border-mode", "barrier")
     finally:
         try:
