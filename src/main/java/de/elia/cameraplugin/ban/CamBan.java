@@ -2,6 +2,7 @@ package de.elia.cameraplugin.ban;
 
 import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.camfly2.PluginPart;
+import de.elia.cameraplugin.config.DateText;
 import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.session.EndReason;
 import de.elia.cameraplugin.stats.CamStats;
@@ -11,10 +12,6 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -389,12 +386,7 @@ public final class CamBan implements PluginPart {
         if (ban.forGood()) {
             return "";
         }
-        ZonedDateTime when = Instant.ofEpochMilli(ban.until()).atZone(ZoneId.systemDefault());
-        try {
-            return DateTimeFormatter.ofPattern(messages.getMessage("ban-date")).format(when);
-        } catch (IllegalArgumentException ex) {
-            return DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(when);
-        }
+        return DateText.of(ban.until(), messages.getMessage("ban-date"), "yyyy-MM-dd HH:mm");
     }
 
     /** Why, the way {@code /cam banlist} puts it behind who banned, or nothing when no reason was given. */

@@ -214,7 +214,9 @@ public final class NoEffectNotes {
         // Mirrored is only a leader who is not in camera mode.
         when(off("follow.lead-without-cam"), "follow.leader-name", "follow.mirror-item-details",
                 "follow.mirror-experience");
-        when(off("follow.mirror-hands").and(off("follow.mirror-effects")), "follow.mirror-item-details");
+        // Through the leader's eyes a follower sees his hotbar, without either of them.
+        when(off("follow.mirror-hands").and(off("follow.mirror-effects")).and(off("follow.leader-view")),
+                "follow.mirror-item-details");
 
         when(off("hide-ores.enabled"), "hide-ores");
         when(off("anti-scouting.enabled"), "anti-scouting.radius", "anti-scouting.measured-from");

@@ -2,6 +2,7 @@ package de.elia.cameraplugin.stats;
 
 import de.elia.cameraplugin.battery.CamBattery;
 import de.elia.cameraplugin.config.CamSettings;
+import de.elia.cameraplugin.config.DateText;
 import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
@@ -13,10 +14,6 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -415,12 +412,7 @@ public final class CamStats {
      * server. A pattern that is none falls back on year, month and day.
      */
     private String date(long millis) {
-        ZonedDateTime when = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault());
-        try {
-            return DateTimeFormatter.ofPattern(messages.getMessage("stats-since-date")).format(when);
-        } catch (IllegalArgumentException ex) {
-            return DateTimeFormatter.ofPattern("yyyy-MM-dd").format(when);
-        }
+        return DateText.of(millis, messages.getMessage("stats-since-date"), "yyyy-MM-dd");
     }
 
     /** A distance for {@code {distance}}, in whole blocks, as {@link #number} writes it. */

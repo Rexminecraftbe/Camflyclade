@@ -2,6 +2,7 @@ package de.elia.cameraplugin.menu;
 
 import de.elia.cameraplugin.camfly2.CameraPlugin;
 import de.elia.cameraplugin.config.CamSettings;
+import de.elia.cameraplugin.config.DateText;
 import de.elia.cameraplugin.config.Messages;
 import de.elia.cameraplugin.timelimit.CamTimeLimit;
 import de.elia.cameraplugin.trail.CamTrail;
@@ -10,10 +11,6 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -251,11 +248,6 @@ final class TrailPages {
      * hour and minute.
      */
     String date(long millis) {
-        ZonedDateTime when = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault());
-        try {
-            return DateTimeFormatter.ofPattern(messages.getMessage("menu-admin-flight-date")).format(when);
-        } catch (IllegalArgumentException ex) {
-            return DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(when);
-        }
+        return DateText.of(millis, messages.getMessage("menu-admin-flight-date"), "yyyy-MM-dd HH:mm");
     }
 }

@@ -133,7 +133,7 @@ public final class CameraPlugin extends JavaPlugin {
     private final BedrockPlayers bedrock = new BedrockPlayers(this);
     private final BedrockGlow bedrockGlow = new BedrockGlow(this);
 
-    private final NoCollisionTeam noCollisionTeam = new NoCollisionTeam(settings, cameraPlayers);
+    private final NoCollisionTeam noCollisionTeam = new NoCollisionTeam(this, settings, cameraPlayers);
     private final GuideTeam guideTeam = new GuideTeam();
     private final CamModeObjective camModeObjective = new CamModeObjective();
     private final CamVisibility visibility = new CamVisibility(this, settings, cameraPlayers);

@@ -204,6 +204,16 @@ class NoEffectNotesTest {
     }
 
     @Test
+    void itemsShowInTheHotbarSeenThroughTheLeadersEyes() {
+        assertEquals(List.of(), notes("follow.mirror-hands", false, "follow.mirror-effects", false,
+                "follow.mirror-item-details", true));
+        assertEquals(List.of("config-no-effect follow.mirror-item-details: true | follow.mirror-hands: false, "
+                        + "follow.mirror-effects: false, follow.leader-view: false"),
+                notes("follow.mirror-hands", false, "follow.mirror-effects", false, "follow.leader-view", false,
+                        "follow.mirror-item-details", true));
+    }
+
+    @Test
     void settingWithAWarningIsLeftToIt() {
         YamlConfiguration config = config("afk.seconds", 300, "afk.warning-seconds", 30, "afk.end", "yes");
 

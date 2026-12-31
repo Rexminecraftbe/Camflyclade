@@ -18837,6 +18837,67 @@ def schieben_checks(env, bot):
             FIND.problem(f"Aufraeumen nach dem Schiebetest: {exc}")
 
 
+def schieben_ohne_team_checks(env, bot):
+    """Das Schieben auf einem Server, dessen Teams nur fuer Spieler gelten.
+
+    Mit allow-non-player-entities-on-scoreboards: false, wie es Paper frueher
+    voreingestellt hatte und ein mitgewachsener Server noch in seiner Datei
+    stehen hat, findet das Spiel das Team cam_body am Mannequin nicht. Dann
+    haelt CamFly Tier, Boot und Lore selbst vom Koerper ab. Angeschaltet ist
+    es nur in der Welt camflytest, mit ihrer eigenen paper-world.yml.
+    """
+    if not FIND.test("Cam-Modus ist vor dem Schiebetest ohne Team aus", cam_off(bot), ""):
+        return
+    heim = bot.server_pos()
+    if heim is None:
+        return
+    datei = env.server / "world" / "dimensions" / "minecraft" / "camflytest" / "paper-world.yml"
+    ort = f"{0.5 + SCHIEBEN_ABSTAND} 65 0.5"
+    stille = f'Silent:1b,Tags:["{INTERACT_TAG}"]'
+    schieber = [
+        ("ein Tier", f'summon minecraft:pig {ort} {{{stille},DeathLootTable:"minecraft:empty",'
+                     f'attributes:[{{id:"minecraft:movement_speed",base:0.0}}]}}'),
+        ("ein Boot", f"summon minecraft:oak_boat {ort} {{{stille}}}"),
+        ("eine Lore", f"summon minecraft:minecart {ort} {{{stille}}}"),
+    ]
+    try:
+        datei.parent.mkdir(parents=True, exist_ok=True)
+        datei.write_text("_version: 31\nscoreboards:\n  allow-non-player-entities-on-scoreboards: false\n",
+                         encoding="utf-8")
+        vorher = len(server_log(env))
+        console(env, "testwelt an", pause=4.0)
+        treffer = re.search(r"testwelt: an als (\S+)", strip_colors(server_log(env)[vorher:]))
+        if not FIND.test("Die Welt, in der Teams nur fuer Spieler gelten, ist geladen", treffer is not None,
+                         strip_colors(server_log(env)[vorher:])[-300:]):
+            return
+        welt = treffer.group(1)
+        console(env, f"execute in {welt} run forceload add -8 -8 8 8", pause=1.0)
+        console(env, f"execute in {welt} run fill -4 64 -4 4 64 4 minecraft:stone", pause=0.5)
+        # Von einem anderen Abschnitt kann dort noch etwas stehen.
+        console(env, f"execute in {welt} run fill -4 65 -4 4 80 4 minecraft:air", pause=0.5)
+        for wer, befehl_dazu in schieber:
+            console(env, f"execute in {welt} run tp {BOT_NAME} 0.5 65 0.5", pause=2.0)
+            if not FIND.test(f"/cam startet, wo Teams nur fuer Spieler gelten, gleich kommt {wer}", cam_on(bot), ""):
+                return
+            bot.call("fly", wait=30, dy=RUECKSTOSS_HOEHE, timeout=15000)
+            time.sleep(1.0)
+            console(env, f"execute in {welt} run {befehl_dazu}", pause=0)
+            time.sleep(SCHIEBEN_WARTEN)
+            laeuft = spielmodus_ist(bot, "adventure")
+            console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+            FIND.test(f"Gelten Teams nur fuer Spieler, bewegt {wer} den Koerper trotzdem nicht", laeuft,
+                      "" if laeuft else "der Cam-Modus endete")
+            cam_off(bot)
+    finally:
+        cam_off(bot)
+        console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+        bot.chat(f"/execute in minecraft:overworld run tp @s {heim[0]} {heim[1]} {heim[2]}")
+        time.sleep(2.0)
+        console(env, "execute in minecraft:camflytest run forceload remove all", pause=0.3)
+        console(env, "testwelt aus", pause=1.0)
+        datei.unlink(missing_ok=True)
+
+
 # ---------------------------------------------------------------------------
 # Der Waerter und body.mob-target
 # ---------------------------------------------------------------------------
@@ -30250,6 +30311,8 @@ ABSCHNITTE = [
     Abschnitt("schieben", schieben_checks,
               "body/MovementSensitivity body/BodyWatch body/BodySpawner scoreboard/NoCollisionTeam",
               koerpertypen=True),
+    Abschnitt("schieben_ohne_team", schieben_ohne_team_checks, "scoreboard/BodyPushGuard scoreboard/NoCollisionTeam",
+              koerpertypen=True),
     Abschnitt("waerter_ziel", waerter_ziel_checks, "mob/MobTargeting"),
     Abschnitt("uebergabe", uebergabe_checks, "mob/MobTargeting"),
     Abschnitt("blick", blick_checks, "mob/MobGaze"),
@@ -30697,7 +30760,7 @@ DAUER_VORGABE = {
     "tourmoderation": 99,
     "spot_nur_im_cam": 28, "spot_ansicht": 91, "webkarte": 106, "webkarte_spieler": 90, "erze": 75, "erze_antixray": 35, "anstupsen": 81,
     "funk": 125, "traenke": 58, "treffergrund": 77, "anfassen": 79, "sulfur_cube": 59,
-    "ruestung": 10, "rueckstoss": 610, "rueckstoss_mob": 183, "schieben": 78, "waerter_ziel": 80,
+    "ruestung": 10, "rueckstoss": 610, "rueckstoss_mob": 183, "schieben": 78, "schieben_ohne_team": 70, "waerter_ziel": 80,
     "uebergabe": 89, "blick": 56, "name": 87, "spielername": 152, "spielmodus": 145, "medium": 204,
     "fall": 19, "zustand": 19, "kriechen": 76, "kamerakopf": 12, "reiten": 26, "bett": 13, "flug_genommen": 12,
     "tippfehler": 11, "brand": 18, "tod": 18, "koerpersperre": 24, "treffer_unterwegs": 11,

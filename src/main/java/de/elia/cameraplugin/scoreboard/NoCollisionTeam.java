@@ -9,6 +9,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
 
@@ -53,10 +54,13 @@ public final class NoCollisionTeam implements PluginPart {
      * then, or something else has put him into a team meanwhile.</p>
      */
     private final Map<String, String> formerTeams = new HashMap<>();
+    /** Does the work of {@code cam_body} where the server does not find the team of a body. */
+    private final BodyPushGuard bodyPushGuard;
 
-    public NoCollisionTeam(CamSettings settings, CameraPlayers cameraPlayers) {
+    public NoCollisionTeam(JavaPlugin plugin, CamSettings settings, CameraPlayers cameraPlayers) {
         this.settings = settings;
         this.cameraPlayers = cameraPlayers;
+        this.bodyPushGuard = new BodyPushGuard(plugin, cameraPlayers);
     }
 
     /**
@@ -96,6 +100,7 @@ public final class NoCollisionTeam implements PluginPart {
     public void deleteNoCollisionTeam() {
         deleteTeam(NO_COLLISION_TEAM);
         deleteTeam(BODY_TEAM);
+        bodyPushGuard.rest();
     }
 
     private void deleteTeam(String name) {
@@ -242,6 +247,7 @@ public final class NoCollisionTeam implements PluginPart {
     private void refreshBodyTeam() {
         if (settings.body().movementSensitivity().allowsEntityPush()) {
             deleteTeam(BODY_TEAM);
+            bodyPushGuard.rest();
             return;
         }
         Scoreboard scoreboard = Bukkit.getScoreboardManager().getMainScoreboard();
@@ -257,6 +263,7 @@ public final class NoCollisionTeam implements PluginPart {
             if (!team.hasEntry(entry)) {
                 team.addEntry(entry);
             }
+            bodyPushGuard.watch(data.getDamageTarget());
         }
     }
 

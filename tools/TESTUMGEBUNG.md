@@ -108,6 +108,7 @@ rechnen damit.
 | `BedrockSettingsTest` | `bedrock.glow-particle`: `outline` (auch ohne den Schlüssel) ist Staub in der Farbe des Umrisses, `false` kein Umriss, ein Partikel ohne Zusatzangaben dieser Partikel; `dust` beim Namen und Unbekanntes werden gemeldet und zeichnen den Umriss. |
 | `ChatColorRgbTest`   | Die 16 Farben des Chats als RGB, wie das Spiel sie zeichnet (Umriss, Staub, Locator Bar); Formate wie fett sind keine Farbe. Für die Fenster von Bedrock wird aus einer freien Farbe die nächste der 16, der Rest des Textes bleibt. |
 | `NoEffectNotesTest`  | Die Hinweise beim Laden auf Einstellungen, die nichts tun, weil eine andere abschaltet, wozu sie gehören (`config-no-effect`): keiner für die Datei, wie sie kommt, und keiner für eine Einstellung, die mit dem Ganzen ebenfalls auf aus steht; mehrere einer Regel in einem Hinweis, jede Einstellung nur einmal, `appearance.outline-color` ohne Umriss, eine mit einer Warnung bleibt dieser überlassen, eine Datei, die der Updater nicht ändern konnte, ganz. Dazu, dass jeder Name in den Regeln in der `config.yml` steht. |
+| `DateTextTest`       | Ein Zeitpunkt nach dem Muster der Sprachdatei (`ban-date`, `stats-since-date`, `menu-admin-flight-date`): Ein Muster, das keins ist, und eins, das genau diesen Zeitpunkt nicht schreiben kann (`hh:mm pm`), fallen auf das eingebaute zurück. |
 | `MirrorDamageSettingsTest` | `custom-damage-hearts` und `custom-armor-damage` unter `custom`: eine 0 wird gemeldet und auf 0.1 und 1 gehoben - nur in einer Datei von vor dem siebten Aufräumen, die der Updater nicht ändern konnte, heißt sie weiter „kein Schaden“. `custom-armor-damage` endet bei 10000: Unbreaking würfelt für jeden Punkt. |
 | `MenuSettingsTest`   | `menu.access` und `menu.admin-access`: Ohne `/cam menu` (`access: command`) gilt `admin-access: menu` als `command`, mit einem Hinweis - `both` bleibt ohne einen. Dazu die Plätze der ersten Seite: von links `back`, `resume`, `spots`, `follow`; ein ausgelassener Platz neben den alten Plätzen der vier (auch neben `tour` von früher) ist sein alter, neben den neuen sein neuer, beides ohne Hinweis; ein Knopf auf einem besetzten Platz kommt mit Hinweis auf seinen eigenen. |
 | `TourFollowingTest`  | Wie schnell die Kamera eines Gastes dem Leiter nachgeschickt wird: sein Schritt und ein Teil des Abstands, im Blick des Leiters nur der Schritt, und nie schneller als die Grenze. Mit dem schnellsten Leiter hält sie mit, und zwei seiner Schritte auf einmal sind kein Sprung. |
@@ -1239,6 +1240,13 @@ Servers, wie von Geyser.
   Schwein kommt erst ein paar Sekunden nach dem Start: Eine Sekunde lang
   merkt sich die Bewegungsprüfung des Plugins noch keine Stelle, und was den
   Körper bis dahin verschiebt, fiele ihr nicht auf.
+* **Teams gelten in Paper auf Wunsch nur für Spieler**, je Welt mit
+  `scoreboards.allow-non-player-entities-on-scoreboards: false`. Das
+  Scoreboard nimmt den Körper weiter auf, `Entity.getTeam()` findet das Team
+  aber nicht mehr, und `never` hält niemanden ab. `schieben_ohne_team`
+  schaltet das in der eigenen Welt `camflytest` ein und stellt nacheinander
+  ein Schwein, ein Boot und eine Lore an den Körper: Der Cam-Modus muss
+  jedes Mal weiterlaufen.
 * **mineflayer rechnet die Geschwindigkeit von 26.x falsch um.** Das Paket
   trägt sie als lpVec3, schon in Blöcken je Tick; mineflayer teilt sie noch
   einmal durch 8000 wie im alten Format, und der Bot rührte sich nach einem
