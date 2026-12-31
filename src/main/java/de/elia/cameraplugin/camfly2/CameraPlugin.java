@@ -289,6 +289,7 @@ public final class CameraPlugin extends JavaPlugin {
         SwingStrength swingStrength = new SwingStrength(this, cameraPlayers);
         damageMirror = new DamageMirror(this, swingStrength);
         CamInteractionGuard interactionGuard = new CamInteractionGuard(this);
+        CamPotionGuard potionGuard = new CamPotionGuard(this);
         List<Listener> listeners = List.of(
                 damageMirror,
                 interactionGuard,
@@ -308,7 +309,7 @@ public final class CameraPlugin extends JavaPlugin {
                 bodySpawner,
                 camInventoryGuard,
                 new CamInventoryLock(cameraPlayers),
-                new CamPotionGuard(this),
+                potionGuard,
                 flightSpeed,
                 crashGuard,
                 glowMark,
@@ -337,6 +338,7 @@ public final class CameraPlugin extends JavaPlugin {
         // server.
         new CamKnockbackGuard(this, cameraPlayers).register();
         interactionGuard.register();
+        potionGuard.register();
         swingStrength.register();
         damageMirror.watchBursts();
         teleportGuard.watchEssentials();

@@ -117,12 +117,13 @@ public final class MobTargeting implements Listener {
     private static final String PAPER_WARDEN_ANGER = "io.papermc.paper.event.entity.WardenAngerChangeEvent";
 
     /**
-     * How long a hand-over waits for a mob steered by its brain to let go of
-     * its target, in ticks, see {@link #handOverOnLettingGo(Mob, LivingEntity)}.
-     * The mob lets go in the next tick the world ticks, and two ticks reach past
-     * that one wherever in a tick the hand-over was made.
+     * How long a hand-over waits for a mob to let go of its target, in ticks,
+     * see {@link #handOverOnLettingGo(Mob, LivingEntity)}. The mob lets go in
+     * the next tick the world ticks, an angry one in the one after that once
+     * more, and three ticks reach past both wherever in a tick the hand-over
+     * was made.
      */
-    private static final long HAND_OVER_TICKS = 2L;
+    private static final long HAND_OVER_TICKS = 3L;
 
     /**
      * How long an enderman is left without a target to forget the camera, in
@@ -177,8 +178,8 @@ public final class MobTargeting implements Listener {
     private final NoCollisionTeam noCollisionTeam;
     private final Map<UUID, SessionTask> mobTargetTasks = new HashMap<>();
     /**
-     * The mobs steered by their brain that are about to let go of their
-     * target, by mob id, with whom they are handed when they do.
+     * The mobs that are about to let go of their target, by mob id, with whom
+     * they are handed when they do.
      */
     private final Map<UUID, LivingEntity> handOvers = new HashMap<>();
 
@@ -209,6 +210,12 @@ public final class MobTargeting implements Listener {
      * the body in that tick; in the mode {@code false} letting go is all there
      * is to it.</p>
      *
+     * <p>A mob that was made angry - a zombified piglin, a bee, a wolf, an iron
+     * golem - takes the body, but finds the player it was angry at in creative
+     * mode in that tick. That calms it, and it lets go of whomever it has. So
+     * every mob is noted down, and an angry one handed the body again is angry
+     * at the body from then on.</p>
+     *
      * @param damageTarget the mannequin that takes the hits, see
      *                     {@link CameraData#getDamageTarget()}
      */
@@ -228,8 +235,8 @@ public final class MobTargeting implements Listener {
                     continue;
                 }
                 mob.setTarget(body);
-                if (body != null && player.equals(mob.getTarget())) {
-                    // Steered by its brain, see above.
+                if (body != null) {
+                    // Steered by its brain or angry, see above.
                     handOverOnLettingGo(mob, body);
                 }
             }
@@ -289,11 +296,11 @@ public final class MobTargeting implements Listener {
     }
 
     /**
-     * Notes down a mob steered by its brain, to be handed that entity as its
-     * target the moment it lets go of the one it has, see
+     * Notes down a mob, to be handed that entity as its target whenever it
+     * lets go of the one it has, see
      * {@link #onMobLettingGo(EntityTargetEvent)}. Only until the world has
-     * ticked: a mob that has not let go by then keeps what it has, and when it
-     * lets go of it later, that is none of this hand-over's business. Not
+     * ticked twice: a mob that has not let go by then keeps what it has, and
+     * when it lets go of it later, that is none of this hand-over's business. Not
      * while the plugin is being switched off either: nothing of it is there
      * any more to hear the mob let go, and a task is refused by then.
      */
@@ -840,7 +847,7 @@ public final class MobTargeting implements Listener {
      * {@link #watchWardenAnger()}.</p>
      */
     private void onMobLettingGo(EntityTargetEvent event) {
-        LivingEntity next = handOvers.remove(event.getEntity().getUniqueId());
+        LivingEntity next = handOvers.get(event.getEntity().getUniqueId());
         if (next != null) {
             if (next.isValid()) {
                 event.setTarget(next);

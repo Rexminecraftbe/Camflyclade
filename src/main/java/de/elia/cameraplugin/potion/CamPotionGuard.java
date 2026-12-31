@@ -15,6 +15,9 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.SpectralArrow;
+import org.bukkit.event.Cancellable;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventException;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -25,6 +28,7 @@ import org.bukkit.event.entity.PotionSplashEvent;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -36,6 +40,9 @@ import java.util.UUID;
  * his body is passed on to him.
  */
 public final class CamPotionGuard implements Listener {
+
+    /** Paper's event before an elder guardian appears to a player. */
+    private static final String PAPER_ELDER_GUARDIAN = "io.papermc.paper.event.entity.ElderGuardianAppearanceEvent";
 
     /** How much of a potion's time an arrow dipped into it holds. */
     private static final double TIPPED_ARROW_SCALE = 0.125;
@@ -51,6 +58,36 @@ public final class CamPotionGuard implements Listener {
         this.plugin = plugin;
         this.messages = plugin.getMessages();
         this.cameraPlayers = plugin.getCameraPlayers();
+    }
+
+    /**
+     * Keeps the ghost of an elder guardian off the screen of the camera
+     * player, where the server has Paper's event for it. The guardian shows it
+     * to everybody around it whose mining fatigue runs out within the minute -
+     * and the camera gets none, see {@link #onCameraPlayerEffect}, so it came
+     * with its scream every minute, from every guardian of the monument.
+     */
+    public void register() {
+        Class<? extends Event> appearance;
+        Method affected;
+        try {
+            appearance = Class.forName(PAPER_ELDER_GUARDIAN).asSubclass(Event.class);
+            affected = appearance.getMethod("getAffectedPlayer");
+        } catch (ClassNotFoundException | NoSuchMethodException | ClassCastException ex) {
+            return;
+        }
+        plugin.getServer().getPluginManager().registerEvent(appearance, this, EventPriority.HIGHEST, (listener, event) -> {
+            if (!appearance.isInstance(event)) {
+                return;
+            }
+            try {
+                if (cameraPlayers.contains(((Player) affected.invoke(event)).getUniqueId())) {
+                    ((Cancellable) event).setCancelled(true);
+                }
+            } catch (ReflectiveOperationException ex) {
+                throw new EventException(ex);
+            }
+        }, plugin, true);
     }
 
     /**

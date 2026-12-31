@@ -2344,7 +2344,10 @@ zombifizierter Piglin, ein Enderman und eine Spinne am hellen Tag den Körper in
 Ruhe, ebenso ein Ghast weit über ihm und ein Ertrunkener mit Dreizack am Tag,
 ein Zombie nicht, und ein Schleim, ein Magmawürfel oder ein Schwefelwürfel mit
 einem Magmablock, der ihn berührt, verletzt
-ihn · ein Enderman, den die Kamera ansieht, geht auf den Körper los, springt
+ihn · gereizte zombifizierte Piglins und Bienen, die hinter dem Spieler her
+sind, gehen beim Start auf den Körper los und am Ende wieder auf ihn · der
+Geist des Großen Wächters erscheint der Kamera nicht · ein Enderman, den die
+Kamera ansieht, geht auf den Körper los, springt
 ihr aber nicht nach · der Körper eines Spielers im Vanish lockt keinen Mob an,
 und am Ende bekommt keiner den Spieler als Ziel · teleportiert sich jemand im
 Vanish zu einer Kamera, kommt er am Körper an, der Flug geht weiter, und nichts

@@ -4303,6 +4303,7 @@ bot._client.write = (name, params) => {
 
 let rainLevel = 0;
 const rainEvents = [];
+let elderGhosts = 0;
 // Eine andere Welt faengt beim Client ohne Regen an.
 let rainWorld = null;
 const worldOf = (packet) => (packet.worldState && packet.worldState.name) || packet.worldName || null;
@@ -4317,6 +4318,7 @@ bot._client.on('game_state_change', (packet) => {
   else if (reason === 2) rainLevel = 1;
   else if (reason === 7) rainLevel = packet.gameMode;
   if (reason === 1 || reason === 2 || reason === 7) rainEvents.push([reason, packet.gameMode]);
+  if (packet.reason === 10 || packet.reason === 'guardian_elder_effect') elderGhosts++;
 });
 bot.on('blockUpdate', (alt, neu) => {
   if (!watched || !neu || !neu.position) return;
@@ -4493,7 +4495,7 @@ async function handle(cmd) {
     }
     case 'sky':
       return { timeOfDay: bot.time ? bot.time.timeOfDay : null, rain: rainLevel, packet: skyTime,
-               events: rainEvents.slice(-6) };
+               events: rainEvents.slice(-6), ghosts: elderGhosts };
     case 'state':
       return {
         gameMode: bot.game && bot.game.gameMode,
@@ -26269,10 +26271,11 @@ def umgebung_checks(env, bot):
     Kamera also auch. Wie bei Leuchtfeuer und Conduit gibt es fuer die Kamera
     nichts davon.
 
-    Geprueft wird die Witherrose. Waerter und Grosser Waechter verteilen ihre
-    Wirkung nur mit KI - ohne geben sie nichts, mit greift der Waerter an,
-    und der Grosse Waechter tut es nur einmal in der Minute. Sie laufen
-    ueber dieselbe Sperre in CamPotionGuard.
+    Geprueft werden die Witherrose und der Grosse Waechter. Der tut es einmal in
+    der Minute, die der Server hier vorspult (tick sprint), und erscheint dabei
+    als Geist auf dem Bildschirm - der Kamera nicht. Der Waerter verteilt seine
+    Wirkung nur mit KI und greift dann an; er laeuft ueber dieselbe Sperre in
+    CamPotionGuard.
     """
     heim = bot.server_pos()
     if heim is None:
@@ -26299,6 +26302,29 @@ def umgebung_checks(env, bot):
             cam_off(bot)
             FIND.test("Und nach dem Cam-Modus hat er keinen Wither", not nbt_frage(bot, "@s", WITHER), "")
         console(env, f"setblock {rx} {y} {rz} minecraft:air", pause=0.3)
+
+        def geister():
+            """Wie oft der Grosse Waechter ihm in einer Minute erscheint."""
+            vorher, stand = bot.call("sky", wait=10).get("ghosts", 0), len(server_log(env))
+            console(env, "tick sprint 1210t", pause=0.5)
+            ende = time.time() + 40.0
+            while time.time() < ende and "Sprint completed" not in server_log(env)[stand:]:
+                time.sleep(0.5)
+            time.sleep(0.5)
+            return bot.call("sky", wait=10).get("ghosts", 0) - vorher
+
+        # Hoch ueber ihm: Naeher als sechzehn Bloecke schoesse er.
+        hinstellen(bot, x, y, z)
+        console(env, f'summon minecraft:elder_guardian {x} {y + 35} {z} {{Tags:["{INTERACT_TAG}"],NoGravity:1b,'
+                     f'Silent:1b,PersistenceRequired:1b,active_effects:[{{id:"minecraft:water_breathing",'
+                     f'duration:-1,amplifier:0b}}]}}', pause=0.5)
+        davor = geister()
+        bot.chat("/effect clear @s")
+        time.sleep(0.5)
+        if FIND.test("/cam startet unter dem Grossen Waechter", cam_on(bot), ""):
+            FIND.test("Der Geist des Grossen Waechters erscheint dem Spieler (Gegenprobe), der Kamera nicht",
+                      (davor, geister()) == (1, 0) and spielmodus_ist(bot, "adventure"), f"davor {davor}")
+            cam_off(bot)
 
     finally:
         cam_off(bot)
@@ -27682,6 +27708,10 @@ def friedliche_mobs_checks(env, bot):
     Ein Piglin geht auf keinen los, der Gold traegt. Die Kamera traegt nie
     welches: Neben ihr nahm er sie ins Ziel und bekam den Koerper.
 
+    Gereizte Mobs, die keiner selbst geschlagen hat (zombifizierte Piglins und
+    Bienen), gehen beim Start auf den Koerper los und am Ende wieder auf den
+    Spieler, statt ihren Zorn zu vergessen.
+
     Ein Enderman, den die Kamera ansieht, geht auf den Koerper los, springt ihr
     aber nicht nach. Wen ein Vanish-Plugin versteckt (testvanish), dessen
     Koerper lockt keinen an, und am Ende bekommt kein Mob ihn als Ziel.
@@ -27789,6 +27819,38 @@ def friedliche_mobs_checks(env, bot):
             console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
             cam_off(bot)
             console(env, f"clear {BOT_NAME}", pause=0.3)
+
+        # Wer gereizt ist, ohne selbst geschlagen zu sein - das Rudel, die
+        # Bienen aus dem Nest -, fragt im ersten Tick des Cam-Modus noch nach
+        # dem Spieler. Der steht da im Kreativmodus, und der Zorn war weg. Je
+        # vier, weil die Haelfte der Mobs nur jeden zweiten Tick nachdenkt.
+        hinstellen(bot, x, y, z)
+        zornig = [(art, f"camflyzorn{nr}") for nr, art in enumerate(["zombified_piglin"] * 4 + ["bee"] * 4)]
+        for nr, (art, marke) in enumerate(zornig):
+            console(env, f'summon minecraft:{art} {x + 8 + nr % 2} {y + (1 if art == "bee" else 0)} {z - 6 + 1.5 * nr} '
+                         f'{{Tags:["{INTERACT_TAG}","{marke}"],PersistenceRequired:1b,Silent:1b,AngerTime:6000,'
+                         f'angry_at:{uuid_als_nbt(offline_uuid(BOT_NAME))},attributes:['
+                         f'{{id:"minecraft:movement_speed",base:0.0d}},{{id:"minecraft:flying_speed",base:0.0d}}]}}',
+                    pause=0.1)
+
+        def hinter_wem(wen):
+            """Welche von ihnen dieses Ziel haben."""
+            return [f"{art} {marke[-1]}" for art, marke in zornig if server_says(
+                bot, f"/execute as @e[tag={marke},limit=1] on target if entity @s[{wen}] run say {{marke}}")]
+
+        time.sleep(2.0)
+        davor = hinter_wem(f"name={BOT_NAME}")
+        if FIND.test("/cam startet vor acht gereizten Mobs", len(davor) == 8 and cam_on(bot), f"gereizt: {davor}"):
+            hinstellen(bot, x - 6, y + 8, z)
+            danach = hinter_wem("type=minecraft:mannequin")
+            FIND.test("Zombifizierte Piglins und Bienen, die hinter dem Spieler her waren, gehen auf den Koerper los",
+                      len(danach) == 8, f"hinter dem Koerper: {danach}")
+            cam_off(bot)
+            time.sleep(0.5)
+            zurueck = hinter_wem(f"name={BOT_NAME}")
+            FIND.test("Und nach dem Cam-Modus wieder auf ihn", len(zurueck) == 8, f"hinter dem Spieler: {zurueck}")
+        console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+        cam_off(bot)
 
         # Ein Enderman merkt sich neben seinem Ziel, wer ihn ansah, und
         # springt dem nach, solange er ueberhaupt eines hat - auch wenn es
@@ -30643,8 +30705,8 @@ DAUER_VORGABE = {
     "teleport": 175, "rueckweg": 40, "befehle_im_cam": 30, "koerper_weg": 37, "effekt_weg": 13,
     "feuerhieb": 44, "modusinventar": 99, "spawnen": 114, "fortschritt": 72, "fundsachen": 46,
     "zerschlagen": 107, "team": 32, "ortungsleiste": 114, "toeten": 16, "tod_fern": 26, "leuchtfeuer": 25,
-    "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 110, "fuehrung_kette": 55, "umgebung": 23,
-    "ende_ausgang": 107, "folgen_grenzen": 75, "friedliche_mobs": 150, "treffer_genau": 240, "menue_fenster": 100,
+    "schutzgebiet": 20, "mobtreffer": 99, "schlaeger": 110, "fuehrung_kette": 55, "umgebung": 32,
+    "ende_ausgang": 107, "folgen_grenzen": 75, "friedliche_mobs": 235, "treffer_genau": 240, "menue_fenster": 100,
     "welt_weg": 25, "folgen_ghast": 105, "folgen_boot": 60, "fremde_plugins": 170, "kamera_ziel": 45, "leader_blick": 60, "begleiter": 50, "menue_seiten": 31, "abschalten": 61, "absturz": 129, "plugin_aus": 5,
 }
 
