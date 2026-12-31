@@ -7,6 +7,7 @@ import de.elia.cameraplugin.session.CameraData;
 import de.elia.cameraplugin.session.CameraPlayers;
 import de.elia.cameraplugin.session.EndReason;
 import de.elia.cameraplugin.session.OwnState;
+import de.elia.cameraplugin.visibility.CamVisibility;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -241,7 +242,11 @@ public final class CamTeleportGuard implements Listener {
         body.setYaw(to.getYaw());
         body.setPitch(to.getPitch());
         event.setTo(body);
-        arrivals.put(player.getUniqueId(), camera.getUniqueId());
+        // One a vanish plugin hides comes to look, not to meet him: told of
+        // it, and thrown out of camera mode, he would know who is there.
+        if (!CamVisibility.vanished(player)) {
+            arrivals.put(player.getUniqueId(), camera.getUniqueId());
+        }
     }
 
     /**
@@ -374,9 +379,14 @@ public final class CamTeleportGuard implements Listener {
      * The camera player this teleport would come out at, or {@code null}. The
      * player being teleported is never his own camera, and a guest of
      * {@code /cam follow} is passed over where his guide is: his camera is put
-     * right there, and whoever goes there goes to the guide.
+     * right there, and whoever goes there goes to the guide. Of several - put
+     * down at the same viewpoint, each is at the very same place - it is the
+     * one that looks the way the teleport does: a teleport to a player takes
+     * over where he looks.
      */
     private Player cameraAt(Player traveller, Location to) {
+        Player found = null;
+        double least = Double.MAX_VALUE;
         for (UUID id : cameraPlayers.ids()) {
             if (id.equals(traveller.getUniqueId())) {
                 continue;
@@ -386,11 +396,18 @@ public final class CamTeleportGuard implements Listener {
                 continue;
             }
             Player guide = plugin.getTour().guideOf(camera);
-            if (guide == null || !sameSpot(guide.getLocation(), to)) {
-                return camera;
+            double turned = turned(camera.getLocation(), to);
+            if ((guide == null || !sameSpot(guide.getLocation(), to)) && turned < least) {
+                found = camera;
+                least = turned;
             }
         }
-        return null;
+        return found;
+    }
+
+    /** How far apart two places look, in degrees: the way round, the shorter one, and up or down. */
+    static double turned(Location a, Location b) {
+        return Math.abs(Math.IEEEremainder(a.getYaw() - b.getYaw(), 360.0)) + Math.abs(a.getPitch() - b.getPitch());
     }
 
     private static boolean sameSpot(Location a, Location b) {

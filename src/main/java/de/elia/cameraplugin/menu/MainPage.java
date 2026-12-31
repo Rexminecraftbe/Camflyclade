@@ -272,7 +272,8 @@ final class MainPage {
             lore.addAll(lines(messages.getMessage(max > 0 ? "menu-tour-guiding-max" : "menu-tour-guiding")
                     .replace("{count}", String.valueOf(guests)).replace("{max}", String.valueOf(max))));
         }
-        int invited = tour.invitationsOf(player).size();
+        // While he follows somebody, the page shows no invitations, and none can be accepted.
+        int invited = guide != null ? 0 : tour.invitationsOf(player).size();
         if (invited > 0) {
             lore.addAll(lines(messages.getMessage("menu-tour-invitations").replace("{count}",
                     String.valueOf(invited))));

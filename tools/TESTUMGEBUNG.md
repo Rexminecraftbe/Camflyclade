@@ -70,7 +70,7 @@ rechnen damit.
 | `CamTimeLimitTest`   | Wie die Texte eine Dauer schreiben (`formatDuration`, `formatSeconds`), wie lange ein Cooldown noch läuft - auch nach einem neuen `cooldown.seconds` -, und seine Bossbar. |
 | `BrokenBanFilesTest` | Ein Grund wie `!Griefing`, von Hand in `bans.yml`, `spot-bans.yml` oder `tour-bans.yml` geschrieben, ist für YAML ein unbekannter Typ: Das Plugin startet trotzdem und legt die Datei als `.broken` beiseite. |
 | `BanTimeTest`        | Die Zeiten von `/cam ban` (`BanTime`): was als Zeit gilt und was schon zum Grund gehört, die Einheiten, die Obergrenze von hundert Jahren, und welcher Text sagt, wie sich ein Bann geändert hat. Dazu wann ein `BanList.Ban` noch gilt. |
-| `SpotTest`           | Erlaubte Namen eines Spots (auch Emoji), wonach er gefunden wird, Punkt, Prozent und Gleichheitszeichen im Pfad der YAML-Datei, und dass ein Spot samt Zeit, Wetter, Nachtsicht und Icon aus der Datei so zurückkommt, wie er hineinging - auch mit Namen wie `1e3`, `true` oder `null`. Ein Name, den der Client in einem Befehl abwiese, verliert diese Zeichen, und passt ein Befehl nicht in den Chat, bekommt er keinen Knopf. |
+| `SpotTest`           | Erlaubte Namen eines Spots (auch Emoji), wonach er gefunden wird, Punkt, Prozent und Gleichheitszeichen im Pfad der YAML-Datei, und dass ein Spot samt Zeit, Wetter, Nachtsicht und Icon aus der Datei so zurückkommt, wie er hineinging - auch mit Namen wie `1e3`, `true` oder `null`. Ein Name, den der Client in einem Befehl abwiese, verliert diese Zeichen, und passt ein Befehl nicht in den Chat, bekommt er keinen Knopf. Beginnt er mit einem Wort des Befehls, führt `Besitzer:Name` hin. |
 | `ShareTest`          | Für wen ein geteilter Spot gilt: öffentlich, angeboten, angenommen, nie für den Besitzer; Likes bleiben, solange er privat ist. |
 | `SharedSpotsTest`    | Ein geteilter Spot, den sein Besitzer zurücknimmt, während im Menü eines anderen noch sein Knopf steht: Er gilt nicht mehr, und ein Klick darauf scheitert nicht und lässt die anderen Spots des Besitzers stehen. Heißt der Besitzer inzwischen anders, gilt sein neuer Name für alle seine geteilten Spots, auch wenn er nur wieder hereinkommt. |
 | `SpotViewsTest`      | `viewpoints.views-cooldown-minutes`: Wer an einem Spot gerade gezählt hat, wartet dort weiter, auch wenn der Besitzer einen anderen löscht oder umbenennt, dessen Name der Anfang des seinen ist (`house` und `house/2`). |
@@ -92,6 +92,7 @@ rechnen damit.
 | `TrailSettingsTest`  | `cam-trail.flights`, `storage` und `keep-days`: in Dateien ohne Grenze und 0 = alle, im Arbeitsspeicher höchstens 20, was nicht geht, wird mit einem Hinweis ersetzt. Dazu `show-seconds` für `fixed` und die vier Zeiten von `dynamic`: voreingestellt bis 50 Blöcke 10 Sekunden, ab 1500 fünf Minuten, und das Längste nie kürzer als das Kürzeste. |
 | `NameDisplayTest`    | Die Farbe der Namen über Körper und Kamera: der Farbcode vorn im Text, ohne einen gelb (Körper) oder die Standardfarbe der Kamera (die des Umrisses, ohne Umriss weiß), die Zeilen der Follower in der Farbe von `player.name-format`, und ein `color`, das eine ältere Datei noch hat, geht vor. |
 | `ChunksAroundTest`   | In welchen Chunks ein Erz neben einem Block liegen kann: mitten im Chunk nur der eigene, am Rand der daneben, in der Ecke auch der schräg gegenüber. |
+| `CopyTurnsTest`      | Wessen Chunk als Nächster nach Erzen durchsucht wird: Die Kameraspieler sind reihum dran, jeder mit seinem nächsten Chunk. Worauf niemand mehr wartet, kostet keinen Zug. |
 | `CamRidersTest`      | Wer beim Start von einem Spieler absteigt, auf dem er sitzt: jeder Spieler, auch über einem Sitz eines Plugins oder in einem Turm; die Schrift eines Plugins bleibt. |
 | `GhastBackTest`      | Wer auf dem Rücken eines Happy Ghasts steht (`ghast/CamGhastGuard`): mitten darauf und am Rand mit der Mitte schon über der Luft; nicht, wer daneben, darunter, in ihm oder einen Block darüber ist. |
 | `TurnedBackStepTest` | Welchen Schritt der Kamera ein anderes Plugin nur zurückgeschickt hat - in die Mitte des Blocks, aus dem sie kam, wie WorldGuard - und welcher eine Reise ist: weit weg, in eine andere Welt oder unverändert. |
@@ -112,6 +113,7 @@ rechnen damit.
 | `SaddlesTest`        | Wo ein Leiter ist, der ein Tier lenkt: im Sattel, in dem er zuletzt zu sehen war, mit dem Tier gedreht, und nicht an dessen Füßen, wohin ihn der Server mit jedem Schritt setzt; nie darin gesehen, sitzt er dicht unter dem Rücken. Eine Kamera kommt nie unter die Füße dessen, was ihn trägt: Ein Boot auf Eis setzt ihn ins Eis. Steckt der Sitz eines Plugins selbst im Boden, geht sie bis zum nächsten freien halben Block hoch. |
 | `TourTrailTest`      | Der Weg, dem die Kameras der Gäste beim Folgen zwei Ticks hinter dem Leiter nachfliegen (`TourTrail`): verlorene, doppelte und gesprungene Schritte, Anhalten, ein Weltwechsel. |
 | `EssentialsBackTest` | Der Ort, an den `/back` von EssentialsX führt (`teleport/EssentialsBack`), per Name gelesen und gesetzt: mit einem Plugin, das die drei Methoden hat, ohne eins und mit einem anderen, das sie nicht hat - dann still. Dazu der Flug, den es sich vor einem Teleport in eine andere Welt merkt: der des Spielers, nicht der seiner Kamera. |
+| `CamTeleportGuardTest` | Welche von zwei Kameras am selben Spot ein Teleport meint: die, die blickt wie sein Ziel, den kürzeren Weg herum gerechnet. |
 | `MobTargetingTest`   | Wann für einen Ertrunkenen Tag ist (`mob/MobTargeting`): bei klarem Himmel, im Regen und bei Gewitter, an den Grenzen der Zeit, in der niemand schlafen könnte. Dazu, zu wem eine Erfahrungskugel neben einer Kamera fliegt: zum nächsten Spieler dahinter, nicht zu einer anderen Kamera, einem Zuschauer, einem Toten, einem, den ein Vanish-Plugin versteckt, oder zu weit weg. |
 | `PortalRulesTest`    | Ein Portal mit verbotener Gegenseite geht wieder auf, wenn drüben ein neues entsteht, bei dem die Reise nun herauskommen könnte: bis 256 Blöcke vom alten, weiter weg nicht. |
 | `WardenWarningTest`  | Die Warnstufe des Wärters, die im Cam-Modus ruht: Sie lässt wie sonst alle zehn Minuten um eins nach und kommt aus der Absturzdatei zurück. |
@@ -2341,7 +2343,12 @@ zombifizierter Piglin, ein Enderman und eine Spinne am hellen Tag den Körper in
 Ruhe, ebenso ein Ghast weit über ihm und ein Ertrunkener mit Dreizack am Tag,
 ein Zombie nicht, und ein Schleim, ein Magmawürfel oder ein Schwefelwürfel mit
 einem Magmablock, der ihn berührt, verletzt
-ihn · ein Phantom hoch über dem Körper geht nur auf ihn los, wenn der Spieler
+ihn · ein Enderman, den die Kamera ansieht, geht auf den Körper los, springt
+ihr aber nicht nach · der Körper eines Spielers im Vanish lockt keinen Mob an,
+und am Ende bekommt keiner den Spieler als Ziel · teleportiert sich jemand im
+Vanish zu einer Kamera, kommt er am Körper an, der Flug geht weiter, und nichts
+nennt ihn · stehen zwei Kameras am selben Spot, beendet ein Teleport zu einer
+nur deren Flug · ein Phantom hoch über dem Körper geht nur auf ihn los, wenn der Spieler
 drei Tage nicht geschlafen hat · ein Piglin neben der Kamera lässt den Körper
 in Ruhe, wenn der Spieler Gold trägt · eine Kamera dicht neben einem Mob oder
 einer Erfahrungskugel schirmt niemanden ab: Der Mob geht auf den Spieler

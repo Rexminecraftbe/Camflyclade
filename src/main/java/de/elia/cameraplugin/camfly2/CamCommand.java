@@ -205,8 +205,10 @@ public class CamCommand implements CommandExecutor {
             case "stop" -> plugin.getStop().mayUse(player);
             case "ban", "unban", "banlist" -> plugin.getBan().mayUse(player);
             case "trail" -> plugin.getTrail().mayUse(player);
-            case "stats" -> args[1].equalsIgnoreCase("reset") ? plugin.getStats().mayResetOthers(player)
-                    : plugin.getStats().mayViewOthers(player);
+            // His own name is nobody else, see CamStats: that he has in the menu as well.
+            case "stats" -> args.length == 3 && args[2].equalsIgnoreCase(player.getName())
+                    || (args[1].equalsIgnoreCase("reset") ? plugin.getStats().mayResetOthers(player)
+                    : plugin.getStats().mayViewOthers(player));
             default -> true;
         };
     }
@@ -238,7 +240,8 @@ public class CamCommand implements CommandExecutor {
             case "back" -> !settings.isBackCommandEnabled();
             case "resume" -> !settings.resume().enabled();
             case "spot" -> !settings.spots().enabled()
-                    || !settings.spots().sharing() && Set.of("share", "unshare", "like").contains(what);
+                    || !settings.spots().sharing() && Set.of("share", "unshare", "accept", "decline", "like")
+                    .contains(what);
             case "follow", "tour" -> !settings.follow().enabled()
                     || what.equals("view") && !plugin.getTour().viewWorks();
             case "photo" -> !settings.photo().enabled();

@@ -157,12 +157,12 @@ public class CamTabCompleter implements TabCompleter {
                     words.addAll(startingWith(spotWord, "like"));
                 }
             }
-            words.addAll(restOf(spots.names(own), args, 1));
+            words.addAll(restOf(spots.jumpNames(own), args, 1));
             words.addAll(restOf(spots.sharedLabels(own), args, 1));
             return words;
         }
         if (spotCommand && !CamSpots.WORDS.contains(spotWord)) {
-            List<String> words = new ArrayList<>(restOf(spots.names(own), args, 1));
+            List<String> words = new ArrayList<>(restOf(spots.jumpNames(own), args, 1));
             words.addAll(restOf(spots.sharedLabels(own), args, 1));
             return words;
         }

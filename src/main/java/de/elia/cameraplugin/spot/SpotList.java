@@ -206,8 +206,13 @@ final class SpotList {
      * {@code /cam spot <he>:<name>}, as others reach it.
      */
     static String jumpCommand(Player player, Spot spot) {
-        int space = spot.name().indexOf(' ');
-        String first = (space < 0 ? spot.name() : spot.name().substring(0, space)).toLowerCase(Locale.ROOT);
-        return "/cam spot " + (CamSpots.WORDS.contains(first) ? player.getName() + ":" : "") + spot.name();
+        return "/cam spot " + jumpName(player.getName(), spot.name());
+    }
+
+    /** What follows {@code /cam spot} there, for the player of this name. */
+    static String jumpName(String player, String spot) {
+        int space = spot.indexOf(' ');
+        String first = (space < 0 ? spot : spot.substring(0, space)).toLowerCase(Locale.ROOT);
+        return (CamSpots.WORDS.contains(first) ? player + ":" : "") + spot;
     }
 }

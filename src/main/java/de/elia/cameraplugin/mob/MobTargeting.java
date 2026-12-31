@@ -125,6 +125,13 @@ public final class MobTargeting implements Listener {
     private static final long HAND_OVER_TICKS = 2L;
 
     /**
+     * How long an enderman is left without a target to forget the camera, in
+     * ticks, see {@link #turnEnderman}: it thinks every other tick, and lets go
+     * of it at the second time.
+     */
+    private static final long ENDERMAN_FORGETS_TICKS = 6L;
+
+    /**
      * How close a zombified piglin or a zoglin has to come before a piglin
      * runs from it, in blocks - the game's own distance.
      */
@@ -132,6 +139,9 @@ public final class MobTargeting implements Listener {
 
     /** The light from which on a spider leaves players alone, the game's own bound. */
     private static final int SPIDER_CALM_LIGHT = 12;
+
+    /** The light of the sky where nothing is above. */
+    private static final int FULL_SKY_LIGHT = 15;
 
     /** How far above or below it a ghast, a slime or a magma cube takes a player at most, in blocks. */
     private static final double LEVEL_DISTANCE = 4.0;
@@ -203,7 +213,7 @@ public final class MobTargeting implements Listener {
      *                     {@link CameraData#getDamageTarget()}
      */
     public void turnMobsFromPlayer(Player player, LivingEntity damageTarget) {
-        boolean attracts = settings.body().mobTargetMode().attractsMobs();
+        boolean attracts = settings.body().mobTargetMode().attractsMobs() && !CamVisibility.vanished(player);
         for (Entity entity : player.getNearbyEntities(MAX_MOB_TARGET_RANGE, MAX_MOB_TARGET_RANGE, MAX_MOB_TARGET_RANGE)) {
             handLead(entity, player, damageTarget);
             // Aggro away from the player: onto his body, or nowhere at all -
@@ -213,6 +223,10 @@ public final class MobTargeting implements Listener {
                 handAnger(warden, player, attracts && noticesBody(warden, damageTarget) ? damageTarget : null);
             } else if (entity instanceof Mob mob && player.equals(mob.getTarget())) {
                 LivingEntity body = attracts && noticesBody(mob, damageTarget) ? damageTarget : null;
+                if (mob instanceof Enderman enderman) {
+                    turnEnderman(enderman, body);
+                    continue;
+                }
                 mob.setTarget(body);
                 if (body != null && player.equals(mob.getTarget())) {
                     // Steered by its brain, see above.
@@ -240,9 +254,13 @@ public final class MobTargeting implements Listener {
      * <p>A mob steered by its brain takes no {@code setTarget} here either. It
      * lets go of the body when the body is removed, a moment after this, and
      * is handed the player then, see {@link #onMobLettingGo(EntityTargetEvent)}.</p>
+     *
+     * <p>Nobody is handed a player a vanish plugin hides: it turns mobs away
+     * from him by their target event, and none comes of this.</p>
      */
     public void turnMobsBackToPlayer(Player player, LivingEntity body, Mannequin hitbox) {
         Entity holder = hitbox != null ? hitbox : body;
+        Player target = CamVisibility.vanished(player) ? null : player;
         // Nobody holds a lead from another world, nor dead. It falls to the
         // ground here and not by itself as the body is removed: that takes an
         // animal that ticks once more, and in a chunk or a world unloaded
@@ -255,16 +273,16 @@ public final class MobTargeting implements Listener {
                 entity.getWorld().dropItem(entity.getLocation(), new ItemStack(Material.LEAD));
             }
             if (entity instanceof Warden warden) {
-                handAnger(warden, body, player);
+                handAnger(warden, body, target);
                 if (hitbox != null) {
-                    handAnger(warden, hitbox, player);
+                    handAnger(warden, hitbox, target);
                 }
             } else if (entity instanceof Mob mob
                     && (body.equals(mob.getTarget()) || (hitbox != null && hitbox.equals(mob.getTarget())))) {
                 LivingEntity before = mob.getTarget();
-                mob.setTarget(player);
-                if (before.equals(mob.getTarget())) {
-                    handOverOnLettingGo(mob, player);
+                mob.setTarget(target);
+                if (target != null && before.equals(mob.getTarget())) {
+                    handOverOnLettingGo(mob, target);
                 }
             }
         }
@@ -286,6 +304,26 @@ public final class MobTargeting implements Listener {
         UUID id = mob.getUniqueId();
         handOvers.put(id, to);
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> handOvers.remove(id, to), HAND_OVER_TICKS);
+    }
+
+    /**
+     * Turns an enderman from the camera player onto another target, or onto
+     * nobody. It keeps the player it saw looking at it beside its target, and
+     * for as long as it has any target at all it teleports after him: handed
+     * the body right away, it followed the camera wherever it flew. Without a
+     * target it forgets him, and gets the other one after that.
+     */
+    private void turnEnderman(Enderman enderman, LivingEntity to) {
+        enderman.setTarget(null);
+        if (to == null || !plugin.isEnabled()) {
+            return;
+        }
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            if (enderman.isValid() && enderman.getTarget() == null && to.isValid()
+                    && !cameraPlayers.contains(to.getUniqueId())) {
+                enderman.setTarget(to);
+            }
+        }, ENDERMAN_FORGETS_TICKS);
     }
 
     /**
@@ -405,6 +443,9 @@ public final class MobTargeting implements Listener {
      * {@link #onMobTarget(EntityTargetEvent)}.</p>
      */
     private void sendMobsAfterBody(Player player, LivingEntity damageTarget) {
+        if (CamVisibility.vanished(player)) {
+            return;
+        }
         double radius = searchRadius();
         for (Entity entity : damageTarget.getNearbyEntities(radius, radius, radius)) {
             if (!(entity instanceof Mob mob) || !(entity instanceof Enemy) || mob instanceof Warden) {
@@ -432,6 +473,10 @@ public final class MobTargeting implements Listener {
                 continue;
             }
             if (!noticesBody(mob, damageTarget) || !mob.hasLineOfSight(damageTarget)) {
+                continue;
+            }
+            if (mob instanceof Enderman enderman) {
+                turnEnderman(enderman, damageTarget);
                 continue;
             }
             mob.setTarget(damageTarget);
@@ -540,6 +585,15 @@ public final class MobTargeting implements Listener {
     }
 
     /**
+     * Whether mobs go for the body of this camera player right now: nor for
+     * that of one a vanish plugin hides, whom they would leave alone as well.
+     */
+    private boolean attractsMobs(UUID owner) {
+        Player player = Bukkit.getPlayer(owner);
+        return attractsMobs(cameraPlayers.get(owner)) && (player == null || !CamVisibility.vanished(player));
+    }
+
+    /**
      * How far the search around the body looks, in blocks. The mode
      * {@code custom} has one range for everybody, {@code vanilla} has to look as
      * far as the mob with the longest reach and sorts the rest out mob by mob.
@@ -644,7 +698,8 @@ public final class MobTargeting implements Listener {
         if (!(event.getTarget() instanceof Player player)) {
             // In the mode false the body is nobody's target either, not even of
             // a mob that would go for a mannequin by itself.
-            if (isActiveBody(event.getTarget()) && (!attractsMobs(dataOf(event.getTarget()))
+            if (isActiveBody(event.getTarget())
+                    && (!attractsMobs(cameraPlayers.getBodyOrHitboxOwner(event.getTarget()))
                     || isPetOfHarmless(event.getEntity(), event.getTarget()))) {
                 refuse(event);
             }
@@ -654,12 +709,21 @@ public final class MobTargeting implements Listener {
         if (data == null) {
             return;
         }
+        if (event.getEntity() instanceof Enderman enderman) {
+            // Neither handed the body in place of the camera, nor left with
+            // the target it has, see turnEnderman.
+            LivingEntity body = data.getDamageTarget();
+            turnEnderman(enderman, attractsMobs(player.getUniqueId()) && noticesBody(enderman, body) ? body
+                    : enderman.getTarget());
+            refuse(event);
+            return;
+        }
         // A side head of a wither takes whom it asked for, whatever target the
         // event is handed; the body it finds by itself. Its middle head asks
         // for a player with a reason of its own.
         boolean sideHead = event.getEntity() instanceof Wither
                 && event.getReason() == EntityTargetEvent.TargetReason.CLOSEST_ENTITY;
-        if (!sideHead && attractsMobs(data) && event.getEntity() instanceof Mob mob
+        if (!sideHead && attractsMobs(player.getUniqueId()) && event.getEntity() instanceof Mob mob
                 && noticesBody(mob, data.getDamageTarget()) && !overlooks(mob, data.getDamageTarget())
                 && !(mob instanceof Piglin && wearsGold(data.getOriginalInventoryContents()))) {
             event.setTarget(data.getDamageTarget());
@@ -767,6 +831,9 @@ public final class MobTargeting implements Listener {
      * stands in for the player, and they would have kept him. A piglin still
      * runs from a zombified piglin or a zoglin close by, as it would while
      * after him, and turns on whoever hits it, see {@link #turnsOnAnother}.</li>
+     * <li>An enderman after the body lets go of it where the camera looks at
+     * it once more and away again. It keeps the body as well - but by day
+     * under the open sky, where it lets go of players, too.</li>
      * </ul>
      *
      * <p>The warden is left out: what it goes for follows its anger, see
@@ -793,7 +860,7 @@ public final class MobTargeting implements Listener {
         }
         if (current instanceof Player player) {
             CameraData data = cameraPlayers.get(player.getUniqueId());
-            if (data != null && attractsMobs(data) && noticesBody(mob, data.getDamageTarget())) {
+            if (data != null && attractsMobs(player.getUniqueId()) && noticesBody(mob, data.getDamageTarget())) {
                 event.setTarget(data.getDamageTarget());
             }
         } else if (keepsBody(mob, current)) {
@@ -803,15 +870,25 @@ public final class MobTargeting implements Listener {
 
     /**
      * Whether a mob letting go of this target keeps it after all, see
-     * {@link #onMobLettingGo(EntityTargetEvent)}: a piglin, a piglin brute or
-     * a creaking, and the target a body it notices and sees.
+     * {@link #onMobLettingGo(EntityTargetEvent)}: a piglin, a piglin brute, a
+     * creaking or an enderman, and the target a body it notices and sees.
      */
     private boolean keepsBody(Mob mob, LivingEntity target) {
-        if (!(mob instanceof PiglinAbstract || mob instanceof Creaking) || target == null || !isActiveBody(target)
+        boolean keeps = mob instanceof PiglinAbstract || mob instanceof Creaking
+                || mob instanceof Enderman && !isInTheSun(mob);
+        if (!keeps || target == null || !isActiveBody(target)
                 || !noticesBody(mob, target) || !mob.hasLineOfSight(target) || turnsOnAnother(mob, target)) {
             return false;
         }
         return !(mob instanceof Piglin piglin) || !nearZombified(piglin);
+    }
+
+    /** Whether it is day to this mob, and nothing but the sky above it. */
+    private static boolean isInTheSun(Mob mob) {
+        World world = mob.getWorld();
+        return world.getEnvironment() == World.Environment.NORMAL
+                && isBrightOutside(world.getTime(), world.hasStorm(), world.isThundering())
+                && mob.getEyeLocation().getBlock().getLightFromSky() == FULL_SKY_LIGHT;
     }
 
     /**
@@ -933,7 +1010,7 @@ public final class MobTargeting implements Listener {
      */
     private boolean keepsAngerOff(Warden warden, Entity target, int increase) {
         if (isActiveBody(target)) {
-            return !attractsMobs(dataOf(target));
+            return !attractsMobs(cameraPlayers.getBodyOrHitboxOwner(target));
         }
         if (!(target instanceof Player player)) {
             return false;
@@ -943,7 +1020,7 @@ public final class MobTargeting implements Listener {
             return false;
         }
         LivingEntity body = data.getDamageTarget();
-        if (attractsMobs(data) && increase > 0 && noticesBody(warden, body)) {
+        if (attractsMobs(player.getUniqueId()) && increase > 0 && noticesBody(warden, body)) {
             warden.increaseAnger(body, increase);
         }
         return true;
@@ -965,12 +1042,6 @@ public final class MobTargeting implements Listener {
                 && owner.getLocation().distanceSquared(event.getTo()) <= PET_REACH * PET_REACH) {
             event.setCancelled(true);
         }
-    }
-
-    /** The camera mode this body or hitbox belongs to, or {@code null} for none. */
-    private CameraData dataOf(Entity body) {
-        UUID owner = cameraPlayers.getBodyOrHitboxOwner(body);
-        return owner == null ? null : cameraPlayers.get(owner);
     }
 
     /** Whether the entity is the body or the hitbox of a player in camera mode right now. */

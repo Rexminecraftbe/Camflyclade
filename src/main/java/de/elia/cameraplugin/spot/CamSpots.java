@@ -201,6 +201,14 @@ public final class CamSpots implements PluginPart {
         return names;
     }
 
+    /**
+     * The same as {@code /cam spot} jumps to them, for its tab completion:
+     * one that begins with a word of the command goes by {@code he:name}.
+     */
+    public List<String> jumpNames(Player player) {
+        return names(player).stream().map(name -> SpotList.jumpName(player.getName(), name)).toList();
+    }
+
     /** {@code Owner:spot} of every spot he may use, for the tab completion. */
     public List<String> sharedLabels(Player player) {
         List<Share> usable = new ArrayList<>(sharedWith(player));

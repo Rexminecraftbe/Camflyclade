@@ -168,6 +168,9 @@ final class FollowPage {
                             .replace("{start}", String.valueOf(Math.round(start)))
                             .replace("{radius}", String.valueOf(Math.round(settings.follow().radius())))),
                     NOTHING);
+        } else if (listed.empty() && settings.follow().leadWithoutCam()) {
+            // In spectator mode, see CamTour.canLead: it is not camera mode he lacks.
+            menu.put(page, 22, Material.GRAY_DYE, messages.getMessage("tour-guide-spectator"), List.of(), NOTHING);
         } else if (listed.empty()) {
             menu.put(page, 22, Material.GRAY_DYE, "menu-tour-not-in-cam", NOTHING);
         }

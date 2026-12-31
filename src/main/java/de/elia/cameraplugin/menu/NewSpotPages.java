@@ -299,7 +299,8 @@ final class NewSpotPages {
             return;
         }
         Runnable again = () -> openSpotOptions(player, owner, ownerName, key, admin, false);
-        Share share = spots.shareOf(owner, key);
+        // An admin sees what is shared even while sharing is switched off, the owner as in his list.
+        Share share = admin ? spots.shareOf(owner, key) : spots.shareOf(player, spot);
         boolean shared = share != null
                 && (share.isEveryone() || !share.getPlayers().isEmpty() || !share.getPending().isEmpty());
         Page page = menu.page(player, SMALL, messages.getMessage(admin ? "menu-spot-options-admin-title"

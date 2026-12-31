@@ -10162,6 +10162,9 @@ def aussichtspunkt_checks(env, bot):
                   and f"/cam spot {BOT_NAME}:list" in pakete, pakete[-400:])
         tabs = tab("/cam spot Mein H")
         FIND.test("Tab nach /cam spot Mein H: der Rest des Namens", tabs == ["Haus.1"], str(tabs))
+        tabs, mit_vorsatz = tab("/cam spot li"), tab(f"/cam spot {BOT_NAME}")
+        FIND.test("Tab nach /cam spot li: nur der Befehl - den Punkt list schlaegt er vor, wie der Befehl hinspringt",
+                  tabs == ["list"] and mit_vorsatz == [f"{BOT_NAME}:list"], f"{tabs} / {mit_vorsatz}")
         cam_on(bot)
         zeilen = befehl(bot, "/cam spot mein haus.1")
         FIND.test("/cam spot mein haus.1 - ein Name mit Leerzeichen springt", gesagt(zeilen, r"At spot Mein Haus\.1"),
@@ -11244,7 +11247,22 @@ def teilen_checks(env, bot):
         FIND.test("viewpoints.sharing: false - kein Teilen, und geteilte Punkte sind nicht zu sehen",
                   gesagt(zeilen, r"Sharing spots is switched off") and not gesagt(dort, r"Shared with you"),
                   f"{zeige(zeilen)} / {zeige(dort)}")
+
+        def seite_des_punkts():
+            """Der Punkt oben auf der Seite, die ein Rechtsklick auf ihn oeffnet."""
+            befehl(bot, "/cam menu", warten=1.0)
+            for slot, button in ((11, 0), (0, 1)):
+                bot.call("click_window", wait=15, slot=slot, button=button, mode=0)
+                time.sleep(1.5)
+            text = item_text(bot.call("window_slots", wait=10).get("slots", {}).get("4"))
+            bot.call("close_window", wait=10)
+            return text
+
+        aus = seite_des_punkts()
         set_option(env, "sharing", "true", "viewpoints")
+        an = seite_des_punkts()
+        FIND.test("viewpoints.sharing: false - auch die Seite des Punkts nennt ihn nicht oeffentlich",
+                  "Haus" in aus and "Public" not in aus and "Public" in an, f"{aus} / {an}")
 
         # Er kommt unter einem anderen Namen wieder: In der Datei steht dafuer
         # der alte, den es auf diesem Server nie gab.
@@ -11461,6 +11479,15 @@ def gaestebuch_checks(env, bot):
                   and gesagt(dort, r"- Gast: 1 views, 1 likes"), zeige(dort))
         FIND.test("Danach steht es nicht mehr in der Datei", "gast:" not in gaestebuch_datei(env),
                   gaestebuch_datei(env)[-300:])
+        # Von "nur beim Login" zurueck auf "an": Die naechste Runde sagte
+        # sonst, das alles sei in ihrer Minute gewesen.
+        befehl(bot, f"/cam spot {ZUSCHAUER_NAME}:Gast", warten=3.0)
+        cam_off(bot)
+        dort, _ = glocke_klicken(zuschauer, button=1)
+        FIND.test("Stellt er von \"nur beim Login\" auf \"an\", liest er gleich, was bis dahin kam",
+                  gesagt(dort, r"Guestbook on") and gesagt(dort, r"Guestbook: since your last visit")
+                  and gesagt(dort, r"- Gast: 1 views") and "gast:" not in gaestebuch_datei(env), zeige(dort))
+        glocke_klicken(zuschauer)
 
         befehl(bot, f"/cam spot {ZUSCHAUER_NAME}:Gast", warten=3.0)
         cam_off(bot)
@@ -12659,6 +12686,13 @@ def fuehrung_ohne_cam_checks(env, bot):
         console(env, f"gamemode spectator {BOT_NAME}", pause=1.0)
         zeilen = befehl(bot, f"/cam follow invite {ZUSCHAUER_NAME}")
         FIND.test("Im Zuschauermodus fuehrt keiner", gesagt(zeilen, r"You can't lead in spectator mode"), zeige(zeilen))
+        befehl(bot, "/cam menu", warten=1.0)
+        bot.call("click_window", wait=15, slot=12, button=0, mode=0)
+        time.sleep(1.5)
+        seite = item_text(bot.call("window_slots", wait=10).get("slots", {}).get("22"))
+        bot.call("close_window", wait=10)
+        FIND.test("Die Seite dazu im Menue sagt es ebenso, statt ihn in den Cam-Modus zu schicken",
+                  "You can't lead in spectator mode" in seite and "Not in cam mode" not in seite, seite)
         console(env, f"gamemode {spielmodus} {BOT_NAME}", pause=1.0)
         hinstellen(bot, x, y, z)
         einladen_und_annehmen()
@@ -13046,6 +13080,52 @@ def alle_einladen_checks(env, bot):
                   and gesagt(zeilen, rf"{BOT_NAME} can't lead anybody right now")
                   and not gesagt(zeilen, r"no longer in cam mode"), f"{zeige(hier)} / {zeige(zeilen)}")
         cam_off(zuschauer)
+
+        def knopf_im_menue():
+            """Der Knopf fuers Folgen (12) auf der ersten Seite des Menues."""
+            befehl(bot, "/cam menu", warten=1.0)
+            text = item_text(bot.call("window_slots", wait=10).get("slots", {}).get("12"))
+            bot.call("close_window", wait=10)
+            return text
+
+        set_options(env, [("lead-without-cam", "true", "follow"), ("invite-cooldown-seconds", "0", "follow")])
+        for client in (zuschauer, dritter):
+            befehl(client, f"/cam follow invite {BOT_NAME}")
+        davor = knopf_im_menue()
+        befehl(bot, f"/cam follow accept {DRITTER_NAME}", warten=2.5)
+        danach = knopf_im_menue()
+        FIND.test("Folgt er schon jemandem, zaehlt der Knopf im Menue keine Einladung mehr, die er nicht annehmen koennte",
+                  "Invitations: 2" in davor and DRITTER_NAME in danach and "Invitations" not in danach,
+                  f"{davor} / {danach}")
+        cam_off(bot)
+
+        # Am selben Spot stehen zwei Kameras genau gleich. Zu wem jemand
+        # teleportiert wird, sagt dann nur noch, wohin er blickt.
+        cam_off(dritter)
+        set_option(env, "command", "true", "teleports")
+        x, y, z = heim
+        console(env, f"tp {ZUSCHAUER_NAME} {x + 3} {y} {z}", pause=0.5)
+        befehl(zuschauer, "/cam spot set Treff")
+        befehl(zuschauer, "/cam spot share Treff all")
+        getroffen = []
+        for wer, client in ((ZUSCHAUER_NAME, zuschauer), (DRITTER_NAME, dritter)):
+            console(env, f"tp {ZUSCHAUER_NAME} {x + 3} {y} {z + 4}", pause=0.3)
+            console(env, f"tp {DRITTER_NAME} {x - 3} {y} {z + 4}", pause=0.3)
+            console(env, f"tp {BOT_NAME} {x} {y} {z - 4}", pause=0.7)
+            for kamera, gier in ((zuschauer, 90), (dritter, -60)):
+                befehl(kamera, "/cam", warten=1.5)
+                befehl(kamera, f"/cam spot {ZUSCHAUER_NAME}:Treff", warten=1.5)
+                kamera.call("look", wait=10, yaw=gier, pitch=10)
+            time.sleep(0.5)
+            davor = [im_cam_modus(bot, name) for name in (ZUSCHAUER_NAME, DRITTER_NAME)]
+            console(env, f"tp {BOT_NAME} {wer}", pause=1.5)
+            danach = [im_cam_modus(bot, name) for name in (ZUSCHAUER_NAME, DRITTER_NAME)]
+            getroffen.append((davor, danach))
+            cam_off(zuschauer)
+            cam_off(dritter)
+        FIND.test("Zwei Kameras am selben Spot: Ein Teleport zu einer beendet deren Flug, nicht den der anderen",
+                  getroffen == [([True, True], [False, True]), ([True, True], [True, False])], str(getroffen))
+        befehl(zuschauer, "/cam spot delete Treff")
     finally:
         try:
             for client in (zuschauer, dritter):
@@ -13055,7 +13135,7 @@ def alle_einladen_checks(env, bot):
             bot.call("close_window", wait=10)
             cam_off(bot)
             set_options(env, [("max-followers", "5", "follow"), ("invite-cooldown-seconds", "0", "follow"),
-                              ("lead-without-cam", "true", "follow")])
+                              ("lead-without-cam", "true", "follow"), ("command", "false", "teleports")])
             hinstellen(bot, heim[0], heim[1], heim[2])
         except Exception as exc:
             FIND.problem(f"Aufraeumen nach dem Test des Einladens aller: {exc}")
@@ -14294,7 +14374,7 @@ def menue_checks(env, bot):
                           ("leader-view", "false", "follow"), ("enabled", "false", "statistics"),
                           ("flight-limit", "battery"), ("admin-access", "menu", "menu")])
         aus = [befehl(bot, zeile, warten=0.8) for zeile in
-               ("/cam spot share Haus all", "/cam follow view", "/cam stats reset")]
+               ("/cam spot share Haus all", "/cam spot decline", "/cam follow view", "/cam stats reset")]
         an = [befehl(bot, zeile, warten=0.8) for zeile in ("/cam spot list", "/cam stats player Niemand")]
         FIND.test("access: menu - auch Teilen, die Sicht des Leaders und das Zuruecksetzen heissen aus, wenn nur sie aus "
                   "sind; Spots und der Akku anderer verweisen aufs Menue",
@@ -16198,6 +16278,9 @@ def tourmoderation_checks(env, bot):
         antworten = [befehl(zuschauer, zeile, warten=0.8) for zeile in
                      ("/cam list", f"/cam ban {BOT_NAME}", f"/cam stop {BOT_NAME}", f"/cam stats player {BOT_NAME}")]
         admin = befehl(bot, f"/cam ban {ZUSCHAUER_NAME}")
+        eigene = [befehl(zuschauer, f"/cam stats {wort} {ZUSCHAUER_NAME}", warten=0.8) for wort in ("player", "reset")]
+        FIND.test("... und mit dem eigenen Namen, den jeder darf, verweist /cam stats ihn aufs Menue",
+                  all(gesagt(a, r"Use /cam menu for that") for a in eigene), str([zeige(a) for a in eigene]))
         FIND.test("admin-access: menu - wer kein Admin ist, hoert, dass er es nicht darf, nur der Admin wird ins "
                   "Menue geschickt",
                   all(gesagt(a, r"You don't have permission") and not gesagt(a, r"Use /cam menu") for a in antworten)
@@ -23136,6 +23219,19 @@ def teleport_checks(env, bot):
                 FIND.test("Die Meldung teleport-arrival-ended nennt, wer kam",
                           bool(bot.expect(f"{ZUSCHAUER_NAME} was teleported to you", since, 3000)), "")
 
+        # Ein Admin im Vanish will zusehen, nicht verraten werden.
+        console(env, f"tp {ZUSCHAUER_NAME} {ziel[0] + 5} {ziel[1]} {ziel[2]}", pause=1.5)
+        if FIND.test("Cam-Modus startet, ehe jemand im Vanish kommt", tp_kamera_hoch(bot, heim), ""):
+            console(env, f"testvanish {ZUSCHAUER_NAME} an", pause=0.3)
+            since = bot.mark()
+            console(env, f"tp {ZUSCHAUER_NAME} {BOT_NAME}", pause=1.5)
+            FIND.test("Teleportiert sich jemand im Vanish zu ihm, geht der Flug weiter, und nichts nennt ihn",
+                      tp_steht_bei(bot, ZUSCHAUER_NAME, *heim) and spielmodus_ist(bot, "adventure")
+                      and not gesagt(zeilen_seit(bot, since), rf"{ZUSCHAUER_NAME} was teleported to you"),
+                      zeige(zeilen_seit(bot, since)))
+            console(env, f"testvanish {ZUSCHAUER_NAME} aus", pause=0.3)
+            cam_off(bot)
+
         # --- Dasselbe mit EssentialsX: Es kommt am Boden unter der Kamera heraus ---
         def essentials(name, *befehle, danach=None):
             """Die Kamera zehn Bloecke neben dem Koerper, und ein Befehl von
@@ -27569,6 +27665,10 @@ def friedliche_mobs_checks(env, bot):
     Ein Piglin geht auf keinen los, der Gold traegt. Die Kamera traegt nie
     welches: Neben ihr nahm er sie ins Ziel und bekam den Koerper.
 
+    Ein Enderman, den die Kamera ansieht, geht auf den Koerper los, springt ihr
+    aber nicht nach. Wen ein Vanish-Plugin versteckt (testvanish), dessen
+    Koerper lockt keinen an, und am Ende bekommt kein Mob ihn als Ziel.
+
     Ein Wither hat drei Ziele. Die beiden der Seitenkoepfe blieben beim
     Spieler, und sie schossen weiter auf die Kamera (testwither).
     """
@@ -27673,6 +27773,51 @@ def friedliche_mobs_checks(env, bot):
             cam_off(bot)
             console(env, f"clear {BOT_NAME}", pause=0.3)
 
+        # Ein Enderman merkt sich neben seinem Ziel, wer ihn ansah, und
+        # springt dem nach, solange er ueberhaupt eines hat - auch wenn es
+        # der Koerper ist. Er geht nicht, wohin er kommt, kommt er so.
+        hinstellen(bot, x, y, z)
+        if FIND.test("/cam startet fuer den Enderman, den die Kamera ansieht", cam_on(bot), ""):
+            # Am Tag flieht er. Mit einem Ziel bekommt er mehr Tempo: Null mal
+            # irgendetwas bleibt null.
+            console(env, "time set midnight", pause=0.3)
+            console(env, f'summon minecraft:enderman {x + 14} {y} {z} {{Tags:["{INTERACT_TAG}"],PersistenceRequired:1b,'
+                         f'Silent:1b,attributes:[{{id:"minecraft:movement_speed",base:0.0d,modifiers:['
+                         f'{{id:"camfly:steht",amount:-1.0d,operation:"add_multiplied_total"}}]}}]}}', pause=0.5)
+            # Auge in Auge: seins ist 2,55 hoch, das der Kamera 1,62.
+            hinstellen(bot, x + 17, y + 0.93, z)
+            bot.call("look", wait=15, yaw=90, pitch=0)
+
+            def hat_ziel(wen):
+                return server_says(bot, f"/execute as {mob} on target if entity @s[{wen}] run say {{marke}}")
+
+            ziel, ende = False, time.time() + 6.0
+            while time.time() < ende and not ziel:
+                ziel = hat_ziel("type=minecraft:mannequin")
+                time.sleep(0.2)
+            bot.call("look", wait=15, yaw=-90, pitch=0)
+            hinstellen(bot, x + 40, y + 4, z)
+            time.sleep(6.0)
+            wo, noch = bot.call("server_pos", selector=mob).get("pos"), hat_ziel("type=minecraft:mannequin")
+            FIND.test("Ein Enderman, den die Kamera ansah, geht auf den Koerper los und springt ihr nicht nach",
+                      ziel and noch and wo is not None and math.dist(wo, (x + 14, y, z)) < 2.0,
+                      f"Ziel Koerper: {ziel}, noch: {noch}, steht bei {wo} statt {(x + 14, y, z)}")
+            console(env, f"testvanish {BOT_NAME} an", pause=0.3)
+            cam_off(bot)
+            FIND.test("Endet der Flug eines Spielers im Vanish, bekommt der Mob hinter dem Koerper ihn nicht als Ziel",
+                      not hat_ziel(f"name={BOT_NAME}"), "")
+            console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+            if FIND.test("/cam startet im Vanish", cam_on(bot), ""):
+                hinstellen(bot, x, y + 12, z)
+                console(env, f'summon minecraft:zombie {x + 4} {y} {z} {{Tags:["{INTERACT_TAG}"],PersistenceRequired:1b,'
+                             f'Silent:1b,IsBaby:0b}}', pause=5.0)
+                FIND.test("Der Koerper eines Spielers im Vanish lockt keinen Zombie an",
+                          spielmodus_ist(bot, "adventure") and not hat_ziel("type=minecraft:mannequin"), "")
+                console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
+            console(env, f"testvanish {BOT_NAME} aus", pause=0.3)
+            console(env, "time set day", pause=0.3)
+            cam_off(bot)
+
         for modus, soll in (("vanilla", "mannequin mannequin"), ("false", "niemand niemand")):
             set_option(env, "mob-target", modus, "body")
             hinstellen(bot, x, y, z)
@@ -27731,6 +27876,7 @@ def friedliche_mobs_checks(env, bot):
         console(env, f"kill @e[tag={INTERACT_TAG}]", pause=0.3)
         console(env, "kill @e[tag=camflywither]", pause=0.3)
         console(env, "difficulty peaceful", pause=0.3)
+        console(env, f"testvanish {BOT_NAME} aus", pause=0.2)
         cam_off(bot)
         console(env, f"gamemode survival {BOT_NAME}", pause=0.3)
         console(env, f"testwach {BOT_NAME} 0", pause=0.3)

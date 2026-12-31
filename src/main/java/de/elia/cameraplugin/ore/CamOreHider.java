@@ -36,7 +36,6 @@ import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.lang.reflect.Method;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -91,8 +90,16 @@ public final class CamOreHider implements Listener, PluginPart {
     private static final String CHUNK_SENT = "io.papermc.paper.event.packet.PlayerChunkLoadEvent";
     private static final String CHUNK_DROPPED = "io.papermc.paper.event.packet.PlayerChunkUnloadEvent";
 
-    /** How many chunks are copied for a look at their ores in one tick: a copy costs the main thread a little. */
+    /**
+     * How many chunks are copied for a look at their ores in one tick, for
+     * each camera player: a copy costs the main thread a little. With several
+     * of them as many as {@link #COPY_BUDGET_NANOS} allows, but never fewer
+     * than for one.
+     */
     private static final int COPIES_PER_TICK = 8;
+
+    /** How long the copies beyond those for one camera player may take in one tick, in nanoseconds. */
+    private static final long COPY_BUDGET_NANOS = 1_000_000L;
 
     /** How many chunks are kept looked at; the one used longest ago goes first. About a camera player's view, twice. */
     private static final int KEPT_CHUNKS = 2048;
@@ -132,9 +139,11 @@ public final class CamOreHider implements Listener, PluginPart {
             return size() > KEPT_CHUNKS;
         }
     };
-    /** The chunks waiting for a copy, nearest first as they came in, and who waits for each. */
-    private final ArrayDeque<ChunkId> queue = new ArrayDeque<>();
+    /** The chunks waiting for a copy, and who waits for each chunk until it has been looked at. */
+    private final Set<ChunkId> queue = new HashSet<>();
     private final Map<ChunkId, Set<UUID>> waiting = new HashMap<>();
+    /** Whose chunk is copied next. */
+    private final CopyTurns turns = new CopyTurns();
     /**
      * Counts the changes of each chunk, so that a look that started before a
      * change and comes back after it is not kept.
@@ -322,6 +331,7 @@ public final class CamOreHider implements Listener, PluginPart {
         if (was == null) {
             return;
         }
+        turns.leave(player.getUniqueId());
         stopTasksIfIdle();
         World world = Bukkit.getWorld(was.world);
         if (world == null || !world.equals(player.getWorld())) {
@@ -345,6 +355,7 @@ public final class CamOreHider implements Listener, PluginPart {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         shown.remove(event.getPlayer().getUniqueId());
+        turns.leave(event.getPlayer().getUniqueId());
     }
 
     @EventHandler
@@ -475,6 +486,7 @@ public final class CamOreHider implements Listener, PluginPart {
             // of the old one any more.
             his = new Shown(id.world());
             shown.put(player.getUniqueId(), his);
+            turns.leave(player.getUniqueId());
         }
         Looked looked = found.get(id);
         if (looked != null && looked.at() >= his.since && System.currentTimeMillis() - looked.at() < KEEP_MILLIS) {
@@ -488,6 +500,7 @@ public final class CamOreHider implements Listener, PluginPart {
             queue.add(id);
         }
         waiters.add(player.getUniqueId());
+        turns.want(player.getUniqueId(), id);
         startTasks();
     }
 
@@ -565,8 +578,13 @@ public final class CamOreHider implements Listener, PluginPart {
      * have it either.
      */
     private void copySome() {
-        for (int done = 0; done < COPIES_PER_TICK && !queue.isEmpty(); done++) {
-            ChunkId id = queue.poll();
+        long until = System.nanoTime() + COPY_BUDGET_NANOS;
+        for (int done = 0; done < COPIES_PER_TICK
+                || done < COPIES_PER_TICK * shown.size() && System.nanoTime() < until; done++) {
+            ChunkId id = nextToCopy();
+            if (id == null) {
+                break;
+            }
             World world = Bukkit.getWorld(id.world());
             if (world == null || !world.isChunkLoaded(id.x(), id.z())) {
                 waiting.remove(id);
@@ -594,9 +612,29 @@ public final class CamOreHider implements Listener, PluginPart {
         }
         if (queue.isEmpty() && copies != null) {
             // Nothing left to look at; the next chunk wanted starts it again.
+            turns.clear();
             copies.cancel();
             copies = null;
         }
+    }
+
+    /**
+     * Takes the chunk to copy next from {@link #queue}, {@code null} for
+     * none. What nobody waits for any more is not looked at.
+     */
+    private ChunkId nextToCopy() {
+        ChunkId next = turns.next((player, id) -> queue.contains(id)
+                && waiting.getOrDefault(id, Set.of()).contains(player));
+        if (next != null) {
+            queue.remove(next);
+            return next;
+        }
+        for (ChunkId id : queue) {
+            waiting.remove(id);
+            changes.remove(id);
+        }
+        queue.clear();
+        return null;
     }
 
     /**
@@ -634,6 +672,9 @@ public final class CamOreHider implements Listener, PluginPart {
         } else {
             waiting.put(id, waiters);
             queue.add(id);
+            for (UUID waiter : waiters) {
+                turns.want(waiter, id);
+            }
             // The copies may have stopped meanwhile, the queue having run
             // empty: nothing else would start them for this chunk, whose
             // ores would stay in sight until the camera wants another.
@@ -718,7 +759,7 @@ public final class CamOreHider implements Listener, PluginPart {
                 }
             });
             for (ChunkId id : view) {
-                if (!his.chunks.containsKey(id) && !waiting.containsKey(id)) {
+                if (!his.chunks.containsKey(id) && !waiting.getOrDefault(id, Set.of()).contains(entry.getKey())) {
                     want(player, id);
                     Bukkit.getScheduler().runTaskLater(plugin, () -> tellAgain(player, id), TELL_AGAIN);
                 }
@@ -843,6 +884,7 @@ public final class CamOreHider implements Listener, PluginPart {
         stopTasks();
         shown.clear();
         queue.clear();
+        turns.clear();
         waiting.clear();
         found.clear();
         changes.clear();

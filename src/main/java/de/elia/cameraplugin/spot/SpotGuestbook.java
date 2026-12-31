@@ -157,21 +157,28 @@ public final class SpotGuestbook implements Listener, PluginPart {
     /**
      * Sets how he hears of his spots, from the bell in the menu, and tells
      * him how it stands now. Switched off, what was collected for him is
-     * gone.
+     * gone. From only at login to on, he is told it right away: the next
+     * round would tell it as what came since the last one.
      */
     public void set(Player owner, Mode mode) {
         if (!settings.spots().guestbook() || isLocked(owner.getUniqueId())) {
             return;
         }
         UUID id = owner.getUniqueId();
+        boolean atLogin = modeOf(id) == Mode.LOGIN;
         if (mode == Mode.ON) {
             modes.remove(id);
         } else {
             modes.put(id, mode);
         }
         switch (mode) {
-            case ON -> messages.sendConfiguredMessage(owner, "spot-guestbook-on",
-                    "{minutes}", String.valueOf(settings.spots().guestbookIntervalMinutes()));
+            case ON -> {
+                messages.sendConfiguredMessage(owner, "spot-guestbook-on",
+                        "{minutes}", String.valueOf(settings.spots().guestbookIntervalMinutes()));
+                if (atLogin) {
+                    tellNews(owner, "spot-guestbook-header");
+                }
+            }
             case LOGIN -> messages.sendConfiguredMessage(owner, "spot-guestbook-login");
             case OFF -> {
                 news.remove(id);

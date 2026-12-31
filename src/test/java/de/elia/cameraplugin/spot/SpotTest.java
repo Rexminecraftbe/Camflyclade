@@ -239,4 +239,13 @@ class SpotTest {
         assertEquals(WeatherType.DOWNFALL, SpotLook.readWeather("RAIN"));
         assertEquals(NightVisionMode.ALWAYS, SpotLook.readNightVision("On"));
     }
+
+    /** "Set 1" after {@code /cam spot} saves a spot called 1: he reaches it as others do. */
+    @Test
+    void nameThatBeginsWithAWordOfTheCommandIsJumpedToWithItsOwner() {
+        assertEquals("Elia:Set 1", SpotList.jumpName("Elia", "Set 1"));
+        assertEquals("Elia:list", SpotList.jumpName("Elia", "list"));
+        assertEquals("Settlement", SpotList.jumpName("Elia", "Settlement"));
+        assertEquals("My list", SpotList.jumpName("Elia", "My list"));
+    }
 }
